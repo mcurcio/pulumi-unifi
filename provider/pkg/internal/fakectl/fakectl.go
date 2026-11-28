@@ -411,6 +411,9 @@ func StartEdge(site string) *Server {
 			return
 		}
 		if rest == "/integration/v1/sites" {
+			s.mu.Lock()
+			s.reqs = append(s.reqs, Request{Method: r.Method, Path: rest, APIKey: r.Header.Get("X-API-Key")})
+			s.mu.Unlock()
 			if r.Header.Get("X-API-Key") != EdgeKey {
 				writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "unauthorized"})
 				return

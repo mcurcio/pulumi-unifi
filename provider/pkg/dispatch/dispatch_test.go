@@ -289,3 +289,30 @@ func TestDispatcherRoutesEveryEngineKindByTheSurface(t *testing.T) {
 		t.Errorf("version-coupled tokens %v", got)
 	}
 }
+
+// TestOneSiteResolver (docs/design/public-surface.md §4, §9.2): a site name is
+// resolved once, by the one resolver every binding shares, and the framework
+// is configured with the same site id the engine kinds use.
+func TestOneSiteResolver(t *testing.T) {
+	ctx := context.Background()
+	d, fw, srv := newDispatcher(t)
+	t.Setenv("UNIFI_SITEID", "")
+	if _, err := d.Configure(ctx, edgeConfig(srv, "default")); err != nil {
+		t.Fatal(err)
+	}
+	if got := fw.configured.GetVariables()["unifi:config:siteId"]; got != fakectl.EdgeSiteUUID {
+		t.Errorf("the framework got siteId %q, want the resolved %s", got, fakectl.EdgeSiteUUID)
+	}
+	if got, err := d.v2.Sites.UUID(ctx, "default"); err != nil || got != fakectl.EdgeSiteUUID {
+		t.Errorf("the engine kinds resolve %q %v", got, err)
+	}
+	n := 0
+	for _, r := range srv.Requests() {
+		if strings.HasSuffix(r.Path, "/integration/v1/sites") {
+			n++
+		}
+	}
+	if d.v2.Sites != d.classic.Sites || n != 1 {
+		t.Errorf("one resolver, one site list per Configure: shared %v, %d lists", d.v2.Sites == d.classic.Sites, n)
+	}
+}

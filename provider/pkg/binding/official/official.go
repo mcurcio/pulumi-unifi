@@ -19,7 +19,7 @@ import (
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/engine"
 )
 
-// API names the official API in stored ids ("official:<site UUID>").
+// API names the official API, for routing and logs (never in an id).
 const API = "official"
 
 // Binding implements engine.Binding over the official API.

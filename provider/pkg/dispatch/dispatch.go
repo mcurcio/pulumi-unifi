@@ -84,7 +84,8 @@ func NewDispatcher(fw pulumirpc.ResourceProviderServer, name string, schema, sur
 
 // configureBindings builds the one controller client every engine-served kind
 // shares (TLS policy, X-API-Key, 429 retry; docs/design/private-binding.md
-// §S2.2 L1, §S2.6) and a binding per API over it, each behind the version
+// §S2.2 L1, §S2.6), the one site resolver (cached per Configure), and a
+// binding per API over them, each behind the version
 // guard (which checks only the kinds whose versionPolicy is exact). A new
 // Configure re-arms the guard.
 func (d *Dispatcher) configureBindings(cfg controller.Config, site string) {
@@ -99,7 +100,7 @@ func (d *Dispatcher) configureBindings(cfg controller.Config, site string) {
 	d.classic = &classic.Binding{BaseURL: root, Site: site, Ctl: ctl, Sites: sites}
 	d.guard = &versionGuard{want: d.surface.Source.NetworkVersion, read: d.classic.NetworkVersion, tokens: d.surface.VersionCoupled()}
 	d.engine.Bindings = map[string]engine.Binding{
-		engine.APIOfficial: d.guard.wrap(official.New(ctl)),
+		engine.APIOfficial: d.guard.wrap(&official.Binding{C: ctl, Sites: sites}),
 		engine.APIV2:       d.guard.wrap(d.v2),
 		engine.APIClassic:  d.guard.wrap(d.classic),
 	}
@@ -156,7 +157,40 @@ func (d *Dispatcher) Configure(ctx context.Context, req *pulumirpc.ConfigureRequ
 		return &pulumirpc.ConfigureResponse{AcceptSecrets: true}, nil
 	}
 	d.keyErr = nil
-	return d.ResourceProviderServer.Configure(ctx, req)
+	return d.ResourceProviderServer.Configure(ctx, d.withSiteID(ctx, req, site))
+}
+
+// withSiteID is the one site resolver for every kind (docs/design/public-
+// surface.md §4): a site name is resolved to its id once, here, and the
+// framework is configured with the id the engine kinds resolve to as well. A
+// failed lookup (the console not reachable yet) leaves the value as given; the
+// framework's calls then report the console's own answer.
+func (d *Dispatcher) withSiteID(ctx context.Context, req *pulumirpc.ConfigureRequest, site string) *pulumirpc.ConfigureRequest {
+	if controller.IsUUID(site) {
+		return req
+	}
+	id, err := d.v2.Sites.UUID(ctx, site)
+	if err != nil {
+		logging.V(3).Infof("unifi: site %q not resolved at configure: %v", site, err)
+		return req
+	}
+	vars := make(map[string]string, len(req.GetVariables())+1)
+	for k, v := range req.GetVariables() {
+		vars[k] = v
+	}
+	vars[d.name+":config:siteId"] = id
+	fwd := &pulumirpc.ConfigureRequest{Variables: vars, Args: req.GetArgs(), AcceptSecrets: req.GetAcceptSecrets(),
+		AcceptResources: req.GetAcceptResources(), SendsOldInputs: req.GetSendsOldInputs(),
+		SendsOldInputsToDelete: req.GetSendsOldInputsToDelete()}
+	if a := req.GetArgs(); a != nil && a.GetFields()["siteId"] != nil {
+		args := &structpb.Struct{Fields: map[string]*structpb.Value{}}
+		for k, v := range a.GetFields() {
+			args.Fields[k] = v
+		}
+		args.Fields["siteId"] = structpb.NewStringValue(id)
+		fwd.Args = args
+	}
+	return fwd
 }
 
 // ---------------------------------------------------------------- resources
