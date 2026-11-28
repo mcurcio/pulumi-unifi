@@ -18,9 +18,9 @@
 //	  application reached directly before the wizard, e.g.
 //	  http://127.0.0.1:18081. No apiKey; the stacks set unifi:networkBaseUrl.
 //	edge (`make test-e2e-edge`, private-binding.md §S2.10): E2E_API_HOST, the
-//	  UniFi OS edge of the seeded, wizard-completed controller, e.g.
-//	  127.0.0.1:11443, and UNIFI_APIKEY, the seed's throwaway key, which
-//	  run.sh reads from test/e2e/seed.env into the environment. The stacks set
+//	  UniFi OS edge of the freshly set up controller, e.g.
+//	  127.0.0.1:11443, and UNIFI_APIKEY, the throwaway key test/e2e/run.sh
+//	  minted at boot, in the environment. The stacks set
 //	  unifi:apiHost and unifi:allowInsecure only; the provider reaches the
 //	  private API through https://<apiHost>/proxy/network with the key, and so
 //	  do the raw checks. The key is never logged, put on a command line or in
@@ -276,7 +276,7 @@ func (p *cli) run(args ...string) (string, error) {
 	start := time.Now()
 	err := cmd.Run()
 	p.t.Logf("$ pulumi %s (%s)", strings.Join(args, " "), time.Since(start).Round(time.Second))
-	// Keep every transcript for diagnosis. In edge mode the seed key sits in
+	// Keep every transcript for diagnosis. In edge mode the minted key sits in
 	// the child environment (never in config or on the command line), so a
 	// transcript should never hold it; scrubKey removes it all the same, in
 	// case a later change dumps the environment or the provider config.
@@ -388,7 +388,7 @@ func TestPrivateE2E(t *testing.T) {
 	case "edge":
 		host := env(t, "E2E_API_HOST")
 		c.key = env(t, "UNIFI_APIKEY")
-		// The seeded controller's edge has a self-signed certificate, as the
+		// The controller's edge has a self-signed certificate, as the
 		// provider's allowInsecure accepts.
 		c.http.Transport = &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}} // #nosec G402 -- throwaway test controller
 		base = "https://" + host + "/proxy/network"
@@ -867,7 +867,7 @@ func classicSteps(t *testing.T, c *ctl, p *cli, prefix string, stackInit func(st
 		p.must("up", "--yes", "--skip-preview", "-s", "classic")
 		expect(t, "usergroup", c.classicGet(ug, ugID), map[string]any{"qos_rate_max_down": -1, "qos_rate_max_up": 250})
 		// Both ntp fields are dropped: back to "auto", and the first server to
-		// the value the controller itself restores in auto mode (the seed's).
+		// the value the controller itself restores in auto mode (the controller's own).
 		expect(t, "ntp", c.classicGet(ntp, ntpID), map[string]any{
 			"setting_preference": "auto", "ntp_server_1": original["ntp_server_1"],
 		})
@@ -899,7 +899,7 @@ func classicSteps(t *testing.T, c *ctl, p *cli, prefix string, stackInit func(st
 // childEnv is os.Environ() without the provider's UNIFI_* variables (apiKey,
 // apiHost, siteId, networkBaseUrl, allowInsecure), so none of a developer's
 // real controller settings leak into this tier. keepKey passes UNIFI_APIKEY on
-// (edge mode: run.sh set it from the seed's throwaway key).
+// (edge mode: the throwaway key run.sh minted at boot).
 func childEnv(keepKey bool) []string {
 	drop := map[string]bool{
 		"UNIFI_APIKEY": !keepKey, "UNIFI_API_HOST": true, "UNIFI_SITEID": true,

@@ -409,7 +409,7 @@ claim "no headless flow" (`test/e2e/bootstrap.sh`, README, CLAUDE.md) is wrong f
 | Mint | `POST /proxy/users/api/v2/user/{unique_id}/keys {name}` (cookie, no CSRF header) | **200** `{code:1, codeS:"SUCCESS", data:{id, name, full_api_key (32 chars, shown once), permissions (admin on every app incl. network.management), key_permissions:[], scopes}}`. `expired_at` is optional (omitted = no expiry). No cookie → 401 |
 | List keys | `GET /proxy/users/api/v2/user/{unique_id}/keys` (cookie) | 200, `data[]` with `masked_api_key` only |
 | Key on the auth socket | unifi-core `/public-api` (`uos-auth.sock`) with `X-Api-Key` | 200 with `x-apikeyid`, `x-username: apikey: <name>`, access and permission masks: the key is valid at once |
-| Official | `GET /proxy/network/integration/v1/sites` | 200, one site (`internalReference: default`); `POST …/acl-rules {type:IPV4,name,enabled,action:BLOCK}` → 201-style body with `id`, `index: 0`; `DELETE` → 200; re-read → 404 `api.resource-not-found`; `GET …/networks` → the `Default` network (`SYSTEM_DEFINED`) |
+| Official | `GET /proxy/network/integration/v1/sites` | 200, one site (`internalReference: default`); `POST …/acl-rules {type:IPV4,name,enabled,action:BLOCK}` → the rule with `id`, `index: 0` (status not recorded); `DELETE` → 200; re-read → 404 `api.resource-not-found`; `GET …/networks` → the `Default` network (`SYSTEM_DEFINED`) |
 | Private v2 | `GET /proxy/network/v2/api/site/default/apgroups`, `acl-rules` | 200 (`All APs`; `[]`) |
 | Classic | `GET /proxy/network/api/s/default/rest/usergroup`, `stat/sysinfo`, `rest/setting/ntp`, `/api/self` | 200; sysinfo `version` 10.4.57; ntp `setting_preference: auto` with the four `*.ubnt.pool.ntp.org` servers; `/api/self` = the owner (`is_owner`, `is_super`) |
 

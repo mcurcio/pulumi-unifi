@@ -3,14 +3,14 @@
 // The Tier-2 CLI driver (docs/design/private-binding.md §S2.11, `make test-e2e`).
 //
 // It drives the pinned Pulumi CLI over the Python program in ./program and the
-// PRIVATE=0 plugin + SDK against the seeded live controller that
+// PRIVATE=0 plugin + SDK against the freshly set up live controller that
 // test/e2e/run.sh boots, and checks every result with raw HTTP against the
 // official API. It needs:
 //
 //	E2E_PULUMI    the Pulumi CLI binary
 //	E2E_API_HOST  the controller edge, e.g. 127.0.0.1:11443
 //	E2E_WORK      a scratch directory (Pulumi home, file backend, program copy)
-//	UNIFI_APIKEY  the seed's throwaway key (run.sh reads it from seed.env)
+//	UNIFI_APIKEY  the throwaway key run.sh minted at boot
 //	PATH          with the plugin directory and the SDK venv's bin first
 //
 // The key travels in the environment only: never on a command line, in

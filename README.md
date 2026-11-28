@@ -78,11 +78,13 @@ update → delete **dispatch** for a managed resource (`FirewallZone`). The bare
 the `siteId=default` default are asserted on the actual wire by an httptest unit test; codegen
 determinism and spec sanitization are unit-tested.
 
+**Proven (Tier-2, live):** `make test-live` boots a fresh UniFi OS Server from the pinned installer's
+own image, completes first-run setup and mints an `X-API-Key` over HTTP, then runs a real
+authenticated create → read → diff → update → delete round-trip, the Pulumi CLI driver for the ACL
+rules and their ordering, and the private kinds through the authenticated edge
+([test/e2e/README.md](test/e2e/README.md)).
+
 **In development / not yet proven:**
-- **Live controller (Tier-2).** No passing verification against a real UniFi OS Server yet — the open
-  infra task is provisioning (no headless first-run / key-minting API). This gates the true write
-  round-trip (Prism is stateless, so the mock proves dispatch, not persistence) and the live read with
-  `allowInsecure` against a self-signed controller.
 - **Per-resource `siteId` override.** The framework already prioritizes resource-level over global; a
   confirming test + docs line remain.
 - **CI / release (Phase 5).** No tagged release or `PluginDownloadURL` asset yet.
@@ -121,12 +123,13 @@ tools/uos-extract/ # research prototype of the private-API extractor (the parity
 sdk/python/        # generated Python SDK (pulumi_unifi) — build artifact, gitignored
 test/
   mock/            # Tier-1: Prism mock + TLS front (make test-mock)
-  e2e/             # Tier-2: UniFi OS Server, seed-restore harness (make e2e-bootstrap / test-e2e)
+  live/            # shared live harness: boot, sandbox workarounds, headless setup + key mint (uosboot)
+  e2e/             # Tier-2: a fresh UniFi OS Server per run, gRPC + CLI + edge drivers (make test-e2e / test-live)
   e2e-private/     # private-API tier: installer-booted controller + Pulumi CLI (make test-e2e-private)
 ```
 
-The Tier-2 e2e seed (`test/e2e/unifi-seed.tgz`) is a **git-lfs** object; run
-`git lfs install && git lfs pull` once per clone before `make test-e2e`. See
+The live tiers boot a fresh UniFi OS Server from the pinned installer's own image and set it up
+headlessly on every run (no snapshot, no manual step). See
 [test/e2e/README.md](test/e2e/README.md) for the full runbook.
 
 ## Getting started (for the build session)

@@ -45,8 +45,8 @@ LDFLAGS      := -ldflags "-X $(VERSION_PATH)=$(VERSION)"
 DOCSVENV     := $(WORKING_DIR)/.docsvenv
 
 MOCK_COMPOSE := test/mock/docker-compose.yml
-# The Tier-2 live-e2e pipeline — project name, compose file, seed, volume, ports,
-# readiness gate, teardown — is owned end-to-end by its single executable
+# The Tier-2 live-e2e pipeline — image, compose file, headless setup + key mint,
+# ports, readiness gate, teardown — is owned end-to-end by its single executable
 # entrypoint, test/e2e/run.sh (called by the test-e2e target below).
 
 # Resolve and tidy Go module dependencies.
@@ -133,9 +133,11 @@ install:: build
 	pulumi plugin install resource $(PACK) $(VERSION) --file $(BIN)/$(PROVIDER)
 
 # Unit gate: no Docker. Fetches the pinned spec first (codegen determinism tests
-# read it), then runs the Go tests.
+# read it), then runs the Go tests, and the live harness's headless bootstrap
+# client (test/live/uosboot, its own module) against a fake edge.
 test:: $(SPEC)
 	cd provider && go test -v -count=1 ./...
+	cd test/live/uosboot && go test -count=1 ./...
 
 # Tier-1 read + write path integration tests against the Prism TLS mock (needs
 # Docker). Regenerates certs, brings the mock up, runs the integration-tagged
@@ -183,24 +185,26 @@ e2e-bootstrap::
 	./test/e2e/bootstrap.sh
 
 # Tier-2 REPEATABLE live e2e (OFFLINE / local — needs systemd+caps, NOT stock CI).
-# The whole pipeline lives in ONE executable entrypoint, test/e2e/run.sh (restore
-# seed → boot heavy UniFi OS → wait for authenticated JSON → run the e2e tests →
-# always tear down). This target just ensures the provider is built, then runs it;
+# The whole pipeline lives in ONE executable entrypoint, test/e2e/run.sh (boot a
+# fresh UniFi OS Server from the pinned installer's image → headless first-run
+# setup + key mint → wait for authenticated JSON → run the e2e tests → always
+# tear down). This target just ensures the provider is built, then runs it;
 # `test/e2e/run.sh` can also be invoked directly (it self-builds if needed). Needs
-# Docker + git-lfs (the seed is an LFS object); see test/e2e/README.md.
+# Docker and the pinned installer (UOS_INSTALLER=<path>, else downloaded once);
+# see test/e2e/README.md.
 test-e2e:: build
 	./test/e2e/run.sh
 
-# The private-API kinds through the AUTHENTICATED edge on the same seeded,
-# wizard-completed controller (docs/design/private-binding.md §S2.10): the
-# PRIVATE=1 plugin + SDK, the test/e2e-private driver in edge mode, the seed's
-# key (read from test/e2e/seed.env into the environment only). Needs the pinned
-# installer (UOS_INSTALLER=<path>) and PULUMI=<the 3.230.0 CLI>. Leaves the
-# PRIVATE=1 artifacts built, like test-e2e-private.
+# The private-API kinds through the AUTHENTICATED edge on the same freshly set
+# up controller (docs/design/private-binding.md §S2.10): the PRIVATE=1 plugin +
+# SDK, the test/e2e-private driver in edge mode, the key minted at boot (in the
+# environment only). Needs the pinned installer (UOS_INSTALLER=<path>) and
+# PULUMI=<the 3.230.0 CLI>. Leaves the PRIVATE=1 artifacts built, like
+# test-e2e-private.
 test-e2e-edge:: build
 	E2E_DRIVERS=edge ./test/e2e/run.sh
 
-# One boot of the seeded controller for every live driver: the gRPC tests, the
+# One boot of a fresh, headlessly set up controller for every live driver: the gRPC tests, the
 # CLI driver (PRIVATE=0), then the edge driver (PRIVATE=1).
 test-live:: build
 	E2E_DRIVERS="grpc cli edge" ./test/e2e/run.sh

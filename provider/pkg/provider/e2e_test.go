@@ -3,20 +3,20 @@
 // Tier-2 live e2e test. Excluded from every default build (the `e2e` tag is set
 // only by `make test-e2e`), and skipped at runtime unless UNIFI_E2E_ADDR points
 // at a live controller. It drives the REAL provider + framework over the wire
-// against a real UniFi OS Server restored from the committed seed snapshot
-// (test/e2e/unifi-seed.tgz), so it proves what the stateless Prism mock cannot:
+// against a real UniFi OS Server that test/e2e/run.sh boots fresh and sets up
+// headlessly (test/live/uosboot), so it proves what the stateless Prism mock cannot:
 // real auth (the minted X-API-Key actually authorizes), real decode of live
 // data, and a TRUE create→read→update→delete round-trip with persisted state.
 //
 // Harness: identical provider construction to the Tier-1 integration tests
 // (makeProvider + readArtifact, Configure with allowInsecure=true). The only
 // differences are the env gate (UNIFI_E2E_ADDR), the live apiKey
-// (UNIFI_APIKEY, sourced from test/e2e/seed.env by the Makefile), and that the
+// (UNIFI_APIKEY, minted at boot by test/e2e/run.sh), and that the
 // CRUD methods hit a STATEFUL controller — so Read after Create returns the
 // thing we made, and Diff with identical inputs must report DIFF_NONE.
 //
 // Assumptions about the controller: a BARE controller (no adopted devices),
-// freshly restored from seed. The CRUD subject (DnsARecord) has no foreign keys
+// freshly set up. The CRUD subject (DnsARecord) has no foreign keys
 // — it needs only a {siteId} and a self-contained body — so it works on an empty
 // site. Run via `make test-e2e`.
 package provider
@@ -70,7 +70,7 @@ func newConfiguredProvider(t *testing.T, siteID string) (pulumirpc.ResourceProvi
 	}
 	apiKey := os.Getenv("UNIFI_APIKEY")
 	if apiKey == "" {
-		t.Skip("UNIFI_APIKEY not set; run via `make test-e2e` (sources test/e2e/seed.env)")
+		t.Skip("UNIFI_APIKEY not set; run via `make test-e2e` (mints one at boot)")
 	}
 
 	rp, err := makeProvider(
@@ -103,8 +103,8 @@ func newConfiguredProvider(t *testing.T, siteID string) (pulumirpc.ResourceProvi
 // discoverSiteID resolves the live controller's real site UUID by invoking the
 // siteId-less listSiteOverviews data source and taking the first site's id. The
 // Integration API requires the UUID (not the "default" alias) on siteId-scoped
-// paths, and the id is controller/seed-specific, so the CRUD test discovers it at
-// runtime rather than hardcoding — keeping the test correct across seed re-bakes.
+// paths, and the id is controller-specific (every run boots a fresh one), so the
+// CRUD test discovers it at runtime rather than hardcoding it.
 func discoverSiteID(t *testing.T, rp pulumirpc.ResourceProviderServer, ctx context.Context) string {
 	t.Helper()
 	resp, err := rp.Invoke(ctx, &pulumirpc.InvokeRequest{

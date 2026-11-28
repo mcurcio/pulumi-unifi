@@ -32,11 +32,12 @@ Prereqs: Docker with privileged containers, Go 1.26, Python 3, `curl`. No API ke
 
 ## Edge mode (`make test-e2e-edge`)
 
-The same driver also runs post-wizard, through the authenticated UniFi OS edge, on the Tier-2
-seeded controller (`docs/design/private-binding.md` §S2.10): `test/e2e/run.sh` with
-`E2E_DRIVERS=edge` boots the seed, builds the `PRIVATE=1` plugin and SDK, and runs `e2e_test.go`
-with `E2E_MODE=edge`, `E2E_API_HOST=127.0.0.1:11443` and the seed's throwaway key in
-`UNIFI_APIKEY` (read from `test/e2e/seed.env`, never on a command line or in stack config). The
+The same driver also runs post-setup, through the authenticated UniFi OS edge, on the Tier-2
+controller (`docs/design/private-binding.md` §S2.10): `test/e2e/run.sh` with `E2E_DRIVERS=edge`
+boots a fresh controller from the pinned installer, sets it up and mints a key headlessly
+(`test/live/uosboot`), builds the `PRIVATE=1` plugin and SDK, and runs `e2e_test.go` with
+`E2E_MODE=edge`, `E2E_API_HOST=127.0.0.1:11443` and that throwaway key in `UNIFI_APIKEY` (in the
+environment only, never on a command line or in stack config). The
 stacks then set `unifi:apiHost`, `unifi:allowInsecure=true` and `unifi:siteId=default` (no
 `networkBaseUrl`), so the provider reaches the private API at `https://<apiHost>/proxy/network`
 with the same key as the official API; the raw checks go the same way. Step 0 checks that the edge
@@ -55,7 +56,7 @@ the classic kinds (`docs/design/private-binding.md` §S2.8), on their own stacks
 | 14 destroy | deleted | **released**: values left as they were; then the run puts the original document back and checks it by re-read |
 
 `AclRuleIpv6` has no live rows: it is not served on this pin (§S2.7). This tier (direct mode) is
-unchanged: pre-wizard, no key, the only live tier that needs no seed.
+unchanged: pre-setup, no key, no edge.
 
 ## What `run.sh` does
 

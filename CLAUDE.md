@@ -10,10 +10,11 @@ Python SDK, provider config, read path, and a test harness all exist. Phase 4 wr
 at Tier-1 (`coalesceDiscriminatedCRUD` — all 21 resources round-trip full CRUD — `allowInsecure`, and
 list-pagination auto-aggregation, verified by unit tests + the Prism write-dispatch test) AND is now
 proven live: `make test-e2e` runs a real authenticated Create→Read→Diff→Update→Delete round-trip
-(`DnsARecord`) + a live data-source read against a **real UniFi OS Server** restored from a committed
-seed. **Key finding:** the Integration API is UniFi-OS-coupled — the standalone Network app refuses it
-(403, mode-refusal), so the live tier MUST use the heavy `hieutq/unifi-os-server` image and is
-therefore an **offline/local tier, not stock CI** (see `test/e2e/README.md`). The private-API
+(`DnsARecord`) + a live data-source read against a **real UniFi OS Server**, booted fresh from the
+pinned installer's own image and set up headlessly (first-run setup + key mint over HTTP,
+`test/live/uosboot`). **Key finding:** the Integration API is UniFi-OS-coupled — the standalone
+Network app refuses it (403, mode-refusal), so the live tier MUST run the full UniFi OS Server image and
+is therefore an **offline/local tier, not stock CI** (see `test/e2e/README.md`). The private-API
 binding's slice 2 is built through §S2.12 step 6b, including the step-2 layer move (one engine, per-API
 bindings, `surface.json`; docs/design/private-binding.md §S2.14 row 40); step 6c (serving IPv6 ACL
 rules) waits for a Network version that accepts them. Remaining: Phase 5 (release) and CI for Tier-1
@@ -124,23 +125,26 @@ Server** with a minted `X-API-Key` (Network app → Settings → Integrations).
   callbacks. Default gate. **`make test-mock`** (Docker): reads a data source and dispatches
   create/update/delete through the real provider over TLS against a Prism mock of
   `openapi_generated.yml` behind a Caddy TLS front (cert trusted via `allowInsecure`).
-- **Tier 2 — `make test-e2e`** (Docker + caps; OFFLINE/local, not stock CI): restores a committed seed
-  (a full `uos_data` volume snapshot — Mongo + Postgres-with-the-key-secret + configs, since `/data`
-  symlinks into `/unifi`) into a real **UniFi OS Server** (`hieutq/unifi-os-server`, pinned by digest —
-  the only image that authenticates the Integration API), JSON-gates readiness, then runs a real
-  authenticated CRUD round-trip + live read, then a Pulumi CLI driver (`test/e2e/cli`, PRIVATE=0 SDK,
-  pinned CLI 3.230.0 via `PULUMI=`) for the ACL rules, their ordering and the TrafficMatch* alias
-  migration. The boot recipe is `test/live/lib.sh`, with sandbox workarounds (privileged, a discovery
-  stub, IPv6 listen stripping) that `E2E_SANDBOX=auto` turns on only when the kernel has no IPv6. The one-time bake (`make e2e-bootstrap`) needs a manual
-  first-run wizard + key mint (no headless API); thereafter every run is deterministic. See
-  `test/e2e/README.md`.
+- **Tier 2 — `make test-e2e`** (Docker + caps + the pinned installer; OFFLINE/local, not stock CI):
+  boots a **fresh** UniFi OS Server from the pinned installer's own image (`uosserver:uos-<ver>-<sha12>`,
+  the only kind of image that authenticates the Integration API; no volume, no seed), completes
+  first-run setup with a throwaway local owner and mints an `X-API-Key` over HTTP (`test/live/uosboot`:
+  `POST /api/setup`, `/api/auth/login`, `/proxy/users/api/v2/user/<id>/keys`; the password never
+  leaves that process, the key reaches the harness on its stdout into the environment only), gates
+  on authenticated JSON and on the edge refusing a keyless call, then runs a real authenticated CRUD
+  round-trip + live read, then a Pulumi CLI driver (`test/e2e/cli`, PRIVATE=0 SDK, pinned CLI 3.230.0
+  via `PULUMI=`) for the ACL rules, their ordering and the TrafficMatch* alias migration. The boot
+  recipe is `test/live/lib.sh`, with sandbox workarounds (privileged, a discovery stub, an nginx keeper
+  that strips IPv6 listens, removes a stale `uos-internal.sock` and reloads on every config change)
+  that `E2E_SANDBOX=auto` turns on only when the kernel has no IPv6. The superseded seed path stays
+  behind `E2E_SEED=1` until removed. See `test/e2e/README.md`.
 - **Private tier — `make test-e2e-private`** (privileged Docker + the pinned installer; OFFLINE/local):
   builds the `PRIVATE=1` plugin + SDK, boots UniFi OS Server from the **same pinned installer's** image
-  (no wizard, no key, no `hieutq`), and drives the Pulumi CLI through create/read/no-op/update/drift/
+  (before setup: no key, no edge), and drives the Pulumi CLI through create/read/no-op/update/drift/
   import/destroy for the 4 `unifi:network:*` kinds. See `test/e2e-private/README.md`.
-- **Edge tier — `make test-e2e-edge`** (Tier-2 seed + the pinned installer; OFFLINE/local): the same
-  private driver in edge mode on the seeded, wizard-completed controller, through the authenticated
-  edge with the seed's key (`E2E_DRIVERS=edge test/e2e/run.sh`): the 4 v2 kinds, then (edge only) the
+- **Edge tier — `make test-e2e-edge`** (the Tier-2 boot + the pinned installer; OFFLINE/local): the
+  same private driver in edge mode on the freshly set up controller, through the authenticated edge
+  with the minted key (`E2E_DRIVERS=edge test/e2e/run.sh`): the 4 v2 kinds, then (edge only) the
   classic `UserGroup` and the `SettingNtp` settings singleton (adopt on create, release on destroy; the
   original ntp settings are put back and checked). `make test-live` runs the gRPC, CLI and edge drivers
   on one boot.

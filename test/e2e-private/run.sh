@@ -48,9 +48,6 @@ done
 
 # shellcheck source=../../uos/pin.env
 . "$ROOT/uos/pin.env"
-CACHE="${UNIFI_UOS_CACHE:-$HOME/.cache/pulumi-unifi/uos}/$UOS_SHA256"
-IMAGE_TAR="$CACHE/image.tar"
-TAG="uosserver:uos-${UOS_VERSION}-${UOS_SHA256:0:12}"
 NAME="uos-e2e-private-$$"
 PORT="${E2E_PORT:-18081}"
 BASE="http://127.0.0.1:$PORT"
@@ -92,22 +89,13 @@ fi
 "$VENV/bin/python" -c 'import pulumi_unifi.network as n; print("==> SDK private kinds:", ", ".join(getattr(n, k).__name__ for k in ("ApGroup", "FirewallAppBlock", "NetworkMembersGroup", "QosRule")))'
 
 # --- 2. image ------------------------------------------------------------------
-if [ -n "${E2E_RELOAD:-}" ] || ! docker image inspect "$TAG" >/dev/null 2>&1; then
-  if [ ! -f "$IMAGE_TAR" ]; then
-    echo "==> extracting image.tar from the pinned installer"
-    INSTALLER=$("$ROOT/uos/fetch.sh")
-    "$ROOT/bin/pulumi-gen-unifi" uos-extract -installer "$INSTALLER" -pin "$ROOT/uos/pin.env" \
-      -spec-pin "$ROOT/openapi/pin.env" -out "$WORK/model.json" -image-out "$IMAGE_TAR.tmp"
-    mv "$IMAGE_TAR.tmp" "$IMAGE_TAR"
-  fi
-  echo "==> docker load $IMAGE_TAR"
-  # (Not `tee /dev/stderr`: reopening stderr truncates a redirected log.)
-  out=$(docker load -i "$IMAGE_TAR")
-  echo "$out"
-  loaded=$(printf '%s\n' "$out" | sed -n 's/^Loaded image: //p; s/^Loaded image ID: //p' | tail -n1)
-  [ -n "$loaded" ] || { echo "ERROR: docker load named no image" >&2; exit 1; }
-  docker tag "$loaded" "$TAG"
-fi
+# The shared live harness (test/live/lib.sh) docker-loads the image from the
+# SAME pinned installer and tags it uosserver:uos-<version>-<sha12>.
+export LIVE_ROOT="$ROOT"
+# shellcheck source=../live/lib.sh
+. "$ROOT/test/live/lib.sh"
+live_uos_image
+TAG="$E2E_IMAGE"
 echo "==> image $TAG ($(docker image inspect -f '{{.Id}}' "$TAG"))"
 
 # --- 3. boot -------------------------------------------------------------------
