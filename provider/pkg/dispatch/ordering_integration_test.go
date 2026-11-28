@@ -40,7 +40,7 @@ func TestOrderingAgainstMock(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Create (GET + spec-valid PUT): %v", err)
 	}
-	if cr.Id != "official:"+mockSite {
+	if cr.Id != mockSite {
 		t.Errorf("stored id %s", cr.Id)
 	}
 	out, _ := plugin.UnmarshalProperties(cr.Properties, plugin.MarshalOptions{})

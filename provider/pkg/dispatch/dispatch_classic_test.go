@@ -18,13 +18,13 @@ func TestDispatcherClassicKinds(t *testing.T) {
 	d, _, srv := newDispatcher(t)
 	t.Setenv("UNIFI_APIKEY", "")
 	t.Setenv("UNIFI_API_HOST", "")
-	if _, err := d.Configure(ctx, &pulumirpc.ConfigureRequest{Variables: map[string]string{"unifi:config:networkBaseUrl": srv.URL}}); err != nil {
+	if _, err := d.Configure(ctx, edgeConfig(srv, "default")); err != nil {
 		t.Fatal(err)
 	}
 	crewURN := "urn:pulumi:dev::proj::" + fakectl.CrewToken + "::c"
 	in := mustStruct(t, map[string]any{"name": "crew-1", "rateMax": 300})
 	cr, err := d.Create(ctx, &pulumirpc.CreateRequest{Urn: crewURN, Properties: in})
-	if err != nil || !strings.HasPrefix(cr.Id, "private:") || srv.Count("rest/crew") != 1 {
+	if err != nil || strings.Contains(cr.Id, ":") || srv.Count("rest/crew") != 1 {
 		t.Fatalf("classic create: %v %v", cr, err)
 	}
 	if _, err := d.Create(ctx, &pulumirpc.CreateRequest{Urn: crewURN, Properties: in}); err == nil || !strings.Contains(err.Error(), "already exists") {
@@ -37,7 +37,7 @@ func TestDispatcherClassicKinds(t *testing.T) {
 	tickURN := "urn:pulumi:dev::proj::" + fakectl.TickToken + "::tick"
 	tin := mustStruct(t, map[string]any{"mode": "manual"})
 	tc, err := d.Create(ctx, &pulumirpc.CreateRequest{Urn: tickURN, Properties: tin})
-	if err != nil || tc.Id != "private:"+fakectl.TickID {
+	if err != nil || tc.Id != fakectl.TickID {
 		t.Fatalf("singleton adopt: %v %v", tc, err)
 	}
 	srv.Requests()

@@ -1,40 +1,34 @@
-// Code generator for the UniFi Pulumi provider.
+// Code generator for the UniFi Pulumi provider: the one generate path
+// (docs/design/public-surface.md §7).
 //
-// It reads the vendored OpenAPI spec, applies UniFi-specific fixes
-// (FixOpenAPIDoc — inject the X-API-Key security scheme, rewrite the relative
-// server URL to an absolute one), runs pulschema to derive the Pulumi package
-// schema + CRUD metadata, and writes the three artifacts the plugin binary
-// embeds: schema.json, metadata.json, openapi_generated.yml.
+// It reads the pinned OpenAPI spec and the pinned UniFi OS Server model (both
+// codegen inputs, both fetched at build and never committed) and writes the
+// four files the plugin embeds: schema.json (the one schema), metadata.json,
+// openapi_generated.yml and surface.json.
 //
-// Usage: pulumi-gen-unifi [-spec PATH] [-out DIR] [-version V] schema
+// Usage: pulumi-gen-unifi [-spec PATH] -model build/uos/model.json [-out DIR] schema
 //
 //	pulumi-gen-unifi uos-extract -installer F -pin uos/pin.env [-spec-pin openapi/pin.env] -out build/uos/model.json
 //
-//	pulumi-gen-unifi private [-model build/uos/model.json] [-overrides kinds.yaml] -golden schema.json -out DIR
-//
-// private merges the private kinds (docs/design/private-binding.md §5) into
-// schema.merged.json and writes the engine's surface.json; without -model the
-// merged schema is the golden byte for byte.
-//
 // uos-extract reads the pinned UniFi OS Server installer (never executing it)
-// into the private Kind model (docs/design/private-binding.md §3). The model
-// is a gitignored build artifact.
+// into the Kind model (docs/design/private-binding.md §3).
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
-	"gopkg.in/yaml.v3"
-
-	"github.com/cloudy-sky-software/pulumi-provider-framework/openapi"
-
-	"github.com/pulumi/pulumi/pkg/v3/codegen/schema"
 	"github.com/pulumi/pulumi/sdk/v3/go/common/util/contract"
 
 	providerSchemaGen "github.com/mcurcio/pulumi-unifi/provider/pkg/gen"
+	"github.com/mcurcio/pulumi-unifi/provider/pkg/kind"
+	"github.com/mcurcio/pulumi-unifi/provider/pkg/private"
+	"github.com/mcurcio/pulumi-unifi/provider/pkg/unified"
 	providerVersion "github.com/mcurcio/pulumi-unifi/provider/pkg/version"
 )
 
@@ -47,13 +41,6 @@ const (
 )
 
 func main() {
-	if len(os.Args) > 1 && os.Args[1] == "private" {
-		if err := privateGen(os.Args[2:]); err != nil {
-			fmt.Fprintf(os.Stderr, "private: %v\n", err)
-			os.Exit(1)
-		}
-		return
-	}
 	if len(os.Args) > 1 && os.Args[1] == "uos-extract" {
 		if err := uosExtract(os.Args[2:]); err != nil {
 			fmt.Fprintf(os.Stderr, "uos-extract: %v\n", err)
@@ -67,87 +54,92 @@ func main() {
 		flag.PrintDefaults()
 	}
 
-	var version string
-	var specPath string
-	var outDir string
-	flag.StringVar(&version, "version", providerVersion.Version, "provider version to record in generated code")
+	var version, specPath, modelPath, digestsPath, outDir string
+	flag.StringVar(&version, "version", providerVersion.Version, "provider version (unused: the schema carries none)")
 	flag.StringVar(&specPath, "spec", filepath.Join("openapi", providerSchemaGen.SpecFileName()), "path to the pinned OpenAPI spec (fetched at build by openapi/fetch.sh)")
+	flag.StringVar(&modelPath, "model", "", "path to the pinned UniFi OS Server model (build/uos/model.json; make fetch)")
+	flag.StringVar(&digestsPath, "digests", filepath.Join("provider", "pkg", "private", "testdata", "digests.txt"), "the committed digests; the model must match its model.json line")
 	flag.StringVar(&outDir, "out", filepath.Join("provider", "cmd", "pulumi-resource-unifi"), "directory to write generated artifacts into")
 	flag.Parse()
+	_ = version
 
 	args := flag.Args()
-	if len(args) < 1 {
+	if len(args) != 1 || Language(args[0]) != Schema {
 		flag.Usage()
 		os.Exit(2)
 	}
-
-	switch Language(args[0]) {
-	case Schema:
-		specBytes, err := os.ReadFile(specPath)
-		if err != nil {
-			panic(fmt.Errorf("reading OpenAPI spec %s: %w", specPath, err))
-		}
-
-		// The vendored beezly spec names many component schemas with spaces and
-		// parentheses, which are not valid OpenAPI 3 component keys. Sanitize the
-		// raw bytes before the loader validates them.
-		specBytes, err = providerSchemaGen.SanitizeSpecBytes(specBytes)
-		if err != nil {
-			panic(fmt.Errorf("sanitizing OpenAPI spec: %w", err))
-		}
-
-		openAPIDoc := openapi.GetOpenAPISpec(specBytes)
-
-		// Assert the fetched bytes actually contain the pinned version. fetch.sh
-		// verifies the sha256, but a mis-edited SHA that resolves to a different
-		// (yet self-consistent) spec would otherwise generate silently from the
-		// wrong API version. info.version is the only in-band tell.
-		if openAPIDoc.Info == nil || openAPIDoc.Info.Version != providerSchemaGen.PinnedSpecVersion {
-			got := "<no info.version>"
-			if openAPIDoc.Info != nil {
-				got = openAPIDoc.Info.Version
-			}
-			panic(fmt.Errorf("spec info.version %q does not match the pinned version %q (wrong spec fetched? bump openapi/pin.env)", got, providerSchemaGen.PinnedSpecVersion))
-		}
-
-		if err := providerSchemaGen.FixOpenAPIDoc(openAPIDoc); err != nil {
-			panic(fmt.Errorf("fixing OpenAPI doc: %w", err))
-		}
-
-		schemaSpec, metadata, updatedOpenAPIDoc := providerSchemaGen.PulumiSchema(*openAPIDoc)
-
-		mustWritePulumiSchema(schemaSpec, outDir)
-
-		metadataBytes, err := providerSchemaGen.MarshalMetadataJSON(metadata)
-		if err != nil {
-			panic(fmt.Errorf("marshaling metadata: %w", err))
-		}
-		mustWriteFile(outDir, "metadata.json", metadataBytes)
-
-		updatedOpenAPIDocBytes, err := yaml.Marshal(updatedOpenAPIDoc)
-		if err != nil {
-			panic(fmt.Errorf("marshaling fixed OpenAPI doc: %w", err))
-		}
-		mustWriteFile(outDir, "openapi_generated.yml", updatedOpenAPIDocBytes)
-	default:
-		panic(fmt.Sprintf("unrecognized language %q", args[0]))
+	if err := generate(specPath, modelPath, digestsPath, outDir); err != nil {
+		fmt.Fprintf(os.Stderr, "schema: %v\n", err)
+		os.Exit(1)
 	}
 }
 
-func mustWritePulumiSchema(pkgSpec schema.PackageSpec, outDir string) {
-	schemaJSON, err := providerSchemaGen.MarshalSchemaJSON(pkgSpec)
+// generate runs the one generate path and writes its four artifacts.
+func generate(specPath, modelPath, digestsPath, outDir string) error {
+	if modelPath == "" {
+		return unified.ErrNoModel
+	}
+	specBytes, err := os.ReadFile(specPath)
 	if err != nil {
-		panic(fmt.Errorf("marshaling Pulumi schema: %w", err))
+		return fmt.Errorf("reading the OpenAPI spec %s: %w", specPath, err)
 	}
-	mustWriteFile(outDir, "schema.json", schemaJSON)
+	mb, err := os.ReadFile(modelPath)
+	if err != nil {
+		return fmt.Errorf("%w: %v", unified.ErrNoModel, err)
+	}
+	if err := checkDigest(mb, digestsPath); err != nil {
+		return err
+	}
+	m, err := kind.Parse(mb)
+	if err != nil {
+		return err
+	}
+	o, err := private.Load()
+	if err != nil {
+		return err
+	}
+	a, err := unified.Generate(specBytes, m, o)
+	if err != nil {
+		return err
+	}
+	for name, b := range map[string][]byte{"schema.json": a.Schema, "metadata.json": a.Metadata,
+		"openapi_generated.yml": a.OpenAPI, "surface.json": a.Surface} {
+		if err := writeAtomic(filepath.Join(outDir, name), b); err != nil {
+			return err
+		}
+	}
+	fmt.Fprintf(os.Stderr, "schema: Network %s: %d resources, %d functions, %d types\n", m.Source.NetworkVersion,
+		len(a.Renames.Resources), len(a.Renames.Functions), len(a.Renames.Types))
+	for _, n := range a.NotServed {
+		fmt.Fprintln(os.Stderr, "schema: "+n)
+	}
+	return nil
 }
 
-func mustWriteFile(rootDir, filename string, contents []byte) {
-	outPath := filepath.Join(rootDir, filename)
-	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		panic(err)
+// checkDigest verifies the model against the committed digest (I5: the pinned
+// spec and the pinned model, both digest-verified, give the same bytes).
+func checkDigest(model []byte, digestsPath string) error {
+	b, err := os.ReadFile(digestsPath)
+	if err != nil {
+		return fmt.Errorf("reading %s: %w", digestsPath, err)
 	}
-	if err := os.WriteFile(outPath, contents, 0o644); err != nil {
-		panic(err)
+	want := ""
+	for _, l := range strings.Split(string(b), "\n") {
+		if f := strings.Fields(l); len(f) == 2 && f[0] == "model.json" {
+			want = f[1]
+		}
+	}
+	sum := sha256.Sum256(model)
+	if got := hex.EncodeToString(sum[:]); got != want {
+		return fmt.Errorf("the model's sha256 is %s, %s pins %s (a different installer or extractor? make fetch, or review and UPDATE_GOLDEN=1 make model-check)", got, digestsPath, want)
+	}
+	return nil
+}
+
+func init() {
+	flag.Usage = func() {
+		_, err := fmt.Fprint(flag.CommandLine.Output(), "Usage: pulumi-gen-unifi [flags] schema\n")
+		contract.IgnoreError(err)
+		flag.PrintDefaults()
 	}
 }

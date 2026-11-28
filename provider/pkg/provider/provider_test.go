@@ -107,15 +107,26 @@ func TestOnConfigureRejectsURLApiHost(t *testing.T) {
 	}
 }
 
+// unwrapRetry returns the TLS transport under the 429 retry wrapper.
+func unwrapRetry(t *testing.T, rt http.RoundTripper) *http.Transport {
+	t.Helper()
+	u, ok := rt.(interface{ Unwrap() http.RoundTripper })
+	if !ok {
+		t.Fatalf("Transport = %T, want the 429 retry wrapper (allowInsecure keeps 429 retry)", rt)
+	}
+	tr, ok := u.Unwrap().(*http.Transport)
+	if !ok {
+		t.Fatalf("inner transport = %T, want *http.Transport", u.Unwrap())
+	}
+	return tr
+}
+
 // TestInjectInsecureTransport confirms the helper swaps in an *http.Transport
-// with TLS verification disabled.
+// with TLS verification disabled, under the 429 retry wrapper.
 func TestInjectInsecureTransport(t *testing.T) {
 	c := &http.Client{Transport: http.DefaultTransport}
 	injectInsecureTransport(c)
-	tr, ok := c.Transport.(*http.Transport)
-	if !ok {
-		t.Fatalf("Transport = %T, want *http.Transport", c.Transport)
-	}
+	tr := unwrapRetry(t, c.Transport)
 	if tr.TLSClientConfig == nil || !tr.TLSClientConfig.InsecureSkipVerify {
 		t.Error("InsecureSkipVerify = false, want true")
 	}
@@ -166,10 +177,7 @@ func TestOnConfigureAllowInsecureOn(t *testing.T) {
 	if !p.allowInsecure {
 		t.Fatal("allowInsecure = false, want true")
 	}
-	tr, ok := h.GetHTTPClient().Transport.(*http.Transport)
-	if !ok {
-		t.Fatalf("Transport = %T, want *http.Transport after injection", h.GetHTTPClient().Transport)
-	}
+	tr := unwrapRetry(t, h.GetHTTPClient().Transport)
 	if tr.TLSClientConfig == nil || !tr.TLSClientConfig.InsecureSkipVerify {
 		t.Error("InsecureSkipVerify = false, want true")
 	}

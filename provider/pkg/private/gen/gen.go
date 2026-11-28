@@ -26,15 +26,6 @@ import (
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/private"
 )
 
-// Package-level names of the private fragment.
-const (
-	// ConfigBaseURL is the private fragment's one config key (design §7).
-	ConfigBaseURL = "networkBaseUrl"
-	// EnvBaseURL is its environment fallback.
-	EnvBaseURL = "UNIFI_NETWORK_BASE_URL"
-	module     = "network"
-)
-
 // reserved property names (Pulumi) that a field may not take unrenamed.
 var reserved = map[string]bool{"id": true, "urn": true}
 
@@ -49,15 +40,13 @@ type Output struct {
 	NotServed []string
 }
 
-// EmptySurface is surface.json without a model: no private kinds, only the
-// official engine-served kinds (mappings.yaml `singletons:`).
-func EmptySurface() []byte {
-	b, err := marshalSurface(&engine.Surface{Kinds: officialKinds()})
-	if err != nil {
-		panic(err) // static data: a failure is a build defect
-	}
-	return b
-}
+// StageTokenPrefix is the stage module of the model kinds: their legacy
+// token, which the public surface keeps as each resource's alias
+// (docs/design/public-surface.md §2.5). It is never a public token.
+const StageTokenPrefix = "unifi:network:"
+
+// StageToken is a model kind's stage token for its kinds.yaml token.
+func StageToken(t string) string { return StageTokenPrefix + t }
 
 // officialKinds are the official engine-served kinds, sorted by token: each
 // mappings.yaml `singletons:` entry as Kind data (a singleton keyed by its
@@ -74,7 +63,8 @@ func officialKinds() []*engine.Kind {
 	return out
 }
 
-func marshalSurface(s *engine.Surface) ([]byte, error) {
+// MarshalSurface writes surface.json canonically (kinds sorted by token).
+func MarshalSurface(s *engine.Surface) ([]byte, error) {
 	sort.SliceStable(s.Kinds, func(i, j int) bool { return s.Kinds[i].Token < s.Kinds[j].Token })
 	raw, err := json.Marshal(s)
 	if err != nil {
@@ -83,10 +73,11 @@ func marshalSurface(s *engine.Surface) ([]byte, error) {
 	return kind.CanonicalJSON(raw)
 }
 
-// Generate builds the outputs. A nil model returns the golden verbatim.
+// Generate merges the model kinds into the spec stage (golden: the stage
+// schema). The model is required: there is no build without it.
 func Generate(m *kind.Model, o *private.Overrides, golden []byte) (*Output, error) {
 	if m == nil {
-		return &Output{Schema: append([]byte(nil), golden...), Surface: EmptySurface()}, nil
+		return nil, errors.New("private gen: no model (the pinned UniFi OS Server model is required)")
 	}
 	if err := o.Resolve(m); err != nil {
 		return nil, err
@@ -112,7 +103,7 @@ func Generate(m *kind.Model, o *private.Overrides, golden []byte) (*Output, erro
 				errs = append(errs, err.Error())
 				continue
 			}
-			notServed = append(notServed, engine.PrivateTokenPrefix+e.Token+": NOT SERVED ("+why+")")
+			notServed = append(notServed, StageToken(e.Token)+": NOT SERVED ("+why+")")
 			continue
 		}
 		k, err := g.kind(e)
@@ -134,7 +125,6 @@ func Generate(m *kind.Model, o *private.Overrides, golden []byte) (*Output, erro
 		}
 		spec.Types[name] = t
 	}
-	addConfig(&spec)
 	sb, err := officialgen.MarshalSchemaJSON(spec)
 	if err != nil {
 		return nil, err
@@ -144,7 +134,7 @@ func Generate(m *kind.Model, o *private.Overrides, golden []byte) (*Output, erro
 		out.Tokens = append(out.Tokens, "resource:"+k.Token)
 	}
 	surf.Kinds = append(surf.Kinds, officialKinds()...)
-	if out.Surface, err = marshalSurface(surf); err != nil {
+	if out.Surface, err = MarshalSurface(surf); err != nil {
 		return nil, err
 	}
 	sort.Strings(out.Tokens)
@@ -254,23 +244,6 @@ func CheckTwinVariants(o *private.Overrides, golden []byte) error {
 	return nil
 }
 
-func addConfig(spec *pschema.PackageSpec) {
-	desc := "Base URL of the UniFi Network application for the resources in the `network` module (served by its private API). " +
-		"Defaults to `https://<apiHost>/proxy/network` (the UniFi OS edge). To reach the Network application directly, " +
-		"use e.g. `http://127.0.0.1:8081`."
-	if spec.Config.Variables == nil {
-		spec.Config.Variables = map[string]pschema.PropertySpec{}
-	}
-	spec.Config.Variables[ConfigBaseURL] = pschema.PropertySpec{TypeSpec: pschema.TypeSpec{Type: "string"}, Description: desc}
-	if spec.Provider.InputProperties == nil {
-		spec.Provider.InputProperties = map[string]pschema.PropertySpec{}
-	}
-	spec.Provider.InputProperties[ConfigBaseURL] = pschema.PropertySpec{
-		TypeSpec: pschema.TypeSpec{Type: "string"}, Description: desc,
-		DefaultInfo: &pschema.DefaultSpec{Environment: []string{EnvBaseURL}},
-	}
-}
-
 type generator struct {
 	m     *kind.Model
 	o     *private.Overrides
@@ -375,7 +348,7 @@ func (g *generator) kind(e private.Expose) (*engine.Kind, error) {
 			twinTokens = append(twinTokens, strings.TrimPrefix(tok, "resource:"))
 		}
 	}
-	token := engine.PrivateTokenPrefix + e.Token
+	token := StageToken(e.Token)
 	if _, clash := g.spec.Resources[token]; clash {
 		return nil, fmt.Errorf("%s: token %s already exists in the official schema", e.Ref, token)
 	}
@@ -388,6 +361,9 @@ func (g *generator) kind(e private.Expose) (*engine.Kind, error) {
 		Collection: mk.Collection, ListPath: mk.Collection, ItemPath: mk.ItemPath, CreatePath: mk.CreatePath,
 		ItemGet: mk.ItemGet, ListGet: mk.ListGet, CreateList: mk.CreateList,
 		IDField: mk.IDField, Envelope: mk.Envelope, NaturalKey: append([]string(nil), e.NaturalKey...),
+		// A model-sourced kind has no compatibility guarantee across Network
+		// versions (public-surface.md §5.2).
+		VersionPolicy: engine.VersionExact,
 	}
 	if k.CreatePath == "" {
 		k.CreatePath = k.Collection

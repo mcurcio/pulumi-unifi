@@ -15,7 +15,7 @@ import (
 // loadGoldenSchema loads the COMMITTED schema.json (the artifact we ship) into a
 // pschema.PackageSpec. The linter deliberately reads the frozen golden — NOT a
 // fresh pipeline run — so it also catches a hand-edited golden that a
-// pipeline-only test would miss. Byte-freeze (TestSchemaMatchesGolden) already
+// pipeline-only test would miss. Byte-freeze (TestSpecStageMatchesGolden) already
 // guarantees the golden equals the pipeline output.
 func loadGoldenSchema(t *testing.T) pschema.PackageSpec {
 	t.Helper()
@@ -36,9 +36,10 @@ func loadGoldenSchema(t *testing.T) pschema.PackageSpec {
 // Both this linter and the doc-truth bijection read the SAME inventory, so there
 // is one declared source consumed by both.
 
-// resourceTokenRe is the frozen resource token grammar (design §3.4):
-// unifi:<module>/<version>:<PascalCase>.
-var resourceTokenRe = regexp.MustCompile(`^unifi:[a-z-]+/v\d+:[A-Z][A-Za-z0-9]*$`)
+// resourceTokenRe is the resource token grammar (docs/design/public-surface.md
+// §2.1): unifi:<module>:<PascalCase>, with no API version (the module list
+// itself is checked against docs/api-standards.yaml below).
+var resourceTokenRe = regexp.MustCompile(`^unifi:[a-z]+:[A-Z][A-Za-z0-9]*$`)
 
 // functionTokenRe is the function token grammar: the same module/version prefix,
 // but the short name is a camelCase getter/lister (get<Entity>/list<Entities>),
@@ -48,7 +49,7 @@ var resourceTokenRe = regexp.MustCompile(`^unifi:[a-z-]+/v\d+:[A-Z][A-Za-z0-9]*$
 // unsatisfiable for a single regex (a get/list head is not [A-Z]), so the
 // PascalCase-head grammar is applied to RESOURCES and this get/list grammar to
 // FUNCTIONS — the reading consistent with the shipped artifact. See report.
-var functionTokenRe = regexp.MustCompile(`^unifi:[a-z-]+/v\d+:(get|list)[A-Z][A-Za-z0-9]*$`)
+var functionTokenRe = regexp.MustCompile(`^unifi:[a-z]+:(get|list)[A-Z][A-Za-z0-9]*$`)
 
 // pascalCaseRe matches a PascalCase identifier (enum type short names).
 var pascalCaseRe = regexp.MustCompile(`^[A-Z][A-Za-z0-9]*$`)
@@ -220,4 +221,17 @@ func TestContractLint(t *testing.T) {
 			}
 		}
 	})
+}
+
+// TestPublicSurfaceNoLeak is docs/design/public-surface.md §9.1 over the
+// spec-stage golden (model-free); provider/pkg/unified runs it over the one
+// unified schema. A ratchet allowlist line for a model kind is not judged here.
+func TestPublicSurfaceNoLeak(t *testing.T) {
+	allow, err := os.ReadFile("testdata/leak-allowlist.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range LeakAllowlistErrors(loadGoldenSchema(t), allow, false) {
+		t.Error(e)
+	}
 }

@@ -1,7 +1,7 @@
 // Package netapp is the wire the Network application's two private APIs share
 // (docs/design/private-binding.md §S2.2, L2): the Network root (the
-// authenticated edge https://<apiHost>/proxy/network, or the networkBaseUrl
-// override), the site name the private paths take, sending through the
+// authenticated edge https://<apiHost>/proxy/network, with the one apiKey),
+// the site name the private paths take, sending through the
 // controller layer (TLS policy, X-API-Key, 429 retry), and the error and
 // decoding rules common to v2 and classic. The v2 and classic bindings build on
 // it; it knows no kinds' paths and no envelope.
@@ -70,7 +70,7 @@ func (c Conn) URL(ctx context.Context, siteBase func(site string) string, rel, i
 // and body, whatever the status.
 func (c Conn) Send(ctx context.Context, method, u string, body any) (int, []byte, error) {
 	if c.BaseURL == "" {
-		return 0, nil, fmt.Errorf("the private API base URL is not set: set unifi:apiHost (the edge, https://<apiHost>/proxy/network, with unifi:apiKey) or unifi:networkBaseUrl")
+		return 0, nil, fmt.Errorf("apiHost is not set (set unifi:apiHost or the UNIFI_API_HOST env var)")
 	}
 	return c.controller().Send(ctx, method, u, body)
 }
@@ -105,9 +105,7 @@ func NewHTTPError(method, u string, status int, raw []byte) *HTTPError {
 func (e *HTTPError) Error() string {
 	msg := fmt.Sprintf("%s %s: HTTP %d: %s", e.Method, e.URL, e.Status, e.Body)
 	if e.Status == http.StatusUnauthorized || e.Status == http.StatusForbidden {
-		msg += " (the controller refused the request: through the UniFi OS edge the private API needs " +
-			"unifi:apiKey, a key minted on this controller; without a key only a Network app reached " +
-			"directly before its setup wizard (unifi:networkBaseUrl) answers)"
+		msg += " (the console refused the request: check unifi:apiKey, a key minted on this console)"
 	}
 	return msg
 }

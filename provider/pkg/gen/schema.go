@@ -14,6 +14,7 @@ package gen
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"sort"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -24,6 +25,7 @@ import (
 	"github.com/pulumi/pulumi/sdk/v3/go/common/util/contract"
 
 	openapigen "github.com/cloudy-sky-software/pulschema/pkg"
+	"github.com/cloudy-sky-software/pulumi-provider-framework/openapi"
 )
 
 // PulumiSchema generates the Pulumi package schema, CRUD metadata, and the
@@ -176,4 +178,43 @@ func sortedKeys[V any](m map[string]V) []string {
 	}
 	sort.Strings(keys)
 	return keys
+}
+
+// Stage runs the spec half of the one generate path (docs/design/public-
+// surface.md §7): sanitize, assert the pinned version, fix, then pulschema and
+// the stage passes. The result carries the stage (legacy) names; the model
+// kinds are merged into it and ApplyPublicSurface names the whole.
+func Stage(specBytes []byte) (pschema.PackageSpec, openapigen.ProviderMetadata, openapi3.T, error) {
+	sanitized, err := SanitizeSpecBytes(specBytes)
+	if err != nil {
+		return pschema.PackageSpec{}, openapigen.ProviderMetadata{}, openapi3.T{}, fmt.Errorf("sanitizing the OpenAPI spec: %w", err)
+	}
+	doc := openapi.GetOpenAPISpec(sanitized)
+	// fetch.sh verifies the sha256; info.version is the in-band tell that a
+	// mis-edited pin did not resolve to another (self-consistent) spec.
+	if doc.Info == nil || doc.Info.Version != PinnedSpecVersion {
+		got := "<no info.version>"
+		if doc.Info != nil {
+			got = doc.Info.Version
+		}
+		return pschema.PackageSpec{}, openapigen.ProviderMetadata{}, openapi3.T{},
+			fmt.Errorf("spec info.version %q does not match the pinned version %q (wrong spec fetched? bump openapi/pin.env)", got, PinnedSpecVersion)
+	}
+	if err := FixOpenAPIDoc(doc); err != nil {
+		return pschema.PackageSpec{}, openapigen.ProviderMetadata{}, openapi3.T{}, fmt.Errorf("fixing the OpenAPI doc: %w", err)
+	}
+	pkg, meta, fixed := PulumiSchema(*doc)
+	return pkg, meta, fixed, nil
+}
+
+// PublicSpecStage is the spec stage named as the public surface: the
+// model-free projection of the one schema (the committed spec-stage golden,
+// an internal test fixture never served).
+func PublicSpecStage(specBytes []byte) (pschema.PackageSpec, openapigen.ProviderMetadata, *PublicRenames, error) {
+	pkg, meta, doc, err := Stage(specBytes)
+	if err != nil {
+		return pkg, meta, nil, err
+	}
+	r, err := ApplyPublicSurface(&GenState{Pkg: &pkg, Meta: &meta, Doc: &doc}, func(string) bool { return true })
+	return pkg, meta, r, err
 }

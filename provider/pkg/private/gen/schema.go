@@ -8,9 +8,15 @@ import (
 	pschema "github.com/pulumi/pulumi/pkg/v3/codegen/schema"
 
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/engine"
+	officialgen "github.com/mcurcio/pulumi-unifi/provider/pkg/gen"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/kind"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/private"
 )
+
+// describeResource is the domain-terms description of a model kind, by its
+// stage name (mappings.yaml descriptions.resources). Tests of synthetic kinds
+// replace it.
+var describeResource = officialgen.ResourceDescription
 
 // resource builds the Pulumi resource spec of one kind.
 func (g *generator) resource(e private.Expose, k *engine.Kind) (pschema.ResourceSpec, error) {
@@ -18,18 +24,26 @@ func (g *generator) resource(e private.Expose, k *engine.Kind) (pschema.Resource
 	for _, p := range k.NaturalKey {
 		keys = append(keys, "`"+propPath(k, p)+"`")
 	}
-	desc := fmt.Sprintf("A `%s` object of the UniFi Network application, managed through its private API.\n\n"+
-		"Import it by its natural key (%s) or by its stored id (`private:<id>`). "+
-		"A managed property removed from the program is reset to its default on the next update.", k.Collection, strings.Join(keys, ", "))
+	// The description is in domain terms (mappings.yaml descriptions.resources,
+	// keyed by the stage name); gen adds the shared paragraphs
+	// (docs/design/public-surface.md §6.6). Nothing names the backend.
+	what, ok := describeResource(e.Token)
+	if !ok {
+		return pschema.ResourceSpec{}, fmt.Errorf("%s: no descriptions.resources entry for %s in mappings.yaml (every resource is described in domain terms)", e.Ref, e.Token)
+	}
+	desc := what + "\n\nImport it by its id or by its natural key (" + strings.Join(keys, ", ") + "). " +
+		"A managed property removed from the program is reset to its default on the next update."
 	switch {
 	case k.IsSingleton():
-		desc = fmt.Sprintf("The `%s` settings of the site in the UniFi Network application, managed through its private API. "+
-			"There is one per site: creating it adopts the live settings and sets the declared properties; destroying it "+
-			"leaves the settings as they are.\n\nImport it by `%s` or by its stored id (`private:<id>`). "+
-			"A managed property removed from the program is reset to its default on the next update.", k.SingletonKey, k.SingletonKey)
+		desc = what + " There is one per site: creating it adopts the site's existing settings and sets the declared " +
+			"properties; destroying it leaves them as they are.\n\nImport it by its id or by `" + k.SingletonKey + "`. " +
+			"A managed property removed from the program is reset to its default on the next update."
 	case k.Variant != nil:
-		desc += fmt.Sprintf("\n\nOnly objects with `%s` = `%s` belong to this resource; the official API serves the other values (%s).",
-			k.Variant.Field, k.Variant.Value, strings.Join(k.OfficialTokens, ", "))
+		desc += fmt.Sprintf("\n\nOnly objects with `%s` = `%s` belong to this resource; the other values are separate resources.",
+			k.Variant.Field, k.Variant.Value)
+	}
+	if v := g.m.Source.NetworkVersion; v != "" {
+		desc += "\n\nSupported on UniFi Network " + v + "."
 	}
 	res := pschema.ResourceSpec{
 		ObjectTypeSpec:  pschema.ObjectTypeSpec{Type: "object", Description: desc, Properties: map[string]pschema.PropertySpec{}},
@@ -114,7 +128,7 @@ func (g *generator) typeSpec(tok string, f *engine.Field, path string) (pschema.
 		}
 		return pschema.TypeSpec{Type: "object", AdditionalProperties: &vs}, nil
 	case kind.TypeObject:
-		name := engine.PrivateTokenPrefix + tok + typeSuffix(path)
+		name := StageToken(tok + typeSuffix(path))
 		if _, done := g.types[name]; done {
 			return pschema.TypeSpec{}, fmt.Errorf("type %s is generated twice (rename a field)", name)
 		}

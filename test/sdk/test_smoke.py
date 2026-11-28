@@ -1,24 +1,19 @@
-"""Python SDK smoke test (E-M4.5).
+"""Python SDK smoke test of the one SDK (docs/design/public-surface.md §2).
 
-Asserts the generated pulumi_unifi SDK is importable and exposes a stable set of
-resource and data-source classes — including a discriminated variant (Standard)
-— so a `gen-sdk`/schema-shape regression that drops a class or ships a broken,
-uninstallable SDK fails CI instead of surfacing first in the consumer.
+Asserts the generated pulumi_unifi SDK is importable and exposes one
+CustomResource class per resource token of the unified token inventory
+(provider/pkg/gen/testdata/tokens.txt), in its domain module, with the legacy
+token as an alias, and that no versioned or backend-named module remains.
 
 This file lives OUTSIDE the gitignored sdk/ tree (which `make python_sdk`
-removes and regenerates) so it is committed. CI runs it after `make python_sdk`
-against the freshly generated, pip-installed SDK:
-
-    make python_sdk
-    pip install ./sdk/python pulumi
-    pytest test/sdk/test_smoke.py
-
-It needs pulumi_unifi (and its `pulumi` dependency) importable on sys.path; when
-they are absent it skips, so a bare local `pytest` without a prior SDK build is
-graceful while CI (which builds first) runs it for real.
+removes and regenerates) so it is committed. `make test-sdk` runs it after
+`make python_sdk` against the freshly generated, pip-installed SDK. When
+pulumi_unifi is absent it skips, so a bare local `pytest` is graceful.
 """
 
 import importlib
+import inspect
+import pathlib
 
 import pytest
 
@@ -27,85 +22,59 @@ pulumi_unifi = pytest.importorskip(
     reason="pulumi_unifi not importable; run `make python_sdk` and `pip install ./sdk/python pulumi` first",
 )
 
-
-def test_import_top_level():
-    """The package imports and exposes its site submodule namespace."""
-    assert pulumi_unifi is not None
-    sites = importlib.import_module("pulumi_unifi.sites.v1")
-    assert sites is not None
+TOKENS = pathlib.Path(__file__).resolve().parents[2] / "provider/pkg/gen/testdata/tokens.txt"
 
 
-# Resource classes that must exist on pulumi_unifi.sites.v1. Includes a
-# discriminated variant (Standard / IotOptimized — WiFi broadcast) and the flat
-# FirewallZone, so both the per-variant split and ordinary resources are pinned.
-EXPECTED_SITE_RESOURCES = [
-    "WifiBroadcastStandard",
-    "WifiBroadcastIotOptimized",
-    "ManagedNetworkGateway",
-    "FirewallZone",
-    "FirewallPolicy",
-    "DnsARecord",
-]
-
-# Data-source (function) symbols that must exist on pulumi_unifi.sites.v1.
-EXPECTED_SITE_FUNCTIONS = [
-    "get_firewall_zone",
-    "list_wifi_broadcasts",
-]
+def _tokens(kind):
+    out = []
+    for line in TOKENS.read_text().splitlines():
+        if line.startswith(kind + ":unifi:"):
+            _, _, module, name = line.split(":")
+            out.append((module, name))
+    return out
 
 
-@pytest.mark.parametrize("name", EXPECTED_SITE_RESOURCES)
-def test_site_resource_class_present(name):
-    sites = importlib.import_module("pulumi_unifi.sites.v1")
-    assert hasattr(sites, name), f"expected resource class pulumi_unifi.sites.v1.{name}"
+def _module(module):
+    return pulumi_unifi if module == "index" else importlib.import_module("pulumi_unifi." + module)
 
 
-@pytest.mark.parametrize("name", EXPECTED_SITE_FUNCTIONS)
-def test_site_function_present(name):
-    sites = importlib.import_module("pulumi_unifi.sites.v1")
-    assert hasattr(sites, name), f"expected data-source function pulumi_unifi.sites.v1.{name}"
+def _snake(name):
+    out = ""
+    for i, c in enumerate(name):
+        if c.isupper() and i and (not name[i - 1].isupper() or (i + 1 < len(name) and name[i + 1].islower())):
+            out += "_"
+        out += c.lower()
+    return out
 
 
-def test_discriminated_variant_is_a_resource():
-    """Standard must be a real Pulumi CustomResource subclass, not a stub."""
+@pytest.mark.parametrize("module,name", _tokens("resource"))
+def test_resource_class(module, name):
     import pulumi
 
-    sites = importlib.import_module("pulumi_unifi.sites.v1")
-    assert issubclass(sites.WifiBroadcastStandard, pulumi.CustomResource)
+    cls = getattr(_module(module), name, None)
+    assert cls is not None, f"expected pulumi_unifi.{module}.{name}"
+    assert issubclass(cls, pulumi.CustomResource)
 
 
-def test_top_level_country_data_source():
-    """A no-siteId data source (countries) is also reachable."""
-    countries = importlib.import_module("pulumi_unifi.countries.v1")
-    assert hasattr(countries, "get_country")
+@pytest.mark.parametrize("module,name", _tokens("function"))
+def test_function(module, name):
+    assert hasattr(_module(module), _snake(name)), f"expected pulumi_unifi.{module}.{_snake(name)}"
 
 
-# Slice 2 (docs/design/private-binding.md §S2.3-§S2.5): the ACL rules carry
-# their entity name, the ordering singleton ships, and the former
-# TrafficMatchIpv4/TrafficMatchMac tokens survive only as aliases.
-ACL_RESOURCES = ["AclRuleIpv4", "AclRuleMac", "AclRuleOrdering"]
+def test_no_versioned_or_backend_module():
+    for gone in ("sites", "pending_devices", "countries", "info"):
+        with pytest.raises(ImportError):
+            importlib.import_module("pulumi_unifi." + gone)
 
 
-@pytest.mark.parametrize("name", ACL_RESOURCES)
-def test_acl_resource_present(name):
-    import pulumi
-
-    sites = importlib.import_module("pulumi_unifi.sites.v1")
-    assert issubclass(getattr(sites, name), pulumi.CustomResource)
+def test_legacy_token_is_an_alias():
+    """A resource keeps its former token as an alias, so state moves in place."""
+    src = inspect.getsource(importlib.import_module("pulumi_unifi.dns").ARecord)
+    assert "unifi:sites/v1:DnsARecord" in src
 
 
-@pytest.mark.parametrize("old", ["TrafficMatchIpv4", "TrafficMatchMac"])
-def test_renamed_acl_classes_are_gone(old):
-    sites = importlib.import_module("pulumi_unifi.sites.v1")
-    assert not hasattr(sites, old), f"{old} must be gone (renamed to AclRule*, kept only as an alias)"
-
-
-@pytest.mark.parametrize(
-    "module,old",
-    [("acl_rule_ipv4", "TrafficMatchIpv4"), ("acl_rule_mac", "TrafficMatchMac")],
-)
-def test_renamed_acl_classes_alias_the_old_token(module, old):
-    import inspect
-
-    src = inspect.getsource(importlib.import_module(f"pulumi_unifi.sites.v1.{module}"))
-    assert f'pulumi.Alias(type_="unifi:sites/v1:{old}")' in src
+def test_provider_has_no_network_base_url():
+    """One connection model: apiKey, apiHost, siteId, allowInsecure."""
+    params = inspect.signature(pulumi_unifi.ProviderArgs.__init__).parameters
+    assert "network_base_url" not in params
+    assert {"api_key", "api_host", "site_id", "allow_insecure"} <= set(params)

@@ -8,24 +8,38 @@ import (
 	"math"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/pulumi/pulumi/sdk/v3/go/common/resource"
+	"github.com/pulumi/pulumi/sdk/v3/go/common/util/logging"
 )
 
-// storedAPIs are the API names a stored id can carry (frame rule 3: a stored
-// id names its API, "<api>:<id>"). An id naming another API than the kind's
-// binding is never handed to that binding.
-var storedAPIs = []string{"official", "private", "mac"}
+// legacyPrefixes are the stored-id prefixes of the provider before the one
+// public surface (docs/design/public-surface.md §3.3): "private:<_id>" and
+// "official:<site id>". They are still accepted everywhere (Read, Diff,
+// Update, Delete, import) and Read returns the canonical id, so `pulumi
+// refresh` rewrites them in place; they are never written.
+var legacyPrefixes = []string{"private:", "official:"}
+
+// stripLegacy returns id without a legacy prefix, and whether it had one.
+func stripLegacy(id string) (string, bool) {
+	for _, p := range legacyPrefixes {
+		if rest, ok := strings.CutPrefix(id, p); ok {
+			return rest, true
+		}
+	}
+	return id, false
+}
 
 // Binding does one API's wire calls. Values are decoded JSON (numbers as
 // json.Number), with the response envelope removed. A binding maps wire
 // outcomes to domain outcomes (found=false for gone, ErrIncomplete, its own
 // typed refusals); it never decides what to send.
 type Binding interface {
-	// API names the API in stored ids: "<API()>:<id>" ("private" for the
-	// v2 and classic bindings, "official" for the official one).
+	// API names the API, for routing and logs only (never in an id, a
+	// message or the schema).
 	API() string
 	// SiteID turns the configured site (a name or an id) into the form this
 	// API addresses sites by. Used for kinds keyed by their site.
@@ -77,40 +91,27 @@ func (e *Engine) bind(k *Kind) Binding {
 	return unbound(k.API)
 }
 
-// prefix is the stored-id prefix of the kind's objects, "<Binding.API()>:".
-func (e *Engine) prefix(k *Kind) string { return e.bind(k).API() + ":" }
+// StoredID is the id of a controller object of the kind: its canonical
+// identity with no prefix (docs/design/public-surface.md §3.1): the object's
+// id field, or, for a kind keyed by its site, the site's id. Which backend
+// serves the kind never shows in it.
+func (e *Engine) StoredID(k *Kind, raw string) string { return raw }
 
-// StoredID is the stored id of a controller object of the kind.
-func (e *Engine) StoredID(k *Kind, raw string) string { return e.prefix(k) + raw }
-
-// ParseID strips the kind's stored-id prefix. Any other form is an error.
+// ParseID returns the controller id of a stored id: the canonical id, or a
+// legacy "private:"/"official:" id (accepted until at least 1.0).
 func (e *Engine) ParseID(k *Kind, id string) (string, error) {
-	p := e.prefix(k)
-	if strings.HasPrefix(id, p) && len(id) > len(p) {
-		return strings.TrimPrefix(id, p), nil
+	raw, _ := stripLegacy(id)
+	if raw == "" {
+		return "", fmt.Errorf("%q is not a %s id", id, k.Token)
 	}
-	what := "<id>"
-	if k.KeyedBySite {
-		what = "<site id>"
-	}
-	return "", fmt.Errorf("stored id %q does not name the %s API (want %s%s)", id, e.bind(k).API(), p, what)
-}
-
-// otherAPI says whether id is a stored id of an API other than the kind's.
-func (e *Engine) otherAPI(k *Kind, id string) bool {
-	own := e.bind(k).API()
-	for _, a := range storedAPIs {
-		if a != own && strings.HasPrefix(id, a+":") {
-			return true
-		}
-	}
-	return false
+	return raw, nil
 }
 
 type unbound string
 
 func (u unbound) err() error {
-	return fmt.Errorf("no binding serves the %s API in this provider", string(u))
+	logging.V(3).Infof("engine: no binding for api %q", string(u))
+	return errors.New("internal error: this resource cannot be served")
 }
 func (u unbound) API() string                                           { return string(u) }
 func (u unbound) SiteID(context.Context, string) (string, error)        { return "", u.err() }
@@ -563,13 +564,13 @@ func (e *Engine) checkVariant(k *Kind, obj map[string]any) error {
 	if got == k.Variant.Value {
 		return nil
 	}
-	served := "an official resource"
+	served := "resource of another type"
 	if len(k.OfficialTokens) > 0 {
 		served = strings.Join(k.OfficialTokens, " or ")
 	}
-	return fmt.Errorf("%s %s%s now has %s=%s (changed outside Pulumi); it is served by %s now, not by %s: "+
-		"remove it from this stack (pulumi state delete) and import it there",
-		k.Token, e.prefix(k), idOf(k, obj), k.Variant.Field, got, served, k.Token)
+	return fmt.Errorf("%s %s now has %s=%s (changed outside Pulumi): this object is now a %s; "+
+		"remove it from state (pulumi state delete) and import it as %s",
+		k.Token, idOf(k, obj), k.Variant.Field, got, served, served)
 }
 
 // inVariant says whether a listed object belongs to the kind.
@@ -651,29 +652,21 @@ func (e *Engine) Read(ctx context.Context, k *Kind, id string, oldInputs resourc
 		return e.readSite(ctx, k, id, oldInputs, importing)
 	}
 	var live map[string]any
-	prefix := e.prefix(k)
-	if importing && k.IsSingleton() && !strings.HasPrefix(id, prefix) {
-		if id != k.SingletonKey {
-			return nil, fmt.Errorf("import id %q: %s is one document per site; import it by %q or %s<id>", id, k.Token, k.SingletonKey, prefix)
-		}
+	raw, legacy := stripLegacy(id)
+	switch {
+	case importing && k.IsSingleton() && !legacy && id == k.SingletonKey:
 		var err error
 		if live, err = e.single(ctx, k); err != nil {
 			return nil, err
 		}
-	} else if importing && !strings.HasPrefix(id, prefix) {
-		if e.otherAPI(k, id) {
-			return nil, fmt.Errorf("import id %q names another API; %s is served by the %s API (use %s<id> or its natural key %s)",
-				id, k.Token, e.bind(k).API(), prefix, strings.Join(k.NaturalKey, ","))
-		}
-		key, err := e.parseNaturalKey(k, id)
-		if err != nil {
+	case importing && !legacy:
+		// One import convention (docs/design/public-surface.md §3.4): the
+		// id, or the natural key.
+		var err error
+		if live, err = e.importLookup(ctx, k, raw); err != nil {
 			return nil, err
 		}
-		live, err = e.lookupByKey(ctx, k, key)
-		if err != nil {
-			return nil, err
-		}
-	} else {
+	default:
 		raw, err := e.ParseID(k, id)
 		if err != nil {
 			return nil, err
@@ -808,7 +801,37 @@ func (e *Engine) keyHint(k *Kind) string {
 	for _, w := range k.NaturalKey {
 		parts = append(parts, w+"=<value>")
 	}
-	return e.prefix(k) + "<id> or " + strings.Join(parts, ";")
+	return "<id> or " + strings.Join(parts, ";")
+}
+
+// importLookup finds the object an import id names: the object with that id,
+// else (a collection) the one whose natural key it is.
+func (e *Engine) importLookup(ctx context.Context, k *Kind, id string) (map[string]any, error) {
+	if k.ListGet {
+		all, err := e.bind(k).List(ctx, k)
+		if err != nil {
+			return nil, err
+		}
+		for _, o := range all {
+			if idOf(k, o) == id && inVariant(k, o) {
+				return o, nil
+			}
+		}
+	} else if obj, err := e.fetch(ctx, k, id); err == nil {
+		return obj, nil
+	}
+	if k.IsSingleton() || len(k.NaturalKey) == 0 {
+		hint := "its id"
+		if k.SingletonKey != "" {
+			hint += " or " + strconv.Quote(k.SingletonKey)
+		}
+		return nil, fmt.Errorf("import id %q is not the id of a %s (import it by %s)", id, k.Token, hint)
+	}
+	key, err := e.parseNaturalKey(k, id)
+	if err != nil {
+		return nil, fmt.Errorf("import id %q is not the id or name of a %s (%v)", id, k.Token, err)
+	}
+	return e.lookupByKey(ctx, k, key)
 }
 
 // lookupByKey lists the collection and returns the one object whose natural

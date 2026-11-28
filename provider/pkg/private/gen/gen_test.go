@@ -10,14 +10,17 @@ import (
 	pschema "github.com/pulumi/pulumi/pkg/v3/codegen/schema"
 
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/engine"
+	officialgen "github.com/mcurcio/pulumi-unifi/provider/pkg/gen"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/kind"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/private"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/uos"
 )
 
+// golden is the spec stage (the legacy names the model kinds are merged
+// into), generated in-process from the pinned spec.
 func golden(t *testing.T) []byte {
 	t.Helper()
-	p, err := uos.FindRepoFile("provider/cmd/pulumi-resource-unifi/schema.json")
+	p, err := uos.FindRepoFile("openapi/" + officialgen.SpecFileName())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,10 +28,33 @@ func golden(t *testing.T) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return b
+	pkg, _, _, err := officialgen.Stage(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := officialgen.MarshalSchemaJSON(pkg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
 }
 
 func raw(s string) json.RawMessage { return json.RawMessage(s) }
+
+// The synthetic kinds have no mappings.yaml description; the real ones must.
+func init() {
+	real := describeResource
+	describeResource = func(tok string) (string, bool) {
+		if d, ok := real(tok); ok {
+			return d, true
+		}
+		switch tok {
+		case "Widget", "Gadget", "Crew", "SettingTick", "Rule6", "Thing":
+			return "A synthetic " + tok + ".", true
+		}
+		return "", false
+	}
+}
 
 // synthModel is a small model with self-written names (no Ubiquiti text).
 func synthModel() *kind.Model {
@@ -100,37 +126,14 @@ func synthOverrides(t *testing.T, extra string) *private.Overrides {
 	return o
 }
 
-// PRIVATE=0: no model, the merged schema is the golden byte for byte.
-func TestNoModelIsGolden(t *testing.T) {
-	g := golden(t)
+// There is no build without the model (docs/design/public-surface.md §7.5).
+func TestGenerateRequiresModel(t *testing.T) {
 	o, err := private.Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := Generate(nil, o, g)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(out.Schema, g) {
-		t.Fatal("without a model, schema.merged.json must equal schema.json byte for byte")
-	}
-	s, err := engine.ParseSurface(out.Surface)
-	if err != nil || len(s.Private()) != 0 || len(out.Tokens) != 0 {
-		t.Fatalf("empty surface: %v %v", s, err)
-	}
-	// The official engine-served kinds are served at PRIVATE=0 too, as Kind
-	// data; the dispatcher test pins this exact surface
-	// (dispatch_singleton_test.go orderingSurface).
-	want := `{"kinds":[{"api":"official","collection":"","createPath":"","envelope":"","fields":` +
-		`{"orderedAclRuleIds":{"items":{"type":"string"},"merge":"leadingBlock","property":"orderedAclRuleIds",` +
-		`"required":true,"type":"array","wire":"orderedAclRuleIds"}},"idField":"","itemGet":true,` +
-		`"itemPath":"/v1/sites/{siteId}/acl-rules/ordering","keyedBySite":true,"kind":"","listGet":false,` +
-		`"listPath":"","naturalKey":null,"shape":"singleton","token":"unifi:sites/v1:AclRuleOrdering"}],"source":{}}`
-	if got := string(bytes.Join(bytes.Fields(out.Surface), nil)); got != want {
-		t.Errorf("the PRIVATE=0 surface must serve exactly AclRuleOrdering:\n got %s\nwant %s", got, want)
-	}
-	if err := Lint(g, out.Schema, out.Surface); err != nil {
-		t.Fatal(err)
+	if _, err := Generate(nil, o, golden(t)); err == nil || !strings.Contains(err.Error(), "model is required") {
+		t.Fatalf("Generate without a model: %v", err)
 	}
 }
 
@@ -178,8 +181,8 @@ func TestGenerateSynthetic(t *testing.T) {
 	if _, ok := tt.Properties["ips"]; !ok || len(tt.Required) != 0 {
 		t.Errorf("variant fields are flattened and optional: %+v", tt)
 	}
-	if spec.Config.Variables[ConfigBaseURL].Type != "string" || spec.Provider.InputProperties[ConfigBaseURL].DefaultInfo.Environment[0] != EnvBaseURL {
-		t.Error("networkBaseUrl config missing")
+	if _, ok := spec.Config.Variables["networkBaseUrl"]; ok || len(spec.Config.Variables) != 4 {
+		t.Errorf("the model kinds add no config key (one connection model): %v", spec.Config.Variables)
 	}
 	s, err := engine.ParseSurface(out.Surface)
 	if err != nil {

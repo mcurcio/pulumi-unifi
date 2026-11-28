@@ -10,19 +10,29 @@
 # §4.3 / §7.
 version: 1
 
-# The closed set of <module>/<version> segments the public surface is allowed to
-# use. A new module appearing in the golden without being listed here fails
-# TestContractLint/ModuleVersionAllowed; a module listed here that no golden token
-# uses (a dead declaration) fails TestStandardsInventoryMatchesGolden's bijection.
+# The closed set of modules the public surface uses (docs/design/public-
+# surface.md §2.1): a domain the UniFi user knows, never a backend or an API
+# version (the API version is the package semver). It must equal mappings.yaml
+# publicSurface.modules, and every module must be used by a token of the one
+# schema (a model kind's public name counts: mappings.yaml publicSurface.names).
 # A new module is a deliberate, reviewed event.
 modules:
-  - sites/v1
-  - dpi/v1
-  - countries/v1
-  - info/v1
-  - pending-devices/v1
+  - index
+  - network
+  - wifi
+  - firewall
+  - acl
+  - dns
+  - qos
+  - dpi
+  - vpn
+  - client
+  - device
+  - system
 
-tokenGrammar: "unifi:<module>/<version>:<PascalCase>"
+# Resources and types are PascalCase, functions camelCase (get<Resource>,
+# list<Plural>).
+tokenGrammar: "unifi:<module>:<Name>"
 
 guarantees:
   # Every resource that HAS an input of this name must mark it replaceOnChanges in
@@ -41,5 +51,5 @@ guarantees:
   # source, and this declaration all agree. Security-relevant; realizes the
   # TYPE-level secret the config-only checks missed.
   secretProperties:
-    "unifi:sites/v1:HotspotVoucherDetails":
+    "unifi:client:HotspotVoucherDetails":
       - code

@@ -8,10 +8,7 @@ package gen
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -60,49 +57,6 @@ func generateReal(t *testing.T) *Output {
 
 const testdata = "../testdata"
 
-func sum(b []byte) string {
-	s := sha256.Sum256(b)
-	return hex.EncodeToString(s[:])
-}
-
-func readDigests(t *testing.T) map[string]string {
-	t.Helper()
-	b, err := os.ReadFile(filepath.Join(testdata, "digests.txt"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	out := map[string]string{}
-	for _, l := range strings.Split(string(b), "\n") {
-		if f := strings.Fields(l); len(f) == 2 && !strings.HasPrefix(l, "#") {
-			out[f[0]] = f[1]
-		}
-	}
-	return out
-}
-
-func writeDigest(t *testing.T, name, s string) {
-	t.Helper()
-	p := filepath.Join(testdata, "digests.txt")
-	b, err := os.ReadFile(p)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var out []string
-	done := false
-	for _, l := range strings.Split(strings.TrimRight(string(b), "\n"), "\n") {
-		if f := strings.Fields(l); len(f) == 2 && f[0] == name {
-			l, done = name+" "+s, true
-		}
-		out = append(out, l)
-	}
-	if !done {
-		out = append(out, name+" "+s)
-	}
-	if err := os.WriteFile(p, []byte(strings.Join(out, "\n")+"\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-}
-
 // The generated private surface matches the committed digests and token
 // golden, passes the private surface lint, and is deterministic.
 func TestPrivateSurfaceGolden(t *testing.T) {
@@ -120,27 +74,12 @@ func TestPrivateSurfaceGolden(t *testing.T) {
 	if strings.Join(out.NotServed, "|") != "unifi:network:AclRuleIpv6: NOT SERVED (servedFrom unset)" {
 		t.Errorf("not served: %v", out.NotServed)
 	}
-	tokens := strings.Join(out.Tokens, "\n") + "\n"
-	tp := filepath.Join(testdata, "tokens.txt")
-	if os.Getenv("UPDATE_GOLDEN") == "1" {
-		if err := os.WriteFile(tp, []byte(tokens), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		writeDigest(t, "schema.merged.json", sum(out.Schema))
-		writeDigest(t, "surface.json", sum(out.Surface))
-		return
-	}
-	want, err := os.ReadFile(tp)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(want) != tokens {
-		t.Errorf("private tokens:\n%s\ntokens.txt:\n%s\nreview, then UPDATE_GOLDEN=1 make private-check", tokens, want)
-	}
-	d := readDigests(t)
-	for name, b := range map[string][]byte{"schema.merged.json": out.Schema, "surface.json": out.Surface} {
-		if got := sum(b); got != d[name] {
-			t.Errorf("%s sha256 %s, digests.txt says %s: review the change, then UPDATE_GOLDEN=1 make private-check", name, got, d[name])
-		}
+	// The token inventory and the digests of the one build's artifacts are
+	// gated on the unified output (provider/pkg/unified TestUnifiedSurface);
+	// this stage keeps the model kinds' own facts.
+	want := []string{"resource:unifi:network:ApGroup", "resource:unifi:network:FirewallAppBlock", "resource:unifi:network:NetworkMembersGroup",
+		"resource:unifi:network:QosRule", "resource:unifi:network:SettingNtp", "resource:unifi:network:UserGroup"}
+	if strings.Join(out.Tokens, " ") != strings.Join(want, " ") {
+		t.Errorf("stage tokens of the served model kinds: %v, want %v", out.Tokens, want)
 	}
 }

@@ -1,6 +1,0 @@
-resource:unifi:network:ApGroup
-resource:unifi:network:FirewallAppBlock
-resource:unifi:network:NetworkMembersGroup
-resource:unifi:network:QosRule
-resource:unifi:network:SettingNtp
-resource:unifi:network:UserGroup

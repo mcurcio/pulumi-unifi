@@ -32,8 +32,8 @@ func TestDescriptionsBackfilledOnPipeline(t *testing.T) {
 	// Spot-check derive-by-default (flat resource uses the spec summary) and
 	// pin-by-exception (a discriminated variant uses its precise override, not the
 	// shared collection summary).
-	if got := pkg.Resources["unifi:sites/v1:FirewallZone"].Description; got != "Create Custom Firewall Zone" {
-		t.Errorf("FirewallZone description = %q; want the spec summary", got)
+	if got := pkg.Resources["unifi:sites/v1:FirewallZone"].Description; !strings.HasPrefix(got, "A custom firewall zone") {
+		t.Errorf("FirewallZone description = %q; want the domain-terms override (the spec summary is an HTTP-verb phrase)", got)
 	}
 	if got := pkg.Resources["unifi:sites/v1:DnsARecord"].Description; !strings.Contains(got, "IPv4") {
 		t.Errorf("DnsARecord description = %q; want the precise IPv4 override, not the shared 'Create DNS Policy' summary", got)

@@ -45,8 +45,8 @@ const e2ePlaceholderSiteID = "default"
 // DnsARecord resource is the simplest discriminated write variant — no foreign
 // keys, a self-contained body — so it round-trips on an empty site.
 const (
-	e2eReadDataSource = "unifi:countries/v1:getCountry"
-	e2eDnsRecordTok   = "unifi:sites/v1:DnsARecord"
+	e2eReadDataSource = "unifi:index:listCountries"
+	e2eDnsRecordTok   = "unifi:dns:ARecord"
 )
 
 // newE2EProvider builds the real provider and Configures it against the live
@@ -108,7 +108,7 @@ func newConfiguredProvider(t *testing.T, siteID string) (pulumirpc.ResourceProvi
 func discoverSiteID(t *testing.T, rp pulumirpc.ResourceProviderServer, ctx context.Context) string {
 	t.Helper()
 	resp, err := rp.Invoke(ctx, &pulumirpc.InvokeRequest{
-		Tok:  "unifi:sites/v1:listSiteOverviews",
+		Tok:  "unifi:index:listSites",
 		Args: mustMarshalE2E(t, resource.PropertyMap{}),
 	})
 	if err != nil {

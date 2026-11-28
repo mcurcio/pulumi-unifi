@@ -45,7 +45,7 @@ import (
 // mockWriteResource is the managed-resource token exercised against the mock.
 // Its crudMap is c=/v1/sites/{siteId}/firewall/zones (collection),
 // r/d/p=/v1/sites/{siteId}/firewall/zones/{firewallZoneId} (item), no PATCH.
-const mockWriteResource = "unifi:sites/v1:FirewallZone"
+const mockWriteResource = "unifi:firewall:Zone"
 
 // mockWriteURN wraps the token in a Pulumi URN. GetResourceTypeToken parses the
 // type out of the URN (urn:pulumi:<stack>::<project>::<type>::<name>), so the

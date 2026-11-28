@@ -3,6 +3,7 @@ package controller
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -111,16 +112,13 @@ func TestSiteResolver(t *testing.T) {
 	}
 }
 
-// The Network root: the networkBaseUrl override, else the edge on apiHost,
-// else an error that names both settings.
+// The Network root: the authenticated edge on apiHost (there is no other), else
+// an error naming apiHost.
 func TestNetworkRoot(t *testing.T) {
 	if r, err := New(Config{APIHost: "192.0.2.1"}).NetworkRoot(); err != nil || r != "https://192.0.2.1/proxy/network" {
 		t.Errorf("edge root %q %v", r, err)
 	}
-	if r, err := New(Config{APIHost: "192.0.2.1", NetworkBaseURL: "http://127.0.0.1:8081/"}).NetworkRoot(); err != nil || r != "http://127.0.0.1:8081" {
-		t.Errorf("override root %q %v", r, err)
-	}
-	if _, err := New(Config{}).NetworkRoot(); err == nil || !strings.Contains(err.Error(), "apiHost") || !strings.Contains(err.Error(), "networkBaseUrl") {
+	if _, err := New(Config{}).NetworkRoot(); err == nil || !strings.Contains(err.Error(), "apiHost") {
 		t.Errorf("no root: %v", err)
 	}
 }
@@ -172,5 +170,30 @@ func TestSiteResolverName(t *testing.T) {
 	nokey := &SiteResolver{C: New(Config{APIHost: c.Host})}
 	if n, err := nokey.Name(ctx, "88f7af54-98f8-306a-a1c7-c9349722b1f6"); err != nil || n != "88f7af54-98f8-306a-a1c7-c9349722b1f6" {
 		t.Errorf("no key: %q %v", n, err)
+	}
+}
+
+func TestRetryTransportRetries429(t *testing.T) {
+	n := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n++
+		b, _ := io.ReadAll(r.Body)
+		if string(b) != "body" {
+			t.Errorf("attempt %d: body %q", n, b)
+		}
+		if n < 3 {
+			w.Header().Set("Retry-After", "0")
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+	rt := RetryTransport(http.DefaultTransport).(*retryTransport)
+	rt.sleep = func(time.Duration) {}
+	req, _ := http.NewRequest(http.MethodPost, srv.URL, strings.NewReader("body"))
+	resp, err := rt.RoundTrip(req)
+	if err != nil || resp.StatusCode != http.StatusOK || n != 3 {
+		t.Fatalf("status %v err %v after %d attempts", resp, err, n)
 	}
 }

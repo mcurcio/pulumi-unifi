@@ -2,8 +2,11 @@
 
 All notable changes to this provider are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The provider's public
-API surface is the frozen `provider/cmd/pulumi-resource-unifi/schema.json`
-golden; the stability contract is described in
+API surface is the one generated schema; its committed, reviewable record is the
+spec-stage golden `provider/pkg/gen/testdata/spec-stage.golden.json` and the
+token inventory `provider/pkg/gen/testdata/tokens.txt`
+([docs/design/public-surface.md](docs/design/public-surface.md) §7.2); the
+stability contract is described in
 [docs/design/api-contract.md](docs/design/api-contract.md).
 
 ## [Unreleased]
@@ -19,6 +22,51 @@ by TestNoUnacknowledgedBreakingDelta (`make schema-delta`) to merge such a
 change; leave this subsection empty when there is no breaking change.
 -->
 
+- **One provider, one API** ([docs/design/public-surface.md](docs/design/public-surface.md)).
+  There is one build: one schema, one plugin, one SDK, with every kind, whichever
+  backend serves it. The `PRIVATE=0/1` switch, `schema.merged.json` and the
+  opt-in private build are gone; the UniFi OS Server model is now a required
+  codegen input next to the spec (`make fetch`; the first build downloads the
+  pinned installer once unless `UOS_INSTALLER=` or `UOS_MODEL=` is given).
+- **Tokens and modules.** Every resource moved to a domain module,
+  `unifi:<module>:<Name>`, over `index`, `network`, `wifi`, `firewall`, `acl`,
+  `dns`, `qos`, `dpi`, `vpn`, `client`, `device`, `system` (the table is in
+  public-surface.md §2.3: e.g. `unifi:sites/v1:DnsARecord` → `unifi:dns:ARecord`,
+  `unifi:sites/v1:AclRuleOrdering` → `unifi:acl:RuleOrdering`,
+  `unifi:network:QosRule` → `unifi:qos:Rule`). Each resource carries its former
+  token (and that token's own aliases) as an alias, so existing state moves in
+  place with no replace. Programs must use the new modules and classes:
+  `pulumi_unifi.sites.v1`, `pulumi_unifi.pending_devices.v1` and the other
+  versioned packages are gone.
+- **`pulumi_unifi.network` changes meaning:** it now holds networks
+  (`GatewayNetwork`, `SwitchNetwork`, `UnmanagedNetwork`, `list_networks`,
+  `list_wans`), not the former model kinds, which moved to `wifi.ApGroup`,
+  `firewall.AppBlock`, `client.MemberGroup`, `qos.Rule`, `qos.BandwidthProfile`
+  and `system.NtpSettings`.
+- **Functions renamed** (public-surface.md §2.4): e.g. `getDnsARecord` →
+  `dns:getARecord`, `listSiteOverviews` → `index:listSites`; the many-item
+  `getCountry`/`getDpiApplication`/`getDpiApplicationCategory` become
+  `index:listCountries`/`dpi:listApplications`/`dpi:listApplicationCategories`.
+  Pulumi has no function aliases: programs must use the new names.
+- **Types renamed and moved** (rule R7): the `GetIntegration`/`Integration`/`Get`
+  prefixes and `Dto` are gone, acronyms are Pascal case, and each type lives in
+  the module its users share (e.g. `unifi:sites/v1:IPv4Matching` →
+  `unifi:firewall:Ipv4Matching`). The `type:` lines of `tokens.txt` list them all.
+- **Ids lose their backend prefix.** The engine-served kinds store the canonical
+  id: `acl:RuleOrdering` its site's id (was `official:<site id>`), the model
+  kinds their object id (was `private:<id>`). Legacy ids are still accepted
+  everywhere; run `pulumi refresh` once to normalize them in state.
+- **Config: one connection model.** `networkBaseUrl` (and its env var
+  `UNIFI_NETWORK_BASE_URL`) is removed with the keyless pre-wizard path;
+  `apiKey` is required for every resource and function (one error:
+  `unifi:apiKey (or UNIFI_APIKEY) is required`). `allowInsecure` now keeps the
+  429 retry on every kind.
+- **`name` is required** on `firewall:Policy` and `firewall:Zone` (no
+  autonaming: one naming rule for every kind).
+- **Messages name the resource, never a backend:** the version guard reads
+  "This provider release supports UniFi Network 10.4.57; the console runs X.
+  These resources are unavailable on it: ...", and import, id and variant errors
+  name the resource type.
 - **ACL rule resources renamed.** `unifi:sites/v1:TrafficMatchIpv4` and
   `unifi:sites/v1:TrafficMatchMac` are now `unifi:sites/v1:AclRuleIpv4` and
   `unifi:sites/v1:AclRuleMac` (Python: `pulumi_unifi.sites.v1.AclRuleIpv4` /

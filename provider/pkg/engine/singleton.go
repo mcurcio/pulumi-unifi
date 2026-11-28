@@ -52,9 +52,8 @@ func (e *Engine) Defaults(k *Kind, news resource.PropertyMap) (resource.Property
 }
 
 // checkSiteKeyed validates the inputs: the managed ids are strings without
-// duplicates and without a stored-id prefix (a private kind's object is
-// ordered by its official id, its aclRuleId output), and unlisted is LAST or
-// REJECT. Unknown values (entries not created yet) pass.
+// duplicates and without a legacy stored-id prefix (an IPv6 rule is ordered
+// by its aclRuleId output), and unlisted is LAST or REJECT. Unknown values (entries not created yet) pass.
 func checkSiteKeyed(k *Kind, news resource.PropertyMap) []Failure {
 	lb := k.LeadingBlock()
 	var fails []Failure
@@ -79,10 +78,8 @@ func checkSiteKeyed(k *Kind, news resource.PropertyMap) []Failure {
 				continue
 			}
 			id := el.StringValue()
-			for _, a := range storedAPIs {
-				if strings.HasPrefix(id, a+":") {
-					add(prop, "%s[%d] %q is a stored resource id, not an entry id; for a private kind pass its aclRuleId output", prop, i, id)
-				}
+			if _, legacy := stripLegacy(id); legacy {
+				add(prop, "%s[%d] %q is a legacy stored id, not a rule id; pass the rule's id (for acl.Ipv6Rule, its aclRuleId output)", prop, i, id)
 			}
 			if seen[id] {
 				add(prop, "%s lists %q twice", prop, id)
@@ -250,10 +247,11 @@ func (e *Engine) readSite(ctx context.Context, k *Kind, id string, in resource.P
 	key := resource.PropertyKey(lb.Property)
 	siteID, err := e.ParseID(k, id)
 	if err != nil {
-		if !importing {
-			return nil, err
-		}
-		if siteID, err = e.bind(k).SiteID(ctx, id); err != nil {
+		return nil, err
+	}
+	if importing {
+		// An import names the site (its name or id); a stored id is its id.
+		if siteID, err = e.bind(k).SiteID(ctx, siteID); err != nil {
 			return nil, err
 		}
 	}

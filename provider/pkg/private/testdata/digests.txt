@@ -1,6 +1,8 @@
-# SHA-256 of the canonical private artifacts for the pin in uos/pin.env
-# (hashes only, no Ubiquiti text). Checked by `make private-check`; after a
-# reviewed change, refresh with `UPDATE_GOLDEN=1 make private-check`.
+# SHA-256 of the one build's generated artifacts for the pins in uos/pin.env and
+# openapi/pin.env (hashes only, no Ubiquiti text; docs/design/public-surface.md
+# §7.2). model.json is checked by the generator itself; schema.json and
+# surface.json by `make model-check` (and by `make test` when the model is
+# present). After a reviewed change: UPDATE_GOLDEN=1 make model-check.
 model.json b396e2bb9734b66d4df641998905f75a8586f4f516261a840fa77fb2b8d17f17
-schema.merged.json f25145ead8c9df3de705a6bf33a4ed9387c5fc4495d701f9cc2af8dfb90fc053
-surface.json c4768d4f0b611a69cca7dea6610e1376bd31eb8c2c5cbf92a1af0c8d60ec9f21
+schema.json 04500f6d41f2ac90f3d0c08b46d06cff7d7963c5dfbd80b610c618683794b206
+surface.json 85abec3e4320072efbda09a3457fa5191eb24acf1611de7b040e612bf95cade8

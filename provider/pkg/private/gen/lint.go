@@ -56,12 +56,15 @@ func Lint(golden, merged, surface []byte) error {
 	for k, v := range g.Config.Variables {
 		same("config", k, v, m.Config.Variables[k])
 	}
+	if len(m.Config.Variables) != len(g.Config.Variables) {
+		add("the model kinds add config keys (one connection model: none)")
+	}
 	if len(m.Functions) != len(g.Functions) {
 		add("the private fragment adds functions (none in slice 1)")
 	}
 	served := map[string]bool{}
 	for _, k := range s.Kinds {
-		if !k.IsPrivate() {
+		if k.VersionPolicy != engine.VersionExact {
 			// An official engine-served kind: its schema is the golden's own.
 			if _, ok := g.Resources[k.Token]; !ok {
 				add("official engine kind %s: not a resource of the official golden", k.Token)
@@ -71,9 +74,6 @@ func Lint(golden, merged, surface []byte) error {
 		served[k.Token] = true
 		if !rePrivateToken.MatchString(k.Token) {
 			add("token %s is not unifi:network:<PascalCase>", k.Token)
-		}
-		if !strings.HasPrefix(k.Token, engine.PrivateTokenPrefix) {
-			add("token %s is outside %s", k.Token, engine.PrivateTokenPrefix)
 		}
 		r, ok := m.Resources[k.Token]
 		if !ok {
@@ -98,13 +98,7 @@ func Lint(golden, merged, surface []byte) error {
 			add("type %s is not unifi:network:<PascalCase>", tok)
 		}
 	}
-	if len(s.Private()) > 0 {
-		if _, ok := m.Config.Variables[ConfigBaseURL]; !ok {
-			add("config %s is missing", ConfigBaseURL)
-		}
-		if _, ok := m.Provider.InputProperties[ConfigBaseURL]; !ok {
-			add("provider input %s is missing", ConfigBaseURL)
-		}
+	if len(s.VersionCoupled()) > 0 {
 		if _, err := pschema.ImportSpec(m, nil, pschema.ValidationOptions{}); err != nil {
 			add("the merged schema does not bind: %v", err)
 		}

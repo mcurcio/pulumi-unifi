@@ -387,3 +387,46 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 	w.WriteHeader(code)
 	_ = json.NewEncoder(w).Encode(v)
 }
+
+// EdgeSiteUUID is the site id the edge's site list reports (StartEdge).
+const EdgeSiteUUID = "8c7d8f04-0000-4000-8000-0000000000e1"
+
+// EdgeKey is the key StartEdge requires; it is not a real key.
+const EdgeKey = "fake-edge-key-not-real"
+
+// StartEdge serves Start's collections the way the one connection path
+// reaches them (docs/design/public-surface.md §4): over TLS, under
+// /proxy/network, every request needing EdgeKey; the site list answers at
+// /proxy/network/integration/v1/sites. Recorded paths drop the /proxy/network
+// prefix, as Start's. Dispatch it with apiHost = Host(), apiKey = EdgeKey and
+// allowInsecure.
+func StartEdge(site string) *Server {
+	s := Start(site)
+	s.Server.Close()
+	s.RequireKey = EdgeKey
+	s.Server = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rest, ok := strings.CutPrefix(r.URL.Path, "/proxy/network")
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		if rest == "/integration/v1/sites" {
+			if r.Header.Get("X-API-Key") != EdgeKey {
+				writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "unauthorized"})
+				return
+			}
+			writeJSON(w, http.StatusOK, map[string]any{"data": []any{map[string]any{"id": EdgeSiteUUID, "internalReference": site, "name": site}},
+				"offset": 0, "limit": 25, "count": 1, "totalCount": 1})
+			return
+		}
+		r2 := r.Clone(r.Context())
+		r2.URL.Path = rest
+		s.serve(w, r2)
+	}))
+	return s
+}
+
+// Host is the server's host:port (the apiHost of an edge server).
+func (s *Server) Host() string {
+	return strings.TrimPrefix(strings.TrimPrefix(s.URL, "https://"), "http://")
+}

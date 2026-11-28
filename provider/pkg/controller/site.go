@@ -92,9 +92,9 @@ func (r *SiteResolver) UUID(ctx context.Context, site string) (string, error) {
 }
 
 // Name returns the site name the private APIs take in their paths. A name is
-// returned as given, with no call. A UUID needs the official site list, so
-// with no API key it is returned as given (the slice-1, pre-wizard path,
-// where siteId is used verbatim).
+// returned as given, with no call. A UUID needs the site list, so with no API
+// key (tests only: dispatch refuses every call without one) it is returned as
+// given.
 func (r *SiteResolver) Name(ctx context.Context, site string) (string, error) {
 	if site == "" {
 		return "", fmt.Errorf("no site given")

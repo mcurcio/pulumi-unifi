@@ -97,7 +97,7 @@ func TestErrorsKeepTheControllerMessage(t *testing.T) {
 	if !errors.As(err, &he) || he.Status != 400 || !strings.Contains(err.Error(), "name must not be empty") {
 		t.Fatalf("err = %v", err)
 	}
-	if _, err := (&v2.Binding{Site: "default"}).List(context.Background(), k); err == nil || !strings.Contains(err.Error(), "networkBaseUrl") || !strings.Contains(err.Error(), "apiHost") {
+	if _, err := (&v2.Binding{Site: "default"}).List(context.Background(), k); err == nil || !strings.Contains(err.Error(), "apiHost") {
 		t.Errorf("no base URL: %v", err)
 	}
 }

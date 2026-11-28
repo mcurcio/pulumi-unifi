@@ -20,18 +20,19 @@ func f64(v float64) *float64 { return &v }
 // serves V4 and L2) with a create default and output-only fields; Crew, a
 // classic collection; and Tick, a classic settings singleton.
 const (
-	ThingToken = engine.PrivateTokenPrefix + "Thing"
-	GroupToken = engine.PrivateTokenPrefix + "Group"
-	Rule6Token = engine.PrivateTokenPrefix + "Rule6"
-	CrewToken  = engine.PrivateTokenPrefix + "Crew"
-	TickToken  = engine.PrivateTokenPrefix + "SettingTick"
+	ThingToken = "unifi:fake:" + "Thing"
+	GroupToken = "unifi:fake:" + "Group"
+	Rule6Token = "unifi:fake:" + "Rule6"
+	CrewToken  = "unifi:fake:" + "Crew"
+	TickToken  = "unifi:fake:" + "SettingTick"
 	// TickID is the id of the one Tick document Start seeds.
 	TickID = "0000000000000000000000ff"
 )
 
-// Surface is the synthetic private surface the tests run on.
+// Surface is the synthetic surface the tests run on. Every kind is
+// version-coupled (versionPolicy exact), as gen makes every model kind.
 func Surface() *engine.Surface {
-	return &engine.Surface{
+	s := &engine.Surface{
 		Source: engine.SurfaceSource{NetworkVersion: "0.0.0-test"},
 		Kinds: []*engine.Kind{
 			{
@@ -74,7 +75,7 @@ func Surface() *engine.Surface {
 				NaturalKey:     []string{"name"},
 				Variant:        &engine.Variant{Field: "kind", Value: "V6"},
 				CreateDefaults: map[string]json.RawMessage{"slot": json.RawMessage(`0`)},
-				OfficialTokens: []string{"unifi:sites/v1:RuleV4", "unifi:sites/v1:RuleL2"},
+				OfficialTokens: []string{"unifi:fake:RuleV4", "unifi:fake:RuleL2"},
 				Fields: map[string]*engine.Field{
 					"name":   {Wire: "name", Property: "name", Type: "string", Required: true},
 					"action": {Wire: "action", Property: "action", Type: "enum", Enum: []string{"ALLOW", "BLOCK"}, Required: true},
@@ -104,6 +105,10 @@ func Surface() *engine.Surface {
 			},
 		},
 	}
+	for _, k := range s.Kinds {
+		k.VersionPolicy = engine.VersionExact
+	}
+	return s
 }
 
 // Server starts a fake controller for Surface's kinds. Things get a

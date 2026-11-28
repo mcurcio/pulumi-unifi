@@ -121,13 +121,13 @@ descriptions:
     siteId: Overrides the provider-level site for this resource. Changing it moves the resource to another site (a replacement).
   resources:
     # DNS record variants (collection summary "Create DNS Policy" is ambiguous).
-    DnsARecord: An A DNS record (maps a domain to an IPv4 address) managed via the UniFi DNS policy API.
-    DnsAaaaRecord: An AAAA DNS record (maps a domain to an IPv6 address) managed via the UniFi DNS policy API.
-    DnsCnameRecord: A CNAME DNS record (aliases one domain to another) managed via the UniFi DNS policy API.
-    DnsMxRecord: An MX DNS record (mail exchanger) managed via the UniFi DNS policy API.
-    DnsSrvRecord: An SRV DNS record (service location) managed via the UniFi DNS policy API.
-    DnsTxtRecord: A TXT DNS record (free-form text) managed via the UniFi DNS policy API.
-    DnsForwardDomain: A DNS forward-domain policy (forwards a domain to an upstream resolver) on UniFi.
+    DnsARecord: An A DNS record (maps a domain to an IPv4 address).
+    DnsAaaaRecord: An AAAA DNS record (maps a domain to an IPv6 address).
+    DnsCnameRecord: A CNAME DNS record (aliases one domain to another).
+    DnsMxRecord: An MX DNS record (mail exchanger).
+    DnsSrvRecord: An SRV DNS record (service location).
+    DnsTxtRecord: A TXT DNS record (free-form text).
+    DnsForwardDomain: A DNS forward domain (forwards a domain to an upstream resolver).
     # WiFi broadcast variants (collection summary "Create Wifi Broadcast").
     WifiBroadcastStandard: A standard-profile WiFi network broadcast (SSID) on UniFi.
     WifiBroadcastIotOptimized: An IoT-optimized WiFi network broadcast (SSID) on UniFi.
@@ -137,14 +137,25 @@ descriptions:
     ManagedNetworkUnmanaged: An unmanaged UniFi network (UniFi does not manage routing/switching).
     # ACL rule variants (collection summary "Create ACL Rule"). The rule's position
     # (first match wins) is owned by AclRuleOrdering, not by the rule.
-    AclRuleMac: A MAC-address ACL rule on UniFi. Its position in the site's rule order is set with AclRuleOrdering.
-    AclRuleIpv4: An IPv4 ACL rule on UniFi. Its position in the site's rule order is set with AclRuleOrdering.
+    AclRuleMac: A MAC-address switch ACL rule. Its position in the site's rule order is set with `acl.RuleOrdering`.
+    AclRuleIpv4: An IPv4 switch ACL rule. Its position in the site's rule order is set with `acl.RuleOrdering`.
     # The ACL rule ordering singleton (singletons: below).
     AclRuleOrdering: "The order of a site's ACL rules (first match wins). The listed rules form the leading block of the order, in the declared order; rules the program does not list follow in their current relative order (unlisted: LAST) or fail the update (unlisted: REJECT). Destroying it leaves the order as it is."
+    # Flat resources whose spec summary is an HTTP-verb phrase.
+    FirewallPolicy: A firewall policy (what traffic between two zones is allowed or blocked).
+    FirewallZone: A custom firewall zone (a named group of networks that firewall policies match).
+    # The engine-served model kinds (keyed by their stage name, kinds.yaml token:).
+    ApGroup: A group of access points that Wi-Fi broadcasts can be limited to.
+    FirewallAppBlock: An application block (blocks DPI applications or categories for the listed clients or networks).
+    NetworkMembersGroup: A named group of clients (by MAC address) that firewall and traffic rules can target.
+    QosRule: A QoS rule (prioritises or limits matching traffic).
+    UserGroup: A bandwidth profile (download and upload rate limits) that clients can be assigned to.
+    SettingNtp: The site's NTP settings (the time servers its devices use).
+    AclRuleIpv6: An IPv6 switch ACL rule. Its position in the site's rule order is set with `acl.RuleOrdering`.
     # Traffic-matching-list variants (collection summary "Create Traffic Matching List").
-    TrafficMatchIpv4Addresses: An IPv4-addresses traffic-matching list on UniFi.
-    TrafficMatchIpv6Addresses: An IPv6-addresses traffic-matching list on UniFi.
-    TrafficMatchPorts: A ports traffic-matching list on UniFi.
+    TrafficMatchIpv4Addresses: A matching list of IPv4 addresses, for firewall policies.
+    TrafficMatchIpv6Addresses: A matching list of IPv6 addresses, for firewall policies.
+    TrafficMatchPorts: A matching list of ports, for firewall policies.
 
 # enums pins the canonical NAME for a merged enum family (pass_enum.go, D-M2.7).
 # pulschema emits one enum type per operation/variant the spec duplicates, so the
@@ -225,3 +236,112 @@ singletons:
     token: unifi:sites/v1:AclRuleOrdering
     property: orderedAclRuleIds
     merge: leadingBlock
+
+# publicSurface is the public naming of every kind, spec-derived and model-derived
+# alike (docs/design/public-surface.md §2). The passes above build the internal
+# stage (the legacy tokens, which become aliases); pass_public_surface.go then
+# names every resource, function and type of the ONE unified schema
+# `unifi:<module>:<Name>`. Nothing here names a backend: which API serves a kind is
+# an engine routing fact (surface.json), never a public name.
+publicSurface:
+  # The closed module list (docs/api-standards.yaml modules: must equal it).
+  modules: [index, network, wifi, firewall, acl, dns, qos, dpi, vpn, client, device, system]
+  # R1: the module (docs/api-standards.yaml), keyed by the first path
+  # segment under the site (/v1/sites/{siteId}/<segment>) ...
+  siteModules:
+    acl-rules: acl
+    clients: client
+    device-tags: device
+    devices: device
+    dns: dns
+    firewall: firewall
+    hotspot: client
+    networks: network
+    radius: system
+    switching: device
+    traffic-matching-lists: firewall
+    vpn: vpn
+    wans: network
+    wifi: wifi
+  # ... or under /v1/<segment> for the controller-wide paths.
+  globalModules:
+    countries: index
+    dpi: dpi
+    info: index
+    pending-devices: device
+    sites: index
+  # R3: a discriminated entity's variants are <Variant><Concept>, keyed by the
+  # collection path (the variant is the stage token minus its entityPrefix).
+  entityConcepts:
+    /v1/sites/{siteId}/acl-rules: Rule
+    /v1/sites/{siteId}/dns/policies: Record
+    /v1/sites/{siteId}/networks: Network
+    /v1/sites/{siteId}/traffic-matching-lists: MatchingList
+    /v1/sites/{siteId}/wifi/broadcasts: Broadcast
+  # R3 overrides where the wire value reads badly.
+  variantNames:
+    Ipv4Addresses: Ipv4
+    Ipv6Addresses: Ipv6
+    Ports: Port
+  # R6: acronyms are Pascal case in every name (longest match first).
+  acronyms:
+    ACL: Acl
+    DHCP: Dhcp
+    DNS: Dns
+    DPI: Dpi
+    IP: Ip
+    IPv4: Ipv4
+    IPv6: Ipv6
+    LAG: Lag
+    MAC: Mac
+    MDNS: Mdns
+    NAT: Nat
+    PoE: Poe
+    VPN: Vpn
+    WAN: Wan
+  # R7: codegen words stripped from type names (a prefix, or "Dto" anywhere).
+  typeNoise: [GetIntegration, Integration, Get]
+  # Names no rule derives: the engine-served kinds (no spec path), the
+  # irregular operationIds, and D2's two names. Keyed by the stage token (the
+  # legacy token, kept as the resource's alias).
+  names:
+    # engine-served kinds
+    unifi:sites/v1:AclRuleOrdering: unifi:acl:RuleOrdering
+    unifi:network:AclRuleIpv6: unifi:acl:Ipv6Rule
+    unifi:network:ApGroup: unifi:wifi:ApGroup
+    unifi:network:FirewallAppBlock: unifi:firewall:AppBlock
+    unifi:network:NetworkMembersGroup: unifi:client:MemberGroup
+    unifi:network:QosRule: unifi:qos:Rule
+    unifi:network:UserGroup: unifi:qos:BandwidthProfile
+    unifi:network:SettingNtp: unifi:system:NtpSettings
+    # a variant whose name is not <Variant><Concept>
+    unifi:sites/v1:DnsForwardDomain: unifi:dns:ForwardDomain
+    # functions (R5: get<Resource> / list<Plural>)
+    unifi:countries/v1:getCountry: unifi:index:listCountries
+    unifi:dpi/v1:getDpiApplication: unifi:dpi:listApplications
+    unifi:dpi/v1:getDpiApplicationCategory: unifi:dpi:listApplicationCategories
+    unifi:sites/v1:listSiteOverviews: unifi:index:listSites
+    unifi:sites/v1:getDnsForwardDomainPolicy: unifi:dns:getForwardDomain
+    unifi:sites/v1:getTrafficMatchingList: unifi:firewall:getMatchingList
+    unifi:sites/v1:listTrafficMatchingLists: unifi:firewall:listMatchingLists
+    unifi:sites/v1:getIpAclRule: unifi:acl:getIpv4Rule
+    unifi:sites/v1:getMacAclRule: unifi:acl:getMacRule
+    unifi:sites/v1:getGatewayManagedNetworkDetails: unifi:network:getGatewayNetwork
+    unifi:sites/v1:getSwitchManagedNetworkDetails: unifi:network:getSwitchNetwork
+    unifi:sites/v1:getUnmanagedNetworkDetails: unifi:network:getUnmanagedNetwork
+    unifi:sites/v1:listNetworksOverviews: unifi:network:listNetworks
+    unifi:sites/v1:listWansOverviews: unifi:network:listWans
+    unifi:sites/v1:getStandardWifiBroadcastDetail: unifi:wifi:getStandardBroadcast
+    unifi:sites/v1:getIotOptimizedWifiBroadcastDetail: unifi:wifi:getIotOptimizedBroadcast
+    unifi:sites/v1:listSiteToSiteVpnTunnels: unifi:vpn:listSiteToSiteTunnels
+    unifi:sites/v1:getWiredClientDetails: unifi:client:getWiredClient
+    unifi:sites/v1:getWirelessClientDetails: unifi:client:getWirelessClient
+    unifi:sites/v1:getVpnClientConnectionDetails: unifi:client:getVpnClient
+    unifi:sites/v1:getTeleportClientConnectionDetails: unifi:client:getTeleportClient
+    unifi:sites/v1:listConnectedClientOverviews: unifi:client:listClients
+    unifi:sites/v1:getAdoptedDeviceDetail: unifi:device:getDevice
+    unifi:sites/v1:listAdoptedDeviceOverviews: unifi:device:listDevices
+    unifi:sites/v1:getLocalLagGlobal: unifi:device:getLocalLag
+    unifi:sites/v1:getMcLagGlobal: unifi:device:getMcLag
+    unifi:sites/v1:getSwitchStackLagGlobal: unifi:device:getSwitchStackLag
+    unifi:sites/v1:listRadiusProfileOverviews: unifi:system:listRadiusProfiles

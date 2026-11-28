@@ -250,7 +250,7 @@ func (b *Binding) Delete(ctx context.Context, k *engine.Kind, id string) (bool, 
 		// Gone, or a malformed id: a malformed id is an error; a well-formed
 		// one is gone only when a list lacks it.
 		if k.IDField == "_id" && !objectID(id) {
-			return false, fmt.Errorf("%w: %q is not a classic object id (24 hex digits)", err, id)
+			return false, fmt.Errorf("%w: %q is not a %s id", err, id, k.Token)
 		}
 		all, lerr := b.List(ctx, k)
 		if lerr != nil {

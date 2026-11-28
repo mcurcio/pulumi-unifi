@@ -127,19 +127,3 @@ func TestEdgeRefusalIsExplained(t *testing.T) {
 		t.Error("the error holds the key")
 	}
 }
-
-// With no key a UUID siteId is used as given (the pre-wizard direct path has
-// no official API to resolve it with).
-func TestNoKeyUsesSiteAsGiven(t *testing.T) {
-	srv := fakectl.Start(siteUUID)
-	defer srv.Close()
-	ctl := controller.New(controller.Config{NetworkBaseURL: srv.URL})
-	root, _ := ctl.NetworkRoot()
-	c := &v2.Binding{BaseURL: root, Site: siteUUID, Ctl: ctl, Sites: &controller.SiteResolver{C: ctl}}
-	if _, err := c.List(context.Background(), fakectl.Surface().Find(fakectl.ThingToken)); err != nil {
-		t.Fatal(err)
-	}
-	if r := srv.Requests(); len(r) != 1 || r[0].Path != "/v2/api/site/"+siteUUID+"/things" {
-		t.Errorf("requests %+v", r)
-	}
-}

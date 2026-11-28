@@ -40,7 +40,7 @@ func (b *Binding) API() string { return API }
 // UUID.
 func (b *Binding) SiteID(ctx context.Context, site string) (string, error) {
 	if !b.C.HasKey() {
-		return "", errors.New("a UniFi API key is required for the official resources (set unifi:apiKey or the UNIFI_APIKEY env var)")
+		return "", errors.New("unifi:apiKey (or UNIFI_APIKEY) is required")
 	}
 	return b.Sites.UUID(ctx, site)
 }
@@ -48,7 +48,7 @@ func (b *Binding) SiteID(ctx context.Context, site string) (string, error) {
 // url is the item path with the site's UUID (a site-keyed singleton's id).
 func (b *Binding) url(k *engine.Kind, siteID string) (string, error) {
 	if !k.KeyedBySite {
-		return "", fmt.Errorf("%s: the official binding serves only singletons keyed by their site", k.Token)
+		return "", internalErr(k, "only singletons keyed by their site are served this way")
 	}
 	root, err := b.C.IntegrationRoot()
 	if err != nil {
@@ -89,7 +89,7 @@ func (b *Binding) Update(ctx context.Context, k *engine.Kind, siteID string, doc
 }
 
 func (b *Binding) unsupported(op string, k *engine.Kind) error {
-	return fmt.Errorf("%s %s: the official binding serves only singletons keyed by their site (read and replace)", op, k.Token)
+	return internalErr(k, op+": only the read and the replace of a singleton keyed by its site are served this way")
 }
 
 // List implements engine.Binding (not served).
@@ -123,4 +123,10 @@ func outcome(err error) error {
 		return fmt.Errorf("%w: %v", engine.ErrNotFound, err)
 	}
 	return err
+}
+
+// internalErr is an engine/binding mismatch (a surface defect, not a user
+// error); the message names the resource, never the backend.
+func internalErr(k *engine.Kind, detail string) error {
+	return fmt.Errorf("internal error: %s cannot be served (%s)", k.Token, detail)
 }

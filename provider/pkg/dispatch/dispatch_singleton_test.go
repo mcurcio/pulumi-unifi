@@ -13,22 +13,22 @@ import (
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/internal/fakectl"
 )
 
-// orderingSurface is the PRIVATE=0 surface, as private/gen.EmptySurface
-// writes it (checked there by TestNoModelIsGolden): one official kind, a
-// singleton keyed by its site with one leadingBlock field.
+// orderingSurface is the ordering kind alone, as private/gen's officialKinds
+// writes it (with its public token): a singleton keyed by its site with one
+// leadingBlock field.
 const orderingSurface = `{"kinds":[{"api":"official","collection":"","createPath":"","envelope":"","fields":` +
 	`{"orderedAclRuleIds":{"items":{"type":"string"},"merge":"leadingBlock","property":"orderedAclRuleIds",` +
 	`"required":true,"type":"array","wire":"orderedAclRuleIds"}},"idField":"","itemGet":true,` +
 	`"itemPath":"/v1/sites/{siteId}/acl-rules/ordering","keyedBySite":true,"kind":"","listGet":false,` +
-	`"listPath":"","naturalKey":null,"shape":"singleton","token":"unifi:sites/v1:AclRuleOrdering"}],"source":{}}`
+	`"listPath":"","naturalKey":null,"shape":"singleton","token":"unifi:acl:RuleOrdering"}],"source":{}}`
 
 const (
-	orderingURN = "urn:pulumi:dev::proj::unifi:sites/v1:AclRuleOrdering::order"
+	orderingURN = "urn:pulumi:dev::proj::unifi:acl:RuleOrdering::order"
 	testKey     = "test-key-not-a-secret"
 	siteUUID    = "8c7d8f04-0000-4000-8000-000000000001"
 )
 
-// newOrderingDispatcher serves AclRuleOrdering from the PRIVATE=0 surface against the fake official API over TLS,
+// newOrderingDispatcher serves the ordering from that surface against the fake official API over TLS,
 // configured the way a user would: apiHost, apiKey, allowInsecure, a site name.
 func newOrderingDispatcher(t *testing.T, order ...string) (*Dispatcher, *fakeFramework, *fakectl.Official) {
 	t.Helper()
@@ -82,7 +82,7 @@ func TestOrderingLifecycleThroughTheDispatcher(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cr.Id != "official:"+siteUUID {
+	if cr.Id != siteUUID {
 		t.Errorf("stored id %s", cr.Id)
 	}
 	if got := off.Order(); !reflect.DeepEqual(got, []string{"r2", "r1", "u1"}) {
@@ -153,7 +153,7 @@ func TestOrderingLifecycleThroughTheDispatcher(t *testing.T) {
 
 	// Import by site name adopts the whole order.
 	imp, err := d.Read(ctx, &pulumirpc.ReadRequest{Urn: orderingURN, Id: "default"})
-	if err != nil || imp.Id != "official:"+siteUUID {
+	if err != nil || imp.Id != siteUUID {
 		t.Fatalf("import %v %v", imp, err)
 	}
 
@@ -178,7 +178,7 @@ func TestOrderingNeedsAKey(t *testing.T) {
 		"unifi:config:apiHost": off.Host(), "unifi:config:allowInsecure": "true"}})
 	_, err = d.Create(context.Background(), &pulumirpc.CreateRequest{Urn: orderingURN,
 		Properties: mustStruct(t, map[string]any{"orderedAclRuleIds": []any{"r1"}})})
-	if err == nil || !strings.Contains(err.Error(), "API key") {
+	if err == nil || !strings.Contains(err.Error(), "apiKey") {
 		t.Errorf("err %v", err)
 	}
 }

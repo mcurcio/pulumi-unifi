@@ -16,7 +16,7 @@ import (
 // (design §4.3). It compares the base-branch golden (path in CONTRACT_BASE_SCHEMA,
 // extracted by CI via `git show origin/${BASE}:...`) against the CURRENT committed
 // golden (cmd/pulumi-resource-unifi/schema.json — byte-golden test
-// TestSchemaMatchesGolden already guarantees committed == regenerated, so parsing
+// TestSpecStageMatchesGolden already guarantees committed == regenerated, so parsing
 // the committed file is equivalent and avoids a pipeline run) and detects the
 // token-INVARIANT breaking classes marked ★ in §4.1: an added required input, a
 // removed input property, a removed output property, a type narrowing (string→enum, enum value removal,

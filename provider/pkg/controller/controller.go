@@ -32,9 +32,6 @@ const NetworkBasePath = "/proxy/network"
 type Client struct {
 	// Host is apiHost: a bare host[:port] reached over https.
 	Host string
-	// networkBase overrides the Network root (networkBaseUrl: the Network app
-	// reached directly, e.g. http://127.0.0.1:8081 before the wizard).
-	networkBase string
 	// apiKey is sent as X-API-Key. Never logged, never in an error.
 	apiKey string
 	http   *http.Client
@@ -49,9 +46,6 @@ type Config struct {
 	APIHost       string
 	APIKey        string
 	AllowInsecure bool
-	// NetworkBaseURL overrides the Network root (the networkBaseUrl config
-	// key); empty means the edge, https://<APIHost>/proxy/network.
-	NetworkBaseURL string
 	// Transport overrides the TLS policy (tests); nil uses the default.
 	Transport http.RoundTripper
 }
@@ -64,7 +58,7 @@ func New(c Config) *Client {
 	if rt == nil {
 		rt = Transport(c.AllowInsecure)
 	}
-	return &Client{Host: c.APIHost, networkBase: strings.TrimRight(c.NetworkBaseURL, "/"), apiKey: c.APIKey, http: &http.Client{Timeout: 60 * time.Second, Transport: rt},
+	return &Client{Host: c.APIHost, apiKey: c.APIKey, http: &http.Client{Timeout: 60 * time.Second, Transport: rt},
 		Sleep: time.Sleep, MaxRetries: 3}
 }
 
@@ -100,15 +94,12 @@ func (c *Client) IntegrationRoot() (string, error) {
 	return "https://" + c.Host + IntegrationBasePath, nil
 }
 
-// NetworkRoot is the Network application root the private bindings append
-// their API paths to: the networkBaseUrl override, else the edge,
-// https://<apiHost>/proxy/network.
+// NetworkRoot is the Network application root the v2 and classic bindings
+// append their paths to: the authenticated edge, https://<apiHost>/proxy/network
+// (one connection model: the same apiKey and apiHost as every kind).
 func (c *Client) NetworkRoot() (string, error) {
-	if c.networkBase != "" {
-		return c.networkBase, nil
-	}
 	if c.Host == "" {
-		return "", fmt.Errorf("the Network application is not reachable: set unifi:apiHost (the edge, https://<apiHost>/proxy/network) or unifi:networkBaseUrl")
+		return "", fmt.Errorf("apiHost is not set (set unifi:apiHost or the UNIFI_API_HOST env var)")
 	}
 	return "https://" + c.Host + NetworkBasePath, nil
 }
@@ -235,3 +226,41 @@ func newError(method, url string, status int, raw []byte) *Error {
 	}
 	return e
 }
+
+// RetryTransport wraps a transport with the client's 429 policy (up to
+// MaxRetries retries, honouring Retry-After, capped at 30 s), for a client
+// this package does not build: the framework's, whose own 429 wrapper is lost
+// when allowInsecure replaces its transport. A request whose body cannot be
+// replayed is sent once.
+func RetryTransport(inner http.RoundTripper) http.RoundTripper {
+	return &retryTransport{inner: inner, sleep: time.Sleep, max: 3}
+}
+
+type retryTransport struct {
+	inner http.RoundTripper
+	sleep func(time.Duration)
+	max   int
+}
+
+func (t *retryTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	for attempt := 0; ; attempt++ {
+		resp, err := t.inner.RoundTrip(req)
+		if err != nil || resp.StatusCode != http.StatusTooManyRequests || attempt >= t.max || req.Body != nil && req.GetBody == nil {
+			return resp, err
+		}
+		io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
+		resp.Body.Close()
+		t.sleep(retryAfter(resp.Header.Get("Retry-After"), attempt))
+		if req.GetBody != nil {
+			b, err := req.GetBody()
+			if err != nil {
+				return nil, err
+			}
+			req = req.Clone(req.Context())
+			req.Body = b
+		}
+	}
+}
+
+// Unwrap returns the wrapped transport (the TLS policy).
+func (t *retryTransport) Unwrap() http.RoundTripper { return t.inner }

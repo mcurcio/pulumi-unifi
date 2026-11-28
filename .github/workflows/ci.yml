@@ -21,6 +21,8 @@ env:
   # Codegen tests fail (not skip) on a missing spec when CI is set (A-M0.6).
   CI: "true"
   GO_VERSION: "1.26"
+  # The model is restored or extracted by its own step: make uses it as given.
+  UOS_MODEL_ARG: UOS_MODEL=build/uos/model.json
 
 jobs:
   # No-Docker default gate: codegen determinism + sanitization + fix-layer guards
@@ -33,8 +35,23 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
           cache-dependency-path: provider/go.sum
+      # The pinned UniFi OS Server model is the second codegen input
+      # (docs/design/public-surface.md §7.3): restored from the cache, keyed by
+      # its pins and the extractor; on a miss it is extracted from the pinned
+      # installer (downloaded from the vendor URL, size- and SHA-256-checked).
+      # The generator verifies its digest either way. The model, the installer
+      # and the generated schema are never uploaded as artifacts.
+      - name: restore the pinned model
+        id: uos-model
+        uses: actions/cache@v4
+        with:
+          path: build/uos/model.json
+          key: uos-model-${{ hashFiles('uos/pin.env', 'openapi/pin.env', 'provider/pkg/uos/*.go', 'provider/pkg/kind/*.go') }}
+      - name: extract the model (cache miss)
+        if: steps.uos-model.outputs.cache-hit != 'true'
+        run: make uos-model
       - name: generate embeds (fetch spec + schema.json/metadata.json/openapi_generated.yml)
-        run: make generate_schema
+        run: make generate_schema $UOS_MODEL_ARG
       - name: gofmt
         working-directory: provider
         run: |
@@ -46,7 +63,10 @@ jobs:
         working-directory: provider
         run: go vet ./...
       - name: make test (fetch spec + unit + determinism)
-        run: make test
+        run: make test $UOS_MODEL_ARG
+      # With the model present a skipped unified gate is a failure.
+      - name: make model-check
+        run: make model-check $UOS_MODEL_ARG
 
   # Determinism over the full artifact set (A-M0.4): generate twice and require an
   # empty git diff over the generated SDK (TestPipelineDeterministic already covers
@@ -60,6 +80,21 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
           cache-dependency-path: provider/go.sum
+      # The pinned UniFi OS Server model is the second codegen input
+      # (docs/design/public-surface.md §7.3): restored from the cache, keyed by
+      # its pins and the extractor; on a miss it is extracted from the pinned
+      # installer (downloaded from the vendor URL, size- and SHA-256-checked).
+      # The generator verifies its digest either way. The model, the installer
+      # and the generated schema are never uploaded as artifacts.
+      - name: restore the pinned model
+        id: uos-model
+        uses: actions/cache@v4
+        with:
+          path: build/uos/model.json
+          key: uos-model-${{ hashFiles('uos/pin.env', 'openapi/pin.env', 'provider/pkg/uos/*.go', 'provider/pkg/kind/*.go') }}
+      - name: extract the model (cache miss)
+        if: steps.uos-model.outputs.cache-hit != 'true'
+        run: make uos-model
       - uses: pulumi/actions@v6
         with:
           # Pinned to provider/go.mod's pulumi/pkg version: newer CLIs (seen on 3.278.0)
@@ -70,10 +105,12 @@ jobs:
           python-version: "3.x"
       - name: generate twice and diff the SDK
         run: |
-          make generate
+          make generate $UOS_MODEL_ARG
           mv sdk /tmp/sdk-run1
-          make generate
+          cp provider/cmd/pulumi-resource-unifi/schema.json /tmp/schema-run1.json
+          make generate $UOS_MODEL_ARG
           diff -r /tmp/sdk-run1 sdk
+          cmp /tmp/schema-run1.json provider/cmd/pulumi-resource-unifi/schema.json
 
   # Python SDK smoke test (E-M4.5): regenerate, install, import, assert the class
   # set incl. a discriminated variant.
@@ -85,6 +122,21 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
           cache-dependency-path: provider/go.sum
+      # The pinned UniFi OS Server model is the second codegen input
+      # (docs/design/public-surface.md §7.3): restored from the cache, keyed by
+      # its pins and the extractor; on a miss it is extracted from the pinned
+      # installer (downloaded from the vendor URL, size- and SHA-256-checked).
+      # The generator verifies its digest either way. The model, the installer
+      # and the generated schema are never uploaded as artifacts.
+      - name: restore the pinned model
+        id: uos-model
+        uses: actions/cache@v4
+        with:
+          path: build/uos/model.json
+          key: uos-model-${{ hashFiles('uos/pin.env', 'openapi/pin.env', 'provider/pkg/uos/*.go', 'provider/pkg/kind/*.go') }}
+      - name: extract the model (cache miss)
+        if: steps.uos-model.outputs.cache-hit != 'true'
+        run: make uos-model
       - uses: pulumi/actions@v6
         with:
           # Pinned to provider/go.mod's pulumi/pkg version: newer CLIs (seen on 3.278.0)
@@ -94,13 +146,14 @@ jobs:
         with:
           python-version: "3.x"
       - name: make test-sdk
-        run: make test-sdk
+        run: make test-sdk $UOS_MODEL_ARG
 
-  # Strong API-contract gate (required): the committed schema.json is the frozen
-  # public-API golden. Regenerate in-process from the pinned spec and assert
-  # byte-equality — an upstream churn that alters the surface without a reviewed
-  # `make schema` rebase turns this red. Runs over ./pkg/gen/ only (embeds just
-  # mappings.yaml): no Docker, Python, or Pulumi, and no cmd-package embeds.
+  # Strong API-contract gate (required), model-free: the committed spec-stage
+  # golden (provider/pkg/gen/testdata/spec-stage.golden.json, the public naming
+  # of the spec kinds) is regenerated in-process from the pinned spec and must
+  # match byte for byte, with tokens.txt, the convention linter and the leak
+  # lint. The unified schema itself is generated, never committed (it carries
+  # model-derived names); its digest is gated by `make model-check`.
   contract:
     runs-on: ubuntu-latest
     steps:
@@ -122,7 +175,10 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           base="$RUNNER_TEMP/base-schema.json"
-          ref="origin/${{ github.base_ref }}:provider/cmd/pulumi-resource-unifi/schema.json"
+          # The committed golden moved (one build): the spec-stage golden, or
+          # before that change the spec-only schema.json.
+          ref="origin/${{ github.base_ref }}:provider/pkg/gen/testdata/spec-stage.golden.json"
+          git cat-file -e "$ref" 2>/dev/null || ref="origin/${{ github.base_ref }}:provider/cmd/pulumi-resource-unifi/schema.json"
           # Distinguish "path absent on base" (legit first-introduction skip) from
           # any OTHER git failure: `git cat-file -e` tests object existence only.
           # If the object exists, a subsequent `git show` failure is a REAL error and
@@ -173,7 +229,7 @@ jobs:
           echo "$dest" >> "$GITHUB_PATH"
       - name: schema-tools compare against base (advisory)
         run: |
-          new="provider/cmd/pulumi-resource-unifi/schema.json"
+          new="provider/pkg/gen/testdata/spec-stage.golden.json"
           base_dir="$RUNNER_TEMP/base"
           mkdir -p "$base_dir"
           # Extract the base schema.json AND metadata.json beside each other so
@@ -181,7 +237,8 @@ jobs:
           # (legit first-introduction skip, via `git cat-file -e`) from any other git
           # failure: once the object is known to exist, a `git show` failure surfaces
           # instead of being masked as a skip.
-          ref="origin/${{ github.base_ref }}:provider/cmd/pulumi-resource-unifi/schema.json"
+          ref="origin/${{ github.base_ref }}:provider/pkg/gen/testdata/spec-stage.golden.json"
+          git cat-file -e "$ref" 2>/dev/null || ref="origin/${{ github.base_ref }}:provider/cmd/pulumi-resource-unifi/schema.json"
           if ! git cat-file -e "$ref" 2>/dev/null; then
             echo "base branch has no committed schema.json (first introduction) — skipping advisory compare"
             exit 0
@@ -214,5 +271,20 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
           cache-dependency-path: provider/go.sum
+      # The pinned UniFi OS Server model is the second codegen input
+      # (docs/design/public-surface.md §7.3): restored from the cache, keyed by
+      # its pins and the extractor; on a miss it is extracted from the pinned
+      # installer (downloaded from the vendor URL, size- and SHA-256-checked).
+      # The generator verifies its digest either way. The model, the installer
+      # and the generated schema are never uploaded as artifacts.
+      - name: restore the pinned model
+        id: uos-model
+        uses: actions/cache@v4
+        with:
+          path: build/uos/model.json
+          key: uos-model-${{ hashFiles('uos/pin.env', 'openapi/pin.env', 'provider/pkg/uos/*.go', 'provider/pkg/kind/*.go') }}
+      - name: extract the model (cache miss)
+        if: steps.uos-model.outputs.cache-hit != 'true'
+        run: make uos-model
       - name: make test-mock
-        run: make test-mock
+        run: make test-mock $UOS_MODEL_ARG

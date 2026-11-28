@@ -13,7 +13,7 @@ import (
 
 // sg is the AclRuleOrdering kind as surface.json carries it: a singleton
 // keyed by its site with one leadingBlock field (Kind data, no name check).
-var sg = &Kind{Token: "unifi:sites/v1:AclRuleOrdering", API: APIOfficial, Shape: ShapeSingleton, KeyedBySite: true,
+var sg = &Kind{Token: "unifi:acl:RuleOrdering", API: APIOfficial, Shape: ShapeSingleton, KeyedBySite: true,
 	ItemPath: "/v1/sites/{siteId}/acl-rules/ordering", ItemGet: true,
 	Fields: map[string]*Field{"orderedAclRuleIds": {Wire: "orderedAclRuleIds", Property: "orderedAclRuleIds",
 		Type: "array", Items: &Field{Type: "string"}, Required: true, Merge: MergeLeadingBlock}}}
@@ -112,7 +112,7 @@ func TestCheck(t *testing.T) {
 		"unknown ids": {in(resource.NewArrayProperty([]resource.PropertyValue{resource.MakeComputed(resource.NewStringProperty(""))}), ""), ""},
 		"missing":     {resource.PropertyMap{}, "required"},
 		"duplicate":   {in(ids("a", "a"), ""), "twice"},
-		"private id":  {in(ids("private:65f0"), ""), "aclRuleId"},
+		"legacy id":   {in(ids("private:65f0"), ""), "aclRuleId"},
 		"bad policy":  {in(ids("a"), "FIRST"), "LAST or REJECT"},
 	} {
 		fails := eng(&fakeOrder{}).Check(sg, nil, c.in)
@@ -135,7 +135,7 @@ func TestCreateAdoptsAndKeepsUnmanagedTail(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if id != "official:site-uuid" {
+	if id != "site-uuid" {
 		t.Errorf("id %s", id)
 	}
 	if !reflect.DeepEqual(f.live, []string{"r2", "r1", "u1"}) {
@@ -207,11 +207,8 @@ func TestImportAdoptsWholeOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, _ := stringList(r.Inputs["orderedAclRuleIds"])
-	if r.ID != "official:uuid-1" || !reflect.DeepEqual(got, []string{"a", "b"}) {
+	if r.ID != "uuid-1" || !reflect.DeepEqual(got, []string{"a", "b"}) {
 		t.Errorf("import id %s inputs %v", r.ID, got)
-	}
-	if _, err := eng(f).Read(context.Background(), sg, "default", nil, false); err == nil {
-		t.Error("a refresh of a non-stored id must fail")
 	}
 }
 
@@ -280,15 +277,15 @@ func TestRejectShowsUnlistedAfterCreateAsDrift(t *testing.T) {
 	}
 }
 
-// Stored ids name the binding's API (Binding.API()), not a constant: the
-// singleton's id is official:<site id>, and a private id is refused for it.
-func TestSiteKeyedStoredIDComesFromTheBinding(t *testing.T) {
+// The singleton's id is its site's id, with no backend prefix; its legacy
+// official:<site id> still reads, and Read returns the canonical id.
+func TestSiteKeyedStoredIDIsTheSite(t *testing.T) {
 	o := eng(&fakeOrder{live: []string{"a"}})
-	if _, err := o.Read(context.Background(), sg, "private:s", in(ids("a"), ""), false); err == nil ||
-		!strings.Contains(err.Error(), "official:<site id>") {
-		t.Errorf("a private: id for an official kind: %v", err)
+	r, err := o.Read(context.Background(), sg, "official:s", in(ids("a"), ""), false)
+	if err != nil || r == nil || r.ID != "s" {
+		t.Errorf("a legacy official: id: %+v %v", r, err)
 	}
-	if got := o.StoredID(sg, "s"); got != "official:s" {
+	if got := o.StoredID(sg, "s"); got != "s" {
 		t.Errorf("StoredID %s", got)
 	}
 }

@@ -2,8 +2,7 @@
 // (docs/design/private-binding.md §2, §7, §S2.2 L2, §S2.6): kind paths under
 // <network root>/v2/api/site/{name}/, bare JSON bodies, 404 as gone. The
 // network root is the authenticated edge (https://<apiHost>/proxy/network, the
-// same apiKey as the official API) or the networkBaseUrl override (the Network
-// app directly, before the wizard). The wire itself (TLS policy, X-API-Key, 429
+// one connection model's apiKey). The wire itself (TLS policy, X-API-Key, 429
 // retry) is the controller layer's; this package maps paths and statuses to
 // engine outcomes. It implements engine.Binding and knows nothing of Pulumi.
 package v2

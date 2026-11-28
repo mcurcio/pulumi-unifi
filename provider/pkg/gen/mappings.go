@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"fmt"
 	"sort"
+	"strings"
 	"sync"
 
 	"gopkg.in/yaml.v3"
@@ -80,6 +81,22 @@ type mappingsFile struct {
 	// Singletons are the site-scoped documents the engine serves
 	// (pass_singletons.go).
 	Singletons []Singleton `yaml:"singletons"`
+	// PublicSurface is the public naming of every kind (pass_public_surface.go).
+	PublicSurface publicSurfaceMappings `yaml:"publicSurface"`
+}
+
+// publicSurfaceMappings is the public naming layer (docs/design/public-surface.md
+// §2): modules by path, variant concepts, acronyms, type noise words and the
+// names no rule derives.
+type publicSurfaceMappings struct {
+	Modules        []string          `yaml:"modules"`
+	SiteModules    map[string]string `yaml:"siteModules"`
+	GlobalModules  map[string]string `yaml:"globalModules"`
+	EntityConcepts map[string]string `yaml:"entityConcepts"`
+	VariantNames   map[string]string `yaml:"variantNames"`
+	Acronyms       map[string]string `yaml:"acronyms"`
+	TypeNoise      []string          `yaml:"typeNoise"`
+	Names          map[string]string `yaml:"names"`
 }
 
 // Singleton is one mappings.yaml `singletons:` entry: a site-scoped document
@@ -131,6 +148,9 @@ func (m *mappingsFile) validate() error {
 	}
 	if len(m.Resources.EntityPrefixes) == 0 {
 		return fmt.Errorf("resources.entityPrefixes is empty (mappings.yaml not loaded?)")
+	}
+	if len(m.PublicSurface.SiteModules) == 0 || len(m.PublicSurface.GlobalModules) == 0 {
+		return fmt.Errorf("publicSurface modules are empty (mappings.yaml not loaded?)")
 	}
 	return m.validateSingletons()
 }
@@ -209,6 +229,11 @@ func resourceDescriptionOverride(short string) (string, bool) {
 	return v, ok
 }
 
+// ResourceDescription returns the domain-terms description mappings.yaml pins
+// for a stage short name (descriptions.resources), for the model kinds, which
+// are described outside the spec passes.
+func ResourceDescription(short string) (string, bool) { return resourceDescriptionOverride(short) }
+
 // functionDescriptionOverride returns the pinned description for a function token
 // short name, and whether one exists.
 func functionDescriptionOverride(short string) (string, bool) {
@@ -265,5 +290,23 @@ func singletonTokens() map[string]bool {
 	for _, sg := range loadMappings().Singletons {
 		out[sg.Token] = true
 	}
+	return out
+}
+
+// publicSurface returns the public naming layer (pass_public_surface.go).
+func publicSurface() *publicSurfaceMappings { return &loadMappings().PublicSurface }
+
+// ModelKindTokens lists the tokens of the model-sourced kinds, public and
+// legacy (the publicSurface.names entries whose stage token is in the model
+// kinds' stage module), sorted. A committed JSON file naming one would carry a
+// generated unified schema or surface (TestNoUbiquitiArtifacts).
+func ModelKindTokens() []string {
+	var out []string
+	for old, nt := range publicSurface().Names {
+		if strings.HasPrefix(old, "unifi:network:") {
+			out = append(out, old, nt)
+		}
+	}
+	sort.Strings(out)
 	return out
 }

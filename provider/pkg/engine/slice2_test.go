@@ -84,7 +84,7 @@ func TestVariantListAndKeyLookupKeepOnlyThePinnedValue(t *testing.T) {
 		t.Error("import of a missing key must fail")
 	}
 	srv.Put("rules", map[string]any{"name": "v4only", "action": "ALLOW", "kind": "L2", "slot": 1})
-	if _, err := e.Read(ctx, k, "v4only", nil, true); err == nil || !strings.Contains(err.Error(), "no unifi:network:Rule6 has") {
+	if _, err := e.Read(ctx, k, "v4only", nil, true); err == nil || !strings.Contains(err.Error(), "no unifi:fake:Rule6 has") {
 		t.Errorf("a rule of another variant is not importable here: %v", err)
 	}
 }
@@ -104,7 +104,7 @@ func TestVariantChangedOutOfBandIsLoudNeverGone(t *testing.T) {
 	srv.Put("rules", o)
 
 	r, err := e.Read(ctx, k, id, in, false)
-	if r != nil || err == nil || !strings.Contains(err.Error(), "unifi:sites/v1:RuleV4 or unifi:sites/v1:RuleL2") {
+	if r != nil || err == nil || !strings.Contains(err.Error(), "this object is now a unifi:fake:RuleV4 or unifi:fake:RuleL2") {
 		t.Fatalf("read of a changed variant: %v %v; want a loud error naming the official tokens", r, err)
 	}
 	if _, err := e.Update(ctx, k, id, in, pm(map[string]any{"name": "flip", "action": "ALLOW"})); err == nil {
@@ -171,7 +171,7 @@ func TestCreateRefusesADuplicateNaturalKey(t *testing.T) {
 			t.Fatalf("%s: %v", tok, err)
 		}
 		_, _, err := e.Create(ctx, k, pm(map[string]any{"name": "dup"}))
-		if err == nil || !strings.Contains(err.Error(), "already exists (id private:") || !strings.Contains(err.Error(), "import it") {
+		if err == nil || !strings.Contains(err.Error(), "already exists (id ") || !strings.Contains(err.Error(), "import it") {
 			t.Errorf("%s: a second create with the same key: %v; want already exists + import hint", tok, err)
 		}
 	}
@@ -191,7 +191,7 @@ func TestClassicCollectionLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(id, "private:") || out["rateMax"].NumberValue() != 500 {
+	if strings.Contains(id, ":") || out["rateMax"].NumberValue() != 500 {
 		t.Fatalf("create: %s %v", id, out)
 	}
 	raw := strings.TrimPrefix(id, "private:")
@@ -246,7 +246,7 @@ func TestSingletonAdoptUpdateRelease(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if id != "private:"+fakectl.TickID {
+	if id != fakectl.TickID {
 		t.Fatalf("adopt id %s", id)
 	}
 	if out["mode"].StringValue() != "manual" || out["server"].StringValue() != "time.example.test" {
@@ -275,7 +275,7 @@ func TestSingletonAdoptUpdateRelease(t *testing.T) {
 			t.Errorf("import %q: %v %v", imp, r, err)
 		}
 	}
-	if _, err := e.Read(ctx, k, "other", nil, true); err == nil || !strings.Contains(err.Error(), `import it by "tick"`) {
+	if _, err := e.Read(ctx, k, "other", nil, true); err == nil || !strings.Contains(err.Error(), `import it by its id or "tick"`) {
 		t.Errorf("import by another name: %v", err)
 	}
 	// Drop the managed field: reset to its default (G-Q1).

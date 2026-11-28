@@ -16,31 +16,26 @@ WORKING_DIR  := $(shell pwd)
 # bump touches only pin.env.
 include openapi/pin.env
 SPEC         := openapi/unifi-network-$(SPEC_VERSION).json
-# The pinned UniFi OS Server installer (uos/pin.env): the private-API model
-# source. It is fetched into a cache OUTSIDE the repo, never committed.
+# The pinned UniFi OS Server installer (uos/pin.env): the source of the model,
+# the second codegen input next to the spec (docs/design/public-surface.md
+# §7.3). It is fetched into a cache OUTSIDE the repo, never committed; the
+# model extracted from it is the gitignored build/uos/model.json (digest-
+# verified against provider/pkg/private/testdata/digests.txt by the generator).
+# UOS_MODEL=<path> uses an already extracted model instead.
 include uos/pin.env
 UOS_CACHE    ?= $(if $(UNIFI_UOS_CACHE),$(UNIFI_UOS_CACHE),$(HOME)/.cache/pulumi-unifi/uos)
 UOS_INSTALLER_FILE := $(UOS_CACHE)/$(UOS_SHA256)/installer
-UOS_MODEL    := build/uos/model.json
+UOS_MODEL    ?= build/uos/model.json
 UOS_SRC      := $(wildcard provider/pkg/uos/*.go provider/pkg/kind/*.go provider/cmd/pulumi-gen-unifi/*.go)
 GEN_DIR      := provider/cmd/pulumi-resource-$(PACK)
+# The one schema (docs/design/public-surface.md I1): generated, embedded and
+# served; gitignored, since it carries model-derived names.
 SCHEMA_FILE  := $(GEN_DIR)/schema.json
-# The private-API switch (docs/design/private-binding.md §4). PRIVATE=0 (the
-# default, and CI): schema.merged.json is the schema.json golden byte for byte
-# and surface.json serves no private kinds (only the official engine-served
-# ones), so every existing gate sees no change.
-# PRIVATE=1: generate_schema needs build/uos/model.json (the pinned installer)
-# and merges the private kinds (unifi:network:*) into the merged schema, the
-# plugin and the SDK. The merged schema and surface.json are gitignored.
-PRIVATE      ?= 0
-MERGED_SCHEMA := $(GEN_DIR)/schema.merged.json
-PRIVATE_MODEL_DEP := $(if $(filter 1,$(PRIVATE)),$(UOS_MODEL),)
-PRIVATE_MODEL_ARG := $(if $(filter 1,$(PRIVATE)),-model $(UOS_MODEL),)
 BIN          := $(WORKING_DIR)/bin
 
 LDFLAGS      := -ldflags "-X $(VERSION_PATH)=$(VERSION)"
 
-.PHONY: uos-fetch uos-model private-check uos-parity test-e2e-private test-e2e-edge test-live ensure fetch gen generate_schema python_sdk generate schema schema-check schema-delta schema-compare lint-schema build install test test-mock test-sdk test-e2e docs-gen docs docs-serve clean
+.PHONY: uos-fetch uos-model model-check private-check uos-parity test-e2e-private test-e2e-edge test-live ensure fetch gen generate_schema python_sdk generate schema schema-check schema-delta schema-compare lint-schema build install test test-mock test-sdk test-e2e docs-gen docs docs-serve clean
 
 DOCSVENV     := $(WORKING_DIR)/.docsvenv
 
@@ -53,52 +48,54 @@ MOCK_COMPOSE := test/mock/docker-compose.yml
 ensure::
 	cd provider && go mod tidy
 
-# Fetch the pinned OpenAPI spec (build artifact — never committed). The file rule
-# fetches only when the spec is absent; `make fetch` forces a re-verified refetch.
+# Fetch the two pinned codegen inputs (build artifacts — never committed): the
+# OpenAPI spec and the model (from the pinned installer, downloaded once into
+# the cache unless UOS_INSTALLER=<path> or UOS_MODEL=<path> is given). The
+# spec's file rule fetches only when it is absent; `make fetch` forces a
+# re-verified refetch of the spec.
 $(SPEC):
 	./openapi/fetch.sh
 
-fetch::
+fetch:: $(UOS_MODEL)
 	./openapi/fetch.sh
 
 # Build the code generator binary.
 gen::
 	cd provider && go build $(LDFLAGS) -o $(BIN)/$(CODEGEN) ./cmd/pulumi-gen-$(PACK)
 
-# Run the code generator: spec -> schema.json + metadata.json + openapi_generated.yml,
-# then the private merge -> schema.merged.json + surface.json (with PRIVATE=0,
-# a byte copy of the golden and only the official engine-served kinds).
-generate_schema:: gen $(SPEC) $(PRIVATE_MODEL_DEP)
-	$(BIN)/$(CODEGEN) -spec=$(SPEC) -out=$(GEN_DIR) -version=$(VERSION) schema
-	$(BIN)/$(CODEGEN) private $(PRIVATE_MODEL_ARG) -golden $(SCHEMA_FILE) -out $(GEN_DIR)
+# Run the one generate path: spec + model -> schema.json + metadata.json +
+# openapi_generated.yml + surface.json (docs/design/public-surface.md §7).
+generate_schema:: gen $(SPEC) $(UOS_MODEL)
+	$(BIN)/$(CODEGEN) -spec=$(SPEC) -model=$(UOS_MODEL) -out=$(GEN_DIR) schema
 
-# Generate the Python SDK from the freshly generated merged schema (the golden
-# at PRIVATE=0). gen-sdk appends a language-named subdirectory, so --out=sdk
-# yields sdk/python.
+# Generate the Python SDK from the one schema. gen-sdk appends a
+# language-named subdirectory, so --out=sdk yields sdk/python.
 python_sdk:: generate_schema
 	rm -rf sdk/python
-	pulumi package gen-sdk --language python --out sdk $(MERGED_SCHEMA)
+	pulumi package gen-sdk --language python --out sdk $(SCHEMA_FILE)
 
 # Deterministic umbrella: fetch + regenerate every build artifact from the pinned spec.
 generate:: python_sdk
 
-# Deliberate REBASE of the owned contract goldens. Regenerates schema.json +
-# metadata.json from the pinned spec (via generate_schema, the entrypoint writer)
-# and rebases the tokens.txt projection. This is the ONLY sanctioned way to move
-# the public surface; review the resulting git diff before committing. (Does NOT
-# touch reference.md — that artifact is not part of the contract.)
+# Deliberate REBASE of the committed contract goldens (docs/design/public-
+# surface.md §7.2): the spec-stage golden and metadata.json (model-free), then
+# tokens.txt and the schema.json/surface.json digests (from the one build with
+# the model). This is the ONLY sanctioned way to move the public surface; review
+# the resulting git diff before committing. (Does NOT touch reference.md.)
 schema:: generate_schema
-	cd provider && UPDATE_GOLDEN=1 go test -count=1 -run TestTokenSetMatchesGolden ./pkg/gen/
+	cd provider && UPDATE_GOLDEN=1 go test -count=1 -run 'TestSpecStageMatchesGolden|TestMetadataMatchesGolden' ./pkg/gen/
+	cd provider && UPDATE_GOLDEN=1 UNIFI_REQUIRE_UOS_MODEL=1 UNIFI_UOS_MODEL=$(abspath $(UOS_MODEL)) go test -count=1 -run TestUnifiedSurface ./pkg/unified/
 	@echo "schema goldens rebased — review the git diff before committing"
 
-# HARD read-only contract gate: byte-goldens (schema + metadata) + token set +
-# convention linter + docs-truth bijection (docs/api-standards.yaml <-> golden).
+# HARD read-only contract gate, model-free: byte-goldens (spec stage + metadata)
+# + token set + convention linter + leak lint + docs-truth bijection
+# (docs/api-standards.yaml <-> golden).
 # Regenerates the surface IN-PROCESS and asserts it equals the committed goldens;
 # never mutates committed files. Runs over ./pkg/gen/ ONLY (it embeds just
 # mappings.yaml, so it compiles without the cmd package's gitignored embeds).
 # Fails on any drift.
 schema-check:: $(SPEC)
-	cd provider && go test -count=1 -run 'TestSchemaMatchesGolden|TestMetadataMatchesGolden|TestTokenSetMatchesGolden|TestContractLint|TestStandardsInventoryMatchesGolden' ./pkg/gen/
+	cd provider && go test -count=1 -run 'TestSpecStageMatchesGolden|TestMetadataMatchesGolden|TestTokenSetMatchesGolden|TestContractLint|TestStandardsInventoryMatchesGolden|TestPublicSurfaceNoLeak' ./pkg/gen/
 
 # HARD breaking-change delta gate (CI supplies the base golden via `git show`).
 # Detects the token-invariant breaking classes (design §4.1 ★) between the
@@ -123,8 +120,9 @@ schema-compare::
 lint-schema::
 	cd provider && go test -count=1 -run 'TestContractLint' ./pkg/gen/
 
-# Build the provider plugin binary. Depends on generate_schema so the //go:embed
-# inputs (schema.json/metadata.json/openapi_generated.yml) exist at compile time.
+# Build the provider plugin binary. Depends on generate_schema so the four
+# //go:embed inputs (schema.json, metadata.json, openapi_generated.yml,
+# surface.json) exist at compile time.
 build:: generate_schema
 	cd provider && go build $(LDFLAGS) -o $(BIN)/$(PROVIDER) ./cmd/pulumi-resource-$(PACK)
 
@@ -172,7 +170,6 @@ test-sdk:: python_sdk
 	$(WORKING_DIR)/.sdkvenv/bin/pip install -q --upgrade pip
 	$(WORKING_DIR)/.sdkvenv/bin/pip install -q pytest pulumi ./sdk/python
 	$(WORKING_DIR)/.sdkvenv/bin/python -m pytest test/sdk/test_smoke.py -q
-	UNIFI_REQUIRE_PRIVATE_SDK=$(PRIVATE) $(WORKING_DIR)/.sdkvenv/bin/python -m pytest test/sdk/test_private_smoke.py -q
 
 # Tier-2 REPEATABLE live e2e (OFFLINE / local — needs systemd+caps, NOT stock CI).
 # The whole pipeline lives in ONE executable entrypoint, test/e2e/run.sh (boot a
@@ -185,19 +182,22 @@ test-sdk:: python_sdk
 test-e2e:: build
 	./test/e2e/run.sh
 
-# The private-API kinds through the AUTHENTICATED edge on the same freshly set
-# up controller (docs/design/private-binding.md §S2.10): the PRIVATE=1 plugin +
-# SDK, the test/e2e-private driver in edge mode, the key minted at boot (in the
-# environment only). Needs the pinned installer (UOS_INSTALLER=<path>) and
-# PULUMI=<the 3.230.0 CLI>. Leaves the PRIVATE=1 artifacts built, like
-# test-e2e-private.
+# The engine-served kinds (the model kinds and the ACL rule order) through the
+# authenticated edge on a freshly, headlessly set up controller
+# (docs/design/private-binding.md §S2.10): the one plugin + SDK, the
+# test/e2e-private driver, the key minted at boot (in the environment only).
+# Needs the pinned installer (UOS_INSTALLER=<path>) and PULUMI=<the 3.230.0 CLI>.
 test-e2e-edge:: build
 	E2E_DRIVERS=edge ./test/e2e/run.sh
 
-# One boot of a fresh, headlessly set up controller for every live driver: the gRPC tests, the
-# CLI driver (PRIVATE=0), then the edge driver (PRIVATE=1).
+# One boot of a fresh, headlessly set up controller for every live driver: the
+# gRPC tests, the CLI driver (incl. the migration proof from a pre-change
+# stack), then the edge driver. All three use the one plugin and SDK.
+# The migration proof builds the provider of E2E_MIGRATE_FROM (default: the
+# last commit before the one public surface) and requires the step to run.
+E2E_MIGRATE_FROM ?= 9993876
 test-live:: build
-	E2E_DRIVERS="grpc cli edge" ./test/e2e/run.sh
+	E2E_DRIVERS="grpc cli edge" E2E_MIGRATE_FROM=$(E2E_MIGRATE_FROM) E2E_REQUIRE_MIGRATION=1 ./test/e2e/run.sh
 
 # --- Private API: the model extractor (docs/design/private-binding.md) -------
 # None of these run in stock CI (an 875 MB download). They never write
@@ -214,24 +214,31 @@ $(UOS_INSTALLER_FILE):
 
 # Extract the canonical Kind model from the installer (streamed in memory,
 # nothing executed). Rebuilt only when the pins or the extractor change.
+# (A UOS_MODEL=<path> given on the command line is used as it is; the
+# generator still verifies its digest.)
+ifeq ($(origin UOS_MODEL),file)
 $(UOS_MODEL): uos/pin.env openapi/pin.env $(UOS_SRC) | $(UOS_INSTALLER_FILE)
 	$(MAKE) gen
 	$(BIN)/$(CODEGEN) uos-extract -installer $(UOS_INSTALLER_FILE) -pin uos/pin.env -spec-pin openapi/pin.env -out $@
+endif
 
 uos-model:: $(UOS_MODEL)
 
-# HARD private-model gate (needs the installer): the generated private surface
-# (schema.merged.json + surface.json digests, tokens.txt, the private surface
-# lint); model digest vs
-# provider/pkg/private/testdata/digests.txt, canonical form, the pin ties
-# (Network version == SPEC_VERSION; the installer's integration.json SHA-256
-# == SPEC_SHA256), kinds.yaml resolving against the model, the slice kinds'
+# HARD model gate (needs the model): the one build's surface (tokens.txt, the
+# schema.json and surface.json digests, the leak lint over the unified
+# schema, aliases), the model digest, canonical form, the pin ties (Network
+# version == SPEC_VERSION; the installer's integration.json SHA-256 ==
+# SPEC_SHA256), kinds.yaml resolving against the model, the slice kinds'
 # facts, and determinism (extract twice -> identical bytes). A skipped test is
-# a failure here (UNIFI_REQUIRE_UOS_MODEL=1). After a reviewed model change:
-# UPDATE_GOLDEN=1 make private-check.
-private-check:: $(UOS_MODEL)
-	cd provider && UNIFI_REQUIRE_UOS_MODEL=1 UNIFI_UOS_MODEL=$(WORKING_DIR)/$(UOS_MODEL) \
-		UNIFI_UOS_INSTALLER=$(UOS_INSTALLER_FILE) go test -count=1 -v -run 'TestPrivate' ./pkg/private/ ./pkg/private/gen/
+# a failure here (UNIFI_REQUIRE_UOS_MODEL=1). After a reviewed change:
+# UPDATE_GOLDEN=1 make model-check. (`make test` runs the same model-backed
+# tests when build/uos/model.json is present, and skips them otherwise.)
+model-check:: $(UOS_MODEL)
+	cd provider && UNIFI_REQUIRE_UOS_MODEL=1 UNIFI_UOS_MODEL=$(abspath $(UOS_MODEL)) \
+		UNIFI_UOS_INSTALLER=$(UOS_INSTALLER_FILE) go test -count=1 -v -run 'TestPrivate|TestUnified|TestPublicSurfaceNoLeak|TestAliasesNeverShadow|TestGenerateRequiresModel|TestOneBuildOutput' ./pkg/private/ ./pkg/private/gen/ ./pkg/unified/
+
+# The former name of model-check (one release).
+private-check:: model-check
 
 # Differential oracle: the Go extractor vs the research prototype
 # (tools/uos-extract) and vs the official spec shipped in the same image (the
@@ -241,15 +248,10 @@ private-check:: $(UOS_MODEL)
 uos-parity:: $(UOS_INSTALLER_FILE)
 	cd provider && UOS_INSTALLER=$(UOS_INSTALLER_FILE) go test -tags uosoracle -count=1 -v -run 'TestParity' ./pkg/uos/
 
-# Private-API live e2e (OFFLINE / local — needs a privileged Docker and the
-# pinned installer; NOT stock CI). test/e2e-private/run.sh builds the PRIVATE=1
-# plugin + Python SDK, boots UniFi OS Server from the SAME pinned installer's
-# image (no wizard, no key), and drives the Pulumi CLI through create, read,
-# no-op, update, drift, import and destroy for the 4 private kinds. Set
-# PULUMI=<cli> for the pinned CLI and UOS_INSTALLER=<path> to reuse a local
-# installer. See test/e2e-private/README.md.
-test-e2e-private::
-	./test/e2e-private/run.sh
+# The former name of test-e2e-edge (one release): the keyless pre-wizard mode
+# is gone (docs/design/public-surface.md §4); every live tier boots a fresh,
+# headlessly set up controller and goes through the authenticated edge.
+test-e2e-private:: test-e2e-edge
 
 # --- Documentation (MkDocs Material + mike) ---------------------------------
 # The docs are fully isolated from the Go build and the SDK venv: an auto-

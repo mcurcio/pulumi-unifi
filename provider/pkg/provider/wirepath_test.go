@@ -108,7 +108,7 @@ func TestWirePath(t *testing.T) {
 	}
 
 	t.Run("x-api-key on the wire", func(t *testing.T) {
-		invoke(t, "unifi:countries/v1:getCountry")
+		invoke(t, "unifi:index:listCountries")
 		mu.Lock()
 		defer mu.Unlock()
 		if gotKey != apiKey {
@@ -117,7 +117,7 @@ func TestWirePath(t *testing.T) {
 	})
 
 	t.Run("siteId substituted on the wire", func(t *testing.T) {
-		invoke(t, "unifi:sites/v1:listWifiBroadcasts")
+		invoke(t, "unifi:wifi:listBroadcasts")
 		mu.Lock()
 		defer mu.Unlock()
 		const wantSuffix = "/v1/sites/default/wifi/broadcasts"
@@ -191,7 +191,7 @@ func TestWirePathResourceSiteIDOverride(t *testing.T) {
 	// carries a siteId input (D-M3.2); setting it to site-b must win over the global
 	// "default". The framework validates the request body against the spec before
 	// sending, so the body must be schema-valid: name + networkIds (a uuid array).
-	const tok = "unifi:sites/v1:FirewallZone"
+	const tok = "unifi:firewall:Zone"
 	const urn = "urn:pulumi:test::test::" + tok + "::wire-zone"
 	const exampleNetworkID = "dfb21062-8ea0-4dca-b1d8-1eb3da00e58b" // spec's example network uuid
 	props, err := plugin.MarshalProperties(resource.PropertyMap{

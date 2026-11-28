@@ -24,7 +24,7 @@ func TestClassicEnvelope(t *testing.T) {
 		_, _ = w.Write([]byte(body))
 	}))
 	defer ts.Close()
-	k := &engine.Kind{Token: engine.PrivateTokenPrefix + "Classic", API: "classic", ListPath: "rest/thing", ItemPath: "rest/thing/{id}",
+	k := &engine.Kind{Token: "unifi:test:Classic", API: "classic", ListPath: "rest/thing", ItemPath: "rest/thing/{id}",
 		ListGet: true, ItemGet: true, IDField: "_id", Envelope: "meta-data"}
 	c := &classic.Binding{BaseURL: ts.URL, Site: "default"}
 	l, err := c.List(context.Background(), k)
@@ -60,7 +60,7 @@ func TestClassicIdInvalidIsGoneOnlyWhenTheListLacksIt(t *testing.T) {
 	}
 	// A malformed id is never in a list either, so the list cannot tell it
 	// from a gone one: it is an error, never a silent success.
-	if _, err := c.Delete(ctx, k, "not-an-id"); err == nil || !strings.Contains(err.Error(), "not a classic object id") {
+	if _, err := c.Delete(ctx, k, "not-an-id"); err == nil || !strings.Contains(err.Error(), `"not-an-id" is not a unifi:fake:Crew id`) {
 		t.Errorf("IdInvalid for a malformed id: err %v; want an error naming the malformed id", err)
 	}
 	// An id the list still holds when the DELETE answers IdInvalid is an

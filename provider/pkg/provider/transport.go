@@ -10,12 +10,10 @@ import (
 // TLS verification: the controller layer's TLS policy (controller.Transport),
 // which mirrors the framework's inner *http.Transport settings so only TLS
 // verification changes. The framework builds its client with an unexported
-// rateLimitTransport wrapper and exposes no transport setter, so we overwrite
-// the whole Transport — losing the 429 retry wrapper. Acceptable for
-// single-controller live testing against a self-signed cert; the clean fix is
-// an upstream exported transport constructor/setter. The engine-served kinds
-// use the controller layer's own client, which keeps 429 retry on both TLS
-// paths.
+// rateLimitTransport wrapper and exposes no transport setter, so the whole
+// Transport is replaced; controller.RetryTransport puts the same 429 retry
+// back, so allowInsecure behaves the same for every kind
+// (docs/design/public-surface.md §4).
 func injectInsecureTransport(c *http.Client) {
-	c.Transport = controller.Transport(true)
+	c.Transport = controller.RetryTransport(controller.Transport(true))
 }

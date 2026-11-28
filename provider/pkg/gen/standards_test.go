@@ -278,6 +278,23 @@ func TestStandardsInventoryMatchesGolden(t *testing.T) {
 	t.Run("ModuleBijection", func(t *testing.T) {
 		declared := inv.moduleSet()
 		golden := modulesInGolden(pkg)
+		// The model kinds' modules are used too (their public names are
+		// mappings.yaml data; the spec-stage golden does not hold them).
+		for _, nt := range publicSurface().Names {
+			golden[tokenModule(nt)] = true
+		}
+		closed := map[string]bool{}
+		for _, m := range publicSurface().Modules {
+			closed[m] = true
+			if !declared[m] {
+				t.Errorf("mappings.yaml publicSurface.modules lists %q, which %s does not", m, standardsInventoryPath)
+			}
+		}
+		for m := range declared {
+			if !closed[m] {
+				t.Errorf("%s lists module %q, which mappings.yaml publicSurface.modules does not", standardsInventoryPath, m)
+			}
+		}
 		for mv := range golden {
 			if !declared[mv] {
 				t.Errorf("module %q appears in the golden's tokens but is not declared in %s modules: (an undeclared module is a reviewed event)", mv, standardsInventoryPath)
@@ -310,7 +327,17 @@ func TestStandardsInventoryMatchesGolden(t *testing.T) {
 	// (2b) secretProperties cross-check against the pipeline source, so the
 	// declaration cannot drift from what pass_secret_fields actually marks.
 	t.Run("SecretPropertiesMatchPipeline", func(t *testing.T) {
-		for _, v := range secretPropertiesPipelineMismatch(inv.Guarantees.SecretProperties, secretTypeProperties) {
+		// The pass marks stage types; the declaration names public ones.
+		specBytes, err := os.ReadFile(findSpec(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _, renames := runPublic(t, specBytes)
+		public := map[string][]string{}
+		for stage, props := range secretTypeProperties {
+			public[renames.Types[stage]] = props
+		}
+		for _, v := range secretPropertiesPipelineMismatch(inv.Guarantees.SecretProperties, public) {
 			t.Error(v)
 		}
 	})

@@ -51,10 +51,18 @@ func (f *fakeFramework) GetPluginInfo(context.Context, *pbempty.Empty) (*pulumir
 }
 
 const (
-	thingURN    = "urn:pulumi:dev::proj::unifi:network:Thing::t1"
-	officialURN = "urn:pulumi:dev::proj::unifi:sites/v1:FirewallZone::z1"
+	thingURN    = "urn:pulumi:dev::proj::unifi:fake:Thing::t1"
+	officialURN = "urn:pulumi:dev::proj::unifi:firewall:Zone::z1"
 	missingURN  = "urn:pulumi:dev::proj::unifi:network:Nope::n1"
 )
+
+// edgeConfig is the one connection model aimed at a fakectl edge: apiHost,
+// the (fake) key, a site, and allowInsecure for its self-signed cert.
+func edgeConfig(srv *fakectl.Server, site string) *pulumirpc.ConfigureRequest {
+	return &pulumirpc.ConfigureRequest{Variables: map[string]string{
+		"unifi:config:apiHost": srv.Host(), "unifi:config:apiKey": fakectl.EdgeKey,
+		"unifi:config:siteId": site, "unifi:config:allowInsecure": "true"}}
+}
 
 func mustStruct(t *testing.T, m map[string]any) *structpb.Struct {
 	t.Helper()
@@ -67,7 +75,7 @@ func mustStruct(t *testing.T, m map[string]any) *structpb.Struct {
 
 func newDispatcher(t *testing.T) (*Dispatcher, *fakeFramework, *fakectl.Server) {
 	t.Helper()
-	srv := fakectl.Start("default")
+	srv := fakectl.StartEdge("default")
 	t.Cleanup(srv.Close)
 	fw := &fakeFramework{}
 	d, err := NewDispatcher(fw, "unifi", []byte(`{"name":"unifi"}`), fakectl.SurfaceJSON())
@@ -82,44 +90,42 @@ func TestDispatcherConfigAndRouting(t *testing.T) {
 	d, fw, srv := newDispatcher(t)
 	t.Setenv("UNIFI_APIKEY", "")
 	t.Setenv("UNIFI_API_HOST", "")
-	t.Setenv("UNIFI_NETWORK_BASE_URL", "")
 
 	if s, _ := d.GetSchema(ctx, &pulumirpc.GetSchemaRequest{}); s.Schema != `{"name":"unifi"}` {
-		t.Errorf("GetSchema must return the merged schema, got %s", s.Schema)
+		t.Errorf("GetSchema must return the one schema, got %s", s.Schema)
 	}
 	if info, _ := d.GetPluginInfo(ctx, &pbempty.Empty{}); info.Version != "9.9.9" {
 		t.Error("unrouted calls go to the framework")
 	}
 
-	// CheckConfig: networkBaseUrl never reaches the framework, but is kept.
-	resp, err := d.CheckConfig(ctx, &pulumirpc.CheckRequest{News: mustStruct(t, map[string]any{"networkBaseUrl": srv.URL, "siteId": "default"})})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, leaked := fw.checked.GetNews().GetFields()["networkBaseUrl"]; leaked {
-		t.Error("networkBaseUrl forwarded to the framework's CheckConfig")
-	}
-	if resp.GetInputs().GetFields()["networkBaseUrl"].GetStringValue() != srv.URL || len(resp.Failures) != 0 {
-		t.Errorf("networkBaseUrl not kept: %v", resp)
-	}
-	bad, _ := d.CheckConfig(ctx, &pulumirpc.CheckRequest{News: mustStruct(t, map[string]any{"networkBaseUrl": "127.0.0.1:8081"})})
-	if len(bad.Failures) != 1 {
-		t.Error("a networkBaseUrl without a scheme must fail CheckConfig")
-	}
-
-	// Configure without an apiKey: the private side works, the official side
-	// is not configured and says why.
-	if _, err := d.Configure(ctx, &pulumirpc.ConfigureRequest{Variables: map[string]string{"unifi:config:networkBaseUrl": srv.URL + "/"}}); err != nil {
+	// Configure without an apiKey: nothing is served, every kind gets the
+	// one missing-key error (one connection model), and the framework is
+	// not configured.
+	if _, err := d.Configure(ctx, &pulumirpc.ConfigureRequest{Variables: map[string]string{"unifi:config:apiHost": srv.Host()}}); err != nil {
 		t.Fatal(err)
 	}
 	if fw.configured != nil {
-		t.Error("the framework must not be configured without an apiKey when private kinds are served")
+		t.Error("the framework must not be configured without an apiKey")
 	}
-	if d.v2.BaseURL != srv.URL || d.v2.Site != "default" || d.v2.Ctl.HasKey() || *d.classic != v2Conn(d) {
-		t.Errorf("private bindings %+v %+v", d.v2, d.classic)
+	for _, urn := range []string{officialURN, thingURN} {
+		if _, err := d.Create(ctx, &pulumirpc.CreateRequest{Urn: urn}); err == nil || err.Error() != "unifi:apiKey (or UNIFI_APIKEY) is required" {
+			t.Errorf("%s without a key: %v", urn, err)
+		}
 	}
-	if _, err := d.Create(ctx, &pulumirpc.CreateRequest{Urn: officialURN}); err == nil || !strings.Contains(err.Error(), "API key is required") {
-		t.Errorf("official call without a key: %v", err)
+	if _, err := d.Invoke(ctx, &pulumirpc.InvokeRequest{Tok: "unifi:index:listSites"}); err == nil || !strings.Contains(err.Error(), "apiKey") {
+		t.Errorf("a function without a key: %v", err)
+	}
+
+	// With the key: the framework and every binding are configured from the
+	// same values, through the authenticated edge.
+	if _, err := d.Configure(ctx, edgeConfig(srv, "default")); err != nil {
+		t.Fatal(err)
+	}
+	if fw.configured.GetVariables()["unifi:config:apiKey"] == "" {
+		t.Errorf("framework config %v", fw.configured.GetVariables())
+	}
+	if d.v2.BaseURL != "https://"+srv.Host()+"/proxy/network" || d.v2.Site != "default" || !d.v2.Ctl.HasKey() || *d.classic != v2Conn(d) {
+		t.Errorf("bindings %+v %+v", d.v2, d.classic)
 	}
 
 	// Private lifecycle through the gRPC surface.
@@ -132,8 +138,8 @@ func TestDispatcherConfigAndRouting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(cr.Id, "private:") || srv.Count("things") != 1 {
-		t.Fatalf("create: %v", cr)
+	if cr.Id == "" || strings.Contains(cr.Id, ":") || srv.Count("things") != 1 {
+		t.Fatalf("create: %v (want the canonical id)", cr)
 	}
 	rr, err := d.Read(ctx, &pulumirpc.ReadRequest{Urn: thingURN, Id: cr.Id, Inputs: in, Properties: cr.Properties})
 	if err != nil || rr.Id != cr.Id || len(rr.Inputs.GetFields()) != 2 {
@@ -168,8 +174,13 @@ func TestDispatcherConfigAndRouting(t *testing.T) {
 	if _, err := d.Update(ctx, &pulumirpc.UpdateRequest{Urn: thingURN, Id: cr.Id, OldInputs: in, News: news}); err != nil {
 		t.Fatal(err)
 	}
-	if got := srv.Object("things", strings.TrimPrefix(cr.Id, "private:")); got["mode"] != "FAST" {
+	if got := srv.Object("things", cr.Id); got["mode"] != "FAST" {
 		t.Errorf("after update %v", got)
+	}
+	// A legacy private: id still reads, and Read returns the canonical id.
+	lg, err := d.Read(ctx, &pulumirpc.ReadRequest{Urn: thingURN, Id: "private:" + cr.Id, Inputs: news, Properties: cr.Properties})
+	if err != nil || lg.Id != cr.Id {
+		t.Errorf("a legacy id: %v %v", lg, err)
 	}
 	// Import by natural key (no inputs, no properties).
 	imp, err := d.Read(ctx, &pulumirpc.ReadRequest{Urn: thingURN, Id: "t1"})
@@ -186,8 +197,10 @@ func TestDispatcherConfigAndRouting(t *testing.T) {
 	if err != nil || gone.Id != "" {
 		t.Errorf("a gone object reads as empty: %v %v", gone, err)
 	}
-	if _, err := d.Create(ctx, &pulumirpc.CreateRequest{Urn: missingURN}); err == nil || !strings.Contains(err.Error(), "PRIVATE=1") {
-		t.Errorf("an unserved private token: %v", err)
+	// A token the surface does not list goes to the framework, whatever its
+	// module: no module names a backend.
+	if cr, err := d.Create(ctx, &pulumirpc.CreateRequest{Urn: missingURN}); err != nil || cr.Id != "official-1" {
+		t.Errorf("an unlisted token: %v %v", cr, err)
 	}
 	// Preview never calls the controller.
 	srv.Requests()
@@ -198,27 +211,14 @@ func TestDispatcherConfigAndRouting(t *testing.T) {
 		t.Errorf("preview made %d requests", n)
 	}
 
-	// With an apiKey, the framework is configured without networkBaseUrl, and
-	// official calls go through.
-	if _, err := d.Configure(ctx, &pulumirpc.ConfigureRequest{Variables: map[string]string{
-		"unifi:config:apiKey": "test-key-not-real", "unifi:config:networkBaseUrl": srv.URL, "unifi:config:siteId": "lab"}}); err != nil {
-		t.Fatal(err)
-	}
-	if _, leaked := fw.configured.GetVariables()["unifi:config:networkBaseUrl"]; leaked || fw.configured.GetVariables()["unifi:config:apiKey"] == "" {
-		t.Errorf("framework config %v", fw.configured.GetVariables())
-	}
-	if !d.v2.Ctl.HasKey() || d.v2.Site != "lab" || *d.classic != v2Conn(d) {
-		t.Errorf("private bindings %+v %+v", d.v2, d.classic)
-	}
 	if cr, err := d.Create(ctx, &pulumirpc.CreateRequest{Urn: officialURN}); err != nil || cr.Id != "official-1" {
-		t.Errorf("official create: %v %v", cr, err)
+		t.Errorf("framework create: %v %v", cr, err)
 	}
 }
 
-// networkBaseUrl defaults to the UniFi OS edge on apiHost.
-func TestDispatcherDefaultBaseURL(t *testing.T) {
+// The Network root is the authenticated edge on apiHost (there is no other).
+func TestDispatcherNetworkRootIsTheEdge(t *testing.T) {
 	d, _, _ := newDispatcher(t)
-	t.Setenv("UNIFI_NETWORK_BASE_URL", "")
 	if _, err := d.Configure(context.Background(), &pulumirpc.ConfigureRequest{Variables: map[string]string{
 		"unifi:config:apiHost": "192.0.2.1", "unifi:config:apiKey": "k"}}); err != nil {
 		t.Fatal(err)
@@ -234,35 +234,32 @@ func v2Conn(d *Dispatcher) classic.Binding {
 	return classic.Binding{BaseURL: d.v2.BaseURL, Site: d.v2.Site, Ctl: d.v2.Ctl, Sites: d.v2.Sites}
 }
 
-// With no private kinds (PRIVATE=0: an empty surface, or only the official
-// engine-served kinds) the dispatcher forwards Configure as is, so a missing
-// apiKey fails exactly as before (in the framework callback).
-func TestDispatcherNoPrivateKindsForwardsEverything(t *testing.T) {
-	for name, surface := range map[string]string{"empty": `{"source":{},"kinds":[]}`, "PRIVATE=0": orderingSurface} {
+// With an empty surface (or only the ordering), Configure with a key is
+// forwarded as is and everything goes to the framework.
+func TestDispatcherForwardsWhatTheSurfaceDoesNotList(t *testing.T) {
+	for name, surface := range map[string]string{"empty": `{"source":{},"kinds":[]}`, "ordering only": orderingSurface} {
 		fw := &fakeFramework{}
 		d, err := NewDispatcher(fw, "unifi", []byte(`{}`), []byte(surface))
 		if err != nil {
 			t.Fatal(err)
 		}
 		t.Setenv("UNIFI_APIKEY", "")
-		if _, err := d.Configure(context.Background(), &pulumirpc.ConfigureRequest{Variables: map[string]string{}}); err != nil {
+		if _, err := d.Configure(context.Background(), &pulumirpc.ConfigureRequest{Variables: map[string]string{"unifi:config:apiKey": "k-not-real"}}); err != nil {
 			t.Fatal(err)
 		}
 		if fw.configured == nil {
 			t.Errorf("%s: Configure not forwarded", name)
 		}
-		if _, err := d.Create(context.Background(), &pulumirpc.CreateRequest{Urn: officialURN}); err != nil {
-			t.Errorf("%s: %v", name, err)
-		}
-		if _, err := d.Create(context.Background(), &pulumirpc.CreateRequest{Urn: missingURN}); err == nil || !strings.Contains(err.Error(), "private kinds: []") {
-			t.Errorf("%s: an unserved private token: %v", name, err)
+		for _, urn := range []string{officialURN, missingURN} {
+			if _, err := d.Create(context.Background(), &pulumirpc.CreateRequest{Urn: urn}); err != nil {
+				t.Errorf("%s: %s: %v", name, urn, err)
+			}
 		}
 	}
 }
 
-// One surface, one engine: the private kinds and the official engine-served
-// kind route to the engine side by side; their stored ids come from their
-// bindings (private:<id>, official:<site id>).
+// One surface, one engine: every engine kind routes to the engine side by
+// side, whichever backend serves it, and they share one id rule.
 func TestDispatcherRoutesEveryEngineKindByTheSurface(t *testing.T) {
 	var mixed map[string]any
 	if err := json.Unmarshal(fakectl.SurfaceJSON(), &mixed); err != nil {
@@ -278,20 +275,17 @@ func TestDispatcherRoutesEveryEngineKindByTheSurface(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, tok := range []string{fakectl.ThingToken, fakectl.CrewToken, "unifi:sites/v1:AclRuleOrdering"} {
+	for _, tok := range []string{fakectl.ThingToken, fakectl.CrewToken, "unifi:acl:RuleOrdering"} {
 		k := d.served("urn:pulumi:dev::proj::" + tok + "::x")
 		if k == nil {
 			t.Fatalf("%s is not routed to the engine", tok)
 		}
-		want := "private:x"
-		if !k.IsPrivate() {
-			want = "official:x"
-		}
-		if got := d.engine.StoredID(k, "x"); got != want {
-			t.Errorf("%s: stored id %s, want %s", tok, got, want)
+		// One id rule for every kind: the canonical id, no backend prefix.
+		if got := d.engine.StoredID(k, "x"); got != "x" {
+			t.Errorf("%s: stored id %s, want x", tok, got)
 		}
 	}
-	if got := d.Surface().PrivateTokens(); len(got) != 5 {
-		t.Errorf("private tokens %v", got)
+	if got := d.Surface().VersionCoupled(); len(got) != 5 {
+		t.Errorf("version-coupled tokens %v", got)
 	}
 }

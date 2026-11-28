@@ -1,10 +1,12 @@
 package engine
 
 import (
+	"go/ast"
 	"go/parser"
 	"go/token"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -28,6 +30,7 @@ func TestLayerBoundaries(t *testing.T) {
 		{"../dispatch", []string{"net/http", mod + "gen", mod + "private"}},
 		{"../gen", []string{mod + "engine", mod + "binding", mod + "controller", mod + "dispatch"}},
 		{"../private/gen", []string{mod + "binding", mod + "controller", mod + "dispatch"}},
+		{"../unified", []string{mod + "binding", mod + "controller", mod + "dispatch", mod + "provider"}},
 	}
 	for _, r := range rules {
 		files, err := filepath.Glob(filepath.Join(r.dir, "*.go"))
@@ -54,6 +57,58 @@ func TestLayerBoundaries(t *testing.T) {
 					}
 				}
 			}
+		}
+	}
+}
+
+// TestNoBackendInMessages (docs/design/public-surface.md §5, §9.2): no
+// message the runtime layers hand back (an fmt.Errorf, errors.New or
+// diagnostic string literal) names a backend, a build flag or a removed
+// config key. logging.V(...) detail is exempt.
+func TestNoBackendInMessages(t *testing.T) {
+	words := regexp.MustCompile(`\b(private|official|PRIVATE|classic|binding|Dto|networkBaseUrl)\b|Integration API|private:|official:`)
+	calls := map[string]bool{"Errorf": true, "New": true, "Warnf": true, "warn": true}
+	for _, dir := range []string{".", "../dispatch", "../binding/official", "../binding/v2", "../binding/classic", "../binding/internal/netapp", "../controller"} {
+		files, err := filepath.Glob(filepath.Join(dir, "*.go"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range files {
+			if strings.HasSuffix(f, "_test.go") {
+				continue
+			}
+			fset := token.NewFileSet()
+			af, err := parser.ParseFile(fset, f, nil, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ast.Inspect(af, func(n ast.Node) bool {
+				call, ok := n.(*ast.CallExpr)
+				if !ok {
+					return true
+				}
+				name := ""
+				switch fn := call.Fun.(type) {
+				case *ast.SelectorExpr:
+					name = fn.Sel.Name
+					if x, ok := fn.X.(*ast.CallExpr); ok {
+						if s, ok := x.Fun.(*ast.SelectorExpr); ok && s.Sel.Name == "V" {
+							return false // logging.V(n).Infof: internal detail
+						}
+					}
+				case *ast.Ident:
+					name = fn.Name
+				}
+				if !calls[name] {
+					return true
+				}
+				for _, a := range call.Args {
+					if lit, ok := a.(*ast.BasicLit); ok && lit.Kind == token.STRING && words.MatchString(lit.Value) {
+						t.Errorf("%s: a message names a backend: %s", fset.Position(lit.Pos()), lit.Value)
+					}
+				}
+				return true
+			})
 		}
 	}
 }

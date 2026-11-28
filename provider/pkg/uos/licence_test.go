@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/mcurcio/pulumi-unifi/provider/pkg/gen"
 )
 
 // TestNoUbiquitiArtifacts fails if a tracked (or unignored) file looks like
@@ -16,7 +18,8 @@ import (
 // under a fields/ directory, a JSON file shaped like api/fields (an object
 // whose leaves are all validation strings), an extracted model (kind.Model:
 // a top-level kinds list with pinned-source provenance), a generated private
-// schema or surface (any JSON naming a unifi:network: token), an archive or
+// schema or surface (any JSON naming a model-sourced token, public or legacy:
+// mappings.yaml publicSurface.names), an archive or
 // ELF binary (the installer, image.tar), or any file over maxFileBytes. See
 // docs/design/private-binding.md §9.
 func TestNoUbiquitiArtifacts(t *testing.T) {
@@ -82,8 +85,10 @@ func ubiquitiArtifact(root, f, fixtures string) string {
 		if f != fixtureModel && looksLikeModel(b) {
 			return "shaped like an extracted model (kinds + pinned-source provenance)"
 		}
-		if bytes.Contains(b, []byte(`"unifi:network:`)) {
-			return "names a unifi:network: token (a generated private schema or surface)"
+		for _, tok := range gen.ModelKindTokens() {
+			if bytes.Contains(b, []byte(`"`+tok)) {
+				return "names the model-sourced token " + tok + " (a generated unified schema or surface)"
+			}
 		}
 	}
 	return ""

@@ -16,10 +16,6 @@ import (
 	"strings"
 )
 
-// PrivateTokenPrefix is the module every private (v2, classic) token lives in
-// (design §5). Official engine-served kinds keep their official module.
-const PrivateTokenPrefix = "unifi:network:"
-
 // The APIs a kind can be served by (Kind.API); each has its own Binding.
 const (
 	APIOfficial = "official" // the Integration API (/proxy/network/integration/v1/...)
@@ -88,8 +84,13 @@ type Kind struct {
 	CreateDefaults map[string]json.RawMessage `json:"createDefaults,omitempty"`
 	// OfficialTokens names the official tokens that serve the kind's other
 	// variants, for the changed-variant error.
-	OfficialTokens []string          `json:"officialTokens,omitempty"`
-	Fields         map[string]*Field `json:"fields"` // by wire name; the id field is not here
+	OfficialTokens []string `json:"officialTokens,omitempty"`
+	// VersionPolicy is VersionExact for a kind whose source carries no
+	// compatibility guarantee (gen sets it on every model-sourced kind): it is
+	// served only on the Network version the surface was built for
+	// (docs/design/public-surface.md §5.2). Empty: no version coupling.
+	VersionPolicy string            `json:"versionPolicy,omitempty"`
+	Fields        map[string]*Field `json:"fields"` // by wire name; the id field is not here
 }
 
 // Shapes of a kind.
@@ -192,15 +193,10 @@ func ParseSurface(b []byte) (*Surface, error) {
 
 // checkKind checks the facts the engine relies on.
 func checkKind(k *Kind) error {
+	// The token says nothing about the backend (docs/design/public-surface.md
+	// I2, I3): only api routes the kind.
 	switch k.API {
-	case APIV2, APIClassic:
-		if !strings.HasPrefix(k.Token, PrivateTokenPrefix) {
-			return fmt.Errorf("token %q is not in %s", k.Token, PrivateTokenPrefix)
-		}
-	case APIOfficial:
-		if strings.HasPrefix(k.Token, PrivateTokenPrefix) {
-			return fmt.Errorf("official kind %q is in the private module %s", k.Token, PrivateTokenPrefix)
-		}
+	case APIOfficial, APIV2, APIClassic:
 	default:
 		return fmt.Errorf("%s has api %q (want %s, %s or %s)", k.Token, k.API, APIOfficial, APIV2, APIClassic)
 	}
@@ -259,8 +255,8 @@ func (k *Kind) LeadingBlock() *Field {
 	return nil
 }
 
-// IsPrivate says whether a private API (v2, classic) serves the kind.
-func (k *Kind) IsPrivate() bool { return k.API == APIV2 || k.API == APIClassic }
+// VersionExact is the versionPolicy of a kind served on one Network version.
+const VersionExact = "exact"
 
 func fillWire(fs map[string]*Field) {
 	for w, f := range fs {
@@ -297,22 +293,14 @@ func (s *Surface) Tokens() []string {
 	return out
 }
 
-// Private lists the private (v2, classic) kinds, in surface order.
-func (s *Surface) Private() []*Kind {
-	var out []*Kind
-	for _, k := range s.Kinds {
-		if k.IsPrivate() {
-			out = append(out, k)
-		}
-	}
-	return out
-}
-
-// PrivateTokens lists the private kinds' tokens, sorted.
-func (s *Surface) PrivateTokens() []string {
+// VersionCoupled lists the tokens of the kinds whose versionPolicy is exact,
+// sorted.
+func (s *Surface) VersionCoupled() []string {
 	var out []string
-	for _, k := range s.Private() {
-		out = append(out, k.Token)
+	for _, k := range s.Kinds {
+		if k.VersionPolicy == VersionExact {
+			out = append(out, k.Token)
+		}
 	}
 	sort.Strings(out)
 	return out

@@ -42,11 +42,11 @@ jobs:
         with:
           python-version: "3.x"
 
-      - name: build provider (regenerates schema.json)
-        run: make build
-
+      # The published reference is rendered from the committed, model-free
+      # spec-stage golden: the unified schema carries model-derived names, and
+      # publishing them is owner decision D1 (docs/design/public-surface.md §12).
       - name: generate the disposable API reference
-        run: python3 docs/gen_reference.py --schema provider/cmd/pulumi-resource-unifi/schema.json --out docs/site/reference.md
+        run: python3 docs/gen_reference.py --schema provider/pkg/gen/testdata/spec-stage.golden.json --out docs/site/reference.md
 
       - name: install docs tooling
         run: pip install mkdocs-material mike

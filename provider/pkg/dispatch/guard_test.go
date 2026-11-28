@@ -18,9 +18,7 @@ func TestVersionGuard(t *testing.T) {
 	d, _, srv := newDispatcher(t)
 	t.Setenv("UNIFI_APIKEY", "")
 	t.Setenv("UNIFI_API_HOST", "")
-	t.Setenv("UNIFI_NETWORK_BASE_URL", "")
-	cfg := &pulumirpc.ConfigureRequest{Variables: map[string]string{
-		"unifi:config:networkBaseUrl": srv.URL, "unifi:config:apiKey": "k-not-real"}}
+	cfg := edgeConfig(srv, "default")
 	if _, err := d.Configure(ctx, cfg); err != nil {
 		t.Fatal(err)
 	}

@@ -36,13 +36,13 @@ func TestDiffVariantFieldsUpdateInPlace(t *testing.T) {
 		olds, news map[string]any
 		replaces   []string
 	}{
-		{"unifi:sites/v1:AclRuleIpv4",
+		{"unifi:acl:Ipv4Rule",
 			map[string]any{"type": "IPV4", "name": "a", "enabled": true, "action": "BLOCK", "protocolFilter": []any{"TCP"}},
 			map[string]any{"type": "IPV4", "name": "a", "enabled": true, "action": "ALLOW"}, nil},
-		{"unifi:sites/v1:AclRuleMac",
+		{"unifi:acl:MacRule",
 			map[string]any{"type": "MAC", "name": "a", "enabled": true, "action": "ALLOW", "networkIdFilter": "n1"},
 			map[string]any{"type": "MAC", "name": "b", "enabled": true, "action": "ALLOW", "networkIdFilter": "n2"}, nil},
-		{"unifi:sites/v1:DnsARecord",
+		{"unifi:dns:ARecord",
 			map[string]any{"type": "A_RECORD", "domain": "a.test", "ipv4Address": "10.0.0.1", "ttlSeconds": 60, "enabled": true},
 			map[string]any{"type": "A_RECORD", "domain": "a.test", "ipv4Address": "10.0.0.2", "ttlSeconds": 60, "enabled": true}, nil},
 	} {

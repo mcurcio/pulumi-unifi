@@ -1,0 +1,61 @@
+# The ratchet allowlist of TestPublicSurfaceNoLeak (docs/design/public-surface.md
+# §9.1): known shape defects (not backend leaks) this step does not fix, one
+# "<rule> <subject>" per line, sorted. The test fails on a violation not listed
+# and on a listed line that no longer violates, so every fix deletes its line.
+# Only discriminator-only, page-envelope and const-discriminator-input may be
+# listed. Regenerate the candidate list with: go test ./pkg/unified -run
+# TestPublicSurfaceNoLeak (its failures name every unlisted line).
+const-discriminator-input unifi:acl:Ipv4Rule.type
+const-discriminator-input unifi:acl:MacRule.type
+const-discriminator-input unifi:dns:ARecord.type
+const-discriminator-input unifi:dns:AaaaRecord.type
+const-discriminator-input unifi:dns:CnameRecord.type
+const-discriminator-input unifi:dns:ForwardDomain.type
+const-discriminator-input unifi:dns:MxRecord.type
+const-discriminator-input unifi:dns:SrvRecord.type
+const-discriminator-input unifi:dns:TxtRecord.type
+const-discriminator-input unifi:firewall:Ipv4MatchingList.type
+const-discriminator-input unifi:firewall:Ipv6MatchingList.type
+const-discriminator-input unifi:firewall:PortMatchingList.type
+const-discriminator-input unifi:network:GatewayNetwork.management
+const-discriminator-input unifi:network:SwitchNetwork.management
+const-discriminator-input unifi:network:UnmanagedNetwork.management
+const-discriminator-input unifi:wifi:IotOptimizedBroadcast.type
+const-discriminator-input unifi:wifi:StandardBroadcast.type
+discriminator-only unifi:acl:AclRuleDeviceFilter
+discriminator-only unifi:acl:IpAclRuleEndpoint
+discriminator-only unifi:acl:MacAclRuleEndpoint
+discriminator-only unifi:client:LocalClientAccessDetails
+discriminator-only unifi:client:TeleportClientAccessDetails
+discriminator-only unifi:client:VpnClientAccessDetails
+discriminator-only unifi:firewall:Ipv4Matching
+discriminator-only unifi:firewall:Ipv6Matching
+discriminator-only unifi:firewall:PolicyAction
+discriminator-only unifi:firewall:PolicyDestinationTrafficFilter
+discriminator-only unifi:firewall:PolicySourceTrafficFilter
+discriminator-only unifi:firewall:PortMatching
+discriminator-only unifi:wifi:BroadcastingDeviceFilter
+discriminator-only unifi:wifi:WifiHotspotConfiguration
+discriminator-only unifi:wifi:WifiNetworkReference
+discriminator-only unifi:wifi:WifiSecurityConfigurationOverview
+page-envelope unifi:acl:listRules
+page-envelope unifi:client:listClients
+page-envelope unifi:device:listDevices
+page-envelope unifi:device:listLags
+page-envelope unifi:device:listMcLagDomains
+page-envelope unifi:device:listPendingDevices
+page-envelope unifi:device:listSwitchStacks
+page-envelope unifi:device:listTags
+page-envelope unifi:dns:listPolicies
+page-envelope unifi:dpi:listApplicationCategories
+page-envelope unifi:dpi:listApplications
+page-envelope unifi:firewall:listMatchingLists
+page-envelope unifi:firewall:listPolicies
+page-envelope unifi:index:listCountries
+page-envelope unifi:index:listSites
+page-envelope unifi:network:listNetworks
+page-envelope unifi:network:listWans
+page-envelope unifi:system:listRadiusProfiles
+page-envelope unifi:vpn:listServers
+page-envelope unifi:vpn:listSiteToSiteTunnels
+page-envelope unifi:wifi:listBroadcasts

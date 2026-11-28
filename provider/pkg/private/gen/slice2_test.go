@@ -122,8 +122,8 @@ func TestGenerateSlice2Kinds(t *testing.T) {
 	if strings.Join(r.RequiredInputs, ",") != "name" {
 		t.Errorf("required inputs %v (slot is required by the model but output only)", r.RequiredInputs)
 	}
-	if !strings.Contains(r.Description, "unifi:sites/v1:AclRuleIpv4, unifi:sites/v1:AclRuleMac") {
-		t.Errorf("description must name the official tokens: %s", r.Description)
+	if !strings.Contains(r.Description, "the other values are separate resources") || strings.Contains(r.Description, "official") {
+		t.Errorf("description must say the other variants are other resources, naming no backend: %s", r.Description)
 	}
 	ak := s.Find("unifi:network:AclRuleIpv6")
 	if ak.Variant == nil || ak.Variant.Value != "IPV6" || string(ak.CreateDefaults["slot"]) != "0" || ak.Fields["type"] != nil ||

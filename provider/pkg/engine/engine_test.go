@@ -34,29 +34,32 @@ func failures(fs []engine.Failure) string {
 	return strings.Join(out, "\n")
 }
 
-// The stored-id prefix comes from Binding.API(): the v2 and classic bindings
-// name the private API, so ids already in state (private:<id>) still resolve
-// after the layer move, with no state migration.
+// One id rule (docs/design/public-surface.md §3.1): the stored id is the
+// canonical id with no backend prefix; a legacy "private:"/"official:" id is
+// still accepted.
 func TestParseID(t *testing.T) {
 	e, _ := setup(t)
 	for _, tok := range []string{fakectl.ThingToken, fakectl.CrewToken} {
 		k := e.Surface.Find(tok)
-		if id, err := e.ParseID(k, "private:abc"); err != nil || id != "abc" {
-			t.Fatalf("%s: got %q %v", tok, id, err)
+		for _, in := range []string{"abc", "private:abc", "official:abc"} {
+			if id, err := e.ParseID(k, in); err != nil || id != "abc" {
+				t.Fatalf("%s %q: got %q %v", tok, in, id, err)
+			}
 		}
-		if got := e.StoredID(k, "abc"); got != "private:abc" {
+		if got := e.StoredID(k, "abc"); got != "abc" {
 			t.Errorf("%s: StoredID %q", tok, got)
 		}
-		for _, bad := range []string{"abc", "official:abc", "mac:aa:bb", "private:"} {
-			if _, err := e.ParseID(k, bad); err == nil {
-				t.Errorf("%s %q: want an error", tok, bad)
+		for _, bad := range []string{"", "private:"} {
+			if _, err := e.ParseID(k, bad); err == nil || !strings.Contains(err.Error(), "is not a "+tok+" id") {
+				t.Errorf("%s %q: want an error naming the resource, got %v", tok, bad, err)
 			}
 		}
 	}
 }
 
-// A stored id written before the layer move (private:<id>, the old constant
-// prefix) reads, updates and deletes through the new bindings unchanged.
+// TestLegacyStoredIDs: an id written before the one public surface
+// (private:<id>) reads, updates and deletes unchanged, and Read returns the
+// canonical id, so `pulumi refresh` rewrites state in place.
 func TestStoredPrivateIDsStillResolve(t *testing.T) {
 	ctx := context.Background()
 	e, srv := setup(t)
@@ -65,8 +68,8 @@ func TestStoredPrivateIDsStillResolve(t *testing.T) {
 	old := "private:" + raw
 	in := pm(map[string]any{"name": "legacy"})
 	r, err := e.Read(ctx, k, old, in, false)
-	if err != nil || r == nil || r.ID != old {
-		t.Fatalf("read of a stored private id: %+v %v", r, err)
+	if err != nil || r == nil || r.ID != raw {
+		t.Fatalf("read of a legacy id: %+v %v (want the canonical id %s)", r, err, raw)
 	}
 	if _, err := e.Update(ctx, k, old, in, pm(map[string]any{"name": "legacy2"})); err != nil {
 		t.Fatalf("update: %v", err)
@@ -199,8 +202,8 @@ func TestCreateReadUpdateDelete(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(id, "private:") {
-		t.Fatalf("id %q", id)
+	if id == "" || strings.Contains(id, ":") {
+		t.Fatalf("id %q: want the canonical id, no prefix", id)
 	}
 	reqs := srv.Requests()
 	// Natural-key uniqueness (rule 3): the create lists by key first.
@@ -296,9 +299,9 @@ func TestCreateReadUpdateDelete(t *testing.T) {
 	if r, err := e.Read(ctx, k, id, in, false); err != nil || r != nil {
 		t.Errorf("read after delete: %v %v", r, err)
 	}
-	// An id naming another API is refused.
-	if err := e.Delete(ctx, k, "official:"+raw); err == nil {
-		t.Error("an official id must not reach the private API")
+	// A legacy id of the gone object is gone too.
+	if err := e.Delete(ctx, k, "private:"+raw); err != nil {
+		t.Errorf("delete of a gone legacy id: %v", err)
 	}
 }
 
@@ -357,12 +360,12 @@ func TestImportByNaturalKey(t *testing.T) {
 	srv.Put("things", map[string]any{"name": "dup"})
 	srv.Put("things", map[string]any{"name": "dup"})
 
-	for _, id := range []string{"alpha", "name=alpha", "private:" + a} {
+	for _, id := range []string{"alpha", "name=alpha", a, "private:" + a} {
 		r, err := e.Read(ctx, k, id, nil, true)
 		if err != nil {
 			t.Fatalf("%s: %v", id, err)
 		}
-		if r.ID != "private:"+a {
+		if r.ID != a {
 			t.Errorf("%s: id %s", id, r.ID)
 		}
 		// The adopted managed paths are the natural key + the required
@@ -397,11 +400,11 @@ func TestImportByNaturalKey(t *testing.T) {
 	if _, err := e.Read(ctx, k, "nope", nil, true); err == nil || !strings.Contains(err.Error(), "candidates: alpha, dup, dup") {
 		t.Errorf("zero matches: %v", err)
 	}
-	if _, err := e.Read(ctx, k, "dup", nil, true); err == nil || !strings.Contains(err.Error(), "2 unifi:network:Thing objects") {
+	if _, err := e.Read(ctx, k, "dup", nil, true); err == nil || !strings.Contains(err.Error(), "2 unifi:fake:Thing objects") {
 		t.Errorf("two matches: %v", err)
 	}
-	if _, err := e.Read(ctx, k, "official:"+a, nil, true); err == nil || !strings.Contains(err.Error(), "names another API") {
-		t.Errorf("other API id: %v", err)
+	if _, err := e.Read(ctx, k, "official:"+a, nil, true); err != nil {
+		t.Errorf("a legacy official: id is accepted like any legacy id: %v", err)
 	}
 }
 

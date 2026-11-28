@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mcurcio/pulumi-unifi/provider/pkg/gen"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/kind"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/uos"
 )
@@ -65,14 +66,30 @@ func TestOfficialTwinsNameGoldenTokens(t *testing.T) {
 	for _, l := range strings.Split(string(b), "\n") {
 		golden[strings.TrimSpace(l)] = true
 	}
+	// kinds.yaml names the twins by their stage tokens (what the model kinds
+	// are merged against); each must be a live spec-stage resource whose
+	// public token is in the inventory.
+	sp, err := uos.FindRepoFile("openapi/" + gen.SpecFileName())
+	if err != nil {
+		t.Fatal(err)
+	}
+	spec, err := os.ReadFile(sp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, renames, err := gen.PublicSpecStage(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
 	o, err := Load()
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, tw := range o.OfficialTwins {
 		for _, tok := range tw.Official {
-			if !golden[tok] {
-				t.Errorf("officialTwins %s: %s is not in the golden token set", tw.Ref, tok)
+			pub, ok := renames.Resources[strings.TrimPrefix(tok, "resource:")]
+			if !ok || !golden["resource:"+pub] {
+				t.Errorf("officialTwins %s: %s is not a spec-stage resource in the token inventory", tw.Ref, tok)
 			}
 		}
 	}

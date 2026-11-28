@@ -8,12 +8,13 @@ import (
 	"testing"
 )
 
-// goldenSchemaPath is the committed public-surface golden, located by walking up
-// from the test working dir to the repo root (same idiom as findSpec in
-// drift_test.go). It IS the contract; the pipeline must reproduce it
-// byte-for-byte. The path is relative to the provider/ module dir, which the
-// walk resolves regardless of where `go test` is invoked from.
-const goldenSchemaPath = "cmd/pulumi-resource-unifi/schema.json"
+// goldenSchemaPath is the committed spec-stage golden (docs/design/public-
+// surface.md §7.2): the public naming applied to the spec-derived stage alone,
+// before the model kinds are added. An internal test fixture, never embedded,
+// served or published (the served schema.json is generated and gitignored,
+// since it carries model-derived names). The path is relative to the
+// provider/ module dir, which the walk resolves from any working dir.
+const goldenSchemaPath = "pkg/gen/testdata/spec-stage.golden.json"
 
 // goldenMetadataPath is the committed CRUD/name-map golden — the internal
 // contract the runtime framework consumes. Like schema.json it is frozen
@@ -45,7 +46,7 @@ func findGolden(t *testing.T, rel string) string {
 	}
 }
 
-// TestSchemaMatchesGolden regenerates schema.json in-process from the pinned
+// TestSpecStageMatchesGolden regenerates schema.json in-process from the pinned
 // spec (runPipeline -> gen.MarshalSchemaJSON, the EXACT bytes the entrypoint
 // writes, via the shared serializer) and asserts byte-equality with the
 // committed golden. A spec bump not followed by `make schema` + commit fails
@@ -53,13 +54,19 @@ func findGolden(t *testing.T, rel string) string {
 // `make generate_schema` (the entrypoint writer). On mismatch it emits a
 // bounded added/removed-line diff (mirroring drift_test.go), never a 223 KB
 // blob dump.
-func TestSchemaMatchesGolden(t *testing.T) {
+func TestSpecStageMatchesGolden(t *testing.T) {
 	specBytes, err := os.ReadFile(findSpec(t))
 	if err != nil {
 		t.Fatalf("read spec: %v", err)
 	}
 
-	got, _, _ := runPipeline(t, specBytes)
+	got, _, _ := runPublic(t, specBytes)
+	if os.Getenv("UPDATE_GOLDEN") == "1" {
+		if err := os.WriteFile(findGolden(t, goldenSchemaPath), got, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
 
 	wantBytes, err := os.ReadFile(findGolden(t, goldenSchemaPath))
 	if err != nil {
@@ -88,7 +95,7 @@ func TestSchemaMatchesGolden(t *testing.T) {
 	}
 	sort.Strings(added)
 	sort.Strings(removed)
-	t.Errorf("schema.json drifted from committed golden %s (rebase with `make schema` after review)\n  added (%d):\n%s\n  removed (%d):\n%s",
+	t.Errorf("schema.json drifted from committed golden %s (rebase with UPDATE_GOLDEN=1 make schema after review)\n  added (%d):\n%s\n  removed (%d):\n%s",
 		goldenSchemaPath, len(added), indent(boundedLines(added)), len(removed), indent(boundedLines(removed)))
 }
 
@@ -98,14 +105,20 @@ func TestSchemaMatchesGolden(t *testing.T) {
 // committed golden. A spec bump not followed by `make schema` + commit fails
 // here. READ-ONLY: there is no UPDATE_GOLDEN branch — the golden is owned by
 // `make generate_schema` (the entrypoint writer). On mismatch it emits a bounded
-// added/removed-line diff, mirroring TestSchemaMatchesGolden.
+// added/removed-line diff, mirroring TestSpecStageMatchesGolden.
 func TestMetadataMatchesGolden(t *testing.T) {
 	specBytes, err := os.ReadFile(findSpec(t))
 	if err != nil {
 		t.Fatalf("read spec: %v", err)
 	}
 
-	_, got, _ := runPipeline(t, specBytes)
+	_, got, _ := runPublic(t, specBytes)
+	if os.Getenv("UPDATE_GOLDEN") == "1" {
+		if err := os.WriteFile(findGolden(t, goldenMetadataPath), got, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
 
 	wantBytes, err := os.ReadFile(findGolden(t, goldenMetadataPath))
 	if err != nil {
@@ -132,7 +145,7 @@ func TestMetadataMatchesGolden(t *testing.T) {
 	}
 	sort.Strings(added)
 	sort.Strings(removed)
-	t.Errorf("metadata.json drifted from committed golden %s (rebase with `make schema` after review)\n  added (%d):\n%s\n  removed (%d):\n%s",
+	t.Errorf("metadata.json drifted from committed golden %s (rebase with UPDATE_GOLDEN=1 make schema after review)\n  added (%d):\n%s\n  removed (%d):\n%s",
 		goldenMetadataPath, len(added), indent(boundedLines(added)), len(removed), indent(boundedLines(removed)))
 }
 

@@ -38,23 +38,23 @@ type configKey struct {
 // Provider.InputProperties (with DefaultInfo.Environment) from this map.
 var configKeys = map[string]configKey{
 	"apiKey": {
-		description: "The UniFi Network Integration API key (sent as the X-API-Key header).",
+		description: "API key for the UniFi console (Network → Settings → Integrations).",
 		typ:         "string",
 		secret:      true,
 		env:         []string{"UNIFI_APIKEY"},
 	},
 	"apiHost": {
-		description: "The UniFi controller host (and optional :port), e.g. \"192.168.1.1\" or \"unifi.example.com:443\". Overrides the host in the generated server URL.",
+		description: "Host[:port] of the UniFi console, e.g. \"192.168.1.1\" or \"unifi.example.com:443\".",
 		typ:         "string",
 		env:         []string{"UNIFI_API_HOST"},
 	},
 	"siteId": {
-		description: "The UniFi site ID used to fill the {siteId} path parameter on site-scoped resources. Defaults to \"default\".",
+		description: "Site name or id (default \"default\").",
 		typ:         "string",
 		env:         []string{"UNIFI_SITEID"},
 	},
 	"allowInsecure": {
-		description: "Skip TLS certificate verification when connecting to the controller. Use only for controllers presenting self-signed certificates on a trusted network. Note: this also disables the HTTP 429 rate-limit retry wrapper.",
+		description: "Skip TLS certificate verification (self-signed console certificates). Use only on a trusted network.",
 		typ:         "boolean",
 		env:         []string{"UNIFI_ALLOW_INSECURE"},
 	},
@@ -112,7 +112,7 @@ func providerInputProperties() map[string]pschema.PropertySpec {
 func packageSpec() pschema.PackageSpec {
 	return pschema.PackageSpec{
 		Name:        packageName,
-		Description: "A Pulumi package for managing UniFi Network resources via the official Integration API.",
+		Description: "Manage UniFi Network (networks, Wi-Fi, firewall, ACLs, DNS, QoS, ...) with Pulumi.",
 		DisplayName: "UniFi",
 		License:     "Apache-2.0",
 		Keywords: []string{

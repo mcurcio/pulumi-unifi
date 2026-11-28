@@ -50,11 +50,11 @@ func TestACLRuleWritesAgainstMock(t *testing.T) {
 		token string
 		props resource.PropertyMap
 	}{
-		{"unifi:sites/v1:AclRuleIpv4", resource.PropertyMap{
+		{"unifi:acl:Ipv4Rule", resource.PropertyMap{
 			"type": resource.NewStringProperty("IPV4"), "name": resource.NewStringProperty("mock-acl-ipv4"),
 			"enabled": resource.NewBoolProperty(true), "action": resource.NewStringProperty("BLOCK"),
 		}},
-		{"unifi:sites/v1:AclRuleMac", resource.PropertyMap{
+		{"unifi:acl:MacRule", resource.PropertyMap{
 			"type": resource.NewStringProperty("MAC"), "name": resource.NewStringProperty("mock-acl-mac"),
 			"enabled": resource.NewBoolProperty(true), "action": resource.NewStringProperty("ALLOW"),
 			"networkIdFilter": resource.NewStringProperty(exampleNetworkID),

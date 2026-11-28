@@ -1,14 +1,11 @@
 // pulumi-resource-unifi is the UniFi Pulumi provider plugin binary. It embeds
-// the generated package schema, CRUD metadata, and fixed OpenAPI doc, then
-// serves them through the cloudy-sky-software REST CRUD framework, wrapped by
-// the dispatcher that routes the engine-served kinds to the engine
+// the four generated files of the one build (docs/design/public-surface.md
+// §7.1) and serves them through the cloudy-sky-software REST CRUD framework,
+// wrapped by the dispatcher that routes the engine-served kinds to the engine
 // (docs/design/private-binding.md §2, §S2.2).
 //
-// schema.merged.json and surface.json are written by `make generate_schema`
-// (gitignored). With PRIVATE=0 (the default) schema.merged.json equals the
-// schema.json golden and surface.json serves no private kinds, only the
-// official engine-served ones (AclRuleOrdering); every other token reaches
-// the framework exactly as before.
+// All four are written by `make generate_schema` from the pinned spec and the
+// pinned model, and are gitignored except metadata.json.
 package main
 
 import (
@@ -23,7 +20,7 @@ import (
 
 const providerName = "unifi"
 
-// The framework runs on the official golden only, so its checks are untouched.
+// The one schema: the framework is built from it and GetSchema serves it.
 //
 //go:embed schema.json
 var pulumiSchema []byte
@@ -34,12 +31,7 @@ var openapiDocBytes []byte
 //go:embed metadata.json
 var metadataBytes []byte
 
-// GetSchema returns the merged schema (official + private kinds).
-//
-//go:embed schema.merged.json
-var mergedSchema []byte
-
-// The kinds the engine serves (official engine-served and private).
+// The kinds the engine serves, each with the backend that serves it.
 //
 //go:embed surface.json
 var surface []byte
@@ -47,6 +39,6 @@ var surface []byte
 func main() {
 	provider.Serve(providerName, version.Version, pulumiSchema, openapiDocBytes, metadataBytes,
 		func(fw rpc.ResourceProviderServer) (rpc.ResourceProviderServer, error) {
-			return dispatch.NewDispatcher(fw, providerName, mergedSchema, surface)
+			return dispatch.NewDispatcher(fw, providerName, pulumiSchema, surface)
 		})
 }
