@@ -11,9 +11,9 @@ countries known to the controller:
 
 ```python
 import pulumi
-import pulumi_unifi.countries.v1 as countries
+import pulumi_unifi as unifi
 
-result = countries.get_country()
+result = unifi.list_countries()
 
 pulumi.export("country_count", result.count)
 pulumi.export("countries", result.data)
@@ -26,9 +26,9 @@ an A record:
 
 ```python
 import pulumi
-import pulumi_unifi.sites.v1 as sites
+import pulumi_unifi as unifi
 
-record = sites.DnsARecord(
+record = unifi.dns.ARecord(
     "web",
     domain="web.example.lan",
     ipv4_address="192.168.1.20",
@@ -46,9 +46,9 @@ record and export it alongside a newly created one:
 
 ```python
 import pulumi
-import pulumi_unifi.sites.v1 as sites
+import pulumi_unifi as unifi
 
-new_record = sites.DnsARecord(
+new_record = unifi.dns.ARecord(
     "api",
     domain="api.example.lan",
     ipv4_address="192.168.1.21",
@@ -59,5 +59,21 @@ new_record = sites.DnsARecord(
 pulumi.export("new_domain", new_record.domain)
 ```
 
-See the [Reference](reference.md) for the full set of 19 resources and 50 data
-sources exposed by the pinned spec.
+## Order ACL rules
+
+The order of a site's ACL rules (first match wins) is its own resource, one per
+site; the rules it lists lead the order:
+
+```python
+import pulumi_unifi as unifi
+
+block = unifi.acl.Ipv4Rule("block", name="block-iot", enabled=True,
+                           action=unifi.AclRuleAction.BLOCK)
+allow = unifi.acl.Ipv4Rule("allow", name="allow-dns", enabled=True,
+                           action=unifi.AclRuleAction.ALLOW)
+unifi.acl.RuleOrdering("order", ordered_acl_rule_ids=[allow.id, block.id])
+```
+
+Every resource lives in a domain module (`network`, `wifi`, `firewall`, `acl`,
+`dns`, `qos`, `dpi`, `vpn`, `client`, `device`, `system`; controller-wide reads
+are at the package root). See the [Reference](reference.md).

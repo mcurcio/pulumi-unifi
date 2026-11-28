@@ -47,8 +47,7 @@ pip install ./sdk/python
 Then import it:
 
 ```python
-import pulumi_unifi
-import pulumi_unifi.sites.v1 as sites
+import pulumi_unifi as unifi   # unifi.dns.ARecord, unifi.acl.RuleOrdering, ...
 ```
 
 Once released, this becomes `pip install pulumi-unifi`.

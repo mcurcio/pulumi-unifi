@@ -142,14 +142,14 @@ The tests are env-gated: without `UNIFI_E2E_ADDR` they **skip**, so a bare
 
 ### The Pulumi CLI driver (`test/e2e/cli`, `//go:build e2e_cli`)
 
-After the gRPC tests, `run.sh` installs the PRIVATE=0 Python SDK into
+After the gRPC tests, `run.sh` regenerates and installs the one Python SDK into
 `build/e2e/venv` and drives the **pinned Pulumi CLI** (3.230.0; pass
 `PULUMI=<path>`) over `cli/program` against the same controller, checking every
 step with raw HTTP against the official API (docs/design/private-binding.md
 §S2.11):
 
-1. **create** an `AclRuleIpv4` and an `AclRuleMac` (its `networkIdFilter` is the
-   `Default` network's UUID, listed at run time) and an `AclRuleOrdering` of `[r2, r1]`;
+1. **create** an `acl.Ipv4Rule` and an `acl.MacRule` (its `networkIdFilter` is the
+   `Default` network's UUID, listed at run time) and an `acl.RuleOrdering` of `[r2, r1]`;
 2. **no-op**: refresh, `preview --expect-no-changes`, `up --expect-no-changes`;
 3. **update** in place: r1 changes its action and drops `protocolFilter` (the
    official PUT replaces the whole rule, so the filter is gone), r2 is renamed,
@@ -159,27 +159,36 @@ step with raw HTTP against the official API (docs/design/private-binding.md
    with the private v2 API land in the tail; a reorder sends them too;
 5. **drift**: an out-of-band move of an unmanaged rule ahead of the managed block
    shows as one update of the ordering, and `up --refresh` restores it;
-6. **import** the ordering by site name (`default`): stored id `official:<site UUID>`;
+6. **import** the ordering by site name (`default`): stored id `<site UUID>` (no prefix);
 7. **destroy**: both rules gone; the ordering is released (the remaining order is
    left as is);
-8. **alias migration**: a stack whose state holds the former token
+8. **alias migration**: a stack whose state holds the oldest former token
    `TrafficMatchIpv4` (built, exported, rewritten, imported) previews with no
-   changes under `AclRuleIpv4`, and `up` moves the state to the new token with no
-   create, delete or replace; the rule keeps its id.
+   changes under `acl:Ipv4Rule`, and `up` moves the state to the new token with no
+   create, delete or replace; the rule keeps its id;
+9. **migration proof** (docs/design/public-surface.md §8 step 7): the provider of
+   `E2E_MIGRATE_FROM` (default in `make test-live`: the last commit before the one
+   public surface, built in a throwaway worktree; or `E2E_OLD_BIN` + `E2E_OLD_SDK`)
+   creates a stack of `cli/migrate` (a DNS record, an ACL rule and its ordering, a
+   QoS rule and a bandwidth profile) with the old tokens and `official:`/`private:`
+   ids; the one provider then previews every step as `same`, runs `up
+   --expect-no-changes`, `refresh` rewrites the ids to their canonical form, a
+   preview finds nothing, a QoS rule imports from a legacy id, an id and its name,
+   and `destroy` removes it all. `make test-live` requires the step
+   (`E2E_REQUIRE_MIGRATION=1`).
 
 The key minted at boot is in the environment (`UNIFI_APIKEY`) only: never on a
 command line, in Pulumi config or in the transcript.
 
-### The private-API driver through the edge (`make test-e2e-edge`)
+### The engine-kind driver through the edge (`make test-e2e-edge`)
 
 `E2E_DRIVERS` picks the drivers `run.sh` runs on one boot: `grpc cli` (the
 default, `make test-e2e`), `edge` (`make test-e2e-edge`) or all three
-(`make test-live`). The `edge` driver runs last: it builds the `PRIVATE=1`
-plugin and SDK (needs the pinned installer, `UOS_INSTALLER=<path>`), then runs
-the [`test/e2e-private`](../e2e-private/README.md) driver with `E2E_MODE=edge`
+(`make test-live`), all on the one plugin and SDK. The `edge` driver runs the
+[`test/e2e-private`](../e2e-private/README.md) driver
 against this freshly set up controller
-(docs/design/private-binding.md §S2.10): the 4 private kinds (`QosRule`,
-`ApGroup`, `NetworkMembersGroup`, `FirewallAppBlock`) through
+(docs/design/private-binding.md §S2.10): the model kinds (`qos.Rule`,
+`wifi.ApGroup`, `client.MemberGroup`, `firewall.AppBlock`) through
 `https://127.0.0.1:11443/proxy/network` with the minted key, the stack config
 holding only `unifi:apiHost`, `unifi:allowInsecure=true` and `unifi:siteId=default`.
 A first step checks that the edge refuses the private API without the key (401),

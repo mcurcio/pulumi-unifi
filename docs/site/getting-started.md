@@ -36,9 +36,9 @@ Replace the contents of `__main__.py`:
 
 ```python
 import pulumi
-import pulumi_unifi.sites.v1 as sites
+import pulumi_unifi as unifi
 
-record = sites.DnsARecord(
+record = unifi.dns.ARecord(
     "example",
     domain="example.lan",
     ipv4_address="192.168.1.50",
@@ -52,8 +52,8 @@ pulumi.export("ipv4_address", record.ipv4_address)
 
 Notes:
 
-- `enabled` is the only required input; `type` defaults to the constant
-  `A_RECORD` for this resource.
+- `domain`, `ipv4_address`, `ttl_seconds` and `enabled` are required; `type`
+  defaults to the constant `A_RECORD` for this resource.
 - Omit `site_id` to use the provider-level `siteId` (defaults to `default`).
   Setting it per resource moves the record to another site (a replacement).
 
@@ -63,7 +63,7 @@ Notes:
 pulumi up
 ```
 
-Pulumi shows the planned `create` for the `DnsARecord`; confirm to apply. On
+Pulumi shows the planned `create` for the `dns.ARecord`; confirm to apply. On
 success the exported `domain` and `ipv4_address` are printed.
 
 ## 5. Clean up

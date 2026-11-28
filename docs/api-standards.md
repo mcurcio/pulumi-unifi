@@ -57,18 +57,21 @@ list of stated non-goals and residual risks.
 
 ## 2. Naming conventions
 
-Every resource and function token follows the grammar
-`unifi:<module>/<version>:<PascalCase>`:
+Every resource, function and type token follows the grammar
+`unifi:<module>:<Name>` ([design/public-surface.md](design/public-surface.md) §2):
 
-- **Module/version** — the `<module>/<version>` segment (e.g. `sites/v1`). The
-  closed set of allowed modules is declared in
-  [`api-standards.yaml`](api-standards.yaml) `modules:` and is bound to the golden
-  by a bijection; a new module is a deliberate, reviewed event, never an accident
-  of an upstream bump.
-- **Resources** use a `PascalCase` short name (e.g. `FirewallPolicy`,
-  `DnsARecord`).
-- **Functions** (data sources) use a `get<Entity>` / `list<Entities>` short name
-  (e.g. `getFirewallPolicy`, `listFirewallPolicies`).
+- **Module** — a UniFi domain (`index`, `network`, `wifi`, `firewall`, `acl`,
+  `dns`, `qos`, `dpi`, `vpn`, `client`, `device`, `system`), never an API version
+  or a backend (the API version is the package semver). The closed set is
+  declared in [`api-standards.yaml`](api-standards.yaml) `modules:`, equal to
+  `mappings.yaml publicSurface.modules` and bound to the surface by a bijection;
+  a new module is a deliberate, reviewed event.
+- **Resources** use a `PascalCase` short name without its module word (e.g.
+  `firewall:Policy`, `dns:ARecord`; variants are `<Variant><Concept>`).
+- **Functions** (data sources) use `get<Resource>` / `list<Plural>` (e.g.
+  `firewall:getPolicy`, `firewall:listPolicies`).
+- **Nothing public names a backend**: `TestPublicSurfaceNoLeak` fails on any
+  backend word, URL version or wire detail in a token, name or description.
 
 The module set and the secret/immutable specifics are **not** duplicated in this
 prose — they live in the machine-checked `api-standards.yaml`.
@@ -83,7 +86,7 @@ prose — they live in the machine-checked `api-standards.yaml`.
   Declared in `api-standards.yaml` `guarantees.immutableInputs`.
 - **Secret config + secret type properties.** Credential-bearing fields are marked
   `secret` so Pulumi redacts them in state and CLI output. This holds at **config
-  level** (`apiKey`) and at **type level** (`unifi:sites/v1:HotspotVoucherDetails`
+  level** (`apiKey`) and at **type level** (`unifi:client:HotspotVoucherDetails`
   property `code`, a guest-access voucher credential). Declared in
   `api-standards.yaml` `guarantees.secretConfig` and `guarantees.secretProperties`.
 - **Discriminated variants are distinct tokens.** A discriminated entity (e.g. a

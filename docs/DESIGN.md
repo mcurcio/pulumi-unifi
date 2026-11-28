@@ -69,21 +69,15 @@ beezly spec (pinned commit SHA + controller version)
   pulumi package gen-sdk --language python  ──────▶  sdk/python  (pulumi_unifi)
 ```
 
-The pipeline is **deterministic**: same pinned spec + same fixes/exclusions → identical
-`schema.json`, `metadata.json`, and SDK. Every generated/fetched output is a **gitignored build
-artifact** (the spec, the codegen outputs, and `sdk/python`) — `make build`/`make generate`
-fetch + regenerate them on demand and the plugin `//go:embed`s five generated files at compile
-time: the three framework inputs (`schema.json`, `metadata.json`, `openapi_generated.yml`) plus
-`schema.merged.json`, which GetSchema serves, and `surface.json`, every kind the engine serves
-(each tagged with its API). At `PRIVATE=0` (the default) `schema.merged.json` is byte-equal to the
-`schema.json` golden (guarded by `TestNoModelIsGolden`) and `surface.json` serves no private kinds,
-only the official engine-served `AclRuleOrdering`; a
-`PRIVATE=1` surface sits outside the frozen contract (see
-[design/private-binding.md](design/private-binding.md) §5 and §9). **Decided replacement:**
-[design/public-surface.md](design/public-surface.md) removes this split: one generate path with the
-pinned model as a required input, one schema, one plugin, one SDK and backend-free domain tokens
-(`unifi:dns:ARecord`, `unifi:wifi:ApGroup`, ...); which backend serves a kind becomes routing data in
-`surface.json` only. Regeneration is driven by bumping the pinned spec version. (Determinism required one fix: every
+The pipeline is **deterministic**: same pinned spec + same pinned model + same editorial YAML →
+identical `schema.json`, `metadata.json`, `surface.json` and SDK. There is **one build**
+([design/public-surface.md](design/public-surface.md), built): the plugin `//go:embed`s four
+generated files (`schema.json`, the one schema the framework is built from and GetSchema serves;
+`metadata.json`; `openapi_generated.yml`; `surface.json`, every kind the engine serves with the
+backend that serves it). All are gitignored except `metadata.json`; the reviewable record is the
+spec-stage golden and `tokens.txt` in `provider/pkg/gen/testdata`. One generate path takes the
+pinned model as a required input and gives backend-free domain tokens (`unifi:dns:ARecord`,
+`unifi:wifi:ApGroup`, ...); which backend serves a kind is routing data in `surface.json` only. Regeneration is driven by bumping the pinned spec version. (Determinism required one fix: every
 component schema is given a unique title so discriminated-getter names don't collapse — see
 `ensureSchemaTitles`.)
 

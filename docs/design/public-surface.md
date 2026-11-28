@@ -1,6 +1,7 @@
 # Design: one unified public surface
 
-**Status:** DECIDED, not built. This is the design for removing the two-variant build
+**Status:** BUILT (branch `research/private-api-model-source`, commits 3582bad..), with the
+deviations and the remaining items recorded in §14. This is the design for removing the two-variant build
 (`PRIVATE=0`/`PRIVATE=1`) and the backend leaks in the public surface. It supersedes the parts of
 [private-binding.md](private-binding.md) that assume an opt-in private build (§4 "Switch", §5 "Token",
 "Config" and "Merge", §7 `networkBaseUrl`, §S2.9 stored-id prefixes) and the module and token-grammar
@@ -632,3 +633,81 @@ Each is a shape fix, not a backend leak, and each removes lines from the leak al
 - CLAUDE.md's "21 framework resources ... 22 resources in the golden" is stale: the golden and
   tokens.txt hold 20 resources (19 framework plus `AclRuleOrdering`). Fixed in step 6.
 - `engine.go` reserves a `mac:` stored-id prefix the design marks deferred; deleted in step 3.
+
+## 14. As built: deviations and what is left
+
+Recorded when the design met the code. Each item is either a deliberate deviation (with why) or
+work not done in this step (a follow-up). Nothing here reintroduces a second variant: there is one
+build, one schema, one plugin, one SDK and one token scheme.
+
+### 14.1 Deviations
+
+- **Build order.** Done in four commits (one build and the public surface; the live drivers and the
+  migration proof; one site resolver; a run.sh fix), not seven: the pieces are interdependent (the
+  public pass is what makes the unified schema backend-blind, and the id and config changes were
+  needed for the drivers to pass at all), so splitting them would have produced commits that do not
+  build or gate.
+- **Where public naming runs.** The spec passes still produce the stage (the legacy names); the model
+  kinds are merged into the stage with their stage tokens (`unifi:network:<kinds.yaml token>`), and
+  one pass, `ApplyPublicSurface` (`provider/pkg/gen/pass_public_surface.go`), names the whole unified
+  schema last. So the aliases are derived from the **stage token** (the legacy naming, equal to the
+  last released tokens) rather than from git history of `tokens.txt` (§2.5); the result is the same
+  table with no git dependency. `kinds.yaml` keeps `token:` as that stage name (the alias source)
+  instead of moving it to `mappings.yaml`; the public name lives in `mappings.yaml publicSurface.names`.
+- **R5 is a table where operationIds are irregular.** Functions are named `verb + R2(rest)` by rule;
+  the 27 whose operationId reads badly are listed in `publicSurface.names` (the §2.4 table, as data).
+- **R7 for types.** Types are stripped of `GetIntegration`/`Integration`/`Get` and every `Dto`, take
+  Pascal acronyms, and are placed in the module their users share (else `index`). R2 is **not**
+  applied to type names in general: a type named like a resource of its module would give two SDK
+  classes the same `...Args` name. Instead, a type named after the stage name of the one resource
+  that uses it takes that resource's public name (`QosRuleSource` of `qos:Rule` → `qos:RuleSource`,
+  `FirewallPolicyAction` → `firewall:PolicyAction`). The getter-result rename `<Resource>Result`
+  (§2.6) is not done: getter results keep their stripped names (`dns:DnsARecord`). Because two stage
+  modules can meet in one public module (`pending-devices` and `sites` in `device`), the enum dedup
+  runs again after renaming.
+- **Function descriptions** are written from the public name ("Reads one A record.", "Lists the
+  sites."), since every spec summary was an HTTP-verb phrase naming the old entity.
+- **Leak lint details.** The `Page`/`PageDto` type-suffix check of §9.1 is carried by the
+  `page-envelope` rule (and its allowlist), as §2.6 itself keeps `acl:RulePage` until the envelope
+  fix; the HTTP-verb-summary rule applies to resource and function descriptions only (a property
+  description "List of ..." is not a summary).
+- **Ids: identity data not added.** No kind claims `identity: uuid` yet, so every model kind keeps
+  its object id (`_id`, or `id` for `client:MemberGroup`), which is the `objectId` default of §3.1,
+  and no wire lookup is needed for legacy ids (stripping the prefix gives the canonical id).
+  `system:NtpSettings` stays keyed by its document id (`objectId`), **not** by its site (§3.2): it is
+  still imported by its id or by `ntp`. `acl:RuleOrdering` is keyed by its site as designed.
+- **The model cache.** The model is still extracted into `build/uos/model.json` from the cached
+  installer (`~/.cache/pulumi-unifi/uos/<sha>/installer`) and verified by the generator against
+  `digests.txt`; there is no separate cache keyed by the model digest (§7.3). `UOS_MODEL=<path>` uses
+  an extracted model as given. CI restores `build/uos/model.json` with `actions/cache` keyed by the
+  pins and the extractor sources.
+- **Package names.** `provider/pkg/private` is not yet renamed `uosmodel` (§6.1), and the digests stay
+  in `provider/pkg/private/testdata/digests.txt`. The one generate path lives in a new package,
+  `provider/pkg/unified`.
+- **Published docs.** `docs.yml` renders the API reference from the model-free spec-stage golden, not
+  from the unified schema, until D1 settles publishing model-derived names.
+
+### 14.2 Not done in this step (follow-ups)
+
+- Getter `id` inputs (§2.4): getters still take the spec's parameter names (`dnsPolicyId`, ...).
+- Engine-kind getters (§6.3): the schema has 50 functions, not 57; `TestEveryResourceHasGetter` is
+  not added.
+- Model-kind field shape (§6.2): enum types, `hidden:` for `attr*`, `outputOnly:` for `predefined`,
+  `origin*`, `externalId`, `forWlanconf`; the per-kind `siteId` input on engine kinds.
+- Natural-key import for framework kinds (§3.4); `idRefs`/`opaque` and `TestReferenceFieldsClassified`
+  (§3.5); `TestIdentityClaimsMeasured`; `TestBackendMoveKeepsSurface` (§9.2).
+- Per-resource and per-function `siteId` through the one resolver (§4): the provider-level `siteId`
+  is resolved once at Configure for every kind (`TestOneSiteResolver`); a resource's own `siteId`
+  still reaches the framework as given, and function `siteId` is still required.
+- The warning diagnostic for kinds without `versionPolicy: exact`, the per-resource "Supported on"
+  sentence for framework kinds and the `docs/site/compatibility.md` line (§5.2): the model kinds carry
+  the sentence; the error message is the §5.2 text.
+- `make surface-diff`, `scripts/base-schema.sh` and the new `schema-delta` classes (§7.5): the delta
+  gate runs on the spec-stage golden (falling back to the former `schema.json` on the base branch).
+- The drop case on a framework kind in `test-live` (§6.5).
+
+### 14.3 Proven
+
+`make test`, `make schema-check`, `make model-check`, determinism (`make generate` twice), `make
+test-mock`, `make test-live` (gRPC, CLI with the migration proof, edge) and `make test-e2e-private`
+ran on the committed tree; the build report lists each result.

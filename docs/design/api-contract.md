@@ -261,14 +261,14 @@ by the test's `UPDATE_GOLDEN`) is forced by `go:embed` and is documented, not
 hidden. Critically, `schema-check` runs against `./pkg/gen/` alone so it is
 immune to the cmd-package embed compile problem (§3.5).
 
-*Update (private-API binding):* the plugin now embeds five generated files: the
-three above plus the gitignored `schema.merged.json` and `surface.json` (named
-`private.json` before slice 2 step 2), and
-GetSchema serves `schema.merged.json`. At `PRIVATE=0` (the default and every CI
-job) it is byte-equal to this golden, guarded by `TestNoModelIsGolden`, so the
-frozen contract is unchanged. A `PRIVATE=1` build's extra `unifi:network:*`
-surface is a local, unpublished build and sits **outside** this contract; see
-[private-binding.md](private-binding.md) §5 and §9.
+*Update (one public surface, [public-surface.md](public-surface.md), built):*
+there is one build. The served `schema.json` is generated with the model kinds and
+gitignored; the committed contract golden is the model-free spec stage
+(`provider/pkg/gen/testdata/spec-stage.golden.json`) plus `tokens.txt` (every
+resource, function and type of the one schema) and the schema/surface digests.
+The plugin embeds four files (`schema.json`, `metadata.json`,
+`openapi_generated.yml`, `surface.json`). The two-variant text of this section
+(PRIVATE=0/1, `schema.merged.json`) describes removed mechanics.
 
 ### 3.2 Shared serializer + byte-exact golden tests
 
