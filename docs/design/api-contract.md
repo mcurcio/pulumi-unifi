@@ -8,6 +8,11 @@ Author: code-architect (delivery/maintenance lens)
 Scope: the public-surface stability contract for the `unifi` native codegen provider.
 Revision: 2 (post adversarial review — see §8 Review response for the finding→resolution map).
 
+> **Part 3: Public surface** (decided, not built) lives in [public-surface.md](public-surface.md).
+> It replaces the `<module>/<version>` token grammar and module list of §3.6 with backend-free domain
+> modules, makes the contract cover every kind (the pinned model becomes a required codegen input), and
+> adds the generated-surface leak lint (`TestPublicSurfaceNoLeak`).
+
 ---
 
 ## 1. Problem & the guarantee

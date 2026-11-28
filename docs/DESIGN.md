@@ -79,7 +79,11 @@ time: the three framework inputs (`schema.json`, `metadata.json`, `openapi_gener
 `schema.json` golden (guarded by `TestNoModelIsGolden`) and `surface.json` serves no private kinds,
 only the official engine-served `AclRuleOrdering`; a
 `PRIVATE=1` surface sits outside the frozen contract (see
-[design/private-binding.md](design/private-binding.md) §5 and §9). Regeneration is driven by bumping the pinned spec version. (Determinism required one fix: every
+[design/private-binding.md](design/private-binding.md) §5 and §9). **Decided replacement:**
+[design/public-surface.md](design/public-surface.md) removes this split: one generate path with the
+pinned model as a required input, one schema, one plugin, one SDK and backend-free domain tokens
+(`unifi:dns:ARecord`, `unifi:wifi:ApGroup`, ...); which backend serves a kind becomes routing data in
+`surface.json` only. Regeneration is driven by bumping the pinned spec version. (Determinism required one fix: every
 component schema is given a unique title so discriminated-getter names don't collapse — see
 `ensureSchemaTitles`.)
 

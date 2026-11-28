@@ -1,5 +1,10 @@
 # Private binding: slice 1 (extractor, Kind model, codegen, engine, e2e) and slice 2 (official ACL writes, authenticated edge)
 
+> **Superseded in part by [public-surface.md](public-surface.md)** (decided, not built): the opt-in
+> `PRIVATE` build (§4 Switch), the `unifi:network:*` namespace, the fragment and merge (§5),
+> `networkBaseUrl` (§7) and the `private:`/`official:` stored-id prefixes (§S2.9) are removed in favour
+> of one build with one surface. The bindings, engine and Kind model described here stay.
+
 **Status:** Part 1 (§0-§14) is the decided and built design for the first private-API slice: built,
 measured and green (§14). Part 2 (§S2.0-§S2.14) is the **decided design for slice 2 and the official
 ACL rule writes**, from the owner's decisions of 2026-11-28 and the slice 2 probe. Its build step 1
