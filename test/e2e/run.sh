@@ -24,10 +24,6 @@
 # in provider/go.mod (3.230.0; PULUMI=<path>). `make test-e2e` calls this after
 # `make build`; run directly, it will `make build` if the artifacts are missing.
 #
-# E2E_SEED=1 instead restores the committed seed into the hieutq image
-# (test/e2e/seed.compose.yml) and reads the key from seed.env: the superseded
-# path, kept until its removal.
-#
 # The boot recipe (image, sandbox workarounds, headless bootstrap, readiness) is
 # the shared live harness test/live/lib.sh (docs/design/private-binding.md
 # §S2.10). Up to three drivers run against one boot, chosen by E2E_DRIVERS
@@ -45,10 +41,8 @@ set -euo pipefail
 # --- resolve paths so this works from any cwd -------------------------------
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$SCRIPT_DIR/../.." && pwd)
-SEED="$SCRIPT_DIR/unifi-seed.tgz"
-ENV_FILE="$SCRIPT_DIR/seed.env"
+COMPOSE="$SCRIPT_DIR/docker-compose.yml"
 PROJECT="pulumi-unifi-e2e"
-VOLUME="${PROJECT}_uos_data"
 ADDR="127.0.0.1:11443"
 
 ARTIFACT="$ROOT/provider/cmd/pulumi-resource-unifi/schema.json"
@@ -80,18 +74,6 @@ command -v go     >/dev/null 2>&1 || { echo "ERROR: go not found on PATH" >&2; e
 docker info >/dev/null 2>&1 || { echo "ERROR: docker daemon not reachable" >&2; exit 1; }
 # Never let a developer's real controller key reach the throwaway controller.
 unset UNIFI_APIKEY
-if [ -n "${E2E_SEED:-}" ]; then
-  COMPOSE="$SCRIPT_DIR/seed.compose.yml"
-  [ -f "$SEED" ]     || { echo "ERROR: $SEED missing — run 'git lfs pull'" >&2; exit 1; }
-  [ -f "$ENV_FILE" ] || { echo "ERROR: $ENV_FILE missing" >&2; exit 1; }
-  # A tiny seed means an un-fetched git-lfs pointer.
-  if [ "$(wc -c < "$SEED")" -lt 1048576 ]; then
-    echo "ERROR: $SEED looks like an un-fetched git-lfs pointer — run 'git lfs install && git lfs pull'" >&2
-    exit 1
-  fi
-else
-  COMPOSE="$SCRIPT_DIR/docker-compose.yml"
-fi
 # The e2e Go test reads the generated artifacts, and the image extraction the
 # codegen binary; build them if absent.
 if [ ! -f "$ARTIFACT" ] || [ ! -x "$ROOT/bin/pulumi-gen-unifi" ]; then
@@ -107,7 +89,6 @@ fi
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/unifi-e2e.XXXXXX")
 export LIVE_ROOT="$ROOT" LIVE_PROJECT="$PROJECT" LIVE_COMPOSE="$COMPOSE" LIVE_ADDR="$ADDR" LIVE_WORK="$WORK"
 export LIVE_LOG="$WORK/run.log"
-if [ -n "${E2E_SEED:-}" ]; then export LIVE_VOLUME="$VOLUME" LIVE_SEED="$SEED"; fi
 # shellcheck source=../live/lib.sh
 . "$ROOT/test/live/lib.sh"
 
@@ -134,20 +115,8 @@ teardown() {
 trap teardown EXIT
 
 # --- 1-3. boot, key, readiness ----------------------------------------------------
-if [ -n "${E2E_SEED:-}" ]; then
-  live_seed_image
-  live_restore
-  live_log "booting the seeded controller ($E2E_IMAGE), sandbox=$(live_sandbox)"
-  live_compose up -d
-  live_sandbox_fixups
-  # Only UNIFI_APIKEY is taken from seed.env, into this process's environment.
-  UNIFI_APIKEY=$(sed -n 's/^UNIFI_APIKEY=//p' "$ENV_FILE" | tail -n1)
-  export UNIFI_APIKEY
-  : "${UNIFI_APIKEY:?seed.env must define UNIFI_APIKEY}"
-else
-  live_up
-  live_bootstrap
-fi
+live_up
+live_bootstrap
 # Readiness gate: AUTHENTICATED JSON, not just an edge 200; then the edge must
 # refuse a keyless request itself.
 live_wait_ready

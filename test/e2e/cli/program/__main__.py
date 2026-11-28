@@ -1,7 +1,7 @@
 """The Tier-2 CLI driver program (docs/design/private-binding.md §S2.11).
 
-Driven by test/e2e/cli/e2e_test.go through the Pulumi CLI against the seeded
-live controller. Inputs come from stack config so one program serves every
+Driven by test/e2e/cli/e2e_test.go through the Pulumi CLI against the freshly
+set up live controller. Inputs come from stack config so one program serves every
 step:
 
   prefix     unique name prefix for this run (every rule carries it)

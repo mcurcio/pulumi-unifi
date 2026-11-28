@@ -16,7 +16,8 @@ Every run starts from a blank controller: [`test/live/uosboot`](../live/uosboot)
 completes the UniFi OS first-run setup with a throwaway local owner (password
 generated in that process, never printed) and mints an `X-API-Key` over HTTP, in
 about 25 s (docs/research/private-api-model-source.md "Headless bootstrap
-probe"). No snapshot, no manual step, no third-party image.
+probe"). No snapshot, no manual step, no third-party image (an earlier committed volume
+snapshot of a community repackage, baked by hand, is gone).
 
 ## Why the heavy image (the crux — get this right)
 
@@ -213,11 +214,3 @@ RUN; the cap list in the compose file is likewise untested there.
 UniFi OS serves its **own self-signed cert** on the edge. The tests trust it via
 the provider's `allowInsecure=true` flag (the same approach as Tier-1) to keep the
 focus on the live CRUD round-trip. No Caddy, no generated certs.
-
-## The superseded seed path (`E2E_SEED=1`)
-
-Before the headless bootstrap, a seed (`unifi-seed.tgz`, a `hieutq/unifi-os-server`
-volume snapshot with a wizard-completed controller) and its key (`seed.env`)
-were committed; `E2E_SEED=1 test/e2e/run.sh` still restores it into that image
-([seed.compose.yml](seed.compose.yml)) instead of setting up a fresh controller.
-It is kept only until its removal.

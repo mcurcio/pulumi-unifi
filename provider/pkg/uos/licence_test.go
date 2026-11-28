@@ -48,16 +48,8 @@ const fixtureModel = "provider/pkg/uos/testdata/fixture-model.json"
 // image or extracted dump does.
 const maxFileBytes = 4 << 20
 
-// tier2Seed is the Tier-2 controller-state seed, committed on main before
-// the private binding (a Git LFS object; see test/e2e/README.md). It is the
-// one archive allowed in the tree; this gate does not re-decide it.
-const tier2Seed = "test/e2e/unifi-seed.tgz"
-
 func ubiquitiArtifact(root, f, fixtures string) string {
 	lower := strings.ToLower(f)
-	if f == tier2Seed {
-		return ""
-	}
 	if msg := binaryArtifact(filepath.Join(root, f), lower); msg != "" {
 		return msg
 	}

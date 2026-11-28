@@ -27,8 +27,7 @@ make test-e2e-private
 | `--keep-up` | Leave the controller and the scratch dir in place for debugging. |
 | `-- <args>` | Extra `go test` arguments. |
 
-Prereqs: Docker with privileged containers, Go 1.26, Python 3, `curl`. No API key and no
-`hieutq` image are involved.
+Prereqs: Docker with privileged containers, Go 1.26, Python 3, `curl`. No API key is involved.
 
 ## Edge mode (`make test-e2e-edge`)
 

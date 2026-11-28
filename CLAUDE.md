@@ -136,8 +136,7 @@ Server** with a minted `X-API-Key` (Network app → Settings → Integrations).
   via `PULUMI=`) for the ACL rules, their ordering and the TrafficMatch* alias migration. The boot
   recipe is `test/live/lib.sh`, with sandbox workarounds (privileged, a discovery stub, an nginx keeper
   that strips IPv6 listens, removes a stale `uos-internal.sock` and reloads on every config change)
-  that `E2E_SANDBOX=auto` turns on only when the kernel has no IPv6. The superseded seed path stays
-  behind `E2E_SEED=1` until removed. See `test/e2e/README.md`.
+  that `E2E_SANDBOX=auto` turns on only when the kernel has no IPv6. See `test/e2e/README.md`.
 - **Private tier — `make test-e2e-private`** (privileged Docker + the pinned installer; OFFLINE/local):
   builds the `PRIVATE=1` plugin + SDK, boots UniFi OS Server from the **same pinned installer's** image
   (before setup: no key, no edge), and drives the Pulumi CLI through create/read/no-op/update/drift/

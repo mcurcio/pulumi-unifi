@@ -14,7 +14,7 @@ from stack config so one program serves every step:
 
 The provider config comes from the driver's stack config: in direct mode the
 Network application before the setup wizard (unifi:networkBaseUrl, no
-apiKey); in edge mode the seeded controller's UniFi OS edge (unifi:apiHost,
+apiKey); in edge mode the set-up controller's UniFi OS edge (unifi:apiHost,
 unifi:allowInsecure, and the apiKey from the environment).
 """
 

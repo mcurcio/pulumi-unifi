@@ -73,11 +73,6 @@ venv/
 # uos/pin.env is the committed UniFi OS Server installer pin (version, URL,
 # size, SHA-256), the private-API model source. Not a secret either.
 !uos/pin.env
-# test/e2e/seed.env is the THROWAWAY e2e controller's baked key + bundled Network
-# version — committed on purpose (disposable test controller), so force-track it
-# past the *.env rule too. The seed snapshot itself (test/e2e/unifi-seed.tgz) is
-# committed via git-lfs (see .gitattributes); neither is gitignored.
-!test/e2e/seed.env
 
 # --- Test harness (generated TLS material + e2e scratch) ---
 test/mock/certs/

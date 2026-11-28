@@ -25,8 +25,8 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      # Full history + gh-pages so mike can rebase its version index. Docs never
-      # need the 175MB LFS e2e seed, so skip LFS entirely.
+      # Full history + gh-pages so mike can rebase its version index. The repo
+      # tracks no LFS objects, so skip LFS.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0

@@ -124,6 +124,9 @@ Beyond these 9, `dto.py --crud` models 22 more collections, among them `trafficr
 
 ## The image as a Tier-2 target
 
+> Historical. The live tiers now run this image (headless setup, see "Headless bootstrap probe");
+> the `hieutq` image and the seed named below were removed.
+
 | Check | Result |
 |---|---|
 | `docker load` of the extracted `image.tar` | **works**: `uosserver:f77bca81ecbf` (manifest `sha256:c81b67db…`) |
@@ -207,6 +210,9 @@ The go-unifi comparison and the `api/fields` statistics used short one-off analy
 committed; everything else above comes from the committed scripts.
 
 ## Slice 2 probe (authenticated edge, seeded controller)
+
+> Historical. Measured on the `hieutq` image with the committed seed, both since removed (superseded
+> by the headless bootstrap below); the API answers recorded here are unaffected.
 
 Measured 2026-11-28 with raw HTTP through the UniFi OS edge (`https://127.0.0.1:11443`) of the
 Tier-2 seed (`test/e2e/unifi-seed.tgz`, wizard completed, key minted) on the pinned Tier-2 image
@@ -432,11 +438,12 @@ installer's own agents hits this is NOT RUN.
 TLS failures "self-signed certificate in certificate chain" from the sandbox proxy); every
 failure was non-fatal.
 
-**Timing.** `docker run` → edge JSON 18-19 s; setup 6-23 s; login and mint under 1 s. The time
-until the official API answers with the key, with the nginx fix applied automatically, is in the
-Tier-2 run log (Phase 2); in the probe it was immediate once nginx was reloaded by hand.
+**Timing.** `docker run` → edge JSON 18-19 s; setup 6-23 s; login and mint under 1 s. In the
+headless Tier-2 harness (the nginx keeper removing the stale socket by itself) the whole bootstrap
+took 25-27 s and the official API answered with the key 6 s later (run logs of `make test-live`
+and a `--keep-up` run).
 
-**What it replaces.** The committed seed (`test/e2e/unifi-seed.tgz`), its key in `seed.env`, the
-manual bake (`make e2e-bootstrap`, `test/e2e/mint/`) and the third-party `hieutq` image exist only
+**What it replaced.** The committed seed (`test/e2e/unifi-seed.tgz`), its key in `seed.env`, the
+manual bake (`make e2e-bootstrap`, `test/e2e/mint/`) and the third-party `hieutq` image existed only
 to get a wizard-completed controller with a key. The pinned installer's own image plus three
-HTTP calls give the same thing on every run.
+HTTP calls give the same thing on every run (`test/live/uosboot`); all four were removed.

@@ -198,50 +198,7 @@ live_edge_enforces() {
   return 1
 }
 
-# --- the seed path (E2E_SEED=1; superseded by live_up + live_bootstrap) -------
-# The committed seed (test/e2e/unifi-seed.tgz) is a hieutq/unifi-os-server
-# volume snapshot with a wizard-completed controller and a key (seed.env).
-LIVE_SEED_DIGEST="sha256:3e8854769d634ed5b7b4610b187479226fb8f47178552d1764b1b1db68c8621e"
-LIVE_SEED_REPO="hieutq/unifi-os-server"
-LIVE_SEED_MIRROR="mirror.gcr.io/hieutq/unifi-os-server"
-
-# live_seed_image sets E2E_IMAGE to a local reference of the seed's image
-# digest: already present, else Docker Hub, else the mirror (same digest).
-live_seed_image() {
-  if [ -n "${E2E_IMAGE:-}" ]; then
-    live_log "image: $E2E_IMAGE (E2E_IMAGE override)"; return 0
-  fi
-  local ref i
-  for ref in "$LIVE_SEED_REPO@$LIVE_SEED_DIGEST" "$LIVE_SEED_MIRROR@$LIVE_SEED_DIGEST"; do
-    if docker image inspect "$ref" >/dev/null 2>&1; then
-      export E2E_IMAGE="$ref"; live_log "image: $ref (already local)"; return 0
-    fi
-  done
-  for ref in "$LIVE_SEED_REPO@$LIVE_SEED_DIGEST" "$LIVE_SEED_MIRROR@$LIVE_SEED_DIGEST"; do
-    for i in 1 2 3 4; do
-      if docker pull -q "$ref" >/dev/null 2>&1; then
-        export E2E_IMAGE="$ref"; live_log "image: $ref (pulled)"; return 0
-      fi
-      sleep $((i * 15))
-    done
-    live_log "image: pull of $ref failed"
-  done
-  echo "ERROR: cannot get $LIVE_SEED_REPO@$LIVE_SEED_DIGEST from Docker Hub or $LIVE_SEED_MIRROR" >&2
-  return 1
-}
-
-# live_restore recreates LIVE_VOLUME from LIVE_SEED with the image's own tar.
-live_restore() {
-  local abs
-  abs=$(cd "$(dirname "$LIVE_SEED")" && pwd)/$(basename "$LIVE_SEED")
-  live_log "restoring the seed into $LIVE_VOLUME"
-  docker volume rm "$LIVE_VOLUME" >/dev/null 2>&1 || true
-  docker volume create "$LIVE_VOLUME" >/dev/null
-  docker run --rm --entrypoint /bin/sh -v "$LIVE_VOLUME":/unifi -v "$abs":/seed/unifi-seed.tgz:ro "$E2E_IMAGE" \
-    -c "tar -xpzf /seed/unifi-seed.tgz -C /unifi && rm -f /unifi/data/postgresql/postmaster.pid /unifi/db/mongod.lock 2>/dev/null; true"
-}
 
 live_teardown() {
   live_compose down -v >/dev/null 2>&1 || true
-  [ -z "${LIVE_VOLUME:-}" ] || docker volume rm "$LIVE_VOLUME" >/dev/null 2>&1 || true
 }

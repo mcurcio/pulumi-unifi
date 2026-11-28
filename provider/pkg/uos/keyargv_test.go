@@ -27,8 +27,8 @@ var secretFlagInArgv = regexp.MustCompile(`(?i)\s--?(api-?key|password|passwd|pa
 var liveScripts = []string{"test/live/lib.sh", "test/e2e/run.sh", "test/e2e-private/run.sh"}
 
 // TestNoKeyOnCommandLine fails if a tracked shell script or Makefile passes the
-// API key in a command's arguments. The live harness reads the throwaway seed
-// key at run time and keeps it in the environment or on stdin only
+// API key in a command's arguments. The live harness mints a throwaway key at
+// boot (test/live/uosboot) and keeps it in the environment or on stdin only
 // (docs/design/private-binding.md §S2.10).
 func TestNoKeyOnCommandLine(t *testing.T) {
 	pin, err := FindRepoFile("uos/pin.env")

@@ -40,7 +40,7 @@ BIN          := $(WORKING_DIR)/bin
 
 LDFLAGS      := -ldflags "-X $(VERSION_PATH)=$(VERSION)"
 
-.PHONY: uos-fetch uos-model private-check uos-parity test-e2e-private test-e2e-edge test-live ensure fetch gen generate_schema python_sdk generate schema schema-check schema-delta schema-compare lint-schema build install test test-mock test-sdk e2e-bootstrap test-e2e docs-gen docs docs-serve clean
+.PHONY: uos-fetch uos-model private-check uos-parity test-e2e-private test-e2e-edge test-live ensure fetch gen generate_schema python_sdk generate schema schema-check schema-delta schema-compare lint-schema build install test test-mock test-sdk test-e2e docs-gen docs docs-serve clean
 
 DOCSVENV     := $(WORKING_DIR)/.docsvenv
 
@@ -173,16 +173,6 @@ test-sdk:: python_sdk
 	$(WORKING_DIR)/.sdkvenv/bin/pip install -q pytest pulumi ./sdk/python
 	$(WORKING_DIR)/.sdkvenv/bin/python -m pytest test/sdk/test_smoke.py -q
 	UNIFI_REQUIRE_PRIVATE_SDK=$(PRIVATE) $(WORKING_DIR)/.sdkvenv/bin/python -m pytest test/sdk/test_private_smoke.py -q
-
-# Tier-2 ONE-TIME seed bake. Boots a blank heavy UniFi OS Server stack (the only
-# image that authenticates the Integration API), pauses for the maintainer to
-# complete the first-run wizard + mint an X-API-Key by hand, then graceful-stops
-# and snapshots the whole uos_data volume (Mongo + Postgres-with-the-key-secret +
-# configs) to test/e2e/unifi-seed.tgz (git-lfs) and the key/version to
-# test/e2e/seed.env. Run ONCE (and again on a controller version bump). See
-# test/e2e/README.md and test/e2e/mint/README.md.
-e2e-bootstrap::
-	./test/e2e/bootstrap.sh
 
 # Tier-2 REPEATABLE live e2e (OFFLINE / local — needs systemd+caps, NOT stock CI).
 # The whole pipeline lives in ONE executable entrypoint, test/e2e/run.sh (boot a

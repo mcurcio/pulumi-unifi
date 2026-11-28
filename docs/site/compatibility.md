@@ -12,7 +12,8 @@ Notes:
 
 - **Pinned spec.** The provider is currently pinned to UniFi Network `10.4.57`
   (`openapi/pin.env`). This is the version whose OpenAPI spec drives codegen; the
-  UniFi OS `5.1.15` pairing is the console version used by the end-to-end seed.
+  UniFi OS `5.1.15` pairing is the console version of the pinned installer
+  (`uos/pin.env`), whose own image the live tiers boot.
 - **Pre-release.** No tagged release, plugin asset, or PyPI package exists yet.
   The `latest` alias on this documentation site will track the newest stable
   release once one is cut.
