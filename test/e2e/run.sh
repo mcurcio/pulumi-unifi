@@ -101,7 +101,7 @@ export LIVE_LOG="$WORK/run.log"
 
 # --- teardown (always, unless --keep-up) ------------------------------------
 teardown() {
-  rc=$?
+  rc=${1:-$?}
   if [ -n "$KEEP_UP" ]; then
     echo "==> --keep-up set: controller left running on https://$ADDR; work dir $WORK"
     echo "    remove it with: docker compose -p $PROJECT down -v; rm -rf $WORK"
@@ -139,7 +139,8 @@ fi
 # --- 5. the one SDK, for the CLI and edge drivers ------------------------------
 if has_driver cli || has_driver edge; then
   echo "==> building the Python SDK venv (the one SDK)"
-  [ -d "$ROOT/sdk/python" ] || PATH="$(dirname "$PULUMI"):$PATH" make -C "$ROOT" python_sdk
+  # Always regenerated (deterministic): a stale sdk/python must never be driven.
+  PATH="$(dirname "$PULUMI"):$PATH" make -C "$ROOT" python_sdk
   VENV="$ROOT/build/e2e/venv"
   [ -x "$VENV/bin/python" ] || python3 -m venv "$VENV"
   "$VENV/bin/pip" install --quiet --disable-pip-version-check "$ROOT/sdk/python"
@@ -153,7 +154,7 @@ if has_driver cli; then
     echo "==> building the pre-change provider ($E2E_MIGRATE_FROM) for the migration proof"
     OLD="$WORK/old"
     git -C "$ROOT" worktree add --detach "$OLD/wt" "$E2E_MIGRATE_FROM" >/dev/null
-    trap 'rc=$?; git -C "$ROOT" worktree remove --force "$OLD/wt" >/dev/null 2>&1 || true; (exit $rc); teardown' EXIT
+    trap 'rc=$?; git -C "$ROOT" worktree remove --force "$OLD/wt" >/dev/null 2>&1 || true; teardown "$rc"' EXIT
     cp "$ROOT"/openapi/unifi-network-*.json "$OLD/wt/openapi/"
     mkdir -p "$OLD/wt/build/uos" && cp "$ROOT/build/uos/model.json" "$OLD/wt/build/uos/model.json"
     touch "$OLD/wt/build/uos/model.json"
