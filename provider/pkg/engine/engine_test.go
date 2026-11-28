@@ -60,7 +60,7 @@ func TestParseID(t *testing.T) {
 // TestLegacyStoredIDs: an id written before the one public surface
 // (private:<id>) reads, updates and deletes unchanged, and Read returns the
 // canonical id, so `pulumi refresh` rewrites state in place.
-func TestStoredPrivateIDsStillResolve(t *testing.T) {
+func TestLegacyStoredIDs(t *testing.T) {
 	ctx := context.Background()
 	e, srv := setup(t)
 	k := e.Surface.Find(fakectl.ThingToken)
