@@ -1,35 +1,28 @@
 //go:build e2e_private
 
-// The private-API e2e driver (docs/design/private-binding.md §11, step 7).
+// The engine-kind e2e driver (docs/design/private-binding.md §11, step 7;
+// docs/design/public-surface.md §9.4).
 //
 // It drives the pinned Pulumi CLI over the Python program in ../program and
-// the PRIVATE=1 provider plugin against a real UniFi OS Server, booted fresh
-// from the pinned installer's own image by run.sh, and checks every result
-// with raw HTTP against the Network application. Run it through
-// `make test-e2e-private` (or test/e2e-private/run.sh); it needs:
+// the one provider plugin and SDK against a real UniFi OS Server, booted
+// fresh from the pinned installer's own image and set up headlessly by
+// test/e2e/run.sh, and checks every result with raw HTTP against the Network
+// application behind the console's edge. Run it through `make test-e2e-edge`
+// (or `make test-live`); it needs:
 //
 //	E2E_PULUMI    the Pulumi CLI binary
 //	E2E_WORK      a scratch directory (Pulumi home, file backend, program copy)
+//	E2E_API_HOST  the console's edge, e.g. 127.0.0.1:11443
+//	UNIFI_APIKEY  the throwaway key run.sh minted at boot, in the environment
 //	PATH          with the plugin directory and the SDK venv's bin first
 //
-// and, by mode (E2E_MODE):
-//
-//	direct (default, `make test-e2e-private`): E2E_BASE_URL, the Network
-//	  application reached directly before the wizard, e.g.
-//	  http://127.0.0.1:18081. No apiKey; the stacks set unifi:networkBaseUrl.
-//	edge (`make test-e2e-edge`, private-binding.md §S2.10): E2E_API_HOST, the
-//	  UniFi OS edge of the freshly set up controller, e.g.
-//	  127.0.0.1:11443, and UNIFI_APIKEY, the throwaway key test/e2e/run.sh
-//	  minted at boot, in the environment. The stacks set
-//	  unifi:apiHost and unifi:allowInsecure only; the provider reaches the
-//	  private API through https://<apiHost>/proxy/network with the key, and so
-//	  do the raw checks. The key is never logged, put on a command line or in
-//	  stack config.
-//
-// The Pulumi CLI and the provider get the caller's environment without its
-// UNIFI_* provider variables (childEnv; in edge mode UNIFI_APIKEY alone is
-// passed on), and the stacks pin siteId, so a developer's real key or site
-// never reaches the throwaway controller.
+// The stacks set unifi:apiHost, unifi:allowInsecure and unifi:siteId only
+// (the one connection model); the provider reaches every kind through
+// https://<apiHost>/proxy/network with the key, and so do the raw checks.
+// The key is never logged, put on a command line or in stack config. The
+// Pulumi CLI and the provider get the caller's environment without its other
+// UNIFI_* variables (childEnv), so a developer's real site never reaches the
+// throwaway controller. (The keyless pre-wizard mode is gone: §4.)
 package e2e
 
 import (
@@ -59,10 +52,10 @@ type kind struct {
 }
 
 var kinds = []kind{
-	{"qos", "unifi:network:QosRule", "qos-rules", "qos-rules", "_id"},
-	{"apg", "unifi:network:ApGroup", "apgroups", "apgroups", "_id"},
-	{"nmg", "unifi:network:NetworkMembersGroup", "network-members-group", "network-members-groups", "id"},
-	{"fab", "unifi:network:FirewallAppBlock", "firewall-app-blocks", "firewall-app-blocks", "_id"},
+	{"qos", "unifi:qos:Rule", "qos-rules", "qos-rules", "_id"},
+	{"apg", "unifi:wifi:ApGroup", "apgroups", "apgroups", "_id"},
+	{"nmg", "unifi:client:MemberGroup", "network-members-group", "network-members-groups", "id"},
+	{"fab", "unifi:firewall:AppBlock", "firewall-app-blocks", "firewall-app-blocks", "_id"},
 }
 
 func kindOf(key string) kind {
@@ -371,31 +364,18 @@ func changes(t *testing.T, out string) []previewStep {
 func TestPrivateE2E(t *testing.T) {
 	bin := env(t, "E2E_PULUMI")
 	work := env(t, "E2E_WORK")
-	mode := os.Getenv("E2E_MODE")
-	if mode == "" {
-		mode = "direct"
-	}
+	const mode = "edge" // the one connection path
 
 	// provider is the stack config that points the provider at the
-	// controller; base is the Network root the raw checks use.
-	var provider map[string]string
-	var base string
+	// console; base is the Network root the raw checks use.
 	c := &ctl{t: t, http: &http.Client{Timeout: 30 * time.Second}}
-	switch mode {
-	case "direct":
-		base = strings.TrimRight(env(t, "E2E_BASE_URL"), "/")
-		provider = map[string]string{"unifi:networkBaseUrl": base, "unifi:siteId": "default"}
-	case "edge":
-		host := env(t, "E2E_API_HOST")
-		c.key = env(t, "UNIFI_APIKEY")
-		// The controller's edge has a self-signed certificate, as the
-		// provider's allowInsecure accepts.
-		c.http.Transport = &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}} // #nosec G402 -- throwaway test controller
-		base = "https://" + host + "/proxy/network"
-		provider = map[string]string{"unifi:apiHost": host, "unifi:allowInsecure": "true", "unifi:siteId": "default"}
-	default:
-		t.Fatalf("E2E_MODE=%q: want direct or edge", mode)
-	}
+	host := env(t, "E2E_API_HOST")
+	c.key = env(t, "UNIFI_APIKEY")
+	// The console's edge has a self-signed certificate, as the provider's
+	// allowInsecure accepts.
+	c.http.Transport = &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}} // #nosec G402 -- throwaway test controller
+	base := "https://" + host + "/proxy/network"
+	provider := map[string]string{"unifi:apiHost": host, "unifi:allowInsecure": "true", "unifi:siteId": "default"}
 	c.base = base
 	prefix := fmt.Sprintf("e2e-%d", time.Now().Unix())
 
@@ -461,10 +441,10 @@ func TestPrivateE2E(t *testing.T) {
 	}
 	stripID := func(key, id string) string {
 		t.Helper()
-		if !strings.HasPrefix(id, "private:") || len(id) <= len("private:") {
-			t.Fatalf("%s id %q: want private:<id> (stored ids name their API)", key, id)
+		if id == "" || strings.Contains(id, ":") {
+			t.Fatalf("%s id %q: want the canonical id (no backend prefix)", key, id)
 		}
-		return strings.TrimPrefix(id, "private:")
+		return id
 	}
 	step := func(t *testing.T, name string, fn func(t *testing.T)) {
 		if !t.Run(name, fn) {
@@ -604,18 +584,18 @@ func TestPrivateE2E(t *testing.T) {
 		defer p.run("stack", "rm", "imp", "--force", "--yes") // leaves the objects to "main"
 
 		// Zero matches is an error that names the candidates.
-		if out, err := p.run("import", "unifi:network:ApGroup", "missing", prefix+"-no-such-group",
+		if out, err := p.run("import", "unifi:wifi:ApGroup", "missing", prefix+"-no-such-group",
 			"--yes", "--protect=false", "--generate-code=false", "--skip-preview", "-s", "imp"); err == nil ||
-			!strings.Contains(out, "no unifi:network:ApGroup has") {
+			!strings.Contains(out, "no unifi:wifi:ApGroup has") {
 			t.Fatalf("import of a missing natural key: err %v; want the zero-match error\n%s", err, tail(out, 20))
 		}
 
 		imports := map[string]any{"resources": []map[string]any{
-			{"type": "unifi:network:ApGroup", "name": "apg-imported", "id": prefix + "-apg-renamed",
+			{"type": "unifi:wifi:ApGroup", "name": "apg-imported", "id": prefix + "-apg-renamed",
 				"properties": []string{"name", "deviceMacs"}},
-			{"type": "unifi:network:NetworkMembersGroup", "name": "nmg-imported", "id": "name=" + prefix + "-nmg",
+			{"type": "unifi:client:MemberGroup", "name": "nmg-imported", "id": "name=" + prefix + "-nmg",
 				"properties": []string{"name", "type", "members"}},
-			{"type": "unifi:network:FirewallAppBlock", "name": "fab-imported", "id": prefix + "-fab"},
+			{"type": "unifi:firewall:AppBlock", "name": "fab-imported", "id": prefix + "-fab"},
 		}}
 		f := filepath.Join(work, "imports.json")
 		b, _ := json.Marshal(imports)
@@ -644,8 +624,8 @@ func TestPrivateE2E(t *testing.T) {
 			}
 		}
 		for _, key := range []string{"apg", "nmg", "fab"} {
-			if found[key] != "private:"+ids[key] {
-				t.Errorf("imported %s id %q, want private:%s", key, found[key], ids[key])
+			if found[key] != ids[key] {
+				t.Errorf("imported %s id %q, want %s", key, found[key], ids[key])
 			}
 		}
 		p.must("preview", "--expect-no-changes", "-s", "imp")
@@ -741,10 +721,10 @@ func classicSteps(t *testing.T, c *ctl, p *cli, prefix string, stackInit func(st
 	step(t, "7-classic-create-and-adopt", func(t *testing.T) {
 		p.must("up", "--yes", "--skip-preview", "-s", "classic")
 		ids := stackOut("classic")
-		if ids["ntp"] != "private:"+ntpID {
-			t.Fatalf("SettingNtp id %q, want private:%s (adopted, not created)", ids["ntp"], ntpID)
+		if ids["ntp"] != ntpID {
+			t.Fatalf("NtpSettings id %q, want %s (adopted, not created)", ids["ntp"], ntpID)
 		}
-		ugID = strings.TrimPrefix(ids["ug"], "private:")
+		ugID = ids["ug"]
 		g := c.classicGet(ug, ugID)
 		if g == nil || g["name"] != prefix+"-ug" || fmt.Sprint(g["qos_rate_max_down"]) != "500" {
 			t.Fatalf("usergroup after create: %v", g)
@@ -769,7 +749,7 @@ func classicSteps(t *testing.T, c *ctl, p *cli, prefix string, stackInit func(st
 		c.classicPut(ntp, ntpID, map[string]any{"ntp_server_2": "time-e2e-unmanaged.example.invalid"})
 		p.must("config", "set", "-s", "classic", "unifi-e2e-private:step", "2")
 		p.must("up", "--yes", "--skip-preview", "-s", "classic")
-		if got := strings.TrimPrefix(stackOut("classic")["ug"], "private:"); got != ugID {
+		if got := stackOut("classic")["ug"]; got != ugID {
 			t.Errorf("usergroup replaced (%s -> %s); want an in-place update", ugID, got)
 		}
 		expect(t, "usergroup", c.classicGet(ug, ugID), map[string]any{
@@ -817,7 +797,7 @@ func classicSteps(t *testing.T, c *ctl, p *cli, prefix string, stackInit func(st
 		})
 		defer p.run("stack", "rm", "cdup", "--force", "--yes")
 		out, err := p.run("up", "--yes", "--skip-preview", "-s", "cdup")
-		if err == nil || !strings.Contains(out, "already exists (id private:"+ugID+")") {
+		if err == nil || !strings.Contains(out, "already exists (id "+ugID+")") {
 			t.Fatalf("up of a taken name: err %v; want the already-exists refusal\n%s", err, tail(out, 20))
 		}
 		if n := len(groupsNamed(prefix + "-ug")); n != 1 {
@@ -832,9 +812,9 @@ func classicSteps(t *testing.T, c *ctl, p *cli, prefix string, stackInit func(st
 			"unifi-e2e-private:mode":   "classic-import",
 		})
 		defer p.run("stack", "rm", "cimp", "--force", "--yes") // leaves both to "classic"
-		p.must("import", "unifi:network:UserGroup", "ug-imported", prefix+"-ug",
+		p.must("import", "unifi:qos:BandwidthProfile", "ug-imported", prefix+"-ug",
 			"--yes", "--protect=false", "--generate-code=false", "--skip-preview", "-s", "cimp")
-		p.must("import", "unifi:network:SettingNtp", "ntp-imported", "ntp",
+		p.must("import", "unifi:system:NtpSettings", "ntp-imported", "ntp",
 			"--yes", "--protect=false", "--generate-code=false", "--skip-preview", "-s", "cimp")
 		var st struct {
 			Deployment struct {
@@ -855,8 +835,8 @@ func classicSteps(t *testing.T, c *ctl, p *cli, prefix string, stackInit func(st
 				}
 			}
 		}
-		if found["ug"] != "private:"+ugID || found["ntp"] != "private:"+ntpID {
-			t.Fatalf("imported ids %v; want private:%s and private:%s", found, ugID, ntpID)
+		if found["ug"] != ugID || found["ntp"] != ntpID {
+			t.Fatalf("imported ids %v; want %s and %s", found, ugID, ntpID)
 		}
 		p.must("preview", "--expect-no-changes", "-s", "cimp")
 	})
@@ -903,7 +883,7 @@ func classicSteps(t *testing.T, c *ctl, p *cli, prefix string, stackInit func(st
 func childEnv(keepKey bool) []string {
 	drop := map[string]bool{
 		"UNIFI_APIKEY": !keepKey, "UNIFI_API_HOST": true, "UNIFI_SITEID": true,
-		"UNIFI_NETWORK_BASE_URL": true, "UNIFI_ALLOW_INSECURE": true,
+		"UNIFI_ALLOW_INSECURE": true,
 	}
 	var out []string
 	for _, kv := range os.Environ() {

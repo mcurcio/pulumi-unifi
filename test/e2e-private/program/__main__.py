@@ -1,4 +1,4 @@
-"""The private-API e2e program (docs/design/private-binding.md §11).
+"""The engine-kind e2e program (docs/design/private-binding.md §11).
 
 Driven by test/e2e-private/e2e_test.go through the Pulumi CLI. Inputs come
 from stack config so one program serves every step:
@@ -6,16 +6,15 @@ from stack config so one program serves every step:
   prefix  unique name prefix for this run (every object carries it)
   step    1: the initial declaration; 2: managed fields changed or dropped
   mode    "main" (the 4 kinds) or "import" (the objects a fresh stack adopts
-          by natural key; declared exactly as step 2 declares them); edge mode
-          only (docs/design/private-binding.md §S2.8, §S2.11): "classic" (the
-          classic UserGroup and the SettingNtp singleton, steps 1-3),
-          "classic-import" (both, as step 2 declares them, in a fresh stack)
-          and "classic-dup" (a UserGroup whose name is taken)
+          by natural key; declared exactly as step 2 declares them),
+          "classic" (the bandwidth profile and the NTP settings singleton,
+          steps 1-3), "classic-import" (both, as step 2 declares them, in a
+          fresh stack) and "classic-dup" (a bandwidth profile whose name is
+          taken)
 
-The provider config comes from the driver's stack config: in direct mode the
-Network application before the setup wizard (unifi:networkBaseUrl, no
-apiKey); in edge mode the set-up controller's UniFi OS edge (unifi:apiHost,
-unifi:allowInsecure, and the apiKey from the environment).
+The provider config comes from the driver's stack config: the set-up
+console's edge (unifi:apiHost, unifi:allowInsecure, and the apiKey from the
+environment), the one connection model of every kind.
 """
 
 import pulumi
@@ -27,20 +26,20 @@ step = cfg.get_int("step") or 1
 mode = cfg.get("mode") or "main"
 
 
-def ap_group(name: str) -> unifi.network.ApGroup:
+def ap_group(name: str) -> unifi.wifi.ApGroup:
     # step 2 renames it (its natural key; an in-place update, not a replace).
     # device_macs stays empty: the controller rejects MACs of devices it has
     # not adopted (api.err.InvalidDeviceInApGroup), and a fresh controller has
     # none.
-    return unifi.network.ApGroup(
+    return unifi.wifi.ApGroup(
         name,
         name=f"{prefix}-apg" if step == 1 else f"{prefix}-apg-renamed",
         device_macs=[],
     )
 
 
-def members_group(name: str) -> unifi.network.NetworkMembersGroup:
-    return unifi.network.NetworkMembersGroup(
+def members_group(name: str) -> unifi.client.MemberGroup:
+    return unifi.client.MemberGroup(
         name,
         name=f"{prefix}-nmg",
         type="CLIENTS",
@@ -48,34 +47,34 @@ def members_group(name: str) -> unifi.network.NetworkMembersGroup:
     )
 
 
-def app_block(name: str) -> unifi.network.FirewallAppBlock:
+def app_block(name: str) -> unifi.firewall.AppBlock:
     # step 2 changes the app list and the schedule mode (a nested managed
     # leaf) and adds schedule.time_all_day.
-    return unifi.network.FirewallAppBlock(
+    return unifi.firewall.AppBlock(
         name,
         name=f"{prefix}-fab",
         app_ids=[5] if step == 1 else [5, 6],
-        schedule=unifi.network.FirewallAppBlockScheduleArgs(
+        schedule=unifi.firewall.AppBlockScheduleArgs(
             mode="ALWAYS" if step == 1 else "EVERY_DAY",
             **({} if step == 1 else {"time_all_day": True})),
     )
 
 
-def user_group(name: str) -> unifi.network.UserGroup:
+def user_group(name: str) -> unifi.qos.BandwidthProfile:
     # step 1: a download limit; step 2: changed; step 3: dropped (G-Q1: reset
     # to the recorded default -1, no limit).
     args = {} if step == 3 else {"qos_rate_max_down": 500 if step == 1 else 800}
-    return unifi.network.UserGroup(name, name=f"{prefix}-ug", **args)
+    return unifi.qos.BandwidthProfile(name, name=f"{prefix}-ug", **args)
 
 
-def setting_ntp(name: str) -> unifi.network.SettingNtp:
+def setting_ntp(name: str) -> unifi.system.NtpSettings:
     # One per site: create adopts it, destroy releases it. step 3 drops both
     # managed fields: setting_preference resets to "auto", and with "auto" the
     # controller puts its own servers back (measured), so ntp_server1 is
     # dropped with it and resets to that recorded default.
     if step == 3:
-        return unifi.network.SettingNtp(name)
-    return unifi.network.SettingNtp(
+        return unifi.system.NtpSettings(name)
+    return unifi.system.NtpSettings(
         name,
         setting_preference="manual",
         ntp_server1="time-e2e-1.example.invalid" if step == 1 else "time-e2e-2.example.invalid")
@@ -105,16 +104,16 @@ else:
     # destination.port_matching_type + destination.port (managed fields B):
     # G-Q1 resets them to their defaults (ANY, and cleared).
     if step == 1:
-        dest = unifi.network.QosRuleDestinationArgs(
+        dest = unifi.qos.RuleDestinationArgs(
             matching_target="ANY", port_matching_type="SPECIFIC", port="443")
     else:
-        dest = unifi.network.QosRuleDestinationArgs(matching_target="ANY")
-    qos = unifi.network.QosRule(
+        dest = unifi.qos.RuleDestinationArgs(matching_target="ANY")
+    qos = unifi.qos.Rule(
         "qos",
         name=f"{prefix}-qos",
         objective="LIMIT",
-        schedule=unifi.network.QosRuleScheduleArgs(mode="ALWAYS"),
-        source=unifi.network.QosRuleSourceArgs(matching_target="ANY"),
+        schedule=unifi.qos.RuleScheduleArgs(mode="ALWAYS"),
+        source=unifi.qos.RuleSourceArgs(matching_target="ANY"),
         destination=dest,
         download_limit_kbps=1000 if step == 1 else 3000,
     )

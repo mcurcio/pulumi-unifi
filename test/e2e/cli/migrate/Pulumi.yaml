@@ -1,0 +1,3 @@
+name: unifi-e2e-migrate
+description: The migration proof of the one public surface (test/e2e/cli, docs/design/public-surface.md §3.3, §8 step 7).
+runtime: python

@@ -238,7 +238,7 @@ func env(t *testing.T, name string) string {
 // childEnv is os.Environ() without the provider variables other than the key,
 // so a developer's own apiHost or site never reaches the throwaway controller.
 func childEnv() []string {
-	drop := map[string]bool{"UNIFI_API_HOST": true, "UNIFI_SITEID": true, "UNIFI_NETWORK_BASE_URL": true, "UNIFI_ALLOW_INSECURE": true}
+	drop := map[string]bool{"UNIFI_API_HOST": true, "UNIFI_SITEID": true, "UNIFI_ALLOW_INSECURE": true}
 	var out []string
 	for _, kv := range os.Environ() {
 		name, _, _ := strings.Cut(kv, "=")
@@ -315,7 +315,7 @@ func TestCLIE2E(t *testing.T) {
 	var unmanaged []string
 	destroyed := map[string]bool{}
 	t.Cleanup(func() {
-		for _, s := range []string{"main", "alias"} {
+		for _, s := range []string{"main", "alias", "migrate"} {
 			if !destroyed[s] {
 				_, _ = p.run("destroy", "--yes", "--skip-preview", "-s", s)
 			}
@@ -377,8 +377,8 @@ func TestCLIE2E(t *testing.T) {
 	run("1-create", func(t *testing.T) {
 		p.must("up", "--yes", "--skip-preview", "-s", "main")
 		ids = outputs("main")
-		if ids["order"] != "official:"+a.site {
-			t.Errorf("ordering id %q, want official:%s (one per site)", ids["order"], a.site)
+		if ids["order"] != a.site {
+			t.Errorf("ordering id %q, want the site id %s (one per site, no prefix)", ids["order"], a.site)
 		}
 		r1, ok1 := a.rule(ids["r1"])
 		r2, ok2 := a.rule(ids["r2"])
@@ -490,7 +490,7 @@ func TestCLIE2E(t *testing.T) {
 		}
 		stackInit("imp", impCfg)
 		defer p.run("stack", "rm", "imp", "--force", "--yes") // release only
-		p.must("import", "unifi:sites/v1:AclRuleOrdering", "order", siteName,
+		p.must("import", "unifi:acl:RuleOrdering", "order", siteName,
 			"--yes", "--protect=false", "--generate-code=false", "--skip-preview", "-s", "imp")
 		var st struct {
 			Deployment struct {
@@ -508,8 +508,8 @@ func TestCLIE2E(t *testing.T) {
 				found = r.ID
 			}
 		}
-		if found != "official:"+a.site {
-			t.Errorf("imported ordering id %q, want official:%s", found, a.site)
+		if found != a.site {
+			t.Errorf("imported ordering id %q, want the site id %s", found, a.site)
 		}
 	})
 
@@ -549,7 +549,8 @@ func TestCLIE2E(t *testing.T) {
 		p.must("up", "--yes", "--skip-preview", "-s", "alias")
 		id := outputs("alias")["legacy"]
 		raw := p.must("stack", "export", "-s", "alias")
-		const newTok, oldTok = "unifi:sites/v1:AclRuleIpv4", "unifi:sites/v1:TrafficMatchIpv4"
+		// The oldest former token: the alias chain carries it to acl:Ipv4Rule.
+		const newTok, oldTok = "unifi:acl:Ipv4Rule", "unifi:sites/v1:TrafficMatchIpv4"
 		if strings.Count(raw, newTok) == 0 {
 			t.Fatalf("state holds no %s", newTok)
 		}
@@ -590,5 +591,9 @@ func TestCLIE2E(t *testing.T) {
 			t.Errorf("rule %s still on the controller after destroy", id)
 		}
 		p.must("stack", "rm", "alias", "--yes")
+	})
+
+	run("9-migration-from-the-pre-change-provider", func(t *testing.T) {
+		migration(t, p, a, base, work, prefix, destroyed)
 	})
 }

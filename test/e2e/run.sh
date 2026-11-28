@@ -27,15 +27,22 @@
 # The boot recipe (image, sandbox workarounds, headless bootstrap, readiness) is
 # the shared live harness test/live/lib.sh (docs/design/private-binding.md
 # §S2.10). Up to three drivers run against one boot, chosen by E2E_DRIVERS
-# (default "grpc cli"):
+# (default "grpc cli"), all on the ONE plugin and SDK
+# (docs/design/public-surface.md I1):
 #   grpc  the gRPC tests (provider/pkg/provider, tag e2e)
 #   cli   the Pulumi CLI driver (test/e2e/cli: ACL rules, ordering, alias
-#         migration), PRIVATE=0 SDK
-#   edge  the private-API driver (test/e2e-private, E2E_MODE=edge): builds the
-#         PRIVATE=1 plugin + SDK and runs the private kinds through the
-#         authenticated edge with the minted key, post-setup
+#         migration, and the migration proof from a pre-change stack)
+#   edge  the engine-kind driver (test/e2e-private): the model kinds through
+#         the authenticated edge with the minted key
 # `make test-e2e` runs "grpc cli", `make test-e2e-edge` "edge", `make test-live`
 # all three on one boot.
+#
+# The migration proof (cli driver, step 9) needs the provider as it was
+# before the one public surface: E2E_MIGRATE_FROM=<git ref> builds its plugin
+# and SDK in a throwaway worktree (with the same pinned spec and model), or
+# E2E_OLD_BIN=<dir with its plugin> E2E_OLD_SDK=<its sdk/python> reuse a
+# build. Without either the step reports NOT RUN, unless
+# E2E_REQUIRE_MIGRATION=1 makes that a failure.
 set -euo pipefail
 
 # --- resolve paths so this works from any cwd -------------------------------
@@ -129,33 +136,51 @@ if has_driver grpc; then
     go -C "$ROOT/provider" test -tags e2e -count=1 -run TestE2E ./pkg/provider/ ${GOTEST_ARGS[@]+"${GOTEST_ARGS[@]}"}
 fi
 
-# --- 5. the Pulumi CLI driver (PRIVATE=0 SDK) ---------------------------------
-if has_driver cli; then
-  echo "==> building the PRIVATE=0 Python SDK venv for the CLI driver"
+# --- 5. the one SDK, for the CLI and edge drivers ------------------------------
+if has_driver cli || has_driver edge; then
+  echo "==> building the Python SDK venv (the one SDK)"
+  [ -d "$ROOT/sdk/python" ] || PATH="$(dirname "$PULUMI"):$PATH" make -C "$ROOT" python_sdk
   VENV="$ROOT/build/e2e/venv"
   [ -x "$VENV/bin/python" ] || python3 -m venv "$VENV"
   "$VENV/bin/pip" install --quiet --disable-pip-version-check "$ROOT/sdk/python"
   "$VENV/bin/pip" install --quiet --disable-pip-version-check --no-deps --force-reinstall "$ROOT/sdk/python"
-  echo "==> running the CLI driver (ACL rules, ordering, alias migration)"
-  (cd "$SCRIPT_DIR/cli" && PATH="$ROOT/bin:$VENV/bin:$(dirname "$PULUMI"):$PATH" \
-    E2E_PULUMI="$PULUMI" E2E_API_HOST="$ADDR" E2E_WORK="$WORK" \
-    go test -tags e2e_cli -count=1 -v -timeout 30m -run TestCLIE2E . ${GOTEST_ARGS[@]+"${GOTEST_ARGS[@]}"})
 fi
 
-# --- 6. the private-API driver through the authenticated edge (PRIVATE=1) -----
-# Runs last: it rebuilds the plugin and SDK with PRIVATE=1, which the PRIVATE=0
-# drivers above must not see.
+# --- 6. the Pulumi CLI driver -------------------------------------------------
+if has_driver cli; then
+  # The pre-change provider for the migration proof (step 9).
+  if [ -z "${E2E_OLD_BIN:-}" ] && [ -n "${E2E_MIGRATE_FROM:-}" ]; then
+    echo "==> building the pre-change provider ($E2E_MIGRATE_FROM) for the migration proof"
+    OLD="$WORK/old"
+    git -C "$ROOT" worktree add --detach "$OLD/wt" "$E2E_MIGRATE_FROM" >/dev/null
+    trap 'rc=$?; git -C "$ROOT" worktree remove --force "$OLD/wt" >/dev/null 2>&1 || true; (exit $rc); teardown' EXIT
+    cp "$ROOT"/openapi/unifi-network-*.json "$OLD/wt/openapi/"
+    mkdir -p "$OLD/wt/build/uos" && cp "$ROOT/build/uos/model.json" "$OLD/wt/build/uos/model.json"
+    touch "$OLD/wt/build/uos/model.json"
+    # A ref from before the one build needs PRIVATE=1 for its model kinds.
+    PATH="$(dirname "$PULUMI"):$PATH" make -C "$OLD/wt" PRIVATE=1 build python_sdk >"$OLD/build.log" 2>&1 ||
+      { tail -n 30 "$OLD/build.log"; exit 1; }
+    E2E_OLD_BIN="$OLD/wt/bin" E2E_OLD_SDK="$OLD/wt/sdk/python"
+  fi
+  OLD_VENV=
+  if [ -n "${E2E_OLD_BIN:-}" ]; then
+    OLD_VENV="$WORK/old-venv"
+    python3 -m venv "$OLD_VENV"
+    "$OLD_VENV/bin/pip" install --quiet --disable-pip-version-check "${E2E_OLD_SDK:?E2E_OLD_SDK=<the pre-change sdk/python>}"
+  fi
+  echo "==> running the CLI driver (ACL rules, ordering, alias migration, migration proof)"
+  (cd "$SCRIPT_DIR/cli" && PATH="$ROOT/bin:$VENV/bin:$(dirname "$PULUMI"):$PATH" \
+    E2E_PULUMI="$PULUMI" E2E_API_HOST="$ADDR" E2E_WORK="$WORK" \
+    E2E_OLD_BIN="${E2E_OLD_BIN:-}" E2E_OLD_VENV="$OLD_VENV" \
+    go test -tags e2e_cli -count=1 -v -timeout 40m -run TestCLIE2E . ${GOTEST_ARGS[@]+"${GOTEST_ARGS[@]}"})
+fi
+
+# --- 7. the engine-kind driver through the authenticated edge ---------------
 if has_driver edge; then
-  echo "==> building the PRIVATE=1 plugin and Python SDK for the edge driver"
-  PATH="$(dirname "$PULUMI"):$PATH" make -C "$ROOT" PRIVATE=1 build python_sdk
-  EVENV="$ROOT/build/e2e-private/venv"
-  [ -x "$EVENV/bin/python" ] || python3 -m venv "$EVENV"
-  "$EVENV/bin/pip" install --quiet --disable-pip-version-check "$ROOT/sdk/python"
-  "$EVENV/bin/pip" install --quiet --disable-pip-version-check --no-deps --force-reinstall "$ROOT/sdk/python"
-  echo "==> running the private-API driver through the edge (4 private kinds, post-wizard, with the key)"
+  echo "==> running the engine-kind driver through the edge (the model kinds, with the key)"
   mkdir -p "$WORK/edge"
-  (cd "$ROOT/test/e2e-private" && PATH="$ROOT/bin:$EVENV/bin:$(dirname "$PULUMI"):$PATH" \
-    E2E_MODE=edge E2E_PULUMI="$PULUMI" E2E_API_HOST="$ADDR" E2E_WORK="$WORK/edge" \
+  (cd "$ROOT/test/e2e-private" && PATH="$ROOT/bin:$VENV/bin:$(dirname "$PULUMI"):$PATH" \
+    E2E_PULUMI="$PULUMI" E2E_API_HOST="$ADDR" E2E_WORK="$WORK/edge" \
     go test -tags e2e_private -count=1 -v -timeout 20m -run TestPrivateE2E . ${GOTEST_ARGS[@]+"${GOTEST_ARGS[@]}"})
   live_log "edge driver passed"
 fi
