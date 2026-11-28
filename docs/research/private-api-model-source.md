@@ -381,3 +381,62 @@ So no measured Network version accepts IPv6 ACL rules yet: `unifi:network:AclRul
 and Tier-1 tested but not served (`servedFrom` unset), and its live round trip and its interplay with
 the official ordering remain not run. The probe container and image were removed; the IPV4 test rule
 was deleted.
+
+## Headless bootstrap probe (fresh controller, no seed)
+
+Measured 2026-11-28 on Ubiquiti's own image from the pinned installer
+(`uosserver:uos-5.1.15-04c8e401eb34`: UniFi OS 5.1.15, Network 10.4.57), a fresh container with
+no volume and no seed, in this sandbox (no IPv6 kernel, so the discovery stub and the
+`listen [::]` stripper of `test/live/lib.sh` ran). Every request was raw HTTP through the edge
+(`https://127.0.0.1:12443`, self-signed). The owner was a throwaway local account whose password
+was generated per run (Python `secrets`) and kept in the environment; the key was kept in the
+environment or, for the last container, in a 0600 file inside that throwaway container. Neither
+was printed or logged. Four fresh containers were used; all were removed.
+
+**Verdict: headless setup and key minting work.** The first-run wizard is one unauthenticated
+`POST /api/setup` with a local owner (no UI account, no internet); a cookie login plus one POST
+to the users service mints an `X-API-Key` that works on the official, v2 and classic APIs. The
+claim "no headless flow" (`test/e2e/bootstrap.sh`, README, CLAUDE.md) is wrong for this build.
+
+| Step | Request | Answer (evidence) |
+|---|---|---|
+| Edge up | `GET /api/system` | 200 JSON with `isSetup: false`, `owner: null`, `internetRequired: true`, 18-19 s after `docker run` (fixups applied at once) |
+| Setup schema | `POST /api/setup {}` | 500 `{"errors":["Validation error"]}`. The handler (unifi-core `service.js`) accepts `name` (or `hostname`), and either `username`+`password` or `ssoUser`; `country`, `timezone`, `updateFirmware` (default true), `autoUpdates`, `sendDiagnostics` optional |
+| Setup | `POST /api/setup {name, username, password, country: 840, timezone: "Etc/UTC", updateFirmware: false}` | **200** in 6-23 s, body = the owner user (`unique_id`, `username`, role `Owner`); sets cookie `TOKEN` (HttpOnly, Secure, SameSite=None) and header `X-Updated-Csrf-Token`. No cookie, CSRF token or setup token was needed to call it. `GET /api/system` then shows the name and `deviceState: setup` |
+| Setup again | same POST | 500 `{"errors":["Device is already setup"]}` |
+| Login | `POST /api/auth/login {username, password}` | **200**, owner body, cookie `TOKEN`, header `X-Updated-Csrf-Token`; no CSRF needed. Wrong password → **403** |
+| Self | `GET /api/users/self` (cookie) | 200 once nginx runs the post-setup config (see the nginx row); 401 while it still runs the pre-setup one. The setup and login bodies already carry `unique_id`, so the bootstrap needs no extra call |
+| Mint | `POST /proxy/users/api/v2/user/{unique_id}/keys {name}` (cookie, no CSRF header) | **200** `{code:1, codeS:"SUCCESS", data:{id, name, full_api_key (32 chars, shown once), permissions (admin on every app incl. network.management), key_permissions:[], scopes}}`. `expired_at` is optional (omitted = no expiry). No cookie → 401 |
+| List keys | `GET /proxy/users/api/v2/user/{unique_id}/keys` (cookie) | 200, `data[]` with `masked_api_key` only |
+| Key on the auth socket | unifi-core `/public-api` (`uos-auth.sock`) with `X-Api-Key` | 200 with `x-apikeyid`, `x-username: apikey: <name>`, access and permission masks: the key is valid at once |
+| Official | `GET /proxy/network/integration/v1/sites` | 200, one site (`internalReference: default`); `POST …/acl-rules {type:IPV4,name,enabled,action:BLOCK}` → 201-style body with `id`, `index: 0`; `DELETE` → 200; re-read → 404 `api.resource-not-found`; `GET …/networks` → the `Default` network (`SYSTEM_DEFINED`) |
+| Private v2 | `GET /proxy/network/v2/api/site/default/apgroups`, `acl-rules` | 200 (`All APs`; `[]`) |
+| Classic | `GET /proxy/network/api/s/default/rest/usergroup`, `stat/sysinfo`, `rest/setting/ntp`, `/api/self` | 200; sysinfo `version` 10.4.57; ntp `setting_preference: auto` with the four `*.ubnt.pool.ntp.org` servers; `/api/self` = the owner (`is_owner`, `is_super`) |
+
+**The nginx catch (sandbox).** After setup unifi-core rewrites its site configs (the post-setup
+server with `auth_request /internal/auth/public-api`), but every `nginx -s reload` then failed with
+`bind() to unix:…/uos-internal.sock failed (98: Address already in use)` in
+`/var/log/nginx/error.log`: a socket file with no listener (`ss -lx`) was left in
+`/data/unifi-core/config/http`. `nginx -s reload` still exits 0 (it only signals the master), so
+the old pre-setup config stayed live: **every key, even a bogus one, reached the Network app with
+no identity headers** and got its 401 `api.authentication.missing-credentials` (the
+"bogus key → 401 from the Network app" row of "The image as a Tier-2 target" above is this same
+state). Deleting the stale socket and reloading made the edge enforce auth (bogus key → edge 401
+`{"error":{"code":401,…}}`) and the minted key work on every API above. The workaround loop only
+removed the socket while nothing listened on `:443`; it must also do so (and reload) whenever
+unifi-core rewrites a config while `:443` is already up. Whether a host with IPv6 and the
+installer's own agents hits this is NOT RUN.
+
+**Internet.** Setup and minting need none. The controller tries to reach `geo.svc.ui.com`,
+`trace.svc.ui.com`, `static.ubnt.com` and other cloud endpoints (unifi-core and Network logs:
+TLS failures "self-signed certificate in certificate chain" from the sandbox proxy); every
+failure was non-fatal.
+
+**Timing.** `docker run` → edge JSON 18-19 s; setup 6-23 s; login and mint under 1 s. The time
+until the official API answers with the key, with the nginx fix applied automatically, is in the
+Tier-2 run log (Phase 2); in the probe it was immediate once nginx was reloaded by hand.
+
+**What it replaces.** The committed seed (`test/e2e/unifi-seed.tgz`), its key in `seed.env`, the
+manual bake (`make e2e-bootstrap`, `test/e2e/mint/`) and the third-party `hieutq` image exist only
+to get a wizard-completed controller with a key. The pinned installer's own image plus three
+HTTP calls give the same thing on every run.
