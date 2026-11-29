@@ -312,6 +312,17 @@ always fails. Leave this subsection empty when there is no breaking change.
   (`dns:getARecord`, `firewall:getPolicy`, ...) also takes the name as its
   `id`, as that resource's import does.
 
+- **The `dns` records, the `acl` IPv4 and MAC rules and the `firewall` matching
+  lists are served by the engine** (docs/design/contract-first.md §8 step 4, first
+  half), with the requests the framework sent: an update still PUTs the inputs,
+  keeping the ones the program does not manage at their live value, and a dropped
+  input goes back to the console's default. No public change; existing stacks see
+  no change. What differs: a delete reads the object first (to check its type), a
+  resource's outputs hold the fields its schema declares, `pulumi preview` refuses
+  an input the schema does not allow (a value outside an enum, an unknown variant)
+  instead of the console refusing it at `up`, and `protocolFilter` and a device
+  filter's `deviceIds` are order-free (another order is no change), nested too.
+
 - Every function's description names its domain ("Reads one QoS rule.",
   "Lists the DNS records.", "Reads one Wi-Fi AP group."), where it read
   "Reads one rule." for `qos:getRule`.

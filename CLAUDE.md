@@ -19,12 +19,14 @@ is therefore an **offline/local tier, not stock CI** (see `test/e2e/README.md`).
 **one build, one schema, one plugin, one SDK, one token scheme** (docs/design/public-surface.md, built;
 its §14 records the deviations and what is left). Step 6c (serving IPv6 ACL rules) waits for a Network
 version that accepts them. The public API is a committed **contract** (docs/design/contract-first.md,
-steps 1-3 built, §12-§14): `contract/` (public meaning, one YAML per module) + `bindings/` (wire
+steps 1-3 and half of 4 built, §12-§15): `contract/` (public meaning, one YAML per module) + `bindings/` (wire
 facts) are the **only author** of `schema.json`, `surface.json` and `metadata.json`
 (`provider/pkg/contract`, `provider/pkg/unified`); the pinned spec and model feed conformance
 (`make conform`, blocking; `make propose`, advisory), the borrowed descriptions and the framework's
 runtime doc. To change the API, edit the contract; `make contract-delta` classifies the change.
-Every function is served by the engine (`Engine.Invoke`, step 3). Remaining: contract-first steps 4-6, Phase 5 (release; publishing the model-derived kinds
+Every function is served by the engine (`Engine.Invoke`, step 3), and so are the `dns`, `acl` and
+`firewall` matching-list resources (step 4's first half, §15). Remaining: contract-first step 4's
+second half (`wifi`, `network`, the firewall zones and policies), steps 5-6, Phase 5 (release; publishing the model-derived kinds
 is owner decision D1, decided: OK) and CI for Tier-1 only. Read [docs/DESIGN.md](docs/DESIGN.md) for architecture,
 [docs/BUILD-PLAN.md](docs/BUILD-PLAN.md) for the sequence. All work happens in this repo; **do not
 modify the separate `iac` repo** — consuming the SDK there is a later, separate effort.
@@ -113,7 +115,8 @@ they are internal and become aliases of the public tokens (`unifi:dns:ARecord`).
 **Self-scoping to write coverage** — the provider does not hardcode a resource list. Each entity is
 classified by the verbs the pinned spec exposes: create/update/delete → managed **resource**; GET-only
 → **data source**. The official API is **partially writable** today (Ubiquiti ships writes through 2026);
-the pinned 10.4.57 spec yields **19 framework resources + 52 functions**; with the engine-served kinds
+the pinned 10.4.57 spec yields **19 official resources + 52 functions** (12 engine-served since
+contract-first.md step 4, 7 still framework-served); with the engine-served kinds
 (`acl:RuleOrdering` from `mappings.yaml` `singletons:`, and six model kinds) the one schema holds
 **26 resources and 59 functions** (`acl:Ipv6Rule` is built but not served): every resource has a
 getter `get<Resource>` keyed by `id` (an engine kind's is generated from its surface data,
@@ -229,6 +232,10 @@ Server** with a minted `X-API-Key` (Network app → Settings → Integrations).
   update.go, diff.go, import.go) resolves the variant: refresh and import inputs (import = required
   inputs), a detailed diff (an add at the live value is no change), an update that keeps unmanaged
   fields, 404 = gone on read and delete, import by name. `make test-regression` measures each live.
+  The engine reproduces each for the official collections it serves (`engine.Kind.Replace`: a binding
+  with `runtime: engine`, the framework's facts and no `fields:`, typed by its contract); the
+  correction tests run on both runtimes and `TestResourceWireTranscripts` compares their wire
+  (contract-first.md §15).
 - **ACL rules (slice 2):** `acl:Ipv4Rule`/`acl:MacRule` (stage `AclRuleIpv4`/`AclRuleMac`, formerly
   `TrafficMatchIpv4`/`TrafficMatchMac`; every former token is an alias, so state migrates in place).
   `index` is output only (`outputOnly:`); the order is `acl:RuleOrdering`, served
