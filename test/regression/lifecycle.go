@@ -1,0 +1,318 @@
+package regression
+
+import (
+	"fmt"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/mcurcio/pulumi-unifi/test/live/harness"
+)
+
+// The three lifecycles. Each is generic over a fixture, which supplies the
+// inputs and the independent wire check; the lifecycle supplies the Pulumi
+// steps and their assertions, the same for every kind of a class.
+
+// Values are inputs or wire values that may depend on the run (its prefix,
+// its site).
+type Values func(l *Live) map[string]any
+
+// Fixed is Values that do not depend on the run.
+func Fixed(m map[string]any) Values { return func(*Live) map[string]any { return m } }
+
+// CRUDFixture is one crud kind.
+type CRUDFixture struct {
+	Token          string
+	Create, Update Values // inputs, schema names
+	// Get reads the object independently (raw wire); found=false on 404.
+	Get func(l *Live, t testing.TB, id string) (obj map[string]any, found bool)
+	// WantCreate / WantUpdate are wire values (dotted paths) after each step.
+	WantCreate, WantUpdate Values
+	// Drift changes a managed field behind the provider's back (raw wire);
+	// DriftField is the schema property the refreshing preview must show.
+	Drift      func(l *Live, t testing.TB, id string)
+	DriftField string
+	// Undo puts the drifted field back (raw wire), when the provider did not.
+	Undo func(l *Live, t testing.TB, id string)
+	// ImportID is the id `import` takes (nil: the id).
+	ImportID func(l *Live, id string) string
+	// Sweep deletes what a failed run left behind (raw wire, by l.Prefix).
+	Sweep func(l *Live, t testing.TB)
+}
+
+// crudSuite is the suite that runs fx through CRUDSteps.
+func crudSuite(name string, fx CRUDFixture) *Suite {
+	return &Suite{Name: name, Covers: []string{fx.Token}, Run: func(r *Run) { runCRUD(r, name, fx) }}
+}
+
+func runCRUD(r *Run, name string, fx CRUDFixture) {
+	item, l := fx.Token, r.Live
+	r.T.Cleanup(func() { fx.Sweep(l, r.T) }) // runs after the stack's destroy
+	s := r.Stack(name)
+	decl := func(in Values, imp string) {
+		s.Declare(Spec{Resources: []Resource{{Name: "res", Token: fx.Token, Inputs: in(l), Import: imp}}})
+	}
+	var id string
+	get := func(t *testing.T) map[string]any {
+		t.Helper()
+		o, ok := fx.Get(l, t, id)
+		if !ok {
+			t.Fatalf("%s %s: not on the controller", item, id)
+		}
+		return o
+	}
+
+	ok := r.Step(item, "create", func(t *testing.T) {
+		decl(fx.Create, "")
+		s.Up()
+		id = s.IDs()["res"]
+		if id == "" || strings.Contains(id, ":") {
+			t.Fatalf("id %q: want the controller's plain id", id)
+		}
+		harness.Expect(t, item+" after create", get(t), fx.WantCreate(l))
+	}) &&
+		r.Step(item, "read", func(t *testing.T) {
+			s.Must("refresh", "--yes", "--skip-preview", "-s", s.Name)
+			if got := s.IDs()["res"]; got != id {
+				t.Fatalf("refresh changed the id: %s -> %s", id, got)
+			}
+			s.NoChanges()
+		}) &&
+		r.Step(item, "no-op", func(t *testing.T) {
+			s.Up("--expect-no-changes")
+		}) &&
+		r.Step(item, "update", func(t *testing.T) {
+			decl(fx.Update, "")
+			s.Up()
+			if got := s.IDs()["res"]; got != id {
+				t.Fatalf("update replaced the object (%s -> %s); want an in-place update", id, got)
+			}
+			harness.Expect(t, item+" after update", get(t), fx.WantUpdate(l))
+			s.NoChanges()
+		})
+	if !ok {
+		return
+	}
+	r.Soft(item, "drift", func(t *testing.T) {
+		// The later steps start from the updated object either way.
+		defer func() {
+			if o, ok := fx.Get(l, t, id); ok && !matches(o, fx.WantUpdate(l)) {
+				fx.Undo(l, t, id)
+			}
+		}()
+		fx.Drift(l, t, id)
+		if matches(get(t), fx.WantUpdate(l)) {
+			t.Fatalf("the out-of-band change did not land on the controller")
+		}
+		expectDrift(t, s.Preview("--refresh"), fx.DriftField)
+		s.Up("--refresh")
+		harness.Expect(t, item+" after the drift is undone", get(t), fx.WantUpdate(l))
+		s.NoChanges()
+	})
+	// Import into a second stack, then release it there: the object stays
+	// in the first stack for destroy, whatever the import does.
+	imp := r.Stack(name + "-import")
+	r.Soft(item, "import", func(t *testing.T) {
+		impID := id
+		if fx.ImportID != nil {
+			impID = fx.ImportID(l, id)
+		}
+		imp.Declare(Spec{Resources: []Resource{{Name: "res", Token: fx.Token, Inputs: fx.Update(l), Import: impID}}})
+		defer imp.Release("res") // also after a failed import, which can leave it in state
+		out := imp.Up()
+		if !regexp.MustCompile(`\b1 imported\b`).MatchString(out) {
+			t.Fatalf("up with import %q imported nothing:\n%s", impID, harness.Tail(out, 15))
+		}
+		if got := imp.IDs()["res"]; got != id {
+			t.Fatalf("import %q: id %q, want %q", impID, got, id)
+		}
+		imp.Declare(Spec{Resources: []Resource{{Name: "res", Token: fx.Token, Inputs: fx.Update(l)}}})
+		imp.NoChanges()
+	})
+	r.Step(item, "destroy", func(t *testing.T) {
+		s.Must("destroy", "--yes", "--skip-preview", "-s", s.Name)
+		if _, ok := fx.Get(l, t, id); ok {
+			t.Fatalf("%s %s still on the controller after destroy", item, id)
+		}
+	})
+}
+
+// SingletonFixture is one singleton kind: an object that always exists.
+type SingletonFixture struct {
+	Token          string
+	Create, Update Values
+	// Get reads the one object independently (raw wire).
+	Get func(l *Live, t testing.TB) map[string]any
+	// ID is the id the provider must adopt (from the object).
+	ID                     func(obj map[string]any) string
+	WantCreate, WantUpdate Values
+	Drift                  func(l *Live, t testing.TB)
+	DriftField             string
+	// Restore puts the object as it was before the run back (raw wire).
+	Restore func(l *Live, t testing.TB, original map[string]any)
+}
+
+// singletonSuite is the suite that runs fx through SingletonSteps.
+func singletonSuite(name string, fx SingletonFixture) *Suite {
+	return &Suite{Name: name, Covers: []string{fx.Token}, Run: func(r *Run) { runSingleton(r, name, fx) }}
+}
+
+func runSingleton(r *Run, name string, fx SingletonFixture) {
+	item, l := fx.Token, r.Live
+	original := fx.Get(l, r.T)
+	r.T.Cleanup(func() { fx.Restore(l, r.T, original) }) // after the destroy
+	s := r.Stack(name)
+	decl := func(in Values) {
+		s.Declare(Spec{Resources: []Resource{{Name: "res", Token: fx.Token, Inputs: in(l)}}})
+	}
+
+	_ = r.Step(item, "adopt", func(t *testing.T) {
+		decl(fx.Create)
+		s.Up()
+		if got, want := s.IDs()["res"], fx.ID(original); got != want {
+			t.Fatalf("id %q, want %q (the existing object, adopted)", got, want)
+		}
+		harness.Expect(t, item+" after adopt", fx.Get(l, t), fx.WantCreate(l))
+		s.NoChanges()
+	}) &&
+		r.Step(item, "update", func(t *testing.T) {
+			decl(fx.Update)
+			s.Up()
+			harness.Expect(t, item+" after update", fx.Get(l, t), fx.WantUpdate(l))
+			s.NoChanges()
+		}) &&
+		r.Step(item, "drift", func(t *testing.T) {
+			fx.Drift(l, t)
+			if matches(fx.Get(l, t), fx.WantUpdate(l)) {
+				t.Fatalf("the out-of-band change did not land on the controller")
+			}
+			expectDrift(t, s.Preview("--refresh"), fx.DriftField)
+			s.Up("--refresh")
+			harness.Expect(t, item+" after the drift is undone", fx.Get(l, t), fx.WantUpdate(l))
+			s.NoChanges()
+		}) &&
+		r.Step(item, "release", func(t *testing.T) {
+			before := fx.Get(l, t)
+			s.Must("destroy", "--yes", "--skip-preview", "-s", s.Name)
+			after := fx.Get(l, t)
+			for k, v := range before {
+				if fmt.Sprint(after[k]) != fmt.Sprint(v) {
+					t.Errorf("destroy changed %s: %v -> %v; want the object released as it is", k, v, after[k])
+				}
+			}
+		})
+}
+
+// matches reports whether o holds every wire value of want.
+func matches(o, want map[string]any) bool {
+	ok := true
+	harness.Expect(silent{&ok}, "", o, want)
+	return ok
+}
+
+// silent is a testing.TB that only records whether Expect found a mismatch.
+type silent struct{ ok *bool }
+
+func (s silent) Errorf(string, ...any) { *s.ok = false }
+func (silent) Helper()                 {}
+
+// expectDrift requires exactly one in-place update, of res, showing field.
+func expectDrift(t *testing.T, ch []harness.Step, field string) {
+	t.Helper()
+	if len(ch) != 1 || ch[0].Op != "update" || !strings.HasSuffix(ch[0].URN, "::res") {
+		t.Fatalf("drift: %s; want one update of res", describe(ch))
+	}
+	if _, ok := ch[0].DetailedDiff[field]; !ok {
+		t.Fatalf("drift: %s; want %s in the diff", describe(ch), field)
+	}
+}
+
+// ReadFixture is a set of read checks over fixtures the suite declares
+// through the provider.
+type ReadFixture struct {
+	Setup  func(l *Live) []Resource // nil: none
+	Checks []ReadCheck
+}
+
+// ReadCheck is one check of one function.
+type ReadCheck struct {
+	Token string
+	Check string // one of ReadChecks
+	Args  Values // nil: none
+	Refs  map[string]string
+	// Want checks the result (get, list, empty); ids are the setup's ids.
+	Want func(t testing.TB, result map[string]any, ids map[string]string)
+}
+
+// readSuite is the suite that runs fx's checks.
+func readSuite(name string, fx ReadFixture) *Suite {
+	var covers []string
+	for _, c := range fx.Checks {
+		if !contains(covers, c.Token) {
+			covers = append(covers, c.Token)
+		}
+	}
+	return &Suite{Name: name, Covers: covers, Run: func(r *Run) { runRead(r, name, fx) }}
+}
+
+// notFound is what a failed read of a missing object must say.
+var notFound = regexp.MustCompile(`(?i)\b404\b|not found|does not exist`)
+
+func runRead(r *Run, name string, fx ReadFixture) {
+	var present, missing []ReadCheck
+	for _, c := range fx.Checks {
+		if c.Check == "not-found" {
+			missing = append(missing, c)
+		} else {
+			present = append(present, c)
+		}
+	}
+	l := r.Live
+	invoke := func(i int, c ReadCheck) Invoke {
+		inv := Invoke{Name: fmt.Sprintf("c%d", i), Token: c.Token, Refs: c.Refs}
+		if c.Args != nil {
+			inv.Args = c.Args(l)
+		}
+		return inv
+	}
+	if len(present) > 0 {
+		s := r.Stack(name)
+		var spec Spec
+		if fx.Setup != nil {
+			spec.Resources = fx.Setup(l)
+		}
+		for i, c := range present {
+			spec.Invokes = append(spec.Invokes, invoke(i, c))
+		}
+		s.Declare(spec)
+		s.Up()
+		ids, results := s.IDs(), s.Invokes()
+		for i, c := range present {
+			res, _ := results[fmt.Sprintf("c%d", i)].(map[string]any)
+			r.Step(c.Token, c.Check, func(t *testing.T) {
+				if res == nil {
+					t.Fatalf("no result for %s", c.Token)
+				}
+				c.Want(t, res, ids)
+			})
+		}
+	}
+	if len(missing) > 0 {
+		s := r.Stack(name + "-nf")
+		for i, c := range missing {
+			r.Step(c.Token, c.Check, func(t *testing.T) {
+				s.Declare(Spec{Invokes: []Invoke{invoke(i, c)}})
+				out, err := s.Run("preview", "-s", s.Name)
+				if err == nil {
+					t.Fatalf("%s of a missing object succeeded; want an error", c.Token)
+				}
+				if !notFound.MatchString(out) {
+					t.Fatalf("%s of a missing object failed without saying it is not found:\n%s", c.Token, harness.Tail(out, 15))
+				}
+			})
+		}
+	}
+}
+
+// Missing is an id no object has (a well-formed v4 UUID).
+const Missing = "00000000-0000-4000-8000-000000000000"

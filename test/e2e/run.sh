@@ -34,8 +34,11 @@
 #         migration, and the migration proof from a pre-change stack)
 #   edge  the engine-kind driver (test/e2e-private): the model kinds through
 #         the authenticated edge with the minted key
+#   regression  the regression suite (test/regression): every entry of its
+#         coverage manifest, with a coverage summary (passed / failed /
+#         blocked with the measured reason / pending, per token)
 # `make test-e2e` runs "grpc cli", `make test-e2e-edge` "edge", `make test-live`
-# all three on one boot.
+# "grpc cli edge" on one boot, `make test-regression` "regression".
 #
 # The migration proof (cli driver, step 9) needs the provider as it was
 # before the one public surface: E2E_MIGRATE_FROM=<git ref> builds its plugin
@@ -61,7 +64,7 @@ command -v go >/dev/null 2>&1 || export PATH="$PATH:/usr/local/go/bin:$HOME/go/b
 DRIVERS="${E2E_DRIVERS:-grpc cli}"
 has_driver() { case " $DRIVERS " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
 for d in $DRIVERS; do
-  case "$d" in grpc|cli|edge) ;; *) echo "ERROR: unknown E2E_DRIVERS entry '$d' (grpc, cli, edge)" >&2; exit 2 ;; esac
+  case "$d" in grpc|cli|edge|regression) ;; *) echo "ERROR: unknown E2E_DRIVERS entry '$d' (grpc, cli, edge, regression)" >&2; exit 2 ;; esac
 done
 
 # --- args --------------------------------------------------------------------
@@ -89,7 +92,7 @@ if [ ! -f "$ARTIFACT" ] || [ ! -x "$ROOT/bin/pulumi-gen-unifi" ]; then
 fi
 
 PULUMI="${PULUMI:-$(command -v pulumi || true)}"
-if has_driver cli || has_driver edge; then
+if has_driver cli || has_driver edge || has_driver regression; then
   [ -x "$PULUMI" ] || { echo "ERROR: no Pulumi CLI (set PULUMI=<path>; the pinned version is 3.230.0)" >&2; exit 1; }
 fi
 
@@ -110,7 +113,7 @@ teardown() {
   echo "==> tearing down"
   live_teardown
   if [ "$rc" -ne 0 ]; then
-    for f in "$WORK/pulumi.log" "$WORK/edge/pulumi.log"; do
+    for f in "$WORK/pulumi.log" "$WORK/edge/pulumi.log" "$WORK/regression/pulumi.log"; do
       [ -f "$f" ] || continue
       echo "==> last Pulumi output (full transcript was $f):"
       tail -n 60 "$f" || true
@@ -136,8 +139,8 @@ if has_driver grpc; then
     go -C "$ROOT/provider" test -tags e2e -count=1 -run TestE2E ./pkg/provider/ ${GOTEST_ARGS[@]+"${GOTEST_ARGS[@]}"}
 fi
 
-# --- 5. the one SDK, for the CLI and edge drivers ------------------------------
-if has_driver cli || has_driver edge; then
+# --- 5. the one SDK, for the CLI, edge and regression drivers ------------------
+if has_driver cli || has_driver edge || has_driver regression; then
   echo "==> building the Python SDK venv (the one SDK)"
   # Always regenerated (deterministic): a stale sdk/python must never be driven.
   PATH="$(dirname "$PULUMI"):$PATH" make -C "$ROOT" python_sdk
@@ -184,5 +187,16 @@ if has_driver edge; then
     E2E_PULUMI="$PULUMI" E2E_API_HOST="$ADDR" E2E_WORK="$WORK/edge" \
     go test -tags e2e_private -count=1 -v -timeout 20m -run TestPrivateE2E . ${GOTEST_ARGS[@]+"${GOTEST_ARGS[@]}"})
   live_log "edge driver passed"
+fi
+# --- 8. the regression suite --------------------------------------------------
+if has_driver regression; then
+  echo "==> running the regression suite (test/regression/coverage.yaml)"
+  mkdir -p "$WORK/regression" "$ROOT/build/regression"
+  # The report outlives the work dir: build/regression/coverage.json.
+  (cd "$ROOT/test/regression" && PATH="$ROOT/bin:$VENV/bin:$(dirname "$PULUMI"):$PATH" \
+    E2E_PULUMI="$PULUMI" E2E_API_HOST="$ADDR" E2E_WORK="$WORK/regression" \
+    REGRESSION_REPORT="$ROOT/build/regression/coverage.json" \
+    go test -tags regression -count=1 -v -timeout 60m -run TestRegression . ${GOTEST_ARGS[@]+"${GOTEST_ARGS[@]}"})
+  live_log "regression suite passed (report: build/regression/coverage.json)"
 fi
 echo "==> Tier-2 e2e PASSED (drivers: $DRIVERS)"

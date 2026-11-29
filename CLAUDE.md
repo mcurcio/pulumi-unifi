@@ -134,7 +134,7 @@ Prereqs: Go 1.26, Pulumi CLI, Python 3 + venv, network access to GitHub (build f
 spec), Docker (Compose v2) for the mock/e2e tiers, and for live testing a reachable **UniFi OS
 Server** with a minted `X-API-Key` (Network app → Settings → Integrations).
 
-## Tests (three tiers)
+## Tests
 
 - **Tier 1 — `make test`** (no Docker): codegen determinism, spec sanitization, `FixOpenAPIDoc`, provider
   callbacks. Default gate. **`make test-mock`** (Docker): reads a data source and dispatches
@@ -163,6 +163,13 @@ Server** with a minted `X-API-Key` (Network app → Settings → Integrations).
   the original ntp settings are put back and checked). The keyless pre-wizard mode is gone.
   `make test-live` runs the gRPC, CLI (with the migration proof, required) and edge drivers on one
   boot.
+- **Regression tier — `make test-regression`** (same boot and vars; OFFLINE/local): every entry of
+  `test/regression/coverage.yaml` (every resource and function token and every config behaviour,
+  classified crud / singleton / read / config / blocked-with-a-measured-reason) through the one
+  data-driven program and the shared live harness (`test/live/harness`, also used by the CLI and
+  edge drivers), then a per-token coverage summary (`build/regression/coverage.json`).
+  `TestCoverageManifest` in `make test` fails on a token without an entry or an entry without a
+  token. See `test/regression/README.md`.
 
 ## Gotchas
 

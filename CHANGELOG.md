@@ -103,6 +103,16 @@ change; leave this subsection empty when there is no breaking change.
   rules lead the order, in the declared order; unlisted rules follow (`LAST`,
   the default) or fail the update (`REJECT`). Destroy leaves the order as it is.
 
+- The live regression suite (`make test-regression`, `test/regression`): a
+  coverage manifest of every resource and function token and every config
+  behaviour, gated in `make test`, and suites over one data-driven program
+  that report, per token, passed / failed / blocked (with the measured reason)
+  / pending. The shared live harness (`test/live/harness`) now serves the CLI,
+  edge and regression drivers.
+
 ### Changed
 
 ### Fixed
+
+- The headless bootstrap (`test/live/uosboot`) retries a login the console
+  refuses with 403 right after first-run setup (seen on a fresh 5.1.15 boot).

@@ -183,8 +183,10 @@ command line, in Pulumi config or in the transcript.
 ### The engine-kind driver through the edge (`make test-e2e-edge`)
 
 `E2E_DRIVERS` picks the drivers `run.sh` runs on one boot: `grpc cli` (the
-default, `make test-e2e`), `edge` (`make test-e2e-edge`) or all three
-(`make test-live`), all on the one plugin and SDK. The `edge` driver runs the
+default, `make test-e2e`), `edge` (`make test-e2e-edge`), `grpc cli edge`
+(`make test-live`) or `regression` (`make test-regression`, the
+[regression suite](../regression/README.md)), all on the one plugin and SDK.
+The Go drivers share the live harness in `test/live/harness`. The `edge` driver runs the
 [`test/e2e-private`](../e2e-private/README.md) driver
 against this freshly set up controller
 (docs/design/private-binding.md §S2.10): the model kinds (`qos.Rule`,

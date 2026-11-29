@@ -35,7 +35,7 @@ BIN          := $(WORKING_DIR)/bin
 
 LDFLAGS      := -ldflags "-X $(VERSION_PATH)=$(VERSION)"
 
-.PHONY: uos-fetch uos-model model-check private-check uos-parity test-e2e-private test-e2e-edge test-live ensure fetch gen generate_schema python_sdk generate schema schema-check schema-delta schema-compare lint-schema build install test test-mock test-sdk test-e2e docs-gen docs docs-serve clean
+.PHONY: uos-fetch uos-model model-check private-check uos-parity test-e2e-private test-e2e-edge test-live test-regression ensure fetch gen generate_schema python_sdk generate schema schema-check schema-delta schema-compare lint-schema build install test test-mock test-sdk test-e2e docs-gen docs docs-serve clean
 
 DOCSVENV     := $(WORKING_DIR)/.docsvenv
 
@@ -131,11 +131,16 @@ install:: build
 	pulumi plugin install resource $(PACK) $(VERSION) --file $(BIN)/$(PROVIDER)
 
 # Unit gate: no Docker. Fetches the pinned spec first (codegen determinism tests
-# read it), then runs the Go tests, and the live harness's headless bootstrap
-# client (test/live/uosboot, its own module) against a fake edge.
+# read it), then runs the Go tests, the live harness's headless bootstrap
+# client (test/live/uosboot, its own module) against a fake edge, the shared
+# live harness (test/live/harness) and the regression suite's coverage
+# manifest gate (test/regression: every schema token has an entry, every
+# entry names a token).
 test:: $(SPEC)
 	cd provider && go test -v -count=1 ./...
 	cd test/live/uosboot && go test -count=1 ./...
+	cd test/live/harness && go test -count=1 ./...
+	cd test/regression && go test -count=1 ./...
 
 # Tier-1 read + write path integration tests against the Prism TLS mock (needs
 # Docker). Regenerates certs, brings the mock up, runs the integration-tagged
@@ -198,6 +203,16 @@ test-e2e-edge:: build
 E2E_MIGRATE_FROM ?= 9993876
 test-live:: build
 	E2E_DRIVERS="grpc cli edge" E2E_MIGRATE_FROM=$(E2E_MIGRATE_FROM) E2E_REQUIRE_MIGRATION=1 ./test/e2e/run.sh
+
+# The live regression suite (test/regression/README.md): one boot of a fresh,
+# headlessly set up controller, then every suite registered for an entry of
+# test/regression/coverage.yaml, then a coverage summary per token (passed /
+# failed / blocked with the measured reason / pending), also written to
+# build/regression/coverage.json. Needs UOS_INSTALLER=<path> and PULUMI=<the
+# 3.230.0 CLI>. REGRESSION_SUITES=a,b runs only those suites;
+# REGRESSION_STRICT=1 fails while any entry is pending.
+test-regression:: build
+	E2E_DRIVERS=regression ./test/e2e/run.sh
 
 # --- Private API: the model extractor (docs/design/private-binding.md) -------
 # None of these run in stock CI (an 875 MB download). They never write
