@@ -85,6 +85,9 @@ type fakeEdge struct {
 	pass    string
 	minted  int
 	setupOK bool
+	// refuseLogins makes the first logins after setup answer 403 (the
+	// console applying its new configuration).
+	refuseLogins int
 }
 
 func (f *fakeEdge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -111,8 +114,10 @@ func (f *fakeEdge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.SetCookie(w, &http.Cookie{Name: "TOKEN", Value: "setup-session", Path: "/"})
 		io.WriteString(w, `{"unique_id":"owner-1","username":"`+in["username"].(string)+`"}`)
 	case r.Method == http.MethodPost && r.URL.Path == "/api/auth/login":
-		if in["password"] != f.pass {
+		if in["password"] != f.pass || f.refuseLogins > 0 {
+			f.refuseLogins--
 			w.WriteHeader(403)
+			io.WriteString(w, `{"error":{"code":403,"message":"Forbidden"}}`)
 			return
 		}
 		http.SetCookie(w, &http.Cookie{Name: "TOKEN", Value: "login-session", Path: "/"})
@@ -149,6 +154,30 @@ func TestBootstrapFlow(t *testing.T) {
 	c2, _ := newClient(srv.URL)
 	if _, err := c2.bootstrap(context.Background(), "o", "k", time.Second); err == nil || !strings.Contains(err.Error(), "already set up") {
 		t.Errorf("second bootstrap: %v", err)
+	}
+}
+
+// TestLoginRetriesAfterSetup: a 403 right after setup is retried.
+func TestLoginRetriesAfterSetup(t *testing.T) {
+	f := &fakeEdge{refuseLogins: 3}
+	srv := httptest.NewTLSServer(f)
+	defer srv.Close()
+	c, err := newClient(srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.poll = 10 * time.Millisecond
+	key, err := c.bootstrap(context.Background(), "o", "k", 5*time.Second)
+	if err != nil || key != "the-key" {
+		t.Fatalf("bootstrap after 3 refused logins: %q, %v", key, err)
+	}
+	f2 := &fakeEdge{refuseLogins: loginTries + 1}
+	srv2 := httptest.NewTLSServer(f2)
+	defer srv2.Close()
+	c2, _ := newClient(srv2.URL)
+	c2.poll = time.Millisecond
+	if _, err := c2.bootstrap(context.Background(), "o", "k", 5*time.Second); err == nil || !strings.Contains(err.Error(), "HTTP 403") {
+		t.Errorf("bootstrap with every login refused: %v, want the 403", err)
 	}
 }
 

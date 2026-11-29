@@ -31,6 +31,7 @@ import (
 	"net/http/cookiejar"
 	"net/url"
 	"os"
+	"strings"
 	"time"
 )
 
@@ -101,7 +102,7 @@ func (c *client) bootstrap(ctx context.Context, user, keyName string, wait time.
 		return "", fmt.Errorf("setup: %w", err)
 	}
 	logf("setup done in %s", time.Since(t).Round(time.Second))
-	body, err = c.do(ctx, http.MethodPost, "/api/auth/login", loginBody(user, pass))
+	body, err = c.login(ctx, user, pass)
 	if err != nil {
 		return "", fmt.Errorf("login: %w", err)
 	}
@@ -120,6 +121,35 @@ func (c *client) bootstrap(ctx context.Context, user, keyName string, wait time.
 	}
 	logf("minted key %q; bootstrap took %s", keyName, time.Since(start).Round(time.Second))
 	return key, nil
+}
+
+// loginTries bounds the login retries (c.poll apart).
+const loginTries = 20
+
+// login logs the owner in. Right after setup the console can refuse the
+// first logins with a bare 403 while it applies the new configuration
+// (measured on a fresh 5.1.15 boot, 2026-11-28); a 403 is retried, c.poll
+// apart, up to loginTries times. Any other error is final.
+func (c *client) login(ctx context.Context, user, pass string) ([]byte, error) {
+	var err error
+	for i := 0; i < loginTries; i++ {
+		var body []byte
+		if body, err = c.do(ctx, http.MethodPost, "/api/auth/login", loginBody(user, pass)); err == nil {
+			if i > 0 {
+				logf("login accepted after %d refusals", i)
+			}
+			return body, nil
+		}
+		if !strings.Contains(err.Error(), "HTTP 403") {
+			return nil, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(c.poll):
+		}
+	}
+	return nil, err
 }
 
 // waitFresh polls GET /api/system until it answers JSON, then requires
