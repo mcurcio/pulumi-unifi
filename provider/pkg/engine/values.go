@@ -25,6 +25,67 @@ func (p Path) String() string { return strings.Join(p, ".") }
 // root wraps a kind's fields as one object field.
 func root(k *Kind) *Field { return &Field{Type: "object", Fields: k.Fields} }
 
+// CurrentNames returns pm (state: old inputs or outputs) with every former
+// property name of k's fields (Field.Legacy) renamed to the current one, at
+// every depth, so a stack written before a rename reads as no change and a
+// refresh writes the current names. A value the current name already holds
+// wins; pm is returned as it is when it holds no former name.
+func CurrentNames(k *Kind, pm resource.PropertyMap) resource.PropertyMap {
+	if pm == nil {
+		return nil
+	}
+	return currentNames(k.Fields, pm)
+}
+
+func currentNames(fs map[string]*Field, pm resource.PropertyMap) resource.PropertyMap {
+	props := byProperty(fs)
+	var out resource.PropertyMap
+	for key, v := range pm {
+		f, ok := props[string(key)]
+		if !ok {
+			continue
+		}
+		nv := currentValue(f, v)
+		renamed := f.Property != string(key)
+		if !renamed && reflect.DeepEqual(nv, v) {
+			continue
+		}
+		if out == nil {
+			out = resource.PropertyMap{}
+			for k2, v2 := range pm {
+				out[k2] = v2
+			}
+		}
+		if renamed {
+			delete(out, key)
+			if _, has := pm[resource.PropertyKey(f.Property)]; has {
+				continue
+			}
+		}
+		out[resource.PropertyKey(f.Property)] = nv
+	}
+	if out == nil {
+		return pm
+	}
+	return out
+}
+
+func currentValue(f *Field, v resource.PropertyValue) resource.PropertyValue {
+	switch {
+	case v.IsSecret():
+		return resource.MakeSecret(currentValue(f, v.SecretValue().Element))
+	case v.IsObject() && f.Type == "object" && len(f.Fields) > 0:
+		return resource.NewObjectProperty(currentNames(f.Fields, v.ObjectValue()))
+	case v.IsArray() && f.Items != nil && len(f.Items.Fields) > 0:
+		items := make([]resource.PropertyValue, len(v.ArrayValue()))
+		for i, e := range v.ArrayValue() {
+			items[i] = currentValue(f.Items, e)
+		}
+		return resource.NewArrayProperty(items)
+	}
+	return v
+}
+
 // ToWire converts Pulumi inputs (property names) into a wire object (wire
 // names). Unknown values become Unknown{}. Secrets are unwrapped.
 //

@@ -12,11 +12,12 @@ import (
 )
 
 // sg is the AclRuleOrdering kind as surface.json carries it: a singleton
-// keyed by its site with one leadingBlock field (Kind data, no name check).
+// keyed by its site with one leadingBlock field (Kind data, no name check),
+// whose public name is not the wire's (the wire's stays readable from state).
 var sg = &Kind{Token: "unifi:acl:RuleOrdering", API: APIOfficial, Shape: ShapeSingleton, KeyedBySite: true,
 	ItemPath: "/v1/sites/{siteId}/acl-rules/ordering", ItemGet: true,
-	Fields: map[string]*Field{"orderedAclRuleIds": {Wire: "orderedAclRuleIds", Property: "orderedAclRuleIds",
-		Type: "array", Items: &Field{Type: "string"}, Required: true, Merge: MergeLeadingBlock}}}
+	Fields: map[string]*Field{"orderedAclRuleIds": {Wire: "orderedAclRuleIds", Property: "orderedRuleIds",
+		Type: "array", Items: &Field{Type: "string"}, Required: true, Merge: MergeLeadingBlock, Legacy: []string{"orderedAclRuleIds"}}}}
 
 // fakeOrder is the official Binding over an in-memory order with the server's
 // PUT rule (every live id, exactly once).
@@ -61,7 +62,7 @@ func eng(f *fakeOrder) *Engine { return &Engine{Bindings: map[string]Binding{API
 func ids(xs ...string) resource.PropertyValue { return idList(xs) }
 
 func in(managed resource.PropertyValue, unlisted string) resource.PropertyMap {
-	m := resource.PropertyMap{"orderedAclRuleIds": managed}
+	m := resource.PropertyMap{"orderedRuleIds": managed}
 	if unlisted != "" {
 		m["unlisted"] = resource.NewStringProperty(unlisted)
 	}
@@ -184,12 +185,12 @@ func TestReadProjectsTheLeadingBlock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, _ := stringList(r.Inputs["orderedAclRuleIds"])
+	got, _ := stringList(r.Inputs["orderedRuleIds"])
 	if !reflect.DeepEqual(got, []string{"u1", "r1"}) {
 		t.Errorf("projected inputs %v: an unmanaged rule ahead of a managed one must show as drift", got)
 	}
 	d, _ := o.DiffLive(sg, r.Inputs, in(ids("r1", "r2"), UnlistedLast), nil)
-	if !reflect.DeepEqual(d.Changed, []string{"orderedAclRuleIds"}) || len(d.Replaces) != 0 {
+	if !reflect.DeepEqual(d.Changed, []string{"orderedRuleIds"}) || len(d.Replaces) != 0 {
 		t.Errorf("diff %+v", d)
 	}
 	// No drift when the managed block leads.
@@ -206,7 +207,7 @@ func TestImportAdoptsWholeOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, _ := stringList(r.Inputs["orderedAclRuleIds"])
+	got, _ := stringList(r.Inputs["orderedRuleIds"])
 	if r.ID != "uuid-1" || !reflect.DeepEqual(got, []string{"a", "b"}) {
 		t.Errorf("import id %s inputs %v", r.ID, got)
 	}
@@ -264,8 +265,8 @@ func TestRejectShowsUnlistedAfterCreateAsDrift(t *testing.T) {
 		t.Fatal(err)
 	}
 	d, _ := o.DiffLive(sg, r.Inputs, prog, nil)
-	if len(d.Changed) == 0 || d.Changed[0] != "orderedAclRuleIds" {
-		t.Fatalf("unlisted tail entry with REJECT: diff %v, want orderedAclRuleIds changed", d.Changed)
+	if len(d.Changed) == 0 || d.Changed[0] != "orderedRuleIds" {
+		t.Fatalf("unlisted tail entry with REJECT: diff %v, want orderedRuleIds changed", d.Changed)
 	}
 	if _, err := o.Update(ctx, sg, id, nil, prog); err == nil || !strings.Contains(err.Error(), "x") {
 		t.Fatalf("update after drift: err %v, want REJECT naming x", err)
@@ -302,5 +303,68 @@ func TestDefaultsFillUnlisted(t *testing.T) {
 	k := &Kind{Token: "unifi:network:X", API: APIV2}
 	if _, changed := o.Defaults(k, resource.PropertyMap{}); changed {
 		t.Error("a kind without engine-owned defaults is left as it is")
+	}
+}
+
+// TestSingletonFormerNameIsNoChange: state written under the leadingBlock
+// field's former name (the wire name, before the rename) diffs as no change
+// against the same ids under the current name, and a refresh writes the
+// current name.
+func TestSingletonFormerNameIsNoChange(t *testing.T) {
+	f := &fakeOrder{live: []string{"r1", "r2"}}
+	e := eng(f)
+	old := resource.PropertyMap{"orderedAclRuleIds": ids("r1"), "unlisted": resource.NewStringProperty(UnlistedLast)}
+	d, err := e.Diff(sg, old, in(ids("r1"), UnlistedLast))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.Changed) != 0 || len(d.Replaces) != 0 {
+		t.Fatalf("diff of the former name: %+v, want no change", d)
+	}
+	r, err := e.Read(context.Background(), sg, "site-1", old, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ := stringList(r.Inputs["orderedRuleIds"])
+	if !reflect.DeepEqual(got, []string{"r1"}) {
+		t.Errorf("refreshed inputs %v, want orderedRuleIds [r1]", r.Inputs)
+	}
+	if _, stale := r.Inputs["orderedAclRuleIds"]; stale {
+		t.Errorf("the refresh kept the former name: %v", r.Inputs)
+	}
+}
+
+// TestCurrentNamesAtEveryDepth: a former name is renamed in nested objects and
+// list items; a map holding none is returned as is; the current name wins.
+func TestCurrentNamesAtEveryDepth(t *testing.T) {
+	k := &Kind{Fields: map[string]*Field{
+		"device_macs": {Wire: "device_macs", Property: "deviceMacAddresses", Legacy: []string{"deviceMacs"}, Type: "array",
+			Items: &Field{Type: "string"}},
+		"schedule": {Wire: "schedule", Property: "schedule", Type: "object", Fields: map[string]*Field{
+			"date_start": {Wire: "date_start", Property: "startDate", Legacy: []string{"dateStart"}, Type: "string"}}},
+		"rules": {Wire: "rules", Property: "rules", Type: "array", Items: &Field{Type: "object", Fields: map[string]*Field{
+			"ips": {Wire: "ips", Property: "ipAddresses", Legacy: []string{"ips"}, Type: "string"}}}},
+	}}
+	pm := resource.NewPropertyMapFromMap(map[string]any{
+		"deviceMacs": []any{"02:00:00:00:00:01"},
+		"schedule":   map[string]any{"dateStart": "2026-01-01"},
+		"rules":      []any{map[string]any{"ips": "192.0.2.1"}},
+	})
+	got := CurrentNames(k, pm).Mappable()
+	want := map[string]any{
+		"deviceMacAddresses": []any{"02:00:00:00:00:01"},
+		"schedule":           map[string]any{"startDate": "2026-01-01"},
+		"rules":              []any{map[string]any{"ipAddresses": "192.0.2.1"}},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("CurrentNames = %v, want %v", got, want)
+	}
+	both := resource.NewPropertyMapFromMap(map[string]any{"deviceMacs": []any{"a"}, "deviceMacAddresses": []any{"b"}})
+	if got := CurrentNames(k, both).Mappable(); !reflect.DeepEqual(got, map[string]any{"deviceMacAddresses": []any{"b"}}) {
+		t.Errorf("both names: %v, want the current name's value", got)
+	}
+	plain := resource.NewPropertyMapFromMap(map[string]any{"schedule": map[string]any{"startDate": "x"}})
+	if got := CurrentNames(k, plain); !reflect.DeepEqual(got, plain) {
+		t.Errorf("a map with no former name changed: %v", got)
 	}
 }

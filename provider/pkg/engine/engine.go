@@ -390,6 +390,7 @@ func (e *Engine) Diff(k *Kind, oldInputs, newInputs resource.PropertyMap) (DiffR
 // nothing). This is what makes a program that declares more than an import
 // adopted (natural key + required fields) preview with no changes.
 func (e *Engine) DiffLive(k *Kind, oldInputs, newInputs, oldOutputs resource.PropertyMap) (DiffResult, error) {
+	oldInputs, oldOutputs = CurrentNames(k, oldInputs), CurrentNames(k, oldOutputs)
 	if k.IsOrdering() {
 		return diffSiteKeyed(k, oldInputs, newInputs), nil
 	}
@@ -717,6 +718,7 @@ type ReadResult struct {
 // non-secret field the controller returns (Pulumi narrows them to the
 // import's `properties`). A gone object returns (nil, nil).
 func (e *Engine) Read(ctx context.Context, k *Kind, id string, oldInputs resource.PropertyMap, importing bool) (*ReadResult, error) {
+	oldInputs = CurrentNames(k, oldInputs)
 	ctx = e.scoped(ctx, oldInputs)
 	if k.IsOrdering() {
 		return e.readSite(ctx, k, id, oldInputs, importing)
@@ -995,6 +997,7 @@ func keyString(v any) string {
 // default, deep-merge the new inputs' managed paths onto it, full PUT.
 // Unmanaged fields keep their live values; read-only fields are not sent.
 func (e *Engine) Update(ctx context.Context, k *Kind, id string, oldInputs, newInputs resource.PropertyMap) (resource.PropertyMap, error) {
+	oldInputs = CurrentNames(k, oldInputs)
 	ctx = e.scoped(ctx, newInputs)
 	if k.IsOrdering() {
 		return e.updateSite(ctx, k, id, newInputs)
