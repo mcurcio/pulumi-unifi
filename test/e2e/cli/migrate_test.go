@@ -51,7 +51,7 @@ func migration(t *testing.T, p *cli, a *api, base map[string]string, work, prefi
 	ids := stackIDs(t, oldP, "migrate")
 	st := oldP.Must("stack", "export", "-s", "migrate")
 	for _, tok := range []string{"unifi:sites/v1:AclRuleIpv4", "unifi:sites/v1:AclRuleOrdering", "unifi:sites/v1:DnsARecord",
-		"unifi:network:QosRule", "unifi:network:UserGroup"} {
+		"unifi:network:QosRule", "unifi:network:UserGroup", "unifi:sites/v1:WifiBroadcastStandard"} {
 		if !strings.Contains(st, "::"+tok+"::") {
 			t.Fatalf("the pre-change state holds no %s (is E2E_OLD_BIN the pre-change plugin?)", tok)
 		}
@@ -74,7 +74,8 @@ func migration(t *testing.T, p *cli, a *api, base map[string]string, work, prefi
 		t.Errorf("up with the new SDK: %s\n%s", m, tail(out, 20))
 	}
 	st = newP.Must("stack", "export", "-s", "migrate")
-	for _, tok := range []string{"unifi:acl:Ipv4Rule", "unifi:acl:RuleOrdering", "unifi:dns:ARecord", "unifi:qos:Rule", "unifi:qos:BandwidthProfile"} {
+	for _, tok := range []string{"unifi:acl:Ipv4Rule", "unifi:acl:RuleOrdering", "unifi:dns:ARecord", "unifi:qos:Rule", "unifi:qos:BandwidthProfile",
+		"unifi:wifi:StandardBroadcast"} {
 		if !strings.Contains(st, "::"+tok+"::") {
 			t.Errorf("after up the state holds no %s", tok)
 		}
@@ -84,6 +85,9 @@ func migration(t *testing.T, p *cli, a *api, base map[string]string, work, prefi
 			t.Errorf("after up the state still holds a %s URN", tok)
 		}
 	}
+	if !formerBandNames(t, st) {
+		t.Errorf("the state holds no former per-band names (\"24\", \"5\"): the pre-change stack does not test the rename")
+	}
 	if got := stackIDs(t, newP, "migrate"); !equalIDs(got, ids) {
 		t.Errorf("ids changed by the up: %v -> %v (the same objects, ids normalized only by refresh)", ids, got)
 	}
@@ -92,11 +96,14 @@ func migration(t *testing.T, p *cli, a *api, base map[string]string, work, prefi
 	newP.Must("refresh", "--yes", "--skip-preview", "-s", "migrate")
 	norm := resourceIDs(t, newP, "migrate")
 	want := map[string]string{"order": a.site, "qos": strings.TrimPrefix(ids["qos"], "private:"),
-		"profile": strings.TrimPrefix(ids["profile"], "private:"), "rule": ids["rule"], "rec": ids["rec"]}
+		"profile": strings.TrimPrefix(ids["profile"], "private:"), "rule": ids["rule"], "rec": ids["rec"], "ssid": ids["ssid"]}
 	for k, v := range want {
 		if norm[k] != v {
 			t.Errorf("after refresh %s has id %q, want the canonical %q", k, norm[k], v)
 		}
+	}
+	if st := newP.Must("stack", "export", "-s", "migrate"); formerBandNames(t, st) {
+		t.Errorf("after refresh the state still holds the former per-band names")
 	}
 	newP.Must("preview", "--expect-no-changes", "-s", "migrate")
 	newP.Must("up", "--yes", "--skip-preview", "--expect-no-changes", "-s", "migrate")
@@ -121,6 +128,45 @@ func migration(t *testing.T, p *cli, a *api, base map[string]string, work, prefi
 		t.Errorf("rule %s still on the controller after destroy", ids["rule"])
 	}
 	newP.Must("stack", "rm", "migrate", "--yes")
+}
+
+// formerBandNames reports whether the broadcast "ssid" in the exported state
+// keys its per-band settings by the former names ("24", "5", "6"), in its
+// inputs or outputs; it fails when the state holds them under neither name.
+func formerBandNames(t *testing.T, export string) bool {
+	t.Helper()
+	var st struct {
+		Deployment struct {
+			Resources []struct {
+				URN     string
+				Inputs  map[string]any
+				Outputs map[string]any
+			} `json:"resources"`
+		} `json:"deployment"`
+	}
+	if err := json.Unmarshal([]byte(export), &st); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range st.Deployment.Resources {
+		if !strings.HasSuffix(r.URN, "::ssid") {
+			continue
+		}
+		former, current := false, false
+		for _, m := range []map[string]any{r.Inputs, r.Outputs} {
+			for _, p := range []string{"basicDataRateKbpsByFrequencyGHz", "dtimPeriodByFrequencyGHzOverride"} {
+				v, _ := m[p].(map[string]any)
+				_, f := v["5"]
+				_, c := v["band5GHz"]
+				former, current = former || f, current || c
+			}
+		}
+		if !former && !current {
+			t.Fatalf("the broadcast's state holds no per-band settings: %v", r.Inputs)
+		}
+		return former
+	}
+	t.Fatal("no broadcast ssid in the state")
+	return false
 }
 
 func stackIDs(t *testing.T, p *cli, stack string) map[string]string {

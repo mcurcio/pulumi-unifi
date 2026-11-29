@@ -11,8 +11,13 @@ aliases move every resource to its new token in place.
 
 Covered: a framework kind (the A record), the ACL rule order (engine,
 site-keyed), a v2 model kind (the QoS rule), a classic model kind (the
-bandwidth profile, formerly UserGroup), and an ACL rule the order lists.
+bandwidth profile, formerly UserGroup), an ACL rule the order lists, and a
+broadcast (a throwaway SSID) that sets the per-band settings, whose property
+names were digits ("24", "5", "6") before they were renamed (band2Point4GHz,
+band5GHz, band6GHz): the state keeps the former names until a refresh.
 """
+
+import inspect
 
 import pulumi
 import pulumi_unifi as unifi
@@ -48,4 +53,37 @@ else:
         download_limit_kbps=1000)
     profile = q.BandwidthProfile("profile", name=f"{prefix}-mig-bw", download_limit_kbps=500)
 
-pulumi.export("ids", {"rule": rule.id, "order": order.id, "rec": rec.id, "qos": qos.id, "profile": profile.id})
+
+def bands(args_cls, **ghz):
+    """The per-band settings keyed as this SDK names them (schema names:
+    plain dicts pass through every SDK), from 2.4=, 5=, 6= values."""
+    former = "_5" in inspect.signature(args_cls.__init__).parameters
+    names = {"24": "24", "5": "5", "6": "6"} if former else {"24": "band2Point4GHz", "5": "band5GHz", "6": "band6GHz"}
+    return {names[k.lstrip("g")]: v for k, v in ghz.items()}
+
+
+broadcast = dict(
+    enabled=True, hide_name=False, client_isolation_enabled=False,
+    multicast_to_unicast_conversion_enabled=False, uapsd_enabled=False,
+    channel2g_locked_to6=False, dtim_period2g_locked_to3=False,
+    advertise_device_name=False, arp_proxy_enabled=False, bss_transition_enabled=False,
+    broadcasting_frequencies_g_hz=[2.4, 5],
+    network={"type": "NATIVE"},
+    security_configuration={"type": "WPA2_PERSONAL", "passphrase": "migration-only-passphrase",
+                            "fastRoamingEnabled": False},
+)
+if legacy:
+    rates = bands(unifi.sites.v1.IntegrationWifiBasicDataRateConfigurationDtoArgs, g24=1000, g5=6000)
+    dtim = bands(unifi.sites.v1.IntegrationWifiDtimPeriodConfigurationDtoArgs, g24=1, g5=3, g6=3)
+    ssid = unifi.sites.v1.WifiBroadcastStandard(
+        "ssid", name=f"{prefix}-mig-ssid", basic_data_rate_kbps_by_frequency_g_hz=rates,
+        dtim_period_by_frequency_g_hz_override=dtim, **broadcast)
+else:
+    rates = bands(unifi.wifi.WifiBasicDataRateConfigurationArgs, g24=1000, g5=6000)
+    dtim = bands(unifi.wifi.WifiDtimPeriodConfigurationArgs, g24=1, g5=3, g6=3)
+    ssid = unifi.wifi.StandardBroadcast(
+        "ssid", name=f"{prefix}-mig-ssid", basic_data_rate_kbps_by_frequency_g_hz=rates,
+        dtim_period_by_frequency_g_hz_override=dtim, **broadcast)
+
+pulumi.export("ids", {"rule": rule.id, "order": order.id, "rec": rec.id, "qos": qos.id, "profile": profile.id,
+                      "ssid": ssid.id})
