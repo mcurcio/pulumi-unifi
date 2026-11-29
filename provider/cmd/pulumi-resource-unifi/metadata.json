@@ -1,29 +1,11 @@
 {
     "crudMap": {
-        "unifi:firewall:Ipv4MatchingList": {
-            "c": "/v1/sites/{siteId}/traffic-matching-lists",
-            "r": "/v1/sites/{siteId}/traffic-matching-lists/{trafficMatchingListId}",
-            "d": "/v1/sites/{siteId}/traffic-matching-lists/{trafficMatchingListId}",
-            "p": "/v1/sites/{siteId}/traffic-matching-lists/{trafficMatchingListId}"
-        },
-        "unifi:firewall:Ipv6MatchingList": {
-            "c": "/v1/sites/{siteId}/traffic-matching-lists",
-            "r": "/v1/sites/{siteId}/traffic-matching-lists/{trafficMatchingListId}",
-            "d": "/v1/sites/{siteId}/traffic-matching-lists/{trafficMatchingListId}",
-            "p": "/v1/sites/{siteId}/traffic-matching-lists/{trafficMatchingListId}"
-        },
         "unifi:firewall:Policy": {
             "c": "/v1/sites/{siteId}/firewall/policies",
             "r": "/v1/sites/{siteId}/firewall/policies/{firewallPolicyId}",
             "u": "/v1/sites/{siteId}/firewall/policies/{firewallPolicyId}",
             "d": "/v1/sites/{siteId}/firewall/policies/{firewallPolicyId}",
             "p": "/v1/sites/{siteId}/firewall/policies/{firewallPolicyId}"
-        },
-        "unifi:firewall:PortMatchingList": {
-            "c": "/v1/sites/{siteId}/traffic-matching-lists",
-            "r": "/v1/sites/{siteId}/traffic-matching-lists/{trafficMatchingListId}",
-            "d": "/v1/sites/{siteId}/traffic-matching-lists/{trafficMatchingListId}",
-            "p": "/v1/sites/{siteId}/traffic-matching-lists/{trafficMatchingListId}"
         },
         "unifi:firewall:Zone": {
             "c": "/v1/sites/{siteId}/firewall/zones",
