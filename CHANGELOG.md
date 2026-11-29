@@ -178,5 +178,9 @@ change; leave this subsection empty when there is no breaking change.
 
 ### Fixed
 
+- System-defined and orchestrated `metadata` declare `configurable`, which
+  the controller returns and the spec omits (measured on 10.4.57); without it
+  a listed network did not reduce to its variant type.
+
 - The headless bootstrap (`test/live/uosboot`) retries a login the console
   refuses with 403 right after first-run setup (seen on a fresh 5.1.15 boot).
