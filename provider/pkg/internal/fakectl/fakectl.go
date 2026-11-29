@@ -196,6 +196,9 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 				objs = l
 			}
 			var out []any
+			// A CreateList post replaces the whole collection, keeping the
+			// ids it is sent (as the controller does, measured on 10.4.57).
+			keep := map[string]map[string]any{}
 			for _, o := range objs {
 				m, ok := o.(map[string]any)
 				if !ok {
@@ -208,6 +211,13 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 						return
 					}
 				}
+				if id, _ := m[c.IDField].(string); c.CreateList && id != "" {
+					if _, exists := c.objs[id]; exists {
+						keep[id] = clone(m)
+						out = append(out, keep[id])
+						continue
+					}
+				}
 				c.next++
 				id := fmt.Sprintf("%s-%04d", strings.ReplaceAll(c.Path, "/", "-"), c.next)
 				m[c.IDField] = id
@@ -218,6 +228,14 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 				out = append(out, c.objs[id])
 			}
 			if c.CreateList {
+				for id := range c.objs {
+					if _, kept := keep[id]; !kept && !inList(out, c.IDField, id) {
+						delete(c.objs, id)
+					}
+				}
+				for id, m := range keep {
+					c.objs[id] = m
+				}
 				writeJSON(w, http.StatusOK, out)
 			} else {
 				writeJSON(w, http.StatusOK, out[0])
@@ -432,4 +450,14 @@ func StartEdge(site string) *Server {
 // Host is the server's host:port (the apiHost of an edge server).
 func (s *Server) Host() string {
 	return strings.TrimPrefix(strings.TrimPrefix(s.URL, "https://"), "http://")
+}
+
+// inList reports whether a posted list holds an object with this id.
+func inList(l []any, idField, id string) bool {
+	for _, o := range l {
+		if m, ok := o.(map[string]any); ok && m[idField] == id {
+			return true
+		}
+	}
+	return false
 }

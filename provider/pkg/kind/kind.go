@@ -89,7 +89,10 @@ type Kind struct {
 	// the overrides file too).
 	ListGet bool `json:"listGet"`
 	ItemGet bool `json:"itemGet"`
-	// CreateList: the create body is a JSON list of objects.
+	// CreateList: the create body is a JSON list of objects, and it is the
+	// whole collection: the post replaces every object, keeping the ids it
+	// is sent (measured on Network 10.4.57 for the one such kind, the app
+	// blocks), so the engine sends the live list plus the new object.
 	CreateList bool   `json:"createList,omitempty"`
 	IDField    string `json:"idField"`
 	Envelope   string `json:"envelope"`

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/pulumi/pulumi/sdk/v3/go/common/resource"
@@ -326,8 +327,19 @@ func TestListFilterAndCreateList(t *testing.T) {
 	if reqs[0].Method != "GET" || reqs[0].Path != "/v2/api/site/default/groups-all" {
 		t.Errorf("the natural-key check lists the collection first: %s %s", reqs[0].Method, reqs[0].Path)
 	}
-	if _, isList := reqs[1].Body.([]any); !isList {
-		t.Errorf("create body must be a list: %v", reqs[1].Body)
+	// The post replaces the collection, so it carries the live objects too
+	// (the natural-key check's list, then the create's own list).
+	var post fakectl.Request
+	for _, r := range reqs {
+		if r.Method == "POST" {
+			post = r
+		}
+	}
+	if l, isList := post.Body.([]any); !isList || len(l) != 2 {
+		t.Errorf("create body must be the live list plus the new object: %v", post.Body)
+	}
+	if got := srv.Count("groups"); got != 2 {
+		t.Errorf("after create the collection holds %d objects, want 2 (the other one kept)", got)
 	}
 	for _, r := range reqs {
 		if r.Method == "GET" && strings.HasPrefix(r.Path, "/v2/api/site/default/groups/") {
@@ -516,5 +528,31 @@ func TestSiteInputScopesTheCalls(t *testing.T) {
 	}
 	if out["siteId"].StringValue() != "default" {
 		t.Errorf("outputs %v: want the siteId input echoed", out)
+	}
+}
+
+// Creates of a kind whose post replaces the collection run one at a time,
+// so two parallel creates (Pulumi's default) both survive.
+func TestCreateListParallelKeepsBoth(t *testing.T) {
+	ctx := context.Background()
+	e, srv := setup(t)
+	k := e.Surface.Find(fakectl.GroupToken)
+	var wg sync.WaitGroup
+	errs := make([]error, 8)
+	for i := range errs {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			_, _, errs[i] = e.Create(ctx, k, pm(map[string]any{"name": fmt.Sprintf("g%d", i), "kind": "A"}))
+		}(i)
+	}
+	wg.Wait()
+	for i, err := range errs {
+		if err != nil {
+			t.Errorf("create g%d: %v", i, err)
+		}
+	}
+	if got := srv.Count("groups"); got != len(errs) {
+		t.Errorf("after %d parallel creates the collection holds %d objects", len(errs), got)
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"unicode/utf8"
 
 	"github.com/pulumi/pulumi/sdk/v3/go/common/resource"
@@ -50,8 +51,9 @@ type Binding interface {
 	// the site's id); found is false on 404. Called only for kinds whose item
 	// path answers GET.
 	Get(ctx context.Context, k *Kind, id string) (obj map[string]any, found bool, err error)
-	// Create posts body (an object, or a one-element list for CreateList
-	// kinds) and returns the decoded response.
+	// Create posts body (an object, or for CreateList kinds the whole
+	// collection: the live objects plus the new one) and returns the
+	// decoded response.
 	Create(ctx context.Context, k *Kind, body any) (any, error)
 	// Update puts the full body on the item path and returns the decoded
 	// response.
@@ -93,6 +95,24 @@ type Engine struct {
 	// Warn reports something the user should see (a singleton's release on
 	// Delete); nil drops it.
 	Warn func(msg string)
+
+	// writes serializes the writes of a kind whose create replaces its
+	// whole collection (Kind.CreateList): one *sync.Mutex per token.
+	writes sync.Map
+}
+
+// lockWrites serializes the writes of a CreateList kind and returns the
+// unlock; any other kind needs no lock (its writes touch one object). A
+// create of such a kind sends the live collection plus the new object, so a
+// write between its list and its post would be undone by the post.
+func (e *Engine) lockWrites(k *Kind) func() {
+	if !k.CreateList {
+		return func() {}
+	}
+	m, _ := e.writes.LoadOrStore(k.Token, &sync.Mutex{})
+	mu := m.(*sync.Mutex)
+	mu.Lock()
+	return mu.Unlock
 }
 
 // bind returns the kind's binding; a kind whose API has no binding gets one
@@ -512,14 +532,32 @@ func (e *Engine) Create(ctx context.Context, k *Kind, inputs resource.PropertyMa
 		body[k.Variant.Field] = k.Variant.Value
 	}
 	var send any = body
+	var known map[string]bool
 	if k.CreateList {
-		send = []any{body}
+		// The post replaces the whole collection, keeping the ids it is sent
+		// (measured on Network 10.4.57: a post of one app block deletes every
+		// other one), so it carries the live collection and the new object.
+		defer e.lockWrites(k)()
+		live, err := e.bind(k).List(ctx, k)
+		if err != nil {
+			return "", nil, err
+		}
+		known = map[string]bool{}
+		all := make([]any, 0, len(live)+1)
+		for _, o := range live {
+			all = append(all, o)
+			known[idOf(k, o)] = true
+		}
+		send = append(all, body)
 	}
 	resp, err := e.bind(k).Create(ctx, k, send)
 	if err != nil {
 		return "", nil, err
 	}
 	obj := firstObject(resp)
+	if k.CreateList {
+		obj = newObject(k, resp, known)
+	}
 	id := idOf(k, obj)
 	if id == "" {
 		// The response does not carry the new object: find it by natural key.
@@ -655,6 +693,18 @@ func (e *Engine) checkVariant(k *Kind, obj map[string]any) error {
 // inVariant says whether a listed object belongs to the kind.
 func inVariant(k *Kind, obj map[string]any) bool {
 	return k.Variant == nil || keyString(obj[k.Variant.Field]) == k.Variant.Value
+}
+
+// newObject returns the object of a collection post's answer whose id is
+// not among known (the ids the post was sent), or nil.
+func newObject(k *Kind, v any, known map[string]bool) map[string]any {
+	l, _ := v.([]any)
+	for _, o := range l {
+		if m, ok := o.(map[string]any); ok && !known[idOf(k, m)] {
+			return m
+		}
+	}
+	return nil
 }
 
 func firstObject(v any) map[string]any {
@@ -1012,6 +1062,7 @@ func (e *Engine) Update(ctx context.Context, k *Kind, id string, oldInputs, newI
 	if k.IsOrdering() {
 		return e.updateSite(ctx, k, id, newInputs)
 	}
+	defer e.lockWrites(k)()
 	raw, err := e.ParseID(k, id)
 	if err != nil {
 		return nil, err
@@ -1124,6 +1175,7 @@ func (e *Engine) Delete(ctx context.Context, k *Kind, id string, inputs resource
 		e.warn("%s %s released: the site's order is left as it is", k.Token, id)
 		return nil
 	}
+	defer e.lockWrites(k)()
 	raw, err := e.ParseID(k, id)
 	if err != nil {
 		return err

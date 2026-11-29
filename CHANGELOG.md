@@ -300,6 +300,14 @@ change; leave this subsection empty when there is no breaking change.
   as the declared value. A QoS rule's or app block's `schedule.repeatOnDays`
   goes in as `MON` and comes back as `mon` (measured on 10.4.57), which the
   Python SDK refused as an output, so a program with such a schedule failed
-  after its create. A stack created before this fix moves with `pulumi
-  refresh` (state from the provider before the one public surface cannot:
-  test/e2e/README.md step 9).
+  after its create. A stack whose state holds such lower-case days needs a
+  `pulumi refresh` with this provider (not measured for state this provider
+  wrote; state from the provider before the one public surface cannot move
+  that way: test/e2e/README.md step 9).
+
+- Creating a `firewall:AppBlock` no longer deletes the site's other app
+  blocks. The controller's create replaces the whole collection, keeping the
+  ids it is sent (measured on 10.4.57: a create of one app block left only
+  that one); the provider sent the new block alone. It now sends the live
+  blocks plus the new one, and serializes the kind's creates, updates and
+  deletes, so parallel creates in one stack keep each other.
