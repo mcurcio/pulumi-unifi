@@ -50,9 +50,9 @@ func (b *Binding) pathURL(path, siteID, id string) (string, error) {
 	return root + p, nil
 }
 
-// Read implements engine.Reader. A 404 is no such object, and so is a 400:
-// the console refusing the id's form (a name where an id goes) names no
-// object either.
+// Read implements engine.Reader. A 404 is no such object. A 400 on a read
+// by id may be the console refusing the id's form (a name where an id goes):
+// it is an error that Is engine.ErrRefusedID, with the console's message.
 func (b *Binding) Read(ctx context.Context, fn *engine.Function, path, siteID, id string) (map[string]any, bool, error) {
 	u, err := b.pathURL(path, siteID, id)
 	if err != nil {
@@ -61,8 +61,11 @@ func (b *Binding) Read(ctx context.Context, fn *engine.Function, path, siteID, i
 	var body map[string]any
 	if err := b.C.Do(ctx, http.MethodGet, u, nil, &body); err != nil {
 		var ce *controller.Error
-		if errors.As(err, &ce) && (ce.Status == http.StatusNotFound || ce.Status == http.StatusBadRequest && id != "") {
+		switch {
+		case errors.As(err, &ce) && ce.Status == http.StatusNotFound:
 			return nil, false, nil
+		case errors.As(err, &ce) && ce.Status == http.StatusBadRequest && id != "":
+			return nil, false, refusedID{err}
 		}
 		return nil, false, err
 	}
@@ -146,3 +149,11 @@ func toInt(v any) (int, bool) {
 	}
 	return 0, false
 }
+
+// refusedID is a 400 on a read by id: it Is engine.ErrRefusedID and reads
+// as the console's answer.
+type refusedID struct{ err error }
+
+func (e refusedID) Error() string        { return e.err.Error() }
+func (e refusedID) Unwrap() error        { return e.err }
+func (e refusedID) Is(target error) bool { return target == engine.ErrRefusedID }

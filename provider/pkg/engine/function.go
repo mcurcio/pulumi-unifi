@@ -59,12 +59,19 @@ func pathHasID(path string) bool {
 	return strings.Contains(strings.ReplaceAll(path, "{siteId}", ""), "{")
 }
 
+// ErrRefusedID is a binding's outcome for a read the console refuses for its
+// id (an id of the wrong form, such as a name where an id goes): a getter
+// with a natural key then looks the id up as that key. The error keeps the
+// console's own message.
+var ErrRefusedID = errors.New("the console refuses the id")
+
 // Reader is the binding side of the engine-served functions: the reads of an
 // API. A binding that serves functions implements it beside Binding.
 type Reader interface {
 	// Read reads the one object at path (relative to the API's root), with
 	// "{siteId}" the site's id and any other parameter the id. found is false
-	// when the console has no such object (or refuses the id's form).
+	// when the console has no such object; a refusal of the request that may
+	// be about the id is an error that Is ErrRefusedID.
 	Read(ctx context.Context, fn *Function, path, siteID, id string) (obj map[string]any, found bool, err error)
 	// ReadAll reads the collection at path whole: its answer with every row
 	// of every page.
@@ -182,6 +189,9 @@ func (e *Engine) Invoke(ctx context.Context, fn *Function, args resource.Propert
 		id, _ = stripLegacy(id)
 	}
 	obj, found, err := r.Read(ctx, fn, fn.Path, site, id)
+	if errors.Is(err, ErrRefusedID) && len(fn.NaturalKey) > 0 {
+		found, err = false, nil // the key may name it
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -202,7 +212,8 @@ func (e *Engine) Invoke(ctx context.Context, fn *Function, args resource.Propert
 }
 
 // fnByKey is a getter's lookup by natural key: the one object of its variant
-// in the collection whose key is id.
+// in the collection whose key is id. Not found by id, or an id the console
+// refuses, is looked up so.
 func (e *Engine) fnByKey(ctx context.Context, r Reader, fn *Function, site, id string) (map[string]any, error) {
 	page, err := r.ReadAll(ctx, fn, fn.ListPath, site)
 	if err != nil {

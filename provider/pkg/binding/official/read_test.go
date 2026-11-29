@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/binding/official"
@@ -49,8 +50,9 @@ func TestReadAllPages(t *testing.T) {
 	}
 }
 
-// TestReadOne: an object by its path; a 404, or a 400 for an id, is no such
-// object; any other refusal is an error.
+// TestReadOne: an object by its path; a 404 is no such object, a 400 on a
+// read by id an error that Is engine.ErrRefusedID (with the console's
+// message); any other refusal is an error.
 func TestReadOne(t *testing.T) {
 	b, srv := reader(t)
 	srv.PutObject("/v1/sites/s1/things/t1", map[string]any{"id": "t1"})
@@ -61,6 +63,15 @@ func TestReadOne(t *testing.T) {
 	}
 	if _, found, err := b.Read(ctx, fn, "/v1/sites/{siteId}/things/{thingId}", "s1", "t2"); err != nil || found {
 		t.Errorf("404: %v %v", found, err)
+	}
+	srv.PutRefusal("/v1/sites/s1/things/my-name", 400, "api.request.argument-type-mismatch")
+	_, found, err = b.Read(ctx, fn, "/v1/sites/{siteId}/things/{thingId}", "s1", "my-name")
+	if found || !errors.Is(err, engine.ErrRefusedID) || !strings.Contains(err.Error(), "argument-type-mismatch") {
+		t.Errorf("400 on an id: %v %v", found, err)
+	}
+	srv.PutRefusal("/v1/info", 400, "api.request.other")
+	if _, _, err := b.Read(ctx, fn, "/v1/info", "", ""); err == nil || errors.Is(err, engine.ErrRefusedID) {
+		t.Errorf("400 on a read of no id: %v", err)
 	}
 	bad := official.New(controller.New(controller.Config{APIHost: srv.Host(), APIKey: "wrong", AllowInsecure: true}))
 	_, _, err = bad.Read(ctx, fn, "/v1/info", "", "")

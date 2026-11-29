@@ -22,10 +22,16 @@ type Reads struct {
 	// (default 25, the console's).
 	DefaultLimit int
 
-	mu    sync.Mutex
-	objs  map[string]any
-	colls map[string][]any
-	reqs  []Request
+	mu      sync.Mutex
+	objs    map[string]any
+	colls   map[string][]any
+	refusal map[string]refusal
+	reqs    []Request
+}
+
+type refusal struct {
+	status int
+	code   string
 }
 
 // ReadsRoot is the path the official API's paths are under.
@@ -33,7 +39,7 @@ const ReadsRoot = "/proxy/network/integration"
 
 // NewReads starts the fake.
 func NewReads(key string) *Reads {
-	r := &Reads{Key: key, DefaultLimit: 25, objs: map[string]any{}, colls: map[string][]any{}}
+	r := &Reads{Key: key, DefaultLimit: 25, objs: map[string]any{}, colls: map[string][]any{}, refusal: map[string]refusal{}}
 	r.Server = httptest.NewTLSServer(http.HandlerFunc(r.serve))
 	return r
 }
@@ -53,6 +59,13 @@ func (r *Reads) PutCollection(path string, rows []any) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.colls[path] = rows
+}
+
+// PutRefusal answers GET path with this status and error code.
+func (r *Reads) PutRefusal(path string, status int, code string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.refusal[path] = refusal{status, code}
 }
 
 // Requests returns the recorded requests and clears the log.
@@ -80,6 +93,10 @@ func (r *Reads) serve(w http.ResponseWriter, req *http.Request) {
 	path, ok := strings.CutPrefix(req.URL.Path, ReadsRoot)
 	if !ok || req.Method != http.MethodGet {
 		fail(http.StatusNotFound, "api.request.missing-route")
+		return
+	}
+	if rf, ok := r.refusal[path]; ok {
+		fail(rf.status, rf.code)
 		return
 	}
 	if o, ok := r.objs[path]; ok {

@@ -3,6 +3,7 @@ package engine_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -32,6 +33,10 @@ func fill(path, site, id string) string {
 func (r *reads) Read(_ context.Context, _ *engine.Function, path, site, id string) (map[string]any, bool, error) {
 	p := fill(path, site, id)
 	r.log = append(r.log, "read "+p)
+	if strings.Contains(id, ".") {
+		// The console refuses a name where an id goes.
+		return nil, false, fmt.Errorf("%w: HTTP 400: bad id", engine.ErrRefusedID)
+	}
 	o, ok := r.objs[p]
 	return o, ok, nil
 }
@@ -100,6 +105,13 @@ func TestInvokeGetter(t *testing.T) {
 		if !errors.Is(err, engine.ErrNotFound) || !strings.Contains(err.Error(), id) {
 			t.Errorf("%s: want not found, got %v", id, err)
 		}
+	}
+	// Without a natural key, the console's refusal is the error.
+	noKey := *fn
+	noKey.NaturalKey, noKey.ListPath = nil, ""
+	if _, err := e.Invoke(ctx, &noKey, resource.PropertyMap{"id": resource.NewStringProperty("a.example")}); !errors.Is(err, engine.ErrRefusedID) ||
+		!strings.Contains(err.Error(), "HTTP 400") {
+		t.Errorf("a refused id without a natural key: %v", err)
 	}
 	if _, err := e.Invoke(ctx, fn, resource.PropertyMap{}); err == nil || !strings.Contains(err.Error(), "id is required") {
 		t.Errorf("no id: %v", err)
