@@ -320,8 +320,31 @@ func fromWire(f *Field, v any, at Path, keep func(Path, *Field) bool) resource.P
 			}
 			return resource.NewObjectProperty(out)
 		}
+	case "enum":
+		if s, ok := v.(string); ok {
+			return resource.NewStringProperty(canonicalEnum(f.Enum, s))
+		}
 	}
 	return resource.NewPropertyValue(Normalize(v))
+}
+
+// canonicalEnum returns the declared value s stands for: the controller
+// answers some closed sets in another case than it takes them (measured on
+// Network 10.4.57: a schedule's repeat_on_days goes in as MON and comes
+// back as mon), and an SDK only accepts a declared value. A value no
+// declared one matches, even ignoring case, is returned as is.
+func canonicalEnum(values []string, s string) string {
+	for _, e := range values {
+		if e == s {
+			return s
+		}
+	}
+	for _, e := range values {
+		if strings.EqualFold(e, s) {
+			return e
+		}
+	}
+	return s
 }
 
 // Normalize turns json.Number and Go integer types into float64 and walks

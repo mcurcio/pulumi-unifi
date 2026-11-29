@@ -295,3 +295,11 @@ change; leave this subsection empty when there is no breaking change.
 
 - The headless bootstrap (`test/live/uosboot`) retries a login the console
   refuses with 403 right after first-run setup (seen on a fresh 5.1.15 boot).
+
+- A value of a closed set that the controller answers in another case reads
+  as the declared value. A QoS rule's or app block's `schedule.repeatOnDays`
+  goes in as `MON` and comes back as `mon` (measured on 10.4.57), which the
+  Python SDK refused as an output, so a program with such a schedule failed
+  after its create. A stack created before this fix moves with `pulumi
+  refresh` (state from the provider before the one public surface cannot:
+  test/e2e/README.md step 9).

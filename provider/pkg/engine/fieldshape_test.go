@@ -49,3 +49,39 @@ func TestHiddenAndLegacyFields(t *testing.T) {
 		t.Errorf("check: %+v", fails)
 	}
 }
+
+// A closed set the controller answers in another case (a schedule's
+// repeat_on_days: MON in, mon back; measured on Network 10.4.57) reads as
+// the declared value, so the SDK accepts the output and a refresh finds no
+// change; a value no declared one matches is kept as is.
+func TestEnumReadsAsDeclared(t *testing.T) {
+	days := []string{"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"}
+	k := &Kind{Token: "unifi:qos:Rule", API: APIV2, IDField: "_id", NaturalKey: []string{"name"},
+		Fields: map[string]*Field{
+			"name": {Wire: "name", Property: "name", Type: "string", Required: true},
+			"schedule": {Wire: "schedule", Property: "schedule", Type: "object", Fields: map[string]*Field{
+				"mode":           {Wire: "mode", Property: "mode", Type: "enum", Enum: []string{"ALWAYS", "EVERY_WEEK"}},
+				"repeat_on_days": {Wire: "repeat_on_days", Property: "repeatOnDays", Type: "array", Items: &Field{Type: "enum", Enum: days}},
+			}},
+		}}
+	live := map[string]any{"_id": "x", "name": "r", "schedule": map[string]any{"mode": "EVERY_WEEK", "repeat_on_days": []any{"mon", "Wed", "funday"}}}
+	out := FromWire(k, live, nil)
+	got := out["schedule"].ObjectValue()["repeatOnDays"].ArrayValue()
+	want := []string{"MON", "WED", "funday"}
+	for i, w := range want {
+		if got[i].StringValue() != w {
+			t.Errorf("repeatOnDays[%d] = %q, want %q", i, got[i].StringValue(), w)
+		}
+	}
+	news := resource.PropertyMap{"name": resource.NewStringProperty("r"), "schedule": resource.NewObjectProperty(resource.PropertyMap{
+		"mode":         resource.NewStringProperty("EVERY_WEEK"),
+		"repeatOnDays": resource.NewArrayProperty([]resource.PropertyValue{resource.NewStringProperty("MON"), resource.NewStringProperty("WED"), resource.NewStringProperty("funday")}),
+	})}
+	d, err := (&Engine{}).DiffLive(k, news, news, out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.Changed) != 0 {
+		t.Errorf("declared days against the controller's lower-case answer: changes %v, want none", d.Changed)
+	}
+}
