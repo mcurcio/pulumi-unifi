@@ -86,6 +86,7 @@ func init() {
 		Create: standardBroadcast("ssid", "", false), Update: standardBroadcast("ssid", "-renamed", true),
 		Drift:     map[string]any{"hideName": true},
 		Unmanaged: map[string]any{"bandSteeringEnabled": true},
+		Sets:      []string{"broadcastingFrequenciesGHz"},
 		ByName:    true,
 		Owned:     named,
 	}))

@@ -1,7 +1,9 @@
 package regression
 
 import (
+	"encoding/json"
 	"fmt"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -29,6 +31,10 @@ type OfficialKind struct {
 	// behind its back before the update (nil with NoUnmanaged).
 	Unmanaged   map[string]any
 	NoUnmanaged string
+	// Sets are top-level fields the API treats as sets (it answers them in
+	// an order of its own, measured: broadcastingFrequenciesGHz [2.4, 5]
+	// comes back as [5, 2.4]); both sides compare them sorted.
+	Sets []string
 	// ByName imports by the name input (the natural key) instead of the id.
 	ByName bool
 	// Owned reports whether a listed object is this run's (for the sweep).
@@ -50,7 +56,7 @@ func officialSuite(name string, k OfficialKind) *Suite {
 			for f, v := range in(l) {
 				w[f] = v
 			}
-			return w
+			return sortSets(w, k.Sets)
 		}
 	}
 	set := func(fields Values) func(l *Live, t testing.TB, id string) {
@@ -70,7 +76,8 @@ func officialSuite(name string, k OfficialKind) *Suite {
 		Token:  k.Token,
 		Create: k.Create, Update: k.Update,
 		Get: func(l *Live, t testing.TB, id string) (map[string]any, bool) {
-			return officialGet(l, t, item(id))
+			o, ok := officialGet(l, t, item(id))
+			return sortSets(o, k.Sets), ok
 		},
 		WantCreate: wire(k.Create),
 		WantUpdate: func(l *Live) map[string]any {
@@ -128,4 +135,25 @@ func named(l *Live, o map[string]any) bool {
 func domained(l *Live, o map[string]any) bool {
 	d, _ := o["domain"].(string)
 	return strings.HasPrefix(d, l.Prefix)
+}
+
+// sortSets sorts the arrays at the set fields of o (by JSON value), in place.
+func sortSets(o map[string]any, sets []string) map[string]any {
+	for _, f := range sets {
+		b, err := json.Marshal(o[f])
+		if err != nil {
+			continue
+		}
+		var xs []any
+		if json.Unmarshal(b, &xs) != nil || xs == nil {
+			continue
+		}
+		sort.Slice(xs, func(i, j int) bool {
+			a, _ := json.Marshal(xs[i])
+			c, _ := json.Marshal(xs[j])
+			return string(a) < string(c)
+		})
+		o[f] = xs
+	}
+	return o
 }
