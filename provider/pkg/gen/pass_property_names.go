@@ -4,41 +4,91 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"unicode"
 
 	pschema "github.com/pulumi/pulumi/pkg/v3/codegen/schema"
 
 	openapigen "github.com/cloudy-sky-software/pulschema/pkg"
 )
 
-// applyPropertyNames gives a public name to every property the wire spells
-// with no letter (mappings.yaml publicSurface.propertyNames, keyed by the
-// wire name). pulschema's SDK name of such a field is its digits ("2.4" →
-// "24"), which no SDK can spell and newer Pulumi schema binding refuses.
+// applyPropertyNames gives a public name to every property whose derived
+// name reads badly: the wire fields spelled with no letter (a band "2.4") and
+// the abbreviations no SDK should carry (durationSec), both named in
+// mappings.yaml publicSurface.propertyNames keyed by the wire name; and, by
+// rule, every unit symbol in a property name spelled as a Pascal word
+// (publicSurface.units: frequencyGHz -> frequencyGhz, R6 for units).
 //
 // The rename is in lockstep with the SDK↔API name map, so the wire is
-// unchanged: apiToSdk[wire] = the public name, sdkToApi[public] = wire. The
+// unchanged: apiToSdk[wire] = the public name, sdkToApi[public] = wire. Every
 // former SDK name stays in sdkToApi (sdkToApi[former] = wire) as the record
-// of a former name: the framework glue reads every sdkToApi entry that is not
-// the current SDK name of its wire name as a legacy name, and rewrites it in
-// the state it is handed, so a stack written before the rename diffs as no
-// change (as the engine's Field.Legacy does for the model kinds).
+// of a former name: the wire-derived name, and the earlier public names of
+// publicSurface.formerPropertyNames. The framework glue reads every sdkToApi
+// entry that is not the current SDK name of its wire name as a legacy name,
+// and rewrites it in the state it is handed, so a stack written before the
+// rename diffs as no change (as the engine's Field.Legacy does for the model
+// kinds). The map is global (the framework applies it at every depth), so a
+// public name another wire field already carries is an error.
 //
 // It is a stage pass (schema.go), so the stage and the unified schema both
 // bind; ApplyPublicSurface checks that no name without a letter is left.
 // An entry whose former name names no property is a dead entry (an error).
 // Deterministic: a pure function of the schema and the mapping.
 func applyPropertyNames(s *GenState) error {
-	m := publicSurface().PropertyNames
-	if len(m) == 0 {
-		return nil
-	}
+	ps := publicSurface()
 	rename := map[string]string{} // former SDK name → public name
-	for _, wire := range sortedKeys(m) {
+	wireOf := map[string]string{} // former SDK name → wire name
+	explicit := map[string]bool{}
+	for _, wire := range sortedKeys(ps.PropertyNames) {
 		former := openapigen.ToSdkName(wire)
-		if strings.ContainsFunc(m[wire], func(r rune) bool { return !isASCIILetterOrDigit(r) }) {
-			return fmt.Errorf("propertyNames: %q → %q is not a Pulumi property name", wire, m[wire])
+		if strings.ContainsFunc(ps.PropertyNames[wire], func(r rune) bool { return !isASCIILetterOrDigit(r) }) {
+			return fmt.Errorf("propertyNames: %q → %q is not a Pulumi property name", wire, ps.PropertyNames[wire])
 		}
-		rename[former] = m[wire]
+		rename[former] = ps.PropertyNames[wire]
+		wireOf[former] = wire
+		explicit[former] = true
+	}
+	all := map[string]bool{}
+	collect := func(m map[string]pschema.PropertySpec) {
+		for k := range m {
+			all[k] = true
+		}
+	}
+	for _, t := range s.Pkg.Types {
+		collect(t.Properties)
+	}
+	for _, r := range s.Pkg.Resources {
+		collect(r.Properties)
+		collect(r.InputProperties)
+	}
+	for _, f := range s.Pkg.Functions {
+		for _, o := range []*pschema.ObjectTypeSpec{f.Inputs, f.Outputs} {
+			if o != nil {
+				collect(o.Properties)
+			}
+		}
+	}
+	for _, k := range sortedKeys(all) {
+		cur := k
+		if r, ok := rename[k]; ok {
+			cur = r
+		}
+		if u := unitWords(cur); u != cur || explicit[k] {
+			rename[k] = u
+			if _, ok := wireOf[k]; !ok {
+				wireOf[k] = k
+				if w, ok := s.Meta.SDKToAPINameMap[k]; ok {
+					wireOf[k] = w
+				}
+			}
+		}
+	}
+	for _, former := range sortedKeys(rename) {
+		if pub := rename[former]; all[pub] && rename[pub] == "" && pub != former {
+			return fmt.Errorf("propertyNames: %q → %q: another property is already named %q (the name map is global)", former, pub, pub)
+		}
+	}
+	if len(rename) == 0 {
+		return nil
 	}
 	used := map[string]bool{}
 	props := func(owner string, ps map[string]pschema.PropertySpec, req []string) (map[string]pschema.PropertySpec, []string, error) {
@@ -57,7 +107,7 @@ func applyPropertyNames(s *GenState) error {
 		out := make(map[string]pschema.PropertySpec, len(ps))
 		for k, v := range ps {
 			if nk, ok := rename[k]; ok {
-				if _, clash := ps[nk]; clash {
+				if _, clash := ps[nk]; clash && nk != k {
 					return nil, nil, fmt.Errorf("propertyNames: %s already has a property %q", owner, nk)
 				}
 				used[k] = true
@@ -107,22 +157,60 @@ func applyPropertyNames(s *GenState) error {
 		}
 		s.Pkg.Functions[tok] = f
 	}
-	for _, wire := range sortedKeys(m) {
-		former := openapigen.ToSdkName(wire)
+	if s.Meta.APIToSDKNameMap == nil {
+		s.Meta.APIToSDKNameMap = map[string]string{}
+	}
+	if s.Meta.SDKToAPINameMap == nil {
+		s.Meta.SDKToAPINameMap = map[string]string{}
+	}
+	for _, former := range sortedKeys(rename) {
 		if !used[former] {
-			return fmt.Errorf("propertyNames: %q (SDK name %q) names no property (dead entry)", wire, former)
+			return fmt.Errorf("propertyNames: %q (SDK name %q) names no property (dead entry)", wireOf[former], former)
 		}
-		if s.Meta.APIToSDKNameMap == nil {
-			s.Meta.APIToSDKNameMap = map[string]string{}
+		wire, pub := wireOf[former], rename[former]
+		s.Meta.APIToSDKNameMap[wire] = pub
+		s.Meta.SDKToAPINameMap[pub] = wire
+		if former != pub {
+			s.Meta.SDKToAPINameMap[former] = wire
 		}
-		if s.Meta.SDKToAPINameMap == nil {
-			s.Meta.SDKToAPINameMap = map[string]string{}
+		for _, f := range ps.FormerPropertyNames[pub] {
+			s.Meta.SDKToAPINameMap[f] = wire
 		}
-		s.Meta.APIToSDKNameMap[wire] = m[wire]
-		s.Meta.SDKToAPINameMap[m[wire]] = wire
-		s.Meta.SDKToAPINameMap[former] = wire
+	}
+	for _, pub := range sortedKeys(ps.FormerPropertyNames) {
+		if _, ok := s.Meta.SDKToAPINameMap[pub]; !ok {
+			return fmt.Errorf("formerPropertyNames: %q is not a renamed property (dead entry)", pub)
+		}
 	}
 	return nil
+}
+
+// unitWords spells every unit symbol of a property name as a Pascal word
+// (publicSurface.units, longest first): "broadcastingFrequenciesGHz" →
+// "broadcastingFrequenciesGhz", so every SDK splits it as one word
+// (broadcasting_frequencies_ghz, not ..._g_hz).
+func unitWords(name string) string {
+	units := publicSurface().Units
+	keys := sortedKeys(units)
+	sort.SliceStable(keys, func(i, j int) bool { return len(keys[i]) > len(keys[j]) })
+	for _, u := range keys {
+		for i := 0; ; {
+			j := strings.Index(name[i:], u)
+			if j < 0 {
+				break
+			}
+			j += i
+			end := j + len(u)
+			// a whole word: not the tail of an upper-case run, not the head of a longer word
+			if (j == 0 || !unicode.IsUpper(rune(name[j-1]))) && (end == len(name) || !unicode.IsLower(rune(name[end]))) {
+				name = name[:j] + units[u] + name[end:]
+				i = j + len(units[u])
+				continue
+			}
+			i = j + 1
+		}
+	}
+	return name
 }
 
 func isASCIILetterOrDigit(r rune) bool {

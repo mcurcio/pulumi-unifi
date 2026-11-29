@@ -11,9 +11,9 @@ import (
 )
 
 // Leak-lint rules (docs/design/public-surface.md §9.1). The first six are
-// backend leaks and are never allowlisted; the last three are known shape
+// backend leaks and are never allowlisted; the next three are known shape
 // defects that the ratchet allowlist (testdata/leak-allowlist.txt) may carry
-// until each is fixed.
+// until each is fixed; the naming rules after them are never allowlisted.
 const (
 	RuleGrammar        = "grammar"                   // token outside TokenGrammar or the closed module list
 	RuleVersion        = "version"                   // a URL version in a token
@@ -24,6 +24,17 @@ const (
 	RuleDiscOnly       = "discriminator-only"        // an object type holding only its discriminator
 	RulePageEnvelope   = "page-envelope"             // a list function returning a page envelope
 	RuleConstDiscInput = "const-discriminator-input" // a const discriminator as a resource input
+	// The naming rules (docs/design/public-surface.md §2.2, §2.6, §14.1):
+	// never allowlisted, so a name the gen rules would not give cannot ship.
+	RuleModuleWord    = "module-word"     // a name that repeats its module word (R2)
+	RuleNoiseWord     = "noise-word"      // a codegen or request/response word in a name
+	RuleRepeatedWord  = "repeated-word"   // a word said twice in a row
+	RuleAcronymCase   = "acronym-case"    // an acronym or unit not in Pascal case (R6)
+	RuleGetterResult  = "getter-result"   // a getter's result not named <X>Result / <X>
+	RuleGetterID      = "getter-id"       // a getter keyed by an input other than id
+	RuleListResult    = "list-result"     // a list not named list<Plural> / its page not <Singular>Page
+	RuleFunctionVerb  = "function-verb"   // a function that is neither get<X> nor list<Plural>
+	RuleEnumValueName = "enum-value-name" // an enum value name no SDK can spell
 )
 
 // AllowlistableRules are the shape-defect rules the ratchet allowlist may hold.
@@ -58,6 +69,17 @@ var (
 	// wirePrefixes are camel-case first words that mark a controller-internal
 	// field carried over from the wire (attr_hidden_id -> attrHiddenId).
 	wirePrefixes = map[string]bool{"attr": true}
+	// noiseWords are camel-case words no public name carries: codegen and
+	// request/response noise, and the list-item/detail split of the spec
+	// (a list item is a <Name>Summary, a full shape a plain <Name>).
+	noiseWords = map[string]bool{"Properties": true, "Detail": true, "Details": true, "Overview": true,
+		"Object": true, "Dto": true, "Integration": true, "Response": true, "Request": true, "Item": true,
+		"Family": true}
+	// reNoiseSuffix is a numeric or hash suffix, or an underscore ("_family").
+	reNoiseSuffix = regexp.MustCompile(`(_|[0-9]{2,}$|[0-9a-f]{6,}$)`)
+	// unitSpellings are unit symbols spelled with an inner capital (R6 for
+	// units: Ghz, Mhz, Megabytes).
+	unitSpellings = []string{"GHz", "MHz", "MBytes", "KBps", "KHz"}
 	// RemovedConfigKeys are config keys the one connection model removed
 	// (docs/design/public-surface.md §4); none may come back.
 	RemovedConfigKeys = []string{"networkBaseUrl"}
@@ -142,6 +164,53 @@ func LintPublicSurface(pkg pschema.PackageSpec) []Violation {
 		}
 	}
 
+	// name runs the naming rules over a token's name (or a property name):
+	// noise words and suffixes, a word said twice, acronym and unit case.
+	name := func(subject, n string, typeLike bool) {
+		ws := camelWords(n)
+		for i, w := range ws {
+			if typeLike && noiseWords[w] {
+				add(RuleNoiseWord, subject, "%q carries the noise word %q", n, w)
+			}
+			if i > 0 && w == ws[i-1] && len(w) > 1 {
+				add(RuleRepeatedWord, subject, "%q says %q twice", n, w)
+			}
+			letters, upper := 0, 0
+			for _, r := range w {
+				if unicode.IsLetter(r) {
+					letters++
+					if unicode.IsUpper(r) {
+						upper++
+					}
+				}
+			}
+			if upper >= 2 && upper == letters {
+				add(RuleAcronymCase, subject, "%q spells %q in capitals (acronyms are Pascal case)", n, w)
+			}
+		}
+		for _, u := range unitSpellings {
+			if strings.Contains(n, u) {
+				add(RuleAcronymCase, subject, "%q spells the unit %q (units are Pascal words)", n, u)
+			}
+		}
+		if typeLike && reNoiseSuffix.MatchString(n) {
+			add(RuleNoiseWord, subject, "%q has a numeric, hash or underscore suffix", n)
+		}
+	}
+	// moduleWord is R2 over a token: its name (a function's subject) does
+	// not start with its module word, except the module's own entity in a
+	// role (client:ClientPage, device:DeviceSummary).
+	moduleWord := func(tok, n string) {
+		if rest, ok := startsWithWord(n, pascalWord(tokenModule(tok))); ok && !roleSuffixes[rest] {
+			add(RuleModuleWord, tok, "%q repeats its module word", n)
+		}
+	}
+	propNames := func(owner string, ps map[string]pschema.PropertySpec) {
+		for _, p := range sortedKeys(ps) {
+			name(owner+"."+p, p, false)
+		}
+	}
+
 	desc("package", pkg.Description)
 	for _, k := range sortedKeys(pkg.Config.Variables) {
 		for _, w := range nameWordsOf(k) {
@@ -160,6 +229,11 @@ func LintPublicSurface(pkg pschema.PackageSpec) []Violation {
 	for _, tok := range sortedKeys(pkg.Resources) {
 		r := pkg.Resources[tok]
 		token(tok, false)
+		_, short := splitToken(tok)
+		name(tok, short, true)
+		moduleWord(tok, short)
+		propNames(tok, r.InputProperties)
+		propNames(tok, r.Properties)
 		top(tok, r.Description)
 		props(tok, r.Properties)
 		props(tok, r.InputProperties)
@@ -173,6 +247,10 @@ func LintPublicSurface(pkg pschema.PackageSpec) []Violation {
 		f := pkg.Functions[tok]
 		token(tok, true)
 		top(tok, f.Description)
+		functionNaming(pkg, tok, f, add)
+		if f.Inputs != nil {
+			propNames(tok, f.Inputs.Properties)
+		}
 		if f.Inputs != nil {
 			props(tok, f.Inputs.Properties)
 		}
@@ -196,6 +274,14 @@ func LintPublicSurface(pkg pschema.PackageSpec) []Violation {
 		t := pkg.Types[tok]
 		token(tok, false)
 		_, short := splitToken(tok)
+		name(tok, short, true)
+		moduleWord(tok, short)
+		propNames(tok, t.Properties)
+		for _, e := range t.Enum {
+			if n := enumValueName(e); n != "" && !unicode.IsLetter(rune(n[0])) {
+				add(RuleEnumValueName, tok, "the enum value name %q does not start with a letter", n)
+			}
+		}
 		for _, p := range []string{"Get", "List"} {
 			if rest, ok := strings.CutPrefix(short, p); ok && rest != "" && unicode.IsUpper(rune(rest[0])) {
 				add(RuleBackendWord, tok, "the type name starts with %q", p)
@@ -218,6 +304,48 @@ func LintPublicSurface(pkg pschema.PackageSpec) []Violation {
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].String() < out[j].String() })
 	return out
+}
+
+// functionNaming is R5 and §2.4/§2.6 over one function: get<X> returns
+// <X>Result (a resource <X> in its module) or <X>, and is keyed by `id`
+// alone (plus the optional siteId); list<Plural> returns <Singular>Page;
+// nothing else is a function name.
+func functionNaming(pkg pschema.PackageSpec, tok string, f pschema.FunctionSpec, add func(rule, subject, f string, a ...any)) {
+	_, short := splitToken(tok)
+	m := funcVerbRE.FindStringSubmatch(short)
+	if m == nil || m[2] == "" || !unicode.IsUpper(rune(m[2][0])) {
+		add(RuleFunctionVerb, tok, "%q is neither get<X> nor list<Plural>", short)
+		return
+	}
+	mod, x := tokenModule(tok), m[2]
+	if rest, ok := startsWithWord(x, pascalWord(mod)); ok && !roleSuffixes[rest] {
+		add(RuleModuleWord, tok, "%q repeats its module word", short)
+	}
+	rt := functionReturnTypeToken(f)
+	switch m[1] {
+	case "get":
+		want := "unifi:" + mod + ":" + x
+		if _, res := pkg.Resources[want]; res {
+			want += "Result"
+		}
+		if rt != want {
+			add(RuleGetterResult, tok, "returns %s, not %s", rt, want)
+		}
+		if f.Inputs != nil {
+			for _, p := range sortedKeys(f.Inputs.Properties) {
+				if p != "id" && p != "siteId" {
+					add(RuleGetterID, tok, "is keyed by %q, not id", p)
+				}
+			}
+		}
+	case "list":
+		if !strings.HasSuffix(x, "s") {
+			add(RuleListResult, tok, "%q does not name a plural", short)
+		}
+		if want := "unifi:" + mod + ":" + singular(x) + "Page"; rt != want {
+			add(RuleListResult, tok, "returns %s, not %s", rt, want)
+		}
+	}
 }
 
 // nameWordsOf returns the backend words among a name's camel-case words.

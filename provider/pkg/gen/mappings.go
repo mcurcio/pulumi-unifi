@@ -102,9 +102,27 @@ type publicSurfaceMappings struct {
 	Acronyms       map[string]string `yaml:"acronyms"`
 	TypeNoise      []string          `yaml:"typeNoise"`
 	Names          map[string]string `yaml:"names"`
-	// PropertyNames names the properties the wire spells with no letter (a
-	// band "2.4"), keyed by the wire name (pass_property_names.go).
+	// PropertyNames gives a public name to a wire field whose derived name
+	// reads badly (no letter: a band "2.4"; an abbreviation: durationSec),
+	// keyed by the wire name (pass_property_names.go).
 	PropertyNames map[string]string `yaml:"propertyNames"`
+	// FormerPropertyNames lists, per public property name, the public names
+	// it had before (beyond the wire-derived one), so state written with them
+	// still reads (pass_property_names.go).
+	FormerPropertyNames map[string][]string `yaml:"formerPropertyNames"`
+	// Units are the unit symbols spelled as Pascal words in every property
+	// name (R6 for units: frequencyGHz -> frequencyGhz), longest match first.
+	Units map[string]string `yaml:"units"`
+	// TypeNames names the types no rule names well, keyed by the R7 token
+	// (module + R7 name: the name before the type naming rules), valued by
+	// the public short name in the same module (pass_public_surface.go).
+	TypeNames map[string]string `yaml:"typeNames"`
+	// TypeNoiseWords are camel-case words dropped from every type name
+	// ("...DetailPropertiesPmfMode" -> "...PmfMode").
+	TypeNoiseWords []string `yaml:"typeNoiseWords"`
+	// EnumValueNames names the enum values whose wire value starts with a
+	// digit (no SDK can spell such a name), keyed by the wire value.
+	EnumValueNames map[string]string `yaml:"enumValueNames"`
 }
 
 // Singleton is one mappings.yaml `singletons:` entry: a site-scoped document
@@ -117,8 +135,19 @@ type Singleton struct {
 	Token string `yaml:"token" json:"token"`
 	// Property is the managed list property of the PUT body (SDK name).
 	Property string `yaml:"property" json:"property"`
+	// Name is the public name of the managed list when it differs from
+	// Property (the wire name stays readable from state as a former name).
+	Name string `yaml:"name,omitempty" json:"name,omitempty"`
 	// Merge is how the managed list meets the live one; only leadingBlock today.
 	Merge string `yaml:"merge" json:"merge"`
+}
+
+// PublicProperty is the managed list's public property name.
+func (sg Singleton) PublicProperty() string {
+	if sg.Name != "" {
+		return sg.Name
+	}
+	return sg.Property
 }
 
 // MergeLeadingBlock is the only singleton merge strategy: the managed ids form

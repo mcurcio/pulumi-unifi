@@ -61,7 +61,7 @@ func TestDiffVariantFieldsUpdateInPlace(t *testing.T) {
 
 // TestDiffSetIsUnordered: an array the API declares uniqueItems is a set,
 // and the API answers it in an order of its own (measured live,
-// test/regression wifi-standard-broadcast: broadcastingFrequenciesGHz [2.4, 5]
+// test/regression wifi-standard-broadcast: broadcastingFrequenciesGhz [2.4, 5]
 // read back as [5, 2.4], so every refresh planned an update). The same
 // members in another order are no change; another member set still diffs.
 func TestDiffSetIsUnordered(t *testing.T) {
@@ -72,7 +72,7 @@ func TestDiffSetIsUnordered(t *testing.T) {
 	}
 	m := func(freq []any) *structpb.Struct {
 		s, err := plugin.MarshalProperties(resource.NewPropertyMapFromMap(map[string]any{
-			"type": "STANDARD", "name": "s", "enabled": true, "broadcastingFrequenciesGHz": freq}), plugin.MarshalOptions{})
+			"type": "STANDARD", "name": "s", "enabled": true, "broadcastingFrequenciesGhz": freq}), plugin.MarshalOptions{})
 		if err != nil {
 			t.Fatal(err)
 		}

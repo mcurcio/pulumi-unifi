@@ -19,8 +19,8 @@ func init() {
 	}
 	register(singletonSuite("system-ntp-settings", SingletonFixture{
 		Token:  "unifi:system:NtpSettings",
-		Create: Fixed(map[string]any{"settingPreference": "manual", "ntpServer1": "time-reg-1.example.invalid"}),
-		Update: Fixed(map[string]any{"settingPreference": "manual", "ntpServer1": "time-reg-2.example.invalid"}),
+		Create: Fixed(map[string]any{"mode": "manual", "ntpServer1": "time-reg-1.example.invalid"}),
+		Update: Fixed(map[string]any{"mode": "manual", "ntpServer1": "time-reg-2.example.invalid"}),
 		Get:    doc,
 		// One per site: the id is the site's (whatever backend serves it).
 		ID:         func(l *Live, _ map[string]any) string { return l.Site.ID },

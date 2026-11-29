@@ -88,7 +88,7 @@ three generic lifecycles (`lifecycle.go`) and a fixture:
 
 The `config` suite exercises every provider config behaviour, each in its own
 stack, over three probes that take every path a call can take: a framework
-function (`index:getInfo`), a framework resource (`dns:TxtRecord`) and an
+function (`index:getApplicationInfo`), a framework resource (`dns:TxtRecord`) and an
 engine resource with an exact version policy (`qos:BandwidthProfile`). A
 behaviour either works (every probe succeeds and its object is read back raw
 on the site, then destroyed) or fails each probe alone with the expected
@@ -121,7 +121,7 @@ pending.
   objects as a base with a `discriminator.mapping` to variants; every use of
   one that is not a whole resource body (a nested property, a list item, a
   read result) was typed as the base alone, which dropped every variant
-  field (measured on 10.4.57: `dns:listPolicies` items, `acl:listRules`
+  field (measured on 10.4.57: `dns:listRecords` items, `acl:listRules`
   filters, matching list `items`, a broadcast's `securityConfiguration`, a
   network's `ipv4Configuration` DHCP details, `metadata.configurable`) and
   failed 15 items (5 `typed-inputs` crud steps, 10 reads). Those uses are

@@ -25,9 +25,10 @@ func TestCheckPropertyNamesFindsDigitNames(t *testing.T) {
 }
 
 // TestPropertyNamesOnThePinnedSpec: the public spec stage has no property
-// without a letter, the per-band settings carry their propertyNames names,
-// and the name map carries the wire names plus the former SDK names (the
-// framework glue's legacy table).
+// without a letter, the per-band settings and the abbreviations carry their
+// propertyNames names, every unit is a Pascal word, and the name map carries
+// the wire names plus the former SDK names (the framework glue's legacy
+// table).
 func TestPropertyNamesOnThePinnedSpec(t *testing.T) {
 	b, err := os.ReadFile(findSpec(t))
 	if err != nil {
@@ -42,8 +43,12 @@ func TestPropertyNamesOnThePinnedSpec(t *testing.T) {
 		t.Fatal(err)
 	}
 	for tok, want := range map[string][]string{
-		"unifi:wifi:WifiBasicDataRateConfiguration": {"band2Point4GHz", "band5GHz"},
-		"unifi:wifi:WifiDtimPeriodConfiguration":    {"band2Point4GHz", "band5GHz", "band6GHz"},
+		"unifi:wifi:BasicDataRateConfiguration":      {"band2Point4Ghz", "band5Ghz"},
+		"unifi:wifi:DtimPeriodConfiguration":         {"band2Point4Ghz", "band5Ghz", "band6Ghz"},
+		"unifi:wifi:HandoffSuggestionsConfiguration": {"band5GhzRssiThreshold", "band6GhzRssiThreshold"},
+		"unifi:client:GuestAuthorizationUsage":       {"durationSeconds"},
+		"unifi:device:LagMember":                     {"portIndexes"},
+		"unifi:device:WirelessRadio":                 {"frequencyGhz", "channelWidthMhz"},
 	} {
 		ty, ok := pkg.Types[tok]
 		if !ok {
@@ -63,14 +68,37 @@ func TestPropertyNamesOnThePinnedSpec(t *testing.T) {
 	if err := json.Unmarshal(metaJSON, &meta); err != nil {
 		t.Fatal(err)
 	}
-	for wire, name := range map[string]string{"2.4": "band2Point4GHz", "5": "band5GHz", "6": "band6GHz"} {
+	for wire, name := range map[string]string{"2.4": "band2Point4Ghz", "5": "band5Ghz", "6": "band6Ghz",
+		"broadcastingFrequenciesGHz": "broadcastingFrequenciesGhz", "durationSec": "durationSeconds"} {
 		if meta.A2S[wire] != name || meta.S2A[name] != wire {
 			t.Errorf("name map: %q ↔ %q missing (apiToSdk %v, sdkToApi %v)", wire, name, meta.A2S, meta.S2A)
 		}
 	}
-	for former, wire := range map[string]string{"24": "2.4", "5": "5", "6": "6"} {
+	// The wire-derived names and the earlier public names (formerPropertyNames).
+	for former, wire := range map[string]string{"24": "2.4", "5": "5", "6": "6",
+		"band2Point4GHz": "2.4", "band5GHz": "5", "band6GHz": "6",
+		"broadcastingFrequenciesGHz": "broadcastingFrequenciesGHz", "durationSec": "durationSec"} {
 		if meta.S2A[former] != wire {
 			t.Errorf("sdkToApi[%q] = %q, want the former name kept as %q", former, meta.S2A[former], wire)
+		}
+	}
+}
+
+// TestUnitWords: R6 for units turns a unit symbol into one Pascal word, and
+// only a whole one.
+func TestUnitWords(t *testing.T) {
+	for in, want := range map[string]string{
+		"frequencyGHz":                     "frequencyGhz",
+		"band5GHzRssiThreshold":            "band5GhzRssiThreshold",
+		"channelWidthMHz":                  "channelWidthMhz",
+		"dataUsageLimitMBytes":             "dataUsageLimitMegabytes",
+		"dtimPeriodByFrequencyGHzOverride": "dtimPeriodByFrequencyGhzOverride",
+		"maxSpeedMbps":                     "maxSpeedMbps",
+		"GHzX":                             "GhzX",
+		"someGHzzz":                        "someGHzzz", // the head of a longer word
+	} {
+		if got := unitWords(in); got != want {
+			t.Errorf("unitWords(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

@@ -25,7 +25,7 @@ type probe struct {
 
 var probes = []probe{
 	{"function", func(*Live, string) Spec {
-		return Spec{Invokes: []Invoke{{Name: "info", Token: "unifi:index:getInfo"}}}
+		return Spec{Invokes: []Invoke{{Name: "info", Token: "unifi:index:getApplicationInfo"}}}
 	}},
 	{"framework resource", func(l *Live, tag string) Spec {
 		return Spec{Resources: []Resource{{Name: "txt", Token: "unifi:dns:TxtRecord", Inputs: map[string]any{

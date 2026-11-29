@@ -2,6 +2,7 @@ package gen
 
 import (
 	"fmt"
+	"sort"
 
 	"github.com/getkin/kin-openapi/openapi3"
 
@@ -102,25 +103,26 @@ func addSingleton(s *GenState, sg Singleton) error {
 		Default:     "LAST",
 		Description: "What happens to live entries not listed: LAST keeps them after the listed ones, in their current relative order; REJECT fails the update.",
 	}
+	pub := sg.PublicProperty()
 	s.Pkg.Resources[sg.Token] = pschema.ResourceSpec{
 		ObjectTypeSpec: pschema.ObjectTypeSpec{
 			Type: "object",
 			Properties: map[string]pschema.PropertySpec{
-				sg.Property: managed,
-				"unlisted":  unlisted,
+				pub:        managed,
+				"unlisted": unlisted,
 				"effectiveOrder": {
 					TypeSpec:    ids,
 					Description: "The site's full live order, as last read.",
 				},
 			},
-			Required: []string{"effectiveOrder", sg.Property, "unlisted"},
+			Required: sortedStrings("effectiveOrder", pub, "unlisted"),
 		},
 		InputProperties: map[string]pschema.PropertySpec{
-			sg.Property: managed,
-			"unlisted":  unlisted,
-			"siteId":    {TypeSpec: pschema.TypeSpec{Type: "string"}},
+			pub:        managed,
+			"unlisted": unlisted,
+			"siteId":   {TypeSpec: pschema.TypeSpec{Type: "string"}},
 		},
-		RequiredInputs: []string{sg.Property},
+		RequiredInputs: []string{pub},
 	}
 	return nil
 }
@@ -135,4 +137,10 @@ func jsonBody(op *openapi3.Operation) (*openapi3.Schema, error) {
 		return nil, fmt.Errorf("no application/json body schema")
 	}
 	return media.Schema.Value, nil
+}
+
+// sortedStrings returns its arguments sorted.
+func sortedStrings(ss ...string) []string {
+	sort.Strings(ss)
+	return ss
 }

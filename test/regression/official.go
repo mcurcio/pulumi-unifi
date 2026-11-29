@@ -31,8 +31,8 @@ type OfficialKind struct {
 	// behind its back before the update (nil with NoUnmanaged).
 	Unmanaged   map[string]any
 	NoUnmanaged string
-	// Sets are top-level fields the API treats as sets (it answers them in
-	// an order of its own, measured: broadcastingFrequenciesGHz [2.4, 5]
+	// Sets are top-level wire fields the API treats as sets (it answers them
+	// in an order of its own, measured: broadcastingFrequenciesGHz [2.4, 5]
 	// comes back as [5, 2.4]); both sides compare them sorted.
 	Sets []string
 	// ByName imports by the name input (the natural key) instead of the id.
@@ -53,7 +53,8 @@ func officialSuite(name string, k OfficialKind) *Suite {
 			for f, v := range k.Variant {
 				w[f] = v
 			}
-			for f, v := range in(l) {
+			// The inputs are schema names; the object holds wire names.
+			for f, v := range wireNames(in(l)).(map[string]any) {
 				w[f] = v
 			}
 			return sortSets(w, k.Sets)

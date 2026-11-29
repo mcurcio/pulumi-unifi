@@ -10,9 +10,10 @@ import (
 
 // TestLeakLintCatchesMutations is the lint's own mutation test
 // (docs/design/public-surface.md §9.1, I2): each mutation plants one backend
-// leak in the clean spec-stage golden, and the lint must report it under a
-// rule the allowlist may not hold. A rule that stops catching its class of
-// leak fails here, not silently in a shipped schema.
+// leak or one name the naming rules removed in the clean spec-stage golden,
+// and the lint must report it under a rule the allowlist may not hold. A rule
+// that stops catching its class of leak fails here, not silently in a shipped
+// schema.
 func TestLeakLintCatchesMutations(t *testing.T) {
 	allow, err := os.ReadFile("testdata/leak-allowlist.txt")
 	if err != nil {
@@ -31,6 +32,17 @@ func TestLeakLintCatchesMutations(t *testing.T) {
 			r := p.Resources[res]
 			r.Properties[name] = pschema.PropertySpec{TypeSpec: pschema.TypeSpec{Type: "string"}}
 			p.Resources[res] = r
+		}
+	}
+	objType := func(tok string) func(*pschema.PackageSpec) {
+		return func(p *pschema.PackageSpec) {
+			p.Types[tok] = pschema.ComplexTypeSpec{ObjectTypeSpec: pschema.ObjectTypeSpec{Type: "object"}}
+		}
+	}
+	renameFn := func(from, to string) func(*pschema.PackageSpec) {
+		return func(p *pschema.PackageSpec) {
+			p.Functions[to] = p.Functions[from]
+			delete(p.Functions, from)
 		}
 	}
 	cases := map[string]func(*pschema.PackageSpec){
@@ -56,6 +68,45 @@ func TestLeakLintCatchesMutations(t *testing.T) {
 		},
 		"dto type": func(p *pschema.PackageSpec) {
 			p.Types["unifi:qos:QosRuleDto"] = pschema.ComplexTypeSpec{ObjectTypeSpec: pschema.ObjectTypeSpec{Type: "object"}}
+		},
+		// The naming rules (never allowlisted): each mutation brings back
+		// one name the rules removed.
+		"module word in a type":    objType("unifi:wifi:WifiDevicesFilter"),
+		"module word in a getter":  renameFn("unifi:dns:getARecord", "unifi:dns:getDnsARecord"),
+		"detail noise":             objType("unifi:wifi:Wpa2PersonalSecurityConfigurationDetail"),
+		"overview noise":           objType("unifi:client:WiredClientOverview"),
+		"properties noise":         objType("unifi:wifi:OpenSecurityConfigurationPropertiesEncryption"),
+		"item noise":               objType("unifi:firewall:ConnectionStateFilterItem"),
+		"family noise":             objType("unifi:firewall:Policy_family"),
+		"numeric suffix":           objType("unifi:dns:Record12"),
+		"repeated word":            objType("unifi:client:GuestAuthorizationAuthorizationMethod"),
+		"capital acronym in type":  objType("unifi:network:PXEConfiguration"),
+		"capital unit in property": prop("frequencyGHz"),
+		"capital acronym property": prop("ipv4DNSServers"),
+		"getter result name": func(p *pschema.PackageSpec) {
+			f := p.Functions["unifi:dns:getARecord"]
+			f.ReturnType = &pschema.ReturnTypeSpec{TypeSpec: &pschema.TypeSpec{Ref: "#/types/unifi:dns:DnsARecord"}}
+			p.Functions["unifi:dns:getARecord"] = f
+		},
+		"getter id input": func(p *pschema.PackageSpec) {
+			f := p.Functions["unifi:dns:getARecord"]
+			in := *f.Inputs
+			in.Properties = map[string]pschema.PropertySpec{"dnsPolicyId": in.Properties["id"], "siteId": in.Properties["siteId"]}
+			f.Inputs = &in
+			p.Functions["unifi:dns:getARecord"] = f
+		},
+		"list result name": func(p *pschema.PackageSpec) {
+			f := p.Functions["unifi:dns:listRecords"]
+			f.ReturnType = &pschema.ReturnTypeSpec{TypeSpec: &pschema.TypeSpec{Ref: "#/types/unifi:firewall:PolicyPage"}}
+			p.Functions["unifi:dns:listRecords"] = f
+		},
+		"list not plural":  renameFn("unifi:dns:listRecords", "unifi:dns:listRecord"),
+		"no function verb": renameFn("unifi:dns:listRecords", "unifi:dns:records"),
+		"digit enum value": func(p *pschema.PackageSpec) {
+			ct := p.Types["unifi:device:PoeStandard"]
+			ct.Enum = append([]pschema.EnumValueSpec{}, ct.Enum...)
+			ct.Enum[0].Name = "8023af"
+			p.Types["unifi:device:PoeStandard"] = ct
 		},
 	}
 	if errs := LeakAllowlistErrors(loadGoldenSchema(t), allow, false); len(errs) != 0 {

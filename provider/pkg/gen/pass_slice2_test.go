@@ -190,10 +190,10 @@ func TestSingletonOnThePinnedSpec(t *testing.T) {
 	if _, ok := meta.ResourceCRUDMap[tok]; ok {
 		t.Errorf("%s has a framework crudMap entry", tok)
 	}
-	if strings.Join(r.RequiredInputs, ",") != "orderedAclRuleIds" {
+	if strings.Join(r.RequiredInputs, ",") != "orderedRuleIds" {
 		t.Errorf("requiredInputs = %v", r.RequiredInputs)
 	}
-	for _, in := range []string{"orderedAclRuleIds", "unlisted", "siteId"} {
+	for _, in := range []string{"orderedRuleIds", "unlisted", "siteId"} {
 		if _, ok := r.InputProperties[in]; !ok {
 			t.Errorf("input %s missing", in)
 		}

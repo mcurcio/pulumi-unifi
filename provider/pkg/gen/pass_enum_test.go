@@ -25,7 +25,7 @@ func TestEnumDedupCollapsesKnownFamiliesOnPipeline(t *testing.T) {
 		"unifi:sites/v1:ACLRuleAction",             // ALLOW/BLOCK (derived shortest)
 		"unifi:sites/v1:ConnectionStateFilterItem", // ESTABLISHED/... (derived shortest)
 		"unifi:sites/v1:IpsecFilter",               // MATCH_ENCRYPTED/... (derived shortest)
-		"unifi:sites/v1:DeviceState",               // ADOPTING/... (pinned rename from bare State)
+		"unifi:sites/v1:State",                     // ADOPTING/... (derived shortest; public device:State)
 		"unifi:sites/v1:ProtocolFilterItem",        // TCP/UDP (pinned rename)
 	} {
 		ct, ok := types[canon]
@@ -45,7 +45,6 @@ func TestEnumDedupCollapsesKnownFamiliesOnPipeline(t *testing.T) {
 		"unifi:sites/v1:IntegrationWifiClientFilteringPolicyDtoAction",
 		"unifi:sites/v1:FirewallPolicyConnectionStateFilterItem",
 		"unifi:sites/v1:FirewallPolicyIpsecFilter",
-		"unifi:sites/v1:State",
 		"unifi:sites/v1:AdoptedDeviceDetailsState",
 		"unifi:sites/v1:AdoptedDeviceOverviewState",
 		"unifi:sites/v1:Ipv4PropertiesProtocolFilterItem",
@@ -239,19 +238,18 @@ func TestPruneUnreferencedEmptyTypes(t *testing.T) {
 // TestDedupEnumsPinnedRenameMaterializes checks the pinned-canonical path: when a
 // family's derived default short name has a canonicalRename pin, the canonical is a
 // FRESH in-module token, materialized with the family's value set, and every ref is
-// rewritten to it (no dangling ref). Exercised against a synthetic pin via the real
-// mappings data: the live `State` → `DeviceState` pin is asserted at pipeline level
-// (TestEnumDedupCollapsesKnownFamiliesOnPipeline); here we assert the mechanism
-// directly, that a fresh canonical gets a body and refs resolve.
+// rewritten to it (no dangling ref). Exercised against the live pin
+// `Ipv4PropertiesProtocolFilterItem` → `ProtocolFilterItem` (also asserted at
+// pipeline level, TestEnumDedupCollapsesKnownFamiliesOnPipeline); here we assert
+// the mechanism directly, that a fresh canonical gets a body and refs resolve.
 func TestDedupEnumsPinnedRenameMaterializes(t *testing.T) {
-	// Use the live pinned family: bare "State" (10-value adoption enum) → DeviceState.
 	const (
-		bare   = "unifi:sites/v1:State"                     // derived default short = "State" (pinned)
-		other  = "unifi:sites/v1:AdoptedDeviceDetailsState" // same value set
-		canon  = "unifi:sites/v1:DeviceState"               // pinned fresh canonical
-		vals10 = 10
+		bare  = "unifi:sites/v1:Ipv4PropertiesProtocolFilterItem"                       // derived default short (pinned)
+		other = "unifi:sites/v1:GetIntegrationIpAclRuleDtoPropertiesProtocolFilterItem" // same value set
+		canon = "unifi:sites/v1:ProtocolFilterItem"                                     // pinned fresh canonical
+		nVals = 2
 	)
-	vals := []string{"ADOPTING", "CONNECTION_INTERRUPTED", "DELETING", "GETTING_READY", "ISOLATED", "OFFLINE", "ONLINE", "PENDING_ADOPTION", "U5G_INCORRECT_TOPOLOGY", "UPDATING"}
+	vals := []string{"TCP", "UDP"}
 	pkg := pschema.PackageSpec{
 		Types: map[string]pschema.ComplexTypeSpec{
 			bare:  newEnumType(vals...),
@@ -274,8 +272,8 @@ func TestDedupEnumsPinnedRenameMaterializes(t *testing.T) {
 	if !ok {
 		t.Fatalf("pinned canonical %q was not materialized", canon)
 	}
-	if len(ct.Enum) != vals10 {
-		t.Errorf("pinned canonical %q has %d enum values, want %d", canon, len(ct.Enum), vals10)
+	if len(ct.Enum) != nVals {
+		t.Errorf("pinned canonical %q has %d enum values, want %d", canon, len(ct.Enum), nVals)
 	}
 	for _, gone := range []string{bare, other} {
 		if _, ok := pkg.Types[gone]; ok {

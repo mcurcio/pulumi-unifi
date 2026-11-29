@@ -237,6 +237,83 @@ rename:
     field: qos_rate_max_up
     property: uploadLimitKbps
     source: "docs/design/public-surface.md §6.2: as qos_rate_max_down, for the upload direction"
+  - kind: apgroups
+    field: device_macs
+    property: deviceMacAddresses
+    source: "API naming review (2026-11-29): a MAC address list is ...MacAddresses everywhere else (the spec's macAddresses, macAddressFilter); the former name stays readable from state"
+  - kind: firewall-app-blocks
+    field: client_macs
+    property: clientMacAddresses
+    source: "API naming review (2026-11-29): a MAC address list is ...MacAddresses everywhere else (the spec's macAddresses, macAddressFilter); the former name stays readable from state"
+  - kind: firewall-app-blocks
+    field: app_ids
+    property: applicationIds
+    source: "API naming review (2026-11-29): a DPI application is an application in firewall:Policy's applicationIds/applicationCategoryIds; the former name stays readable from state"
+  - kind: firewall-app-blocks
+    field: app_category_ids
+    property: applicationCategoryIds
+    source: "API naming review (2026-11-29): a DPI application is an application in firewall:Policy's applicationIds/applicationCategoryIds; the former name stays readable from state"
+  - kind: qos-rules
+    field: source.client_macs
+    property: clientMacAddresses
+    source: "API naming review (2026-11-29): a MAC address list is ...MacAddresses everywhere else (the spec's macAddresses, macAddressFilter); the former name stays readable from state"
+  - kind: qos-rules
+    field: destination.app_ids
+    property: applicationIds
+    source: "API naming review (2026-11-29): a DPI application is an application in firewall:Policy's applicationIds/applicationCategoryIds; the former name stays readable from state"
+  - kind: qos-rules
+    field: destination.app_category_ids
+    property: applicationCategoryIds
+    source: "API naming review (2026-11-29): a DPI application is an application in firewall:Policy's applicationIds/applicationCategoryIds; the former name stays readable from state"
+  - kind: qos-rules
+    field: destination.ips
+    property: ipAddresses
+    source: "API naming review (2026-11-29): IP addresses are ...IpAddresses everywhere else (the spec's ipAddressesOrSubnets, dhcpServerIpAddresses); the former name stays readable from state"
+  - kind: firewall-app-blocks
+    field: schedule.date_start
+    property: startDate
+    source: "API naming review (2026-11-29): a schedule names its bounds as firewall:Policy's schedules do (startDate/stopDate, startTime/stopTime); the former name stays readable from state"
+  - kind: firewall-app-blocks
+    field: schedule.date_end
+    property: stopDate
+    source: "API naming review (2026-11-29): a schedule names its bounds as firewall:Policy's schedules do (startDate/stopDate, startTime/stopTime); the former name stays readable from state"
+  - kind: firewall-app-blocks
+    field: schedule.time_range_start
+    property: startTime
+    source: "API naming review (2026-11-29): a schedule names its bounds as firewall:Policy's schedules do (startDate/stopDate, startTime/stopTime); the former name stays readable from state"
+  - kind: firewall-app-blocks
+    field: schedule.time_range_end
+    property: stopTime
+    source: "API naming review (2026-11-29): a schedule names its bounds as firewall:Policy's schedules do (startDate/stopDate, startTime/stopTime); the former name stays readable from state"
+  - kind: firewall-app-blocks
+    field: schedule.time_all_day
+    property: allDay
+    source: "API naming review (2026-11-29): a schedule names its bounds as firewall:Policy's schedules do (startDate/stopDate, startTime/stopTime); the former name stays readable from state"
+  - kind: qos-rules
+    field: schedule.date_start
+    property: startDate
+    source: "API naming review (2026-11-29): a schedule names its bounds as firewall:Policy's schedules do (startDate/stopDate, startTime/stopTime); the former name stays readable from state"
+  - kind: qos-rules
+    field: schedule.date_end
+    property: stopDate
+    source: "API naming review (2026-11-29): a schedule names its bounds as firewall:Policy's schedules do (startDate/stopDate, startTime/stopTime); the former name stays readable from state"
+  - kind: qos-rules
+    field: schedule.time_range_start
+    property: startTime
+    source: "API naming review (2026-11-29): a schedule names its bounds as firewall:Policy's schedules do (startDate/stopDate, startTime/stopTime); the former name stays readable from state"
+  - kind: qos-rules
+    field: schedule.time_range_end
+    property: stopTime
+    source: "API naming review (2026-11-29): a schedule names its bounds as firewall:Policy's schedules do (startDate/stopDate, startTime/stopTime); the former name stays readable from state"
+  - kind: qos-rules
+    field: schedule.time_all_day
+    property: allDay
+    source: "API naming review (2026-11-29): a schedule names its bounds as firewall:Policy's schedules do (startDate/stopDate, startTime/stopTime); the former name stays readable from state"
+  - kind: Setting.ntp
+    api: classic
+    field: setting_preference
+    property: mode
+    source: "API naming review (2026-11-29): auto or manual is the mode the time servers are chosen by (settingPreference named the wire, not the setting); the former name stays readable from state"
   - kind: acl-rules
     field: external_id
     property: aclRuleId

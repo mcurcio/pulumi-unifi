@@ -163,7 +163,7 @@ descriptions:
   # (the model carries no descriptions); gen appends its own sentences (default, enum).
   properties:
     ApGroup.name: The group's name (its natural key).
-    ApGroup.deviceMacs: The MAC addresses of the access points in the group.
+    ApGroup.deviceMacAddresses: The MAC addresses of the access points in the group.
     ApGroup.externalId: An id the controller assigns to the group for cross-references.
     QosRule.name: The rule's name (its natural key).
     QosRule.enabled: Whether the rule is applied.
@@ -186,11 +186,11 @@ descriptions:
     FirewallAppBlock.name: The block's name (its natural key).
     FirewallAppBlock.targetType: Whether the block lists applications or application categories.
     FirewallAppBlock.type: Whether the block applies to networks or to clients.
-    FirewallAppBlock.appIds: The DPI applications to block.
-    FirewallAppBlock.appCategoryIds: The DPI application categories to block.
-    FirewallAppBlock.clientMacs: The MAC addresses of the clients the block applies to.
+    FirewallAppBlock.applicationIds: The DPI applications to block.
+    FirewallAppBlock.applicationCategoryIds: The DPI application categories to block.
+    FirewallAppBlock.clientMacAddresses: The MAC addresses of the clients the block applies to.
     FirewallAppBlock.networkIds: The ids of the networks the block applies to.
-    SettingNtp.settingPreference: Whether the devices use the default time servers (auto) or the listed ones (manual).
+    SettingNtp.mode: Whether the devices use the default time servers (auto) or the listed ones (manual).
     SettingNtp.ntpServer1: The first time server.
     SettingNtp.ntpServer2: The second time server.
     SettingNtp.ntpServer3: The third time server.
@@ -211,10 +211,6 @@ descriptions:
 # SCOPE here — deferred upstream to pulschema numeric-enum support (G-U3).
 enums:
   canonicalRename:
-    # The 10-value device adoption/connection-state enum's shortest member is the
-    # bare `State` — too generic/collision-prone for a public type. Pin to a
-    # descriptive name.
-    State: DeviceState
     # The TCP/UDP protocol-filter enum's shortest member is the awkward
     # `Ipv4PropertiesProtocolFilterItem` (the other candidate is worse:
     # GetIntegrationIpAclRuleDtoPropertiesProtocolFilterItem). Pin to the neutral
@@ -277,6 +273,9 @@ singletons:
   - path: /v1/sites/{siteId}/acl-rules/ordering
     token: unifi:sites/v1:AclRuleOrdering
     property: orderedAclRuleIds
+    # R2 for the property: the module already says ACL (acl.RuleOrdering).
+    # The wire name stays readable from state (a former name).
+    name: orderedRuleIds
     merge: leadingBlock
 
 # publicSurface is the public naming of every kind, spec-derived and model-derived
@@ -327,7 +326,9 @@ publicSurface:
     Ports: Port
   # R6: acronyms are Pascal case in every name (longest match first).
   acronyms:
+    AAAA: Aaaa
     ACL: Acl
+    CNAME: Cname
     DHCP: Dhcp
     DNS: Dns
     DPI: Dpi
@@ -336,24 +337,106 @@ publicSurface:
     IPv6: Ipv6
     IpV4: Ipv4
     IpV6: Ipv6
+    IoT: Iot
     LAG: Lag
     MAC: Mac
+    MC: Mc
     MDNS: Mdns
+    MX: Mx
     NAT: Nat
+    PXE: Pxe
     PoE: Poe
+    RADIUS: Radius
+    SRV: Srv
+    TXT: Txt
     VPN: Vpn
     WAN: Wan
   # R7: codegen words stripped from type names (a prefix, or "Dto" anywhere).
   typeNoise: [GetIntegration, Integration, Get]
-  # Property names for the wire fields spelled with no letter (the per-band
-  # settings of a broadcast are keyed "2.4", "5", "6"), keyed by the wire
-  # name: band<GHz>GHz, as the spec's own band5GHzRssiThreshold. The wire
-  # is unchanged (the SDK<->API name map carries them); the former SDK names
-  # ("24", "5", "6") stay readable from state (pass_property_names.go).
+  # Property names for the wire fields whose derived name reads badly, keyed
+  # by the wire name: the per-band settings of a broadcast are keyed "2.4",
+  # "5", "6" (no letter: band<GHz>Ghz, as the spec's own
+  # band5GHzRssiThreshold under the units rule), and the abbreviations.
+  # The wire is unchanged (the SDK<->API name map carries them); the former
+  # SDK names ("24", "5", "6", durationSec) stay readable from state
+  # (pass_property_names.go).
   propertyNames:
-    "2.4": band2Point4GHz
-    "5": band5GHz
-    "6": band6GHz
+    "2.4": band2Point4Ghz
+    "5": band5Ghz
+    "6": band6Ghz
+    durationSec: durationSeconds
+    portIdxs: portIndexes
+    linkPortIdxs: linkPortIndexes
+  # The public names a property had before its current one (beyond the
+  # wire-derived name), still readable from state.
+  formerPropertyNames:
+    band2Point4Ghz: [band2Point4GHz]
+    band5Ghz: [band5GHz]
+    band6Ghz: [band6GHz]
+  # R6 for units: a unit symbol in a property name is one Pascal word, so
+  # every SDK splits it as one (broadcasting_frequencies_ghz, not _g_hz).
+  # The former spelling stays readable from state (pass_property_names.go).
+  units:
+    GHz: Ghz
+    MHz: Mhz
+    MBytes: Megabytes
+  # Type naming (pass_type_names.go): the camel-case words dropped from
+  # every type name (codegen and request/response noise).
+  typeNoiseWords: [Properties, Detail, Details]
+  # The type names no rule derives, keyed by the R7 token (the type's module
+  # and its name before the naming rules), valued by the public name in that
+  # module. Mostly enums, named for the value they hold rather than for the
+  # property path the spec named them after.
+  typeNames:
+    unifi:acl:ProtocolFilterItem: Protocol
+    unifi:device:AdoptedDeviceOverviewFeaturesItem: Feature
+    unifi:device:AdoptedDeviceOverviewInterfacesItem: InterfaceKind
+    unifi:device:DevicePendingAdoption: PendingDevice
+    # A LAG as its owner lists it, the summary of the site-level LAG.
+    unifi:device:LocalLagLocal: LocalLagSummary
+    unifi:device:McLagLocal: McLagSummary
+    unifi:device:SwitchStackLagLocal: SwitchStackLagSummary
+    unifi:device:PortPoeOverviewStandard: PoeStandard
+    unifi:device:PortPoeOverviewState: PoeState
+    unifi:device:WirelessRadioOverviewWlanStandard: WlanStandard
+    unifi:dpi:DpiCategory: ApplicationCategory
+    unifi:firewall:AppBlockScheduleRepeatOnDays: AppBlockWeekday
+    unifi:firewall:ConnectionStateFilterItem: ConnectionState
+    unifi:firewall:FirewallPolicyIpv4AndIpv6NamedProtocolDefaultName: Ipv4AndIpv6ProtocolName
+    unifi:firewall:FirewallPolicyIpv4NamedProtocolDefaultName: Ipv4ProtocolName
+    unifi:firewall:FirewallPolicyIpv4NamedProtocolIcmpPropertiesTypenameFilter: IcmpTypeName
+    unifi:firewall:FirewallPolicyIpv6NamedProtocolDefaultName: Ipv6ProtocolName
+    unifi:firewall:FirewallPolicyIpv6NamedProtocolIcmpv6PropertiesTypenameFilter: Icmpv6TypeName
+    unifi:firewall:FirewallScheduleCustomPropertiesRepeatOnDaysItem: Weekday
+    unifi:firewall:PolicyRegionFilterRegionsItem: Region
+    # ALLOW/BLOCK, shared by the ACL rules and a broadcast's client filter.
+    unifi:index:AclRuleAction: FilterAction
+    unifi:index:CountryDefinition: Country
+    unifi:network:DhcpConfigurationForIpv6Network: Ipv6DhcpConfiguration
+    unifi:network:NatOutboundAutoConfigurationPropertiesIpAddressSelectionMode: IpAddressSelectionMode
+    unifi:network:RouterAdvertisementConfigurationPriority: RouterAdvertisementPriority
+    unifi:qos:RuleScheduleRepeatOnDays: Weekday
+    unifi:wifi:BlackoutScheduleConfigurationPerDayDay: Weekday
+    unifi:wifi:WifiHotspotConfigurationOverview: HotspotConfigurationSummary
+    unifi:wifi:WifiHotspotConfigurationOverviewType: HotspotType
+    unifi:wifi:WifiOpenSecurityConfigurationDetailPropertiesEncryption: OpenEncryption
+    unifi:wifi:WifiRadiusMacAuthenticationConfigurationMacAddressFormat: MacAddressFormat
+    unifi:wifi:WifiWpa2PersonalSecurityConfigurationDetailPropertiesPmfMode: PmfMode
+    unifi:wifi:WifiWpa3EnterpriseSecurityConfigurationDetailPropertiesSecurityMode: Wpa3EnterpriseSecurityMode
+  # Enum values whose wire value starts with a digit, named (no SDK can
+  # spell a name that starts with one; Python fell back to the whole type
+  # name as a prefix).
+  enumValueNames:
+    "802.3af": Ieee8023af
+    "802.3at": Ieee8023at
+    "802.3bt": Ieee8023bt
+    "802.11a": Ieee80211a
+    "802.11b": Ieee80211b
+    "802.11g": Ieee80211g
+    "802.11n": Ieee80211n
+    "802.11ac": Ieee80211ac
+    "802.11ax": Ieee80211ax
+    "802.11be": Ieee80211be
   # Names no rule derives: the engine-served kinds (no spec path), the
   # irregular operationIds, and D2's two names. Keyed by the stage token (the
   # legacy token, kept as the resource's alias).
@@ -370,11 +453,14 @@ publicSurface:
     # a variant whose name is not <Variant><Concept>
     unifi:sites/v1:DnsForwardDomain: unifi:dns:ForwardDomain
     # functions (R5: get<Resource> / list<Plural>)
+    unifi:info/v1:getInfo: unifi:index:getApplicationInfo
     unifi:countries/v1:getCountry: unifi:index:listCountries
     unifi:dpi/v1:getDpiApplication: unifi:dpi:listApplications
     unifi:dpi/v1:getDpiApplicationCategory: unifi:dpi:listApplicationCategories
     unifi:sites/v1:listSiteOverviews: unifi:index:listSites
     unifi:sites/v1:getDnsForwardDomainPolicy: unifi:dns:getForwardDomain
+    # it lists every DNS record and forward domain of the site
+    unifi:sites/v1:listDnsPolicies: unifi:dns:listRecords
     # the matching list's read is split by variant (openapi_variant_unions.go)
     unifi:sites/v1:getIpV4TrafficMatchingList: unifi:firewall:getIpv4MatchingList
     unifi:sites/v1:getIpV6TrafficMatchingList: unifi:firewall:getIpv6MatchingList

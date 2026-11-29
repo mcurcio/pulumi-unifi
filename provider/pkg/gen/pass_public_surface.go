@@ -105,7 +105,7 @@ func ApplyPublicSurface(s *GenState, known func(string) bool) (*PublicRenames, e
 	fns := map[string]pschema.FunctionSpec{}
 	for old, nt := range out.Functions {
 		f := s.Pkg.Functions[old]
-		f.Description = functionDescription(nt)
+		f.Description = functionDescription(nt, f.Inputs != nil && len(f.Inputs.Properties) > 1)
 		fns[nt] = f
 	}
 	s.Pkg.Functions = fns
@@ -137,7 +137,8 @@ func ApplyPublicSurface(s *GenState, known func(string) bool) (*PublicRenames, e
 	}
 	s.Meta.AutoNameMap = map[string]string{}
 
-	types, err := publicTypeTokens(s, out.Resources)
+	pruneUnreachableTypes(s)
+	types, err := publicTypeTokens(s, out.Resources, known)
 	if err != nil {
 		return nil, err
 	}
@@ -151,6 +152,12 @@ func ApplyPublicSurface(s *GenState, known func(string) bool) (*PublicRenames, e
 	// Two stage modules can meet in one public module (pending-devices and
 	// sites in device): their identical enums merge now, as within a module.
 	if err := dedupEnums(s); err != nil {
+		return nil, err
+	}
+	if err := applyEnumValueNames(s); err != nil {
+		return nil, err
+	}
+	if err := getterIDInputs(s); err != nil {
 		return nil, err
 	}
 	if err := checkPropertyNames(s.Pkg); err != nil {
@@ -353,7 +360,7 @@ func publicTypeName(short string) string {
 // the module every resource and function that reaches it shares, else index.
 // A collision, or a type named like a resource of its module (one SDK class
 // name for two things), is a build error.
-func publicTypeTokens(s *GenState, resources map[string]string) (map[string]string, error) {
+func publicTypeTokens(s *GenState, resources map[string]string, known func(string) bool) (map[string]string, error) {
 	edges := map[string][]string{}
 	refsOf := func(collect func(func(*pschema.TypeSpec))) []string {
 		set := map[string]bool{}
@@ -440,8 +447,7 @@ func publicTypeTokens(s *GenState, resources map[string]string) (map[string]stri
 			reach(e, tokenModule(tok))
 		}
 	}
-	out := map[string]string{}
-	owner := map[string]string{}
+	r7 := map[string]string{}
 	for _, tok := range sortedKeys(s.Pkg.Types) {
 		module := "index"
 		if ms := modules[tok]; len(ms) == 1 {
@@ -459,7 +465,19 @@ func publicTypeTokens(s *GenState, resources map[string]string) (map[string]stri
 				name = pascalAcronyms(pub + rest)
 			}
 		}
-		nt := "unifi:" + module + ":" + name
+		r7[tok] = "unifi:" + module + ":" + name
+	}
+	tn, err := newTypeNamer(s)
+	if err != nil {
+		return nil, err
+	}
+	out, err := tn.names(r7, func(tok string) bool { return len(s.Pkg.Types[tok].Enum) > 0 }, known)
+	if err != nil {
+		return nil, err
+	}
+	owner := map[string]string{}
+	for _, tok := range sortedKeys(out) {
+		nt := out[tok]
 		if prev, dup := owner[nt]; dup {
 			return nil, fmt.Errorf("public-surface: types %q and %q both map to %q", prev, tok, nt)
 		}
@@ -467,7 +485,6 @@ func publicTypeTokens(s *GenState, resources map[string]string) (map[string]stri
 			return nil, fmt.Errorf("public-surface: type %q maps to %q, the token of a resource", tok, nt)
 		}
 		owner[nt] = tok
-		out[tok] = nt
 	}
 	return out, nil
 }
@@ -475,17 +492,20 @@ func publicTypeTokens(s *GenState, resources map[string]string) (map[string]stri
 // functionDescription describes a function in domain terms, from its public
 // name (the spec's "Get DNS Policy" summaries name an HTTP verb and, for the
 // split variants, the wrong thing): "Reads one A record." / "Lists the sites."
-func functionDescription(tok string) string {
+func functionDescription(tok string, byID bool) string {
 	_, short := splitToken(tok)
 	m := funcVerbRE.FindStringSubmatch(short)
 	if m == nil {
 		return ""
 	}
 	words := humanize(m[2])
-	if m[1] == "list" {
+	switch {
+	case m[1] == "list":
 		return "Lists the " + words + "."
+	case byID:
+		return "Reads one " + words + "."
 	}
-	return "Reads one " + words + "."
+	return "Reads the " + words + "."
 }
 
 // humanize turns a Pascal name into words: "SiteToSiteTunnels" → "site to
@@ -505,6 +525,13 @@ func humanize(name string) string {
 		if u, ok := upper[w]; ok {
 			ws[i] = u
 			continue
+		}
+		if u, ok := upper[strings.TrimSuffix(w, "s")]; ok && strings.HasSuffix(w, "s") {
+			ws[i] = u + "s" // a plural acronym ("Lags" → "LAGs")
+			continue
+		}
+		if len(w) == 1 {
+			continue // a one-letter word is a name (an A record)
 		}
 		ws[i] = strings.ToLower(w)
 	}

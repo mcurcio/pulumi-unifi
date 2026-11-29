@@ -51,13 +51,13 @@ guarantees:
   # source, and this declaration all agree. Security-relevant; realizes the
   # TYPE-level secret the config-only checks missed.
   secretProperties:
-    "unifi:client:HotspotVoucherDetails":
+    "unifi:client:Voucher":
       - code
-    "unifi:wifi:WifiPresharedKey":
+    "unifi:wifi:PresharedKey":
       - passphrase
-    "unifi:wifi:WifiWpa2PersonalSecurityConfigurationDetail":
+    "unifi:wifi:Wpa2PersonalSecurityConfiguration":
       - passphrase
-    "unifi:wifi:WifiWpa2Wpa3PersonalSecurityConfigurationDetail":
+    "unifi:wifi:Wpa2Wpa3PersonalSecurityConfiguration":
       - passphrase
-    "unifi:wifi:WifiWpa3PersonalSecurityConfigurationDetail":
+    "unifi:wifi:Wpa3PersonalSecurityConfiguration":
       - passphrase

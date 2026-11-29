@@ -9,7 +9,7 @@ func init() {
 	// No device MACs: a device that is not adopted is refused
 	// (api.err.InvalidDeviceInApGroup), and nothing can be adopted here.
 	apg := func(n func(*Live) string) Values {
-		return func(l *Live) map[string]any { return map[string]any{"name": n(l), "deviceMacs": []string{}} }
+		return func(l *Live) map[string]any { return map[string]any{"name": n(l), "deviceMacAddresses": []string{}} }
 	}
 	wire := func(n func(*Live) string) Values {
 		return func(l *Live) map[string]any { return map[string]any{"name": n(l), "device_macs": []string{}} }
@@ -60,7 +60,7 @@ func standardBroadcast(short, suffix string, isolate bool) Values {
 		m := broadcastBase(l, short, suffix, isolate)
 		for k, v := range map[string]any{
 			"advertiseDeviceName": false, "arpProxyEnabled": false, "bssTransitionEnabled": false,
-			"broadcastingFrequenciesGHz": []float64{2.4, 5},
+			"broadcastingFrequenciesGhz": []float64{2.4, 5},
 			// WPA with a standard broadcast needs the fast roaming setting
 			// (measured: 400 without it).
 			"securityConfiguration": broadcastSecurity(map[string]any{"fastRoamingEnabled": false}),
@@ -109,10 +109,10 @@ func init() {
 			}
 		},
 		Checks: []ReadCheck{
-			getOf("unifi:wifi:getStandardBroadcast", "wifiBroadcastId", "std", "/wifi/broadcasts/%s"),
-			missingOf("unifi:wifi:getStandardBroadcast", "wifiBroadcastId"),
-			getOf("unifi:wifi:getIotOptimizedBroadcast", "wifiBroadcastId", "iot", "/wifi/broadcasts/%s"),
-			missingOf("unifi:wifi:getIotOptimizedBroadcast", "wifiBroadcastId"),
+			getOf("unifi:wifi:getStandardBroadcast", "id", "std", "/wifi/broadcasts/%s"),
+			missingOf("unifi:wifi:getStandardBroadcast", "id"),
+			getOf("unifi:wifi:getIotOptimizedBroadcast", "id", "iot", "/wifi/broadcasts/%s"),
+			missingOf("unifi:wifi:getIotOptimizedBroadcast", "id"),
 			listOf("unifi:wifi:listBroadcasts", "/wifi/broadcasts", "std", "iot"),
 		},
 	}))

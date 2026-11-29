@@ -138,7 +138,7 @@
         "unifi:dns:getTxtRecord": {
             "r": "/v1/sites/{siteId}/dns/policies/{dnsPolicyId}"
         },
-        "unifi:dns:listPolicies": {
+        "unifi:dns:listRecords": {
             "r": "/v1/sites/{siteId}/dns/policies"
         },
         "unifi:dpi:listApplicationCategories": {
@@ -199,7 +199,7 @@
         "unifi:firewall:listPolicies": {
             "r": "/v1/sites/{siteId}/firewall/policies"
         },
-        "unifi:index:getInfo": {
+        "unifi:index:getApplicationInfo": {
             "r": "/v1/info"
         },
         "unifi:index:listCountries": {
@@ -278,13 +278,49 @@
         "5": "5",
         "6": "6",
         "band2Point4GHz": "2.4",
+        "band2Point4Ghz": "2.4",
         "band5GHz": "5",
-        "band6GHz": "6"
+        "band5GHzRssiThreshold": "band5GHzRssiThreshold",
+        "band5Ghz": "5",
+        "band5GhzRssiThreshold": "band5GHzRssiThreshold",
+        "band6GHz": "6",
+        "band6GHzRssiThreshold": "band6GHzRssiThreshold",
+        "band6Ghz": "6",
+        "band6GhzRssiThreshold": "band6GHzRssiThreshold",
+        "basicDataRateKbpsByFrequencyGHz": "basicDataRateKbpsByFrequencyGHz",
+        "basicDataRateKbpsByFrequencyGhz": "basicDataRateKbpsByFrequencyGHz",
+        "broadcastingFrequenciesGHz": "broadcastingFrequenciesGHz",
+        "broadcastingFrequenciesGhz": "broadcastingFrequenciesGHz",
+        "channelWidthMHz": "channelWidthMHz",
+        "channelWidthMhz": "channelWidthMHz",
+        "dataUsageLimitMBytes": "dataUsageLimitMBytes",
+        "dataUsageLimitMegabytes": "dataUsageLimitMBytes",
+        "dtimPeriodByFrequencyGHzOverride": "dtimPeriodByFrequencyGHzOverride",
+        "dtimPeriodByFrequencyGhzOverride": "dtimPeriodByFrequencyGHzOverride",
+        "durationSec": "durationSec",
+        "durationSeconds": "durationSec",
+        "frequencyGHz": "frequencyGHz",
+        "frequencyGhz": "frequencyGHz",
+        "linkPortIdxs": "linkPortIdxs",
+        "linkPortIndexes": "linkPortIdxs",
+        "portIdxs": "portIdxs",
+        "portIndexes": "portIdxs"
     },
     "apiToSdkNameMap": {
-        "2.4": "band2Point4GHz",
-        "5": "band5GHz",
-        "6": "band6GHz"
+        "2.4": "band2Point4Ghz",
+        "5": "band5Ghz",
+        "6": "band6Ghz",
+        "band5GHzRssiThreshold": "band5GhzRssiThreshold",
+        "band6GHzRssiThreshold": "band6GhzRssiThreshold",
+        "basicDataRateKbpsByFrequencyGHz": "basicDataRateKbpsByFrequencyGhz",
+        "broadcastingFrequenciesGHz": "broadcastingFrequenciesGhz",
+        "channelWidthMHz": "channelWidthMhz",
+        "dataUsageLimitMBytes": "dataUsageLimitMegabytes",
+        "dtimPeriodByFrequencyGHzOverride": "dtimPeriodByFrequencyGhzOverride",
+        "durationSec": "durationSeconds",
+        "frequencyGHz": "frequencyGhz",
+        "linkPortIdxs": "linkPortIndexes",
+        "portIdxs": "portIndexes"
     },
     "pathParamNameMap": {}
 }

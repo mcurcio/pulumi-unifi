@@ -87,8 +87,8 @@ def test_variant_union_inputs_are_typed():
     wifi = importlib.import_module("pulumi_unifi.wifi")
     ann = str(inspect.signature(wifi.StandardBroadcast._internal_init).parameters["security_configuration"].annotation)
     for variant in ("Open", "Wpa2Personal", "Wpa3Personal", "Wpa2Wpa3Personal", "Wpa2Enterprise", "Wpa3Enterprise", "Wpa2Wpa3Enterprise"):
-        assert f"Wifi{variant}SecurityConfigurationDetailArgs" in ann, ann
-    args = wifi.WifiWpa2PersonalSecurityConfigurationDetailArgs(passphrase="x" * 8, fast_roaming_enabled=True)
+        assert f"{variant}SecurityConfigurationArgs" in ann, ann
+    args = wifi.Wpa2PersonalSecurityConfigurationArgs(passphrase="x" * 8, fast_roaming_enabled=True)
     assert args.type == "WPA2_PERSONAL", "a variant fixes its discriminator"
     firewall = importlib.import_module("pulumi_unifi.firewall")
     ann = str(inspect.signature(firewall.Ipv4MatchingList._internal_init).parameters["items"].annotation)
@@ -105,12 +105,37 @@ def test_variant_union_outputs_reduce_to_their_variant():
             "name": "ssid"}
     res = rpc.translate_output_properties(wire, lambda k: k, get.GetStandardBroadcastResult)
     sc = res.security_configuration
-    assert type(sc).__name__ == "WifiWpa2PersonalSecurityConfigurationDetail", type(sc)
+    assert type(sc).__name__ == "Wpa2PersonalSecurityConfiguration", type(sc)
     assert sc.fast_roaming_enabled is True and sc.passphrase == "x" * 8
-    lists = importlib.import_module("pulumi_unifi.dns.list_policies")
+    lists = importlib.import_module("pulumi_unifi.dns.list_records")
     page = rpc.translate_output_properties(
         {"data": [{"type": "A_RECORD", "id": "1", "domain": "a.test", "ipv4Address": "192.0.2.1", "ttlSeconds": 60, "enabled": True,
                    "metadata": {"origin": "USER_DEFINED"}}], "count": 1, "offset": 0, "limit": 25, "totalCount": 1},
-        lambda k: k, lists.ListPoliciesResult)
+        lambda k: k, lists.ListRecordsResult)
     item = page.data[0]
-    assert type(item).__name__ == "DnsARecord" and item.ipv4_address == "192.0.2.1", (type(item), item)
+    assert type(item).__name__ == "ARecordResult" and item.ipv4_address == "192.0.2.1", (type(item), item)
+
+
+def test_getters_take_id():
+    """Every getter is keyed by `id` (docs/design/public-surface.md §2.4) and
+    returns <X>Result where a resource <X> exists, else <X> (§2.6)."""
+    dns = importlib.import_module("pulumi_unifi.dns")
+    params = inspect.signature(dns.get_a_record).parameters
+    assert "id" in params and "dns_policy_id" not in params, list(params)
+    out = importlib.import_module("pulumi_unifi.dns.outputs")
+    assert hasattr(out, "ARecordResult") and not hasattr(out, "DnsARecord")
+    # A result only a getter returns is the SDK's Get<X>Result alone; a list
+    # item that summarizes it is <X>Summary.
+    device = importlib.import_module("pulumi_unifi.device.outputs")
+    assert hasattr(device, "DeviceSummary") and not hasattr(device, "AdoptedDeviceOverview")
+
+
+def test_unit_and_enum_names():
+    """Units are one word in every SDK (broadcasting_frequencies_ghz), and an
+    enum value that starts with a digit is named (IEEE8023AF)."""
+    wifi = importlib.import_module("pulumi_unifi.wifi")
+    params = inspect.signature(wifi.StandardBroadcast._internal_init).parameters
+    assert "broadcasting_frequencies_ghz" in params, list(params)
+    assert "broadcasting_frequencies_g_hz" not in params
+    device = importlib.import_module("pulumi_unifi.device")
+    assert device.PoeStandard.IEEE8023AF.value == "802.3af"

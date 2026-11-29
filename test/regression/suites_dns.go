@@ -75,10 +75,10 @@ func init() {
 		fn := "unifi:dns:get" + d.token
 		refs = append(refs, ref)
 		checks = append(checks,
-			getOf(fn, "dnsPolicyId", ref, "/dns/policies/%s"),
-			missingOf(fn, "dnsPolicyId"))
+			getOf(fn, "id", ref, "/dns/policies/%s"),
+			missingOf(fn, "id"))
 	}
-	checks = append(checks, listOf("unifi:dns:listPolicies", "/dns/policies", refs...))
+	checks = append(checks, listOf("unifi:dns:listRecords", "/dns/policies", refs...))
 	register(readSuite("dns-read", ReadFixture{
 		Setup: func(l *Live) []Resource {
 			var rs []Resource

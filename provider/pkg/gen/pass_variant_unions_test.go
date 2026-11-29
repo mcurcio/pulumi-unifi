@@ -42,20 +42,20 @@ func TestVariantUnionsOnThePinnedSpec(t *testing.T) {
 	if got := unionMembers(sc); len(got) != 7 || sc.Discriminator == nil || sc.Discriminator.PropertyName != "type" {
 		t.Fatalf("StandardBroadcast.securityConfiguration = %+v, want a union of the 7 security variants on type", sc)
 	}
-	if got := sc.Discriminator.Mapping["WPA2_PERSONAL"]; got != "#/types/unifi:wifi:WifiWpa2PersonalSecurityConfigurationDetail" {
+	if got := sc.Discriminator.Mapping["WPA2_PERSONAL"]; got != "#/types/unifi:wifi:Wpa2PersonalSecurityConfiguration" {
 		t.Errorf("WPA2_PERSONAL maps to %q", got)
 	}
-	wpa2 := pkg.Types["unifi:wifi:WifiWpa2PersonalSecurityConfigurationDetail"]
+	wpa2 := pkg.Types["unifi:wifi:Wpa2PersonalSecurityConfiguration"]
 	if p := wpa2.Properties["passphrase"]; !p.Secret {
 		t.Errorf("the WPA2 personal passphrase is not secret: %+v", p)
 	}
-	data := pkg.Types["unifi:dns:DnsPolicyPage"].Properties["data"].TypeSpec
+	data := pkg.Types["unifi:dns:RecordPage"].Properties["data"].TypeSpec
 	if data.Items == nil || len(data.Items.OneOf) != 7 {
-		t.Errorf("dns:listPolicies items are not a union of the 7 record variants: %+v", data)
+		t.Errorf("dns:listRecords items are not a union of the 7 record variants: %+v", data)
 	}
 	// One variant schema for many values: an enum without the values that
 	// have variants of their own.
-	def := pkg.Types["unifi:firewall:FirewallPolicyIpv4NamedProtocolDefault"].Properties["name"]
+	def := pkg.Types["unifi:firewall:PolicyIpv4NamedProtocolDefault"].Properties["name"]
 	enum := pkg.Types[strings.TrimPrefix(def.Ref, "#/types/")]
 	vals := map[string]bool{}
 	for _, e := range enum.Enum {
@@ -112,9 +112,9 @@ func TestSharedGetterSplitByVariant(t *testing.T) {
 		t.Error("firewall:getMatchingList is still a shared getter")
 	}
 	for fn, typ := range map[string]string{
-		"unifi:firewall:getIpv4MatchingList": "unifi:firewall:Ipv4TrafficMatchingList",
-		"unifi:firewall:getIpv6MatchingList": "unifi:firewall:Ipv6TrafficMatchingList",
-		"unifi:firewall:getPortMatchingList": "unifi:firewall:PortTrafficMatchingList",
+		"unifi:firewall:getIpv4MatchingList": "unifi:firewall:Ipv4MatchingListResult",
+		"unifi:firewall:getIpv6MatchingList": "unifi:firewall:Ipv6MatchingListResult",
+		"unifi:firewall:getPortMatchingList": "unifi:firewall:PortMatchingListResult",
 	} {
 		f, ok := pkg.Functions[fn]
 		if !ok || f.ReturnType == nil || f.ReturnType.TypeSpec == nil || f.ReturnType.TypeSpec.Ref != "#/types/"+typ {

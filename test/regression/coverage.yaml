@@ -101,7 +101,7 @@ functions:
   unifi:dns:getMxRecord: {class: read, checks: [get, not-found], suite: dns-read}
   unifi:dns:getSrvRecord: {class: read, checks: [get, not-found], suite: dns-read}
   unifi:dns:getTxtRecord: {class: read, checks: [get, not-found], suite: dns-read}
-  unifi:dns:listPolicies: {class: read, checks: [list], suite: dns-read}
+  unifi:dns:listRecords: {class: read, checks: [list], suite: dns-read}
   # dpi (read-only catalogues: 35 categories, 2112 applications)
   unifi:dpi:listApplicationCategories: {class: read, checks: [list], suite: index-read}
   unifi:dpi:listApplications: {class: read, checks: [list], suite: index-read}
@@ -120,7 +120,7 @@ functions:
     class: blocked
     reason: "GET /firewall/policies answers 400 api.firewall.zone-based-firewall-not-configured on a controller without a gateway"
   # index (site-less)
-  unifi:index:getInfo: {class: read, checks: [get], suite: index-read}
+  unifi:index:getApplicationInfo: {class: read, checks: [get], suite: index-read}
   unifi:index:listCountries: {class: read, checks: [list], suite: index-read}
   unifi:index:listSites: {class: read, checks: [list], suite: index-read}
   # network

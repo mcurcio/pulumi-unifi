@@ -100,13 +100,13 @@ func init() {
 		Get: order,
 		// One per site: the id is the site's.
 		ID:         func(l *Live, _ map[string]any) string { return l.Site.ID },
-		Create:     func(*Live) map[string]any { return map[string]any{"orderedAclRuleIds": ids(1, 0)} },
-		Update:     func(*Live) map[string]any { return map[string]any{"orderedAclRuleIds": ids(0, 1)} },
+		Create:     func(*Live) map[string]any { return map[string]any{"orderedRuleIds": ids(1, 0)} },
+		Update:     func(*Live) map[string]any { return map[string]any{"orderedRuleIds": ids(0, 1)} },
 		WantCreate: func(*Live) map[string]any { return map[string]any{"orderedAclRuleIds": ids(1, 0, 2)} },
 		WantUpdate: func(*Live) map[string]any { return map[string]any{"orderedAclRuleIds": ids(0, 1, 2)} },
 		// The unmanaged rule moved ahead of the managed ones.
 		Drift:      func(l *Live, t testing.TB) { put(l, t, ids(2, 0, 1)) },
-		DriftField: "orderedAclRuleIds",
+		DriftField: "orderedRuleIds",
 		// No Restore: the setup's cleanup deletes the fixture rules and checks
 		// the order is the one before them (it runs after the destroy).
 	}))
@@ -125,10 +125,10 @@ func init() {
 			}
 		},
 		Checks: []ReadCheck{
-			getOf("unifi:acl:getIpv4Rule", "aclRuleId", "r4", "/acl-rules/%s"),
-			missingOf("unifi:acl:getIpv4Rule", "aclRuleId"),
-			getOf("unifi:acl:getMacRule", "aclRuleId", "rmac", "/acl-rules/%s"),
-			missingOf("unifi:acl:getMacRule", "aclRuleId"),
+			getOf("unifi:acl:getIpv4Rule", "id", "r4", "/acl-rules/%s"),
+			missingOf("unifi:acl:getIpv4Rule", "id"),
+			getOf("unifi:acl:getMacRule", "id", "rmac", "/acl-rules/%s"),
+			missingOf("unifi:acl:getMacRule", "id"),
 			listOf("unifi:acl:listRules", "/acl-rules", "r4", "rmac"),
 		},
 	}))

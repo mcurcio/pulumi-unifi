@@ -63,13 +63,13 @@ func TestOneSiteConcept(t *testing.T) {
 		}
 	}
 	// A function: the name resolved, and no siteId left for the provider's.
-	if _, err := d.Invoke(ctx, &pulumirpc.InvokeRequest{Tok: "unifi:dns:listPolicies", Args: mustStruct(t, map[string]any{"siteId": "default"})}); err != nil {
+	if _, err := d.Invoke(ctx, &pulumirpc.InvokeRequest{Tok: "unifi:dns:listRecords", Args: mustStruct(t, map[string]any{"siteId": "default"})}); err != nil {
 		t.Fatal(err)
 	}
 	if got := fw.invoke.GetArgs().GetFields()["siteId"].GetStringValue(); got != fakectl.EdgeSiteUUID {
 		t.Errorf("function siteId %q, want %s", got, fakectl.EdgeSiteUUID)
 	}
-	if _, err := d.Invoke(ctx, &pulumirpc.InvokeRequest{Tok: "unifi:dns:listPolicies", Args: mustStruct(t, map[string]any{})}); err != nil {
+	if _, err := d.Invoke(ctx, &pulumirpc.InvokeRequest{Tok: "unifi:dns:listRecords", Args: mustStruct(t, map[string]any{})}); err != nil {
 		t.Fatal(err)
 	}
 	if _, set := fw.invoke.GetArgs().GetFields()["siteId"]; set {

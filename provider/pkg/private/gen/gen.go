@@ -59,10 +59,16 @@ func StageToken(t string) string { return StageTokenPrefix + t }
 func officialKinds() []*engine.Kind {
 	out := []*engine.Kind{}
 	for _, sg := range officialgen.Singletons() {
+		// A public name other than the wire's keeps the wire-derived name
+		// readable from state (a former name, as a kinds.yaml rename does).
+		var legacy []string
+		if pub := sg.PublicProperty(); pub != sg.Property {
+			legacy = []string{sg.Property}
+		}
 		out = append(out, &engine.Kind{Token: sg.Token, API: engine.APIOfficial,
 			Shape: engine.ShapeSingleton, KeyedBySite: true, ItemPath: sg.Path, ItemGet: true,
-			Fields: map[string]*engine.Field{sg.Property: {Wire: sg.Property, Property: sg.Property, Type: kind.TypeArray,
-				Items: &engine.Field{Type: kind.TypeString}, Required: true, Merge: sg.Merge}}})
+			Fields: map[string]*engine.Field{sg.Property: {Wire: sg.Property, Property: sg.PublicProperty(), Type: kind.TypeArray,
+				Items: &engine.Field{Type: kind.TypeString}, Required: true, Merge: sg.Merge, Legacy: legacy}}})
 	}
 	return out
 }

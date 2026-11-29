@@ -47,6 +47,38 @@ func schemaName(wire string) string {
 	return wire
 }
 
+// wireName is the wire name of a schema property name: the inverse of
+// schemaName (the provider's current names only), else the name itself.
+func wireName(schema string) string {
+	schemaName("") // load the map
+	for w, s := range apiToSDK {
+		if s == schema {
+			return w
+		}
+	}
+	return schema
+}
+
+// wireNames is v (schema names, as a program's inputs) with every object
+// key in its wire name.
+func wireNames(v any) any {
+	switch x := v.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(x))
+		for k, e := range x {
+			out[wireName(k)] = wireNames(e)
+		}
+		return out
+	case []any:
+		out := make([]any, len(x))
+		for i, e := range x {
+			out[i] = wireNames(e)
+		}
+		return out
+	}
+	return v
+}
+
 // LoadInventory reads tokens.txt and the golden's config.
 func LoadInventory() (Inventory, error) {
 	inv := Inventory{Resources: map[string]bool{}, Functions: map[string]bool{}, Config: map[string]bool{}}

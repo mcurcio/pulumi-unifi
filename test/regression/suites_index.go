@@ -7,7 +7,7 @@ package regression
 func init() {
 	register(readSuite("index-read", ReadFixture{
 		Checks: []ReadCheck{
-			{Token: "unifi:index:getInfo", Check: "get", Wire: root("/info")},
+			{Token: "unifi:index:getApplicationInfo", Check: "get", Wire: root("/info")},
 			{Token: "unifi:index:listCountries", Check: "list", Wire: root("/countries")},
 			{Token: "unifi:index:listSites", Check: "list", Wire: root("/sites")},
 			{Token: "unifi:dpi:listApplicationCategories", Check: "list", Wire: root("/dpi/categories")},

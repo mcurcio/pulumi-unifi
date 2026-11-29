@@ -15,12 +15,12 @@ func init() {
 			emptyOf("unifi:device:listTags", "/device-tags"),
 			// Site-less: the devices waiting for adoption on the console.
 			{Token: "unifi:device:listPendingDevices", Check: "empty", Wire: root("/pending-devices")},
-			missingOf("unifi:device:getDevice", "deviceId"),
-			missingOf("unifi:device:getLocalLag", "lagId"),
-			missingOf("unifi:device:getMcLag", "lagId"),
-			missingOf("unifi:device:getSwitchStackLag", "lagId"),
-			missingOf("unifi:device:getMcLagDomain", "mcLagDomainId"),
-			missingOf("unifi:device:getSwitchStack", "switchStackId"),
+			missingOf("unifi:device:getDevice", "id"),
+			missingOf("unifi:device:getLocalLag", "id"),
+			missingOf("unifi:device:getMcLag", "id"),
+			missingOf("unifi:device:getSwitchStackLag", "id"),
+			missingOf("unifi:device:getMcLagDomain", "id"),
+			missingOf("unifi:device:getSwitchStack", "id"),
 		},
 	}))
 }

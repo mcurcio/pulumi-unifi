@@ -66,13 +66,13 @@ func init() {
 		},
 		Checks: []ReadCheck{
 			{Token: "unifi:client:getVoucher", Check: "get", Args: siteArgs(nil),
-				RawRefs: map[string]string{"voucherId": "voucher"}, Wire: at("/hotspot/vouchers/%s", "voucher")},
-			missingOf("unifi:client:getVoucher", "voucherId"),
+				RawRefs: map[string]string{"id": "voucher"}, Wire: at("/hotspot/vouchers/%s", "voucher")},
+			missingOf("unifi:client:getVoucher", "id"),
 			emptyOf("unifi:client:listClients", "/clients"),
-			missingOf("unifi:client:getTeleportClient", "clientId"),
-			missingOf("unifi:client:getVpnClient", "clientId"),
-			missingOf("unifi:client:getWiredClient", "clientId"),
-			missingOf("unifi:client:getWirelessClient", "clientId"),
+			missingOf("unifi:client:getTeleportClient", "id"),
+			missingOf("unifi:client:getVpnClient", "id"),
+			missingOf("unifi:client:getWiredClient", "id"),
+			missingOf("unifi:client:getWirelessClient", "id"),
 		},
 	}))
 }

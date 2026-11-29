@@ -54,7 +54,7 @@ func (g *generator) resource(e private.Expose, k *engine.Kind) (pschema.Resource
 		if f.Hidden {
 			continue // controller-internal: never a property
 		}
-		ps, err := g.prop(e.Token, f, f.Wire)
+		ps, err := g.prop(e.Token, f, f.Property)
 		if err != nil {
 			return res, err
 		}
@@ -97,8 +97,8 @@ func propPath(k *engine.Kind, wirePath string) string {
 	return strings.Join(out, ".")
 }
 
-// prop builds one property spec; object fields become named types
-// unifi:network:<Token><PathPascal>.
+// prop builds one property spec (path is its property path); object fields
+// become named types unifi:network:<Token><PathPascal>.
 func (g *generator) prop(tok string, f *engine.Field, path string) (pschema.PropertySpec, error) {
 	ts, err := g.typeSpec(tok, f, path)
 	if err != nil {
@@ -169,7 +169,7 @@ func (g *generator) typeSpec(tok string, f *engine.Field, path string) (pschema.
 			if sub.Hidden {
 				continue
 			}
-			ps, err := g.prop(tok, sub, path+"."+w)
+			ps, err := g.prop(tok, sub, path+"."+sub.Property)
 			if err != nil {
 				return pschema.TypeSpec{}, err
 			}
@@ -186,7 +186,9 @@ func (g *generator) typeSpec(tok string, f *engine.Field, path string) (pschema.
 	}
 }
 
-// typeSuffix is the Pascal form of a wire path ("source.ports" -> SourcePorts).
+// typeSuffix is the Pascal form of a property path ("source.ports" ->
+// SourcePorts): a type is named for the properties that reach it, so a
+// renamed field's type follows its public name.
 func typeSuffix(path string) string {
 	var b strings.Builder
 	for _, s := range strings.Split(path, ".") {

@@ -38,14 +38,14 @@ func init() {
 func init() {
 	name := func(l *Live, suffix string) string { return l.Prefix + "-fab" + suffix }
 	update := func(l *Live) map[string]any {
-		return map[string]any{"name": name(l, "-renamed"), "appIds": []int{5, 6},
-			"schedule": map[string]any{"mode": "EVERY_DAY", "timeAllDay": true}}
+		return map[string]any{"name": name(l, "-renamed"), "applicationIds": []int{5, 6},
+			"schedule": map[string]any{"mode": "EVERY_DAY", "allDay": true}}
 	}
 	register(modelSuite("firewall-app-block", ModelKind{
 		Token: "unifi:firewall:AppBlock",
 		Store: V2Store{Coll: "firewall-app-blocks", ListPath: "firewall-app-blocks", IDField: "_id"},
 		Create: func(l *Live) map[string]any {
-			return map[string]any{"name": name(l, ""), "appIds": []int{5}, "schedule": map[string]any{"mode": "ALWAYS"}}
+			return map[string]any{"name": name(l, ""), "applicationIds": []int{5}, "schedule": map[string]any{"mode": "ALWAYS"}}
 		},
 		Update: update,
 		WantCreate: func(l *Live) map[string]any {
@@ -56,7 +56,7 @@ func init() {
 				"schedule.mode": "EVERY_DAY", "schedule.time_all_day": true}
 		},
 		Drift:      Fixed(map[string]any{"app_ids": []int{7}}),
-		DriftField: "appIds",
+		DriftField: "applicationIds",
 		Unmanaged:  map[string]any{"client_macs": []string{"02:00:5e:00:00:20"}},
 		ImportID:   byName(update),
 	}))
@@ -78,12 +78,12 @@ func init() {
 			}
 		},
 		Checks: []ReadCheck{
-			getOf("unifi:firewall:getIpv4MatchingList", "trafficMatchingListId", "ml4", "/traffic-matching-lists/%s"),
-			missingOf("unifi:firewall:getIpv4MatchingList", "trafficMatchingListId"),
-			getOf("unifi:firewall:getIpv6MatchingList", "trafficMatchingListId", "ml6", "/traffic-matching-lists/%s"),
-			missingOf("unifi:firewall:getIpv6MatchingList", "trafficMatchingListId"),
-			getOf("unifi:firewall:getPortMatchingList", "trafficMatchingListId", "mlp", "/traffic-matching-lists/%s"),
-			missingOf("unifi:firewall:getPortMatchingList", "trafficMatchingListId"),
+			getOf("unifi:firewall:getIpv4MatchingList", "id", "ml4", "/traffic-matching-lists/%s"),
+			missingOf("unifi:firewall:getIpv4MatchingList", "id"),
+			getOf("unifi:firewall:getIpv6MatchingList", "id", "ml6", "/traffic-matching-lists/%s"),
+			missingOf("unifi:firewall:getIpv6MatchingList", "id"),
+			getOf("unifi:firewall:getPortMatchingList", "id", "mlp", "/traffic-matching-lists/%s"),
+			missingOf("unifi:firewall:getPortMatchingList", "id"),
 			listOf("unifi:firewall:listMatchingLists", "/traffic-matching-lists", "ml4", "ml6", "mlp"),
 		},
 	}))

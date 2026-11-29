@@ -30,7 +30,7 @@ page-envelope unifi:device:listMcLagDomains
 page-envelope unifi:device:listPendingDevices
 page-envelope unifi:device:listSwitchStacks
 page-envelope unifi:device:listTags
-page-envelope unifi:dns:listPolicies
+page-envelope unifi:dns:listRecords
 page-envelope unifi:dpi:listApplicationCategories
 page-envelope unifi:dpi:listApplications
 page-envelope unifi:firewall:listMatchingLists

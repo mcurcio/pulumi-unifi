@@ -12,10 +12,10 @@ import (
 // per-band settings, renamed from pulschema's digits, gen
 // pass_property_names.go).
 func TestLegacyNamesFromNameMap(t *testing.T) {
-	n := names{toSDK: map[string]string{"2.4": "band2Point4GHz", "5": "band5GHz"},
-		toAPI: map[string]string{"band2Point4GHz": "2.4", "24": "2.4", "band5GHz": "5", "5": "5"}}
+	n := names{toSDK: map[string]string{"2.4": "band2Point4Ghz", "5": "band5Ghz"},
+		toAPI: map[string]string{"band2Point4Ghz": "2.4", "band2Point4GHz": "2.4", "24": "2.4", "band5Ghz": "5", "5": "5"}}
 	got := n.legacy()
-	want := map[string]string{"24": "band2Point4GHz", "5": "band5GHz"}
+	want := map[string]string{"24": "band2Point4Ghz", "band2Point4GHz": "band2Point4Ghz", "5": "band5Ghz"}
 	if len(got) != len(want) {
 		t.Fatalf("legacy %v, want %v", got, want)
 	}
@@ -30,22 +30,22 @@ func TestLegacyNamesFromNameMap(t *testing.T) {
 // and list items; a struct with none is returned as is; a value the current
 // name already holds wins.
 func TestRenameLegacyAtEveryDepth(t *testing.T) {
-	l := map[string]string{"24": "band2Point4GHz", "5": "band5GHz"}
+	l := map[string]string{"24": "band2Point4Ghz", "5": "band5Ghz"}
 	in := props(t, map[string]any{
 		"name":  "x",
 		"rates": map[string]any{"24": 1000.0, "5": 6000.0},
 		"list":  []any{map[string]any{"5": 1.0}, "s"},
-		"both":  map[string]any{"5": 1.0, "band5GHz": 2.0},
+		"both":  map[string]any{"5": 1.0, "band5Ghz": 2.0},
 	})
 	got := unprops(t, renameLegacy(in, l))
 	rates := got["rates"].(map[string]any)
-	if rates["band2Point4GHz"] != 1000.0 || rates["band5GHz"] != 6000.0 || len(rates) != 2 {
+	if rates["band2Point4Ghz"] != 1000.0 || rates["band5Ghz"] != 6000.0 || len(rates) != 2 {
 		t.Errorf("rates %v, want the current names", rates)
 	}
-	if item := got["list"].([]any)[0].(map[string]any); item["band5GHz"] != 1.0 || len(item) != 1 {
+	if item := got["list"].([]any)[0].(map[string]any); item["band5Ghz"] != 1.0 || len(item) != 1 {
 		t.Errorf("list item %v, want the current name", item)
 	}
-	if both := got["both"].(map[string]any); both["band5GHz"] != 2.0 || len(both) != 1 {
+	if both := got["both"].(map[string]any); both["band5Ghz"] != 2.0 || len(both) != 1 {
 		t.Errorf("both %v, want the current name's value", both)
 	}
 	plain := props(t, map[string]any{"name": "x"})
@@ -55,50 +55,58 @@ func TestRenameLegacyAtEveryDepth(t *testing.T) {
 }
 
 // broadcastWith is a standard broadcast's inputs with the per-band rates
-// keyed by k24 and k5 (the former or the current names).
-func broadcastWith(k24, k5 string) map[string]any {
+// under rates and keyed by k24 and k5 (the former or the current names).
+func broadcastWith(rates, k24, k5 string) map[string]any {
 	return map[string]any{"type": "STANDARD", "name": "ssid", "enabled": true,
-		"basicDataRateKbpsByFrequencyGHz": map[string]any{k24: 1000.0, k5: 6000.0}}
+		rates: map[string]any{k24: 1000.0, k5: 6000.0}}
 }
 
-// TestDiffFormerPropertyNamesIsNoChange: a stack written before the per-band
-// properties were renamed (state keyed "24"/"5") diffs as no change against
-// a program that sets the same values under the current names; a refresh
-// writes the current names.
+// TestDiffFormerPropertyNamesIsNoChange: a stack written before a property
+// rename diffs as no change against a program that sets the same values under
+// the current names, and a refresh writes the current names. Two former
+// generations: the per-band keys as pulschema's digits ("24"/"5") and as
+// band2Point4GHz/band5GHz, each under the former unit spelling of the rates
+// (basicDataRateKbpsByFrequencyGHz).
 func TestDiffFormerPropertyNamesIsNoChange(t *testing.T) {
 	const id = "33333333-3333-4333-8333-333333333333"
-	live := map[string]any{"type": "STANDARD", "id": id, "name": "ssid", "enabled": true,
-		"basicDataRateKbpsByFrequencyGHz": map[string]any{"2.4": 1000.0, "5": 6000.0}}
-	rp := lifecycleProvider(t, &officialFake{objs: map[string]map[string]any{"/" + id: live}})
-	old, state := broadcastWith("24", "5"), broadcastWith("24", "5")
-	state["id"] = id
-	news := broadcastWith("band2Point4GHz", "band5GHz")
-	tok := urn("unifi:wifi:StandardBroadcast")
-	ck, err := rp.Check(context.Background(), &pulumirpc.CheckRequest{Urn: tok, Olds: props(t, old), News: props(t, news)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(ck.GetFailures()) != 0 {
-		t.Fatalf("check failures %v", ck.GetFailures())
-	}
-	resp, err := rp.Diff(context.Background(), &pulumirpc.DiffRequest{Id: id, Urn: tok,
-		Olds: props(t, state), OldInputs: props(t, old), News: ck.GetInputs()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if resp.GetChanges() == pulumirpc.DiffResponse_DIFF_SOME || len(resp.GetReplaces()) != 0 {
-		t.Errorf("diff of the former names: changes %v replaces %v detailed %v, want no change",
-			resp.GetChanges(), resp.GetReplaces(), resp.GetDetailedDiff())
-	}
-	rd, err := rp.Read(context.Background(), &pulumirpc.ReadRequest{Id: id, Urn: tok,
-		Inputs: props(t, old), Properties: props(t, state)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, s := range []map[string]any{unprops(t, rd.GetInputs()), unprops(t, rd.GetProperties())} {
-		rates, _ := s["basicDataRateKbpsByFrequencyGHz"].(map[string]any)
-		if rates["band2Point4GHz"] != 1000.0 || rates["band5GHz"] != 6000.0 || len(rates) != 2 {
-			t.Errorf("refreshed rates %v, want the current names", rates)
+	const formerRates, rates = "basicDataRateKbpsByFrequencyGHz", "basicDataRateKbpsByFrequencyGhz"
+	for _, former := range [][2]string{{"24", "5"}, {"band2Point4GHz", "band5GHz"}} {
+		live := map[string]any{"type": "STANDARD", "id": id, "name": "ssid", "enabled": true,
+			"basicDataRateKbpsByFrequencyGHz": map[string]any{"2.4": 1000.0, "5": 6000.0}}
+		rp := lifecycleProvider(t, &officialFake{objs: map[string]map[string]any{"/" + id: live}})
+		old, state := broadcastWith(formerRates, former[0], former[1]), broadcastWith(formerRates, former[0], former[1])
+		state["id"] = id
+		news := broadcastWith(rates, "band2Point4Ghz", "band5Ghz")
+		tok := urn("unifi:wifi:StandardBroadcast")
+		ck, err := rp.Check(context.Background(), &pulumirpc.CheckRequest{Urn: tok, Olds: props(t, old), News: props(t, news)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(ck.GetFailures()) != 0 {
+			t.Fatalf("check failures %v", ck.GetFailures())
+		}
+		resp, err := rp.Diff(context.Background(), &pulumirpc.DiffRequest{Id: id, Urn: tok,
+			Olds: props(t, state), OldInputs: props(t, old), News: ck.GetInputs()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.GetChanges() == pulumirpc.DiffResponse_DIFF_SOME || len(resp.GetReplaces()) != 0 {
+			t.Errorf("%v: diff of the former names: changes %v replaces %v detailed %v, want no change",
+				former, resp.GetChanges(), resp.GetReplaces(), resp.GetDetailedDiff())
+		}
+		rd, err := rp.Read(context.Background(), &pulumirpc.ReadRequest{Id: id, Urn: tok,
+			Inputs: props(t, old), Properties: props(t, state)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range []map[string]any{unprops(t, rd.GetInputs()), unprops(t, rd.GetProperties())} {
+			r, _ := s[rates].(map[string]any)
+			if r["band2Point4Ghz"] != 1000.0 || r["band5Ghz"] != 6000.0 || len(r) != 2 {
+				t.Errorf("%v: refreshed rates %v, want the current names", former, s)
+			}
+			if _, stale := s[formerRates]; stale {
+				t.Errorf("%v: the refresh kept %s", former, formerRates)
+			}
 		}
 	}
 }
