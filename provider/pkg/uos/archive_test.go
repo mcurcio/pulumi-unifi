@@ -2,6 +2,7 @@ package uos
 
 import (
 	"bytes"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,8 +12,7 @@ import (
 func TestExtractSyntheticInstaller(t *testing.T) {
 	dir := t.TempDir()
 	inst, sum := writeSynthInstaller(t, dir)
-	imgOut := filepath.Join(dir, "cache", "image.tar")
-	ex, err := ExtractInstaller(inst, ExtractOptions{WantSHA256: strings.ToUpper(sum), ImageOut: imgOut})
+	ex, err := ExtractInstaller(inst, ExtractOptions{WantSHA256: strings.ToUpper(sum)})
 	if err != nil {
 		t.Fatalf("ExtractInstaller: %v", err)
 	}
@@ -41,17 +41,17 @@ func TestExtractSyntheticInstaller(t *testing.T) {
 	if strings.Join(names, ",") != "Setting,Thing" || len(files) != 2 {
 		t.Errorf("FieldFiles = %v", names)
 	}
-	// The image copy is the exact image.tar from the installer ZIP.
-	img, err := os.ReadFile(imgOut)
-	if err != nil {
-		t.Fatalf("image copy: %v", err)
+	// StreamImage writes the exact image.tar of the installer ZIP, and only
+	// for the pinned installer.
+	var img bytes.Buffer
+	if err := StreamImage(inst, sum, &img); err != nil {
+		t.Fatalf("StreamImage: %v", err)
 	}
-	if !bytes.HasPrefix(img[257:], []byte("ustar")) {
-		t.Error("image copy is not a tar")
+	if b := img.Bytes(); len(b) < 262 || !bytes.HasPrefix(b[257:], []byte("ustar")) {
+		t.Error("streamed image is not a tar")
 	}
-	left, _ := filepath.Glob(filepath.Join(dir, "cache", ".image.tar.*"))
-	if len(left) != 0 {
-		t.Errorf("temp files left behind: %v", left)
+	if err := StreamImage(inst, strings.Repeat("0", 64), io.Discard); err == nil || !strings.Contains(err.Error(), "mismatch") {
+		t.Errorf("StreamImage with a wrong pin: err = %v, want a sha256 mismatch", err)
 	}
 }
 

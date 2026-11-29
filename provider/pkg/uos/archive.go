@@ -25,7 +25,6 @@ import (
 	"io"
 	"os"
 	"path"
-	"path/filepath"
 	"sort"
 	"strings"
 )
@@ -76,34 +75,66 @@ func (e *Extracted) IntegrationSHA256() string {
 type ExtractOptions struct {
 	// WantSHA256, when set, must equal the installer's SHA-256.
 	WantSHA256 string
-	// ImageOut, when set, receives a copy of image.tar (written via a temp
-	// file and renamed, so a partial copy never stands).
-	ImageOut string
 }
 
 // ExtractInstaller hashes the installer, opens its appended ZIP, and streams
 // image.tar to find the Network layer's model sources.
 func ExtractInstaller(installer string, opt ExtractOptions) (*Extracted, error) {
-	f, err := os.Open(installer)
+	rc, sum, err := openImage(installer, opt.WantSHA256)
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
-	st, err := f.Stat()
+	defer rc.Close()
+	ex, err := scanImage(rc)
 	if err != nil {
 		return nil, err
+	}
+	ex.InstallerSHA256 = sum
+	return ex, nil
+}
+
+// StreamImage writes the installer's image.tar to w, after checking the
+// installer's SHA-256 against wantSHA256 (when set). It is how the live
+// tiers load the controller image (`pulumi-gen-unifi uos-image | docker
+// load`): the image is never kept as a second copy on disk.
+func StreamImage(installer, wantSHA256 string, w io.Writer) error {
+	rc, _, err := openImage(installer, wantSHA256)
+	if err != nil {
+		return err
+	}
+	defer rc.Close()
+	if _, err := io.Copy(w, rc); err != nil {
+		return fmt.Errorf("streaming image.tar: %w", err)
+	}
+	return nil
+}
+
+// openImage verifies the installer's SHA-256 and opens the image.tar member
+// of its appended ZIP. Closing the reader closes the installer.
+func openImage(installer, wantSHA256 string) (io.ReadCloser, string, error) {
+	f, err := os.Open(installer)
+	if err != nil {
+		return nil, "", err
+	}
+	fail := func(err error) (io.ReadCloser, string, error) {
+		f.Close()
+		return nil, "", err
+	}
+	st, err := f.Stat()
+	if err != nil {
+		return fail(err)
 	}
 	h := sha256.New()
 	if _, err := io.Copy(h, f); err != nil {
-		return nil, fmt.Errorf("hashing installer: %w", err)
+		return fail(fmt.Errorf("hashing installer: %w", err))
 	}
 	sum := hex.EncodeToString(h.Sum(nil))
-	if opt.WantSHA256 != "" && !strings.EqualFold(sum, opt.WantSHA256) {
-		return nil, fmt.Errorf("installer sha256 mismatch: want %s, got %s", opt.WantSHA256, sum)
+	if wantSHA256 != "" && !strings.EqualFold(sum, wantSHA256) {
+		return fail(fmt.Errorf("installer sha256 mismatch: want %s, got %s", wantSHA256, sum))
 	}
 	zr, err := OpenAppendedZip(f, st.Size())
 	if err != nil {
-		return nil, err
+		return fail(err)
 	}
 	var img *zip.File
 	for _, zf := range zr.File {
@@ -112,48 +143,27 @@ func ExtractInstaller(installer string, opt ExtractOptions) (*Extracted, error) 
 		}
 	}
 	if img == nil {
-		return nil, errors.New("installer ZIP holds no image.tar")
+		return fail(errors.New("installer ZIP holds no image.tar"))
 	}
 	rc, err := img.Open()
 	if err != nil {
-		return nil, err
+		return fail(err)
 	}
-	defer rc.Close()
-	var src io.Reader = rc
-	var tmp *os.File
-	if opt.ImageOut != "" {
-		if err := os.MkdirAll(filepath.Dir(opt.ImageOut), 0o755); err != nil {
-			return nil, err
-		}
-		tmp, err = os.CreateTemp(filepath.Dir(opt.ImageOut), ".image.tar.*")
-		if err != nil {
-			return nil, err
-		}
-		defer os.Remove(tmp.Name()) // no-op after the rename
-		src = io.TeeReader(rc, tmp)
+	return &imageReader{ReadCloser: rc, f: f}, sum, nil
+}
+
+// imageReader closes the ZIP member and then the installer file.
+type imageReader struct {
+	io.ReadCloser
+	f *os.File
+}
+
+func (r *imageReader) Close() error {
+	err := r.ReadCloser.Close()
+	if ferr := r.f.Close(); err == nil {
+		err = ferr
 	}
-	ex, err := scanImage(src)
-	if err != nil {
-		if tmp != nil {
-			tmp.Close()
-		}
-		return nil, err
-	}
-	if tmp != nil {
-		// Drain whatever the tar reader did not consume, then publish the copy.
-		if _, err := io.Copy(io.Discard, src); err != nil {
-			tmp.Close()
-			return nil, err
-		}
-		if err := tmp.Close(); err != nil {
-			return nil, err
-		}
-		if err := os.Rename(tmp.Name(), opt.ImageOut); err != nil {
-			return nil, err
-		}
-	}
-	ex.InstallerSHA256 = sum
-	return ex, nil
+	return err
 }
 
 // OpenAppendedZip opens a ZIP archive appended to other data (here, an ELF)

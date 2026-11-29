@@ -68,8 +68,11 @@ unauthenticated.
   The stack needs `cgroup: host`, a cap set, and a `/sys/fs/cgroup` mount.
 - **The pinned UniFi OS Server installer** (875 MB, `uos/pin.env`): downloaded
   once into `~/.cache/pulumi-unifi/uos` (`UNIFI_UOS_CACHE`), or reuse a local copy
-  with `UOS_INSTALLER=<path>`. The first run extracts its `image.tar` and
-  `docker load`s it; later runs reuse the tag (`E2E_RELOAD=1` loads it again).
+  with `UOS_INSTALLER=<path>`. The first run streams its `image.tar` straight
+  into `docker load` (no copy is kept on disk); later runs reuse the tag
+  (`E2E_RELOAD=1` loads it again). Once the image is loaded and the model
+  extracted, `make uos-prune` deletes the cached installer (875 MB); it is
+  downloaded again only for a reload or a pin bump.
 - Go, Python 3, and the Pulumi CLI pinned in `provider/go.mod` (3.230.0,
   `PULUMI=<path>`) for the CLI and edge drivers.
 
@@ -90,7 +93,7 @@ make test-e2e                 # build the provider, then run the pipeline
 No manual steps. `run.sh`:
 
 1. **Image**: `live_uos_image` (test/live/lib.sh) tags the pinned installer's
-   own image (`docker load` from the cached `image.tar`).
+   own image (`pulumi-gen-unifi uos-image | docker load`, SHA-256 checked).
 2. `docker compose up -d` — boots a **fresh** UniFi OS Server
    ([docker-compose.yml](docker-compose.yml)): no volume, no seed. The
    container runs Ubiquiti's own entrypoint with the variables it reads

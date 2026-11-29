@@ -9,9 +9,12 @@
 // Usage: pulumi-gen-unifi [-spec PATH] -model build/uos/model.json [-out DIR] schema
 //
 //	pulumi-gen-unifi uos-extract -installer F -pin uos/pin.env [-spec-pin openapi/pin.env] -out build/uos/model.json
+//	pulumi-gen-unifi uos-image -installer F -pin uos/pin.env | docker load
 //
 // uos-extract reads the pinned UniFi OS Server installer (never executing it)
-// into the Kind model (docs/design/private-binding.md §3).
+// into the Kind model (docs/design/private-binding.md §3). uos-image streams
+// the installer's controller image to stdout for the live tiers, so no second
+// copy of it is kept on disk.
 package main
 
 import (
@@ -41,6 +44,13 @@ const (
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "uos-image" {
+		if err := uosImage(os.Args[2:]); err != nil {
+			fmt.Fprintf(os.Stderr, "uos-image: %v\n", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if len(os.Args) > 1 && os.Args[1] == "uos-extract" {
 		if err := uosExtract(os.Args[2:]); err != nil {
 			fmt.Fprintf(os.Stderr, "uos-extract: %v\n", err)

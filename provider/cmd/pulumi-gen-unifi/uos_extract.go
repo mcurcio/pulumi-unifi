@@ -20,7 +20,6 @@ func uosExtract(args []string) error {
 	pinPath := fs.String("pin", filepath.Join("uos", "pin.env"), "the installer pin")
 	specPin := fs.String("spec-pin", filepath.Join("openapi", "pin.env"), "the official spec pin to tie to (\"\" skips the tie)")
 	out := fs.String("out", filepath.Join("build", "uos", "model.json"), "where to write the canonical model")
-	imageOut := fs.String("image-out", "", "also write the installer's image.tar here (for the e2e controller)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -31,7 +30,7 @@ func uosExtract(args []string) error {
 	if err != nil {
 		return err
 	}
-	ex, err := uos.ExtractInstaller(*installer, uos.ExtractOptions{WantSHA256: pin.SHA256, ImageOut: *imageOut})
+	ex, err := uos.ExtractInstaller(*installer, uos.ExtractOptions{WantSHA256: pin.SHA256})
 	if err != nil {
 		return err
 	}
@@ -74,6 +73,26 @@ func uosExtract(args []string) error {
 	fmt.Fprintf(os.Stderr, "uos-extract: UniFi OS Server %s (Network %s): %d v2 + %d classic kinds -> %s (sha256 %s)\n",
 		pin.Version, m.Source.NetworkVersion, v2, classic, *out, d)
 	return nil
+}
+
+// uosImage implements `pulumi-gen-unifi uos-image`: the pinned installer's
+// controller image (its image.tar) to stdout, after the installer's SHA-256 is
+// checked against the pin. The live tiers pipe it into `docker load`.
+func uosImage(args []string) error {
+	fs := flag.NewFlagSet("uos-image", flag.ContinueOnError)
+	installer := fs.String("installer", "", "path to the pinned UniFi OS Server installer (uos/fetch.sh prints it)")
+	pinPath := fs.String("pin", filepath.Join("uos", "pin.env"), "the installer pin")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *installer == "" {
+		return errors.New("-installer is required")
+	}
+	pin, err := uos.ReadPin(*pinPath)
+	if err != nil {
+		return err
+	}
+	return uos.StreamImage(*installer, pin.SHA256, os.Stdout)
 }
 
 func writeAtomic(path string, b []byte) error {

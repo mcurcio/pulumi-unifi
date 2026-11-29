@@ -15,7 +15,7 @@
 #   E2E_IMAGE       an image reference to use instead of the pinned installer's.
 #   E2E_RELOAD=1    docker load the installer's image again even if tagged.
 #   UOS_INSTALLER   reuse a local copy of the pinned installer (uos/fetch.sh).
-#   UNIFI_UOS_CACHE installer + image.tar cache (default ~/.cache/pulumi-unifi/uos)
+#   UNIFI_UOS_CACHE installer cache (default ~/.cache/pulumi-unifi/uos)
 #   LIVE_LOG        a file that records how the image was obtained, which
 #                   workarounds ran and how long each step took (the "run
 #                   log"; never holds the key or the password).
@@ -36,41 +36,35 @@ live_sandbox() {
 }
 
 # live_uos_image sets E2E_IMAGE to the image inside the pinned installer
-# (uos/pin.env), tagged uosserver:uos-<version>-<sha12>: docker load of the
-# cached image.tar, extracted from the installer on first use. The same
-# installer feeds the private-API model, so the model and the controller are one
-# version. Needs $LIVE_ROOT/bin/pulumi-gen-unifi (make build) for a first
-# extraction.
+# (uos/pin.env), tagged uosserver:uos-<version>-<sha12>. On first use the
+# installer's image.tar is streamed straight into `docker load`
+# (`pulumi-gen-unifi uos-image`, installer SHA-256 checked), so Docker's copy is
+# the only one: no image.tar is kept. The same installer feeds the private-API
+# model, so the model and the controller are one version. Needs
+# $LIVE_ROOT/bin/pulumi-gen-unifi (make build) for a first load.
 live_uos_image() {
   if [ -n "${E2E_IMAGE:-}" ]; then
     live_log "image: $E2E_IMAGE (E2E_IMAGE override)"; return 0
   fi
   # shellcheck source=../../uos/pin.env
   . "$LIVE_ROOT/uos/pin.env"
-  local cache="${UNIFI_UOS_CACHE:-$HOME/.cache/pulumi-unifi/uos}/$UOS_SHA256"
-  local tar="$cache/image.tar" tag="uosserver:uos-${UOS_VERSION}-${UOS_SHA256:0:12}"
+  local tag="uosserver:uos-${UOS_VERSION}-${UOS_SHA256:0:12}"
   if [ -z "${E2E_RELOAD:-}" ] && docker image inspect "$tag" >/dev/null 2>&1; then
     export E2E_IMAGE="$tag"; live_log "image: $tag (already loaded)"; return 0
   fi
-  if [ ! -f "$tar" ]; then
-    live_log "extracting image.tar from the pinned installer"
-    local installer scratch
-    installer=$("$LIVE_ROOT/uos/fetch.sh") || return 1
-    scratch=$(mktemp -d "${TMPDIR:-/tmp}/unifi-uos-image.XXXXXX")
-    mkdir -p "$cache"
-    "$LIVE_ROOT/bin/pulumi-gen-unifi" uos-extract -installer "$installer" -pin "$LIVE_ROOT/uos/pin.env" \
-      -spec-pin "$LIVE_ROOT/openapi/pin.env" -out "$scratch/model.json" -image-out "$tar.tmp" || { rm -rf "$scratch"; return 1; }
-    rm -rf "$scratch"
-    mv "$tar.tmp" "$tar"
-  fi
-  local out loaded
+  live_log "loading the controller image from the pinned installer"
+  local installer out loaded
+  installer=$("$LIVE_ROOT/uos/fetch.sh") || return 1
+  # pipefail: a refused installer (wrong SHA-256) must fail the load, not
+  # hand docker a truncated stream.
   # (Not `tee /dev/stderr`: reopening stderr truncates a redirected log.)
-  out=$(docker load -i "$tar") || return 1
+  out=$(set -o pipefail; "$LIVE_ROOT/bin/pulumi-gen-unifi" uos-image -installer "$installer" \
+    -pin "$LIVE_ROOT/uos/pin.env" | docker load) || return 1
   echo "$out"
   loaded=$(printf '%s\n' "$out" | sed -n 's/^Loaded image: //p; s/^Loaded image ID: //p' | tail -n1)
   [ -n "$loaded" ] || { echo "ERROR: docker load named no image" >&2; return 1; }
   docker tag "$loaded" "$tag"
-  export E2E_IMAGE="$tag"; live_log "image: $tag (loaded from $tar)"
+  export E2E_IMAGE="$tag"; live_log "image: $tag (loaded from the installer)"
 }
 
 # live_uos_env exports what the image's own entrypoint (/root/uos-entrypoint.sh)

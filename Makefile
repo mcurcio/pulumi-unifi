@@ -35,7 +35,7 @@ BIN          := $(WORKING_DIR)/bin
 
 LDFLAGS      := -ldflags "-X $(VERSION_PATH)=$(VERSION)"
 
-.PHONY: uos-fetch uos-model model-check private-check uos-parity test-e2e-private test-e2e-edge test-live test-regression ensure fetch gen generate_schema python_sdk generate schema schema-check schema-delta schema-compare lint-schema build install test test-mock test-sdk test-e2e docs-gen docs docs-serve clean
+.PHONY: uos-fetch uos-model uos-prune model-check private-check uos-parity test-e2e-private test-e2e-edge test-live test-regression ensure fetch gen generate_schema python_sdk generate schema schema-check schema-delta schema-compare lint-schema build install test test-mock test-sdk test-e2e docs-gen docs docs-serve clean
 
 DOCSVENV     := $(WORKING_DIR)/.docsvenv
 
@@ -255,6 +255,12 @@ model-check:: $(UOS_MODEL)
 
 # The former name of model-check (one release).
 private-check:: model-check
+
+# Free the installer cache once the model exists (uos/prune.sh says what it
+# removes and keeps). The next download is a reload of the controller image or
+# a pin bump.
+uos-prune::
+	./uos/prune.sh $(UOS_MODEL)
 
 # Differential oracle: the Go extractor vs the research prototype
 # (tools/uos-extract) and vs the official spec shipped in the same image (the
