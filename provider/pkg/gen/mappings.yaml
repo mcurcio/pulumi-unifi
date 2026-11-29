@@ -344,6 +344,15 @@ publicSurface:
     WAN: Wan
   # R7: codegen words stripped from type names (a prefix, or "Dto" anywhere).
   typeNoise: [GetIntegration, Integration, Get]
+  # Property names for the wire fields spelled with no letter (the per-band
+  # settings of a broadcast are keyed "2.4", "5", "6"), keyed by the wire
+  # name: band<GHz>GHz, as the spec's own band5GHzRssiThreshold. The wire
+  # is unchanged (the SDK<->API name map carries them); the former SDK names
+  # ("24", "5", "6") stay readable from state (pass_property_names.go).
+  propertyNames:
+    "2.4": band2Point4GHz
+    "5": band5GHz
+    "6": band6GHz
   # Names no rule derives: the engine-served kinds (no spec path), the
   # irregular operationIds, and D2's two names. Keyed by the stage token (the
   # legacy token, kept as the resource's alias).

@@ -268,10 +268,17 @@
     },
     "autoNameMap": {},
     "sdkToApiNameMap": {
-        "24": "2.4"
+        "24": "2.4",
+        "5": "5",
+        "6": "6",
+        "band2Point4GHz": "2.4",
+        "band5GHz": "5",
+        "band6GHz": "6"
     },
     "apiToSdkNameMap": {
-        "2.4": "24"
+        "2.4": "band2Point4GHz",
+        "5": "band5GHz",
+        "6": "band6GHz"
     },
     "pathParamNameMap": {}
 }

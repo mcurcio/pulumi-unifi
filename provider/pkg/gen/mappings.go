@@ -102,6 +102,9 @@ type publicSurfaceMappings struct {
 	Acronyms       map[string]string `yaml:"acronyms"`
 	TypeNoise      []string          `yaml:"typeNoise"`
 	Names          map[string]string `yaml:"names"`
+	// PropertyNames names the properties the wire spells with no letter (a
+	// band "2.4"), keyed by the wire name (pass_property_names.go).
+	PropertyNames map[string]string `yaml:"propertyNames"`
 }
 
 // Singleton is one mappings.yaml `singletons:` entry: a site-scoped document

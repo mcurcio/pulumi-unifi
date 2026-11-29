@@ -113,6 +113,16 @@ change; leave this subsection empty when there is no breaking change.
   `TrafficMatchIpv6Addresses` and `TrafficMatchPorts` (`items`);
   `WifiBroadcastStandard` (`advertiseDeviceName`, `arpProxyEnabled`,
   `broadcastingFrequenciesGHz`, `bssTransitionEnabled`).
+- **Per-band broadcast settings renamed.** The properties of
+  `wifi:WifiBasicDataRateConfiguration` (`basicDataRateKbpsByFrequencyGHz`) and
+  `wifi:WifiDtimPeriodConfiguration` (`dtimPeriodByFrequencyGHzOverride`) were
+  the wire's band names with the dot dropped, `24`, `5` and `6` (Python `_24`,
+  `_5`, `_6`), which no SDK can spell well and newer Pulumi schema binding
+  refuses. They are `band2Point4GHz`, `band5GHz` and `band6GHz` now (the
+  spec's own `band5GHzRssiThreshold` style); the wire is unchanged. Programs
+  must use the new names; existing state keyed by the former names diffs as
+  no change, and a refresh writes the new names. A property name with no
+  letter now fails the build.
 
 ### Added
 

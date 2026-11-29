@@ -27,13 +27,15 @@ func rawGet(l *Live, t testing.TB, path string) (map[string]any, bool) {
 	return o, true
 }
 
-// sdkNames is a wire value with every object key in the SDK's Python name.
+// sdkNames is a wire value with every object key in the SDK's Python name:
+// the provider's name map first (a wire name the schema renames, as a
+// broadcast's "2.4" → band2Point4GHz), then PyName.
 func sdkNames(v any) any {
 	switch x := v.(type) {
 	case map[string]any:
 		out := make(map[string]any, len(x))
 		for k, e := range x {
-			out[PyName(k)] = sdkNames(e)
+			out[PyName(schemaName(k))] = sdkNames(e)
 		}
 		return out
 	case []any:

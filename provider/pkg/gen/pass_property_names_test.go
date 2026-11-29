@@ -1,0 +1,76 @@
+package gen
+
+import (
+	"encoding/json"
+	"os"
+	"strings"
+	"testing"
+
+	pschema "github.com/pulumi/pulumi/pkg/v3/codegen/schema"
+)
+
+// TestCheckPropertyNamesFindsDigitNames: a property name with no ASCII
+// letter anywhere (a type, a resource, a function) fails the build.
+func TestCheckPropertyNamesFindsDigitNames(t *testing.T) {
+	pkg := &pschema.PackageSpec{
+		Types: map[string]pschema.ComplexTypeSpec{"m:i:T": {ObjectTypeSpec: pschema.ObjectTypeSpec{
+			Properties: map[string]pschema.PropertySpec{"24": {}, "ok5": {}}}}},
+		Functions: map[string]pschema.FunctionSpec{"m:i:f": {Outputs: &pschema.ObjectTypeSpec{
+			Properties: map[string]pschema.PropertySpec{"6": {}}}}},
+	}
+	err := checkPropertyNames(pkg)
+	if err == nil || !strings.Contains(err.Error(), "m:i:T.24") || !strings.Contains(err.Error(), "m:i:f.6") || strings.Contains(err.Error(), "ok5") {
+		t.Fatalf("checkPropertyNames = %v, want m:i:T.24 and m:i:f.6 named", err)
+	}
+}
+
+// TestPropertyNamesOnThePinnedSpec: the public spec stage has no property
+// without a letter, the per-band settings carry their propertyNames names,
+// and the name map carries the wire names plus the former SDK names (the
+// framework glue's legacy table).
+func TestPropertyNamesOnThePinnedSpec(t *testing.T) {
+	b, err := os.ReadFile(findSpec(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	schemaJSON, metaJSON, _ := runPublic(t, b)
+	var pkg pschema.PackageSpec
+	if err := json.Unmarshal(schemaJSON, &pkg); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkPropertyNames(&pkg); err != nil {
+		t.Fatal(err)
+	}
+	for tok, want := range map[string][]string{
+		"unifi:wifi:WifiBasicDataRateConfiguration": {"band2Point4GHz", "band5GHz"},
+		"unifi:wifi:WifiDtimPeriodConfiguration":    {"band2Point4GHz", "band5GHz", "band6GHz"},
+	} {
+		ty, ok := pkg.Types[tok]
+		if !ok {
+			t.Errorf("no type %s", tok)
+			continue
+		}
+		for _, p := range want {
+			if _, ok := ty.Properties[p]; !ok {
+				t.Errorf("%s has no %s (properties %v)", tok, p, sortedKeys(ty.Properties))
+			}
+		}
+	}
+	var meta struct {
+		S2A map[string]string `json:"sdkToApiNameMap"`
+		A2S map[string]string `json:"apiToSdkNameMap"`
+	}
+	if err := json.Unmarshal(metaJSON, &meta); err != nil {
+		t.Fatal(err)
+	}
+	for wire, name := range map[string]string{"2.4": "band2Point4GHz", "5": "band5GHz", "6": "band6GHz"} {
+		if meta.A2S[wire] != name || meta.S2A[name] != wire {
+			t.Errorf("name map: %q ↔ %q missing (apiToSdk %v, sdkToApi %v)", wire, name, meta.A2S, meta.S2A)
+		}
+	}
+	for former, wire := range map[string]string{"24": "2.4", "5": "5", "6": "6"} {
+		if meta.S2A[former] != wire {
+			t.Errorf("sdkToApi[%q] = %q, want the former name kept as %q", former, meta.S2A[former], wire)
+		}
+	}
+}

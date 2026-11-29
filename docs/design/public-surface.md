@@ -672,6 +672,13 @@ build, one schema, one plugin, one SDK and one token scheme.
   (§2.6) is not done: getter results keep their stripped names (`dns:DnsARecord`). Because two stage
   modules can meet in one public module (`pending-devices` and `sites` in `device`), the enum dedup
   runs again after renaming.
+- **Property names with no letter.** Not in the plan: the wire keys a broadcast's per-band
+  settings by band (`2.4`, `5`, `6`), which pulschema named `24`/`5`/`6` and newer Pulumi schema
+  binding refuses. `mappings.yaml publicSurface.propertyNames` names them `band2Point4GHz`,
+  `band5GHz`, `band6GHz` (the spec's own `band5GHzRssiThreshold` style; `GHz` as the spec spells
+  it), through the framework's SDK↔API name map, which also keeps each former SDK name; the
+  framework glue reads those as legacy names and rewrites them in the state it is handed (as
+  `Field.Legacy` does for model kinds). Any property name with no ASCII letter fails the build.
 - **Function descriptions** are written from the public name ("Reads one A record.", "Lists the
   sites."), since every spec summary was an HTTP-verb phrase naming the old entity.
 - **Leak lint details.** The `Page`/`PageDto` type-suffix check of §9.1 is carried by the

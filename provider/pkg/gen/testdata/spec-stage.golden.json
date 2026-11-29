@@ -3469,17 +3469,17 @@
         },
         "unifi:wifi:WifiBasicDataRateConfiguration": {
             "properties": {
-                "24": {
+                "band2Point4GHz": {
                     "type": "integer"
                 },
-                "5": {
+                "band5GHz": {
                     "type": "integer"
                 }
             },
             "type": "object",
             "required": [
-                "24",
-                "5"
+                "band2Point4GHz",
+                "band5GHz"
             ]
         },
         "unifi:wifi:WifiBroadcastOverview": {
@@ -3563,22 +3563,22 @@
         },
         "unifi:wifi:WifiDtimPeriodConfiguration": {
             "properties": {
-                "24": {
+                "band2Point4GHz": {
                     "type": "integer",
                     "description": "DTIM period for 2.4GHz band must be 3 when dtimPeriod2gLockedTo3 is enabled."
                 },
-                "5": {
+                "band5GHz": {
                     "type": "integer"
                 },
-                "6": {
+                "band6GHz": {
                     "type": "integer"
                 }
             },
             "type": "object",
             "required": [
-                "24",
-                "5",
-                "6"
+                "band2Point4GHz",
+                "band5GHz",
+                "band6GHz"
             ]
         },
         "unifi:wifi:WifiHandoffSuggestionsConfiguration": {

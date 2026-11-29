@@ -40,6 +40,10 @@ type framework struct {
 }
 
 func (f *framework) Read(ctx context.Context, req *pulumirpc.ReadRequest) (*pulumirpc.ReadResponse, error) {
+	if l := f.p.legacy; len(l) > 0 {
+		req = proto.Clone(req).(*pulumirpc.ReadRequest)
+		req.Properties, req.Inputs = renameLegacy(req.GetProperties(), l), renameLegacy(req.GetInputs(), l)
+	}
 	if len(req.GetInputs().GetFields()) == 0 && len(req.GetProperties().GetFields()) == 0 {
 		// An import: the id may be the object's name (importID).
 		id, err := f.p.importID(ctx, fwRest.GetResourceTypeToken(req.GetUrn()), req.GetId())
@@ -61,6 +65,10 @@ func (f *framework) Read(ctx context.Context, req *pulumirpc.ReadRequest) (*pulu
 }
 
 func (f *framework) Delete(ctx context.Context, req *pulumirpc.DeleteRequest) (*pbempty.Empty, error) {
+	if l := f.p.legacy; len(l) > 0 {
+		req = proto.Clone(req).(*pulumirpc.DeleteRequest)
+		req.Properties, req.OldInputs = renameLegacy(req.GetProperties(), l), renameLegacy(req.GetOldInputs(), l)
+	}
 	ctx, gone := watchNotFound(ctx)
 	resp, err := f.Provider.Delete(ctx, req)
 	if err != nil && gone.seen() {

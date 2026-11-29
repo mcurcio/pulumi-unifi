@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -19,7 +20,32 @@ const (
 	tokensFile = "../../provider/pkg/gen/testdata/tokens.txt"
 	goldenFile = "../../provider/pkg/gen/testdata/spec-stage.golden.json"
 	schemaFile = "../../provider/cmd/pulumi-resource-unifi/schema.json"
+	// metadataFile is the provider's committed name map (and crudMap).
+	metadataFile = "../../provider/cmd/pulumi-resource-unifi/metadata.json"
 )
+
+var (
+	apiToSDK     map[string]string
+	apiToSDKOnce sync.Once
+)
+
+// schemaName is the schema's property name of a wire name: the provider's
+// name map (metadata.json apiToSdkNameMap), else the wire name itself.
+func schemaName(wire string) string {
+	apiToSDKOnce.Do(func() {
+		var m struct {
+			A2S map[string]string `json:"apiToSdkNameMap"`
+		}
+		if b, err := os.ReadFile(metadataFile); err == nil {
+			_ = json.Unmarshal(b, &m)
+		}
+		apiToSDK = m.A2S
+	})
+	if s, ok := apiToSDK[wire]; ok {
+		return s
+	}
+	return wire
+}
 
 // LoadInventory reads tokens.txt and the golden's config.
 func LoadInventory() (Inventory, error) {

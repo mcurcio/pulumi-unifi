@@ -9,6 +9,7 @@ import (
 
 	"github.com/pulumi/pulumi/sdk/v3/go/common/util/logging"
 	pulumirpc "github.com/pulumi/pulumi/sdk/v3/proto/go"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/controller"
 )
@@ -41,14 +42,23 @@ func publicError(err error) error {
 }
 
 // The framework calls whose errors reach the user, in the provider's message
-// form (Read and Delete are in read.go).
+// form (Read and Delete are in read.go). The state they are handed is in the
+// current property names first (legacy.go).
 
 func (f *framework) Check(ctx context.Context, req *pulumirpc.CheckRequest) (*pulumirpc.CheckResponse, error) {
+	if l := f.p.legacy; len(l) > 0 {
+		req = proto.Clone(req).(*pulumirpc.CheckRequest)
+		req.Olds = renameLegacy(req.GetOlds(), l)
+	}
 	resp, err := f.Provider.Check(ctx, req)
 	return resp, publicError(err)
 }
 
 func (f *framework) Diff(ctx context.Context, req *pulumirpc.DiffRequest) (*pulumirpc.DiffResponse, error) {
+	if l := f.p.legacy; len(l) > 0 {
+		req = proto.Clone(req).(*pulumirpc.DiffRequest)
+		req.Olds, req.OldInputs = renameLegacy(req.GetOlds(), l), renameLegacy(req.GetOldInputs(), l)
+	}
 	resp, err := f.Provider.Diff(ctx, req)
 	return resp, publicError(err)
 }
@@ -59,6 +69,10 @@ func (f *framework) Create(ctx context.Context, req *pulumirpc.CreateRequest) (*
 }
 
 func (f *framework) Update(ctx context.Context, req *pulumirpc.UpdateRequest) (*pulumirpc.UpdateResponse, error) {
+	if l := f.p.legacy; len(l) > 0 {
+		req = proto.Clone(req).(*pulumirpc.UpdateRequest)
+		req.Olds, req.OldInputs = renameLegacy(req.GetOlds(), l), renameLegacy(req.GetOldInputs(), l)
+	}
 	resp, err := f.Provider.Update(ctx, req)
 	return resp, publicError(err)
 }

@@ -81,7 +81,10 @@ CRUD bindings (see Gotchas).
 **Public naming (one surface)** — `mappings.yaml` `publicSurface:` names every kind, spec or model:
 R1 module by path segment (or `names:` for engine kinds), R2 no repeated module word, R3
 `<Variant><Concept>`, R5 `get<Resource>`/`list<Plural>`, R6 acronyms, R7 type noise stripped and
-types placed by their users (`pass_public_surface.go`). Every resource keeps its stage (legacy)
+types placed by their users (`pass_public_surface.go`); a wire field with no letter in its name
+(a broadcast's per-band `2.4`/`5`/`6`) takes a `propertyNames:` name (`band2Point4GHz`, ...) through
+the SDK↔API name map, its former SDK name stays readable from state (`provider/pkg/provider/legacy.go`),
+and a property name with no letter fails the build. Every resource keeps its stage (legacy)
 token and its aliases, so state migrates in place. `TestPublicSurfaceNoLeak` (in `make test`, over
 the spec stage and, with the model, the unified schema) fails on any backend word, URL version or
 wire detail; only three shape defects may sit in its shrink-only allowlist.

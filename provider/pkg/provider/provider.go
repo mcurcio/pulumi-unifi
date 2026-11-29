@@ -62,6 +62,9 @@ type unifiProvider struct {
 	// doc is the generated OpenAPI doc the framework runs on, parsed once more
 	// so OnDiff can resolve a discriminated body's variant schemas.
 	doc *openapi3.T
+
+	// legacy maps each former SDK property name to its current one (legacy.go).
+	legacy map[string]string
 }
 
 func makeProvider(host *provider.HostClient, name, version string, pulumiSchemaBytes, openapiDocBytes, metadataBytes []byte) (pulumirpc.ResourceProviderServer, error) {
@@ -77,6 +80,7 @@ func makeProvider(host *provider.HostClient, name, version string, pulumiSchemaB
 		return nil, fmt.Errorf("unmarshaling provider metadata: %w", err)
 	}
 	p.doc = fwOpenAPI.GetOpenAPISpec(openapiDocBytes)
+	p.legacy = p.names().legacy()
 
 	// p is itself the framework callback; pass it in, then capture the returned
 	// handle on the struct so the hooks can reach the live HTTP client.
