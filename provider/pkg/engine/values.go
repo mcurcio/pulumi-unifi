@@ -157,6 +157,15 @@ func toWire(f *Field, v resource.PropertyValue, at string) (any, error) {
 			out[sub.Wire] = w
 		}
 		return out, nil
+	case TypeUnion:
+		if !v.IsObject() {
+			return nil, fmt.Errorf("%s: want an object, got %s", name, v.TypeString())
+		}
+		vf, err := unionMember(f, v.ObjectValue(), name)
+		if err != nil || vf == nil {
+			return Unknown{}, err // nil: the discriminator is not known yet
+		}
+		return toWire(vf, v, at)
 	case "map":
 		if !v.IsObject() {
 			return nil, fmt.Errorf("%s: want a map, got %s", name, v.TypeString())
@@ -218,6 +227,34 @@ func toWire(f *Field, v resource.PropertyValue, at string) (any, error) {
 	default: // any
 		return plain(v), nil
 	}
+}
+
+// unionMember is the variant of a union an input object names by its
+// discriminator (a property of every variant).
+func unionMember(f *Field, pm resource.PropertyMap, name string) (*Field, error) {
+	var vals []string
+	for _, val := range sortedKeys(f.Variants) {
+		vals = append(vals, val)
+		vf := f.Variants[val]
+		d := vf.Fields[f.Discriminator]
+		if d == nil {
+			continue
+		}
+		dv := pm[resource.PropertyKey(d.Property)]
+		for dv.IsSecret() {
+			dv = dv.SecretValue().Element
+		}
+		if dv.IsComputed() || dv.IsOutput() && !dv.OutputValue().Known {
+			return nil, nil
+		}
+		if dv.IsOutput() {
+			dv = dv.OutputValue().Element
+		}
+		if dv.IsString() && dv.StringValue() == val {
+			return vf, nil
+		}
+	}
+	return nil, fmt.Errorf("%s: want one of the variants %s by its %s", name, strings.Join(vals, ", "), f.Discriminator)
 }
 
 func plain(v resource.PropertyValue) any {

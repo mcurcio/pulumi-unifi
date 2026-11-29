@@ -23,9 +23,11 @@ func wrapPlugin(t *testing.T, fw pulumirpc.ResourceProviderServer) pulumirpc.Res
 }
 
 // referenceMetadata is metadata.json with each engine-served function's read
-// path given back to the framework's CRUD map: the framework as it served
-// functions before step 3, for the tests of its own paging (OnPostInvoke),
-// which stays the reference of the wire transcripts until step 5.
+// path and each official collection the engine serves (engine.Kind.Replace)
+// given back to the framework's CRUD map: the framework as it served them
+// before steps 3 and 4, for the tests of its own paging (OnPostInvoke) and
+// of its lifecycle corrections, which stay the reference of the engine's
+// until step 5.
 func referenceMetadata(t *testing.T) []byte {
 	t.Helper()
 	s, err := engine.ParseSurface(readArtifact(t, "surface.json"))
@@ -39,6 +41,11 @@ func referenceMetadata(t *testing.T) []byte {
 	crud := md["crudMap"].(map[string]any)
 	for _, fn := range s.Functions {
 		crud[fn.Token] = map[string]any{"r": fn.Path}
+	}
+	for _, k := range s.Kinds {
+		if k.Replace {
+			crud[k.Token] = map[string]any{"c": k.Collection, "r": k.ItemPath, "p": k.ItemPath, "d": k.ItemPath}
+		}
 	}
 	b, err := json.Marshal(md)
 	if err != nil {

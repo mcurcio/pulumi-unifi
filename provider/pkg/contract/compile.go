@@ -129,6 +129,14 @@ func (p *Package) Surface() (*engine.Surface, error) {
 				continue
 			}
 			r := m.Resources[rn]
+			if kb.ContractTyped() {
+				k, err := p.collectionKind(mn, rn, r, kb)
+				if err != nil {
+					return nil, fmt.Errorf("%s.%s: %w", mn, rn, err)
+				}
+				s.Kinds = append(s.Kinds, k)
+				continue
+			}
 			k := &engine.Kind{
 				Token: p.Token(mn, rn), Getter: p.Token(mn, r.Getter), Kind: kb.Kind, API: kb.API,
 				Collection: kb.Collection, ListPath: kb.ListPath, ItemPath: kb.ItemPath, CreatePath: kb.CreatePath,
@@ -185,6 +193,104 @@ func (p *Package) Surface() (*engine.Surface, error) {
 	}
 	s.Functions = fns
 	return s, nil
+}
+
+// collectionKind compiles an official collection the engine serves with its
+// contract's fields (KindBinding.ContractTyped): the paths and the variant
+// are the binding's, every field is the contract's resource field read
+// through the official wire's names (propertyNames), typed as its getter's
+// result is (unions by their discriminator), with its requiredness, secrecy,
+// ownership (an output-only field is never sent), constancy (the variant's
+// discriminator) and set-ness; its natural key is the one its getter and
+// its import resolve (the resource's naturalKey, else a required name). Its
+// getter stays a read on its path (a surface function), so the kind names
+// none.
+func (p *Package) collectionKind(mn, rn string, r *Resource, kb *KindBinding) (*engine.Kind, error) {
+	names := p.wireNames()
+	k := &engine.Kind{Token: p.Token(mn, rn), API: kb.API, Collection: kb.Collection, ListPath: kb.Collection,
+		ItemPath: kb.ItemPath, ItemGet: true, ListGet: true, IDField: "id", VersionPolicy: kb.VersionPolicy,
+		Replace: true, Fields: map[string]*engine.Field{}}
+	for _, v := range []string{VerbCreate, VerbRead, VerbUpdate, VerbDelete} {
+		if !contains(kb.Verbs, v) {
+			return nil, fmt.Errorf("an official collection needs the verbs create, read, update and delete (has %v)", kb.Verbs)
+		}
+	}
+	if kb.Variant != nil {
+		k.Variant = &engine.Variant{Field: kb.Variant.Field, Value: kb.Variant.Value}
+	}
+	key := r.NaturalKey
+	if len(key) == 0 {
+		if nf := r.Fields.Get("name"); nf != nil && nf.Required && !nf.OutputOnly {
+			key = []string{"name"}
+		}
+	}
+	for _, nk := range key {
+		k.NaturalKey = append(k.NaturalKey, wireName(names, nk))
+	}
+	legacy := p.legacyNames()
+	sh := &shaper{p: p, names: names, open: map[string]bool{}, inputs: true}
+	for _, fn := range r.Fields.Names() {
+		cf := r.Fields.Get(fn)
+		f, err := sh.field(mn, cf)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", fn, err)
+		}
+		f.Wire, f.Property = wireName(names, fn), fn
+		f.Required = cf.Required && !cf.OutputOnly
+		f.OutputOnly, f.ReadOnly = cf.OutputOnly, cf.OutputOnly
+		if cf.Const != nil {
+			f.Const = fmt.Sprint(cf.Const)
+		}
+		if _, dup := k.Fields[f.Wire]; dup {
+			return nil, fmt.Errorf("wire field %q is bound twice", f.Wire)
+		}
+		withLegacy(f, legacy)
+		k.Fields[f.Wire] = f
+	}
+	return k, nil
+}
+
+// legacyNames are the former public names of each renamed official property
+// (bindings/<module>.yaml propertyNames legacy:), by its current name.
+func (p *Package) legacyNames() map[string][]string {
+	out := map[string][]string{}
+	for _, mn := range sortedKeys(p.Bindings) {
+		for pn, n := range p.Bindings[mn].PropertyNames {
+			out[pn] = append(out[pn], n.Legacy...)
+		}
+	}
+	return out
+}
+
+// withLegacy gives every field of a compiled tree its former names, so state
+// written under one is read as the current name (engine.CurrentNames).
+func withLegacy(f *engine.Field, legacy map[string][]string) {
+	if f == nil {
+		return
+	}
+	if f.Property != "" {
+		for _, l := range legacy[f.Property] {
+			if l != f.Property && !contains(f.Legacy, l) {
+				f.Legacy = append(f.Legacy, l)
+			}
+		}
+	}
+	for _, w := range sortedKeys(f.Fields) {
+		withLegacy(f.Fields[w], legacy)
+	}
+	withLegacy(f.Items, legacy)
+	for _, v := range sortedKeys(f.Variants) {
+		withLegacy(f.Variants[v], legacy)
+	}
+}
+
+func contains(xs []string, x string) bool {
+	for _, s := range xs {
+		if s == x {
+			return true
+		}
+	}
+	return false
 }
 
 func wireOf(bf *BindField, prop string) string {
@@ -453,11 +559,14 @@ func (p *Package) getterKey(mn, fname string, names map[string]string) ([]string
 	return nil, ""
 }
 
-// shaper compiles contract types into result shapes.
+// shaper compiles contract types into result shapes, or (inputs) into a
+// kind's field tree, which also carries each nested field's requiredness and
+// set-ness.
 type shaper struct {
-	p     *Package
-	names map[string]string
-	open  map[string]bool // the types being compiled: a cycle is an error
+	p      *Package
+	names  map[string]string
+	open   map[string]bool // the types being compiled: a cycle is an error
+	inputs bool
 }
 
 // object is a named object type's shape.
@@ -475,6 +584,9 @@ func (s *shaper) object(mod, name string, t *Type) (*engine.Field, error) {
 			return nil, fmt.Errorf("%s.%s: %w", name, fn, err)
 		}
 		f.Wire, f.Property = wireName(s.names, fn), fn
+		if s.inputs {
+			f.Required = t.Fields.Get(fn).Required
+		}
 		if _, dup := out.Fields[f.Wire]; dup {
 			return nil, fmt.Errorf("%s: wire field %q is bound twice", name, f.Wire)
 		}
@@ -488,6 +600,9 @@ var shapeTypes = map[string]string{"string": "string", "integer": "int", "number
 
 func (s *shaper) field(mod string, f *Field) (*engine.Field, error) {
 	out := &engine.Field{Secret: f.Secret}
+	if s.inputs {
+		out.Set = f.Set
+	}
 	switch {
 	case len(f.OneOf) > 0:
 		out.Type, out.Discriminator, out.Variants = engine.TypeUnion, wireName(s.names, f.Discriminator), map[string]*engine.Field{}

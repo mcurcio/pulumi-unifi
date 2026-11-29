@@ -154,6 +154,9 @@ type Field struct {
 	// Ordering marks a list of ids that orders other objects: leadingBlock
 	// (the list is the leading block of the live order).
 	Ordering string `yaml:"ordering,omitempty"`
+	// Set marks an order-free list: the console answers it in an order of
+	// its own, and the same members in another order are no change.
+	Set bool `yaml:"set,omitempty"`
 	// Output replaces the field's output-side shape on a resource, where the
 	// output differs from the input.
 	Output *Field `yaml:"output,omitempty"`
@@ -274,6 +277,16 @@ type KindBinding struct {
 	OfficialTokens []string              `yaml:"officialTokens,omitempty"`
 	VersionPolicy  string                `yaml:"versionPolicy,omitempty"`
 	Fields         map[string]*BindField `yaml:"fields,omitempty"`
+}
+
+// ContractTyped says whether the binding is an engine-served collection of
+// the official API whose fields are its contract's (contract-first.md §8
+// step 4): it names the framework's facts (collection, item path, verbs,
+// variant) and no fields, and its wire names are the contract's (through
+// propertyNames). Moving a framework kind to the engine edits only its
+// runtime.
+func (kb *KindBinding) ContractTyped() bool {
+	return kb.Runtime == RuntimeEngine && len(kb.Verbs) > 0
 }
 
 // Variant is a pinned discriminator: its wire field and value.

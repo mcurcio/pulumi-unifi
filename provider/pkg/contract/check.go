@@ -97,6 +97,9 @@ func (p *Package) Check() []string {
 			if f.Output != nil {
 				field(where+".output", f.Output)
 			}
+			if f.Set && f.Type != "list" {
+				bad("%s.%s: only a list is an order-free set", mn, where)
+			}
 		}
 		for _, rn := range sortedKeys(m.Resources) {
 			r := m.Resources[rn]
@@ -167,6 +170,9 @@ func (p *Package) checkBindings() []string {
 					bad("%s.%s: a framework binding names its collection, item path and verbs, and no fields", mn, rn)
 				}
 			case RuntimeEngine:
+				if kb.ContractTyped() && (kb.API != "official" || kb.Collection == "" || kb.ItemPath == "" || len(kb.Fields) > 0) {
+					bad("%s.%s: an engine binding with verbs is an official collection: it names its collection, item path and verbs, and no fields", mn, rn)
+				}
 				for _, fn := range sortedKeys(kb.Fields) {
 					if !kb.Fields[fn].Hidden && r.Fields.Get(fn) == nil {
 						bad("%s.%s: binding field %q is not a contract field", mn, rn, fn)
@@ -176,6 +182,8 @@ func (p *Package) checkBindings() []string {
 					bad("%s.%s: an engine kind names its getter", mn, rn)
 				} else if fb := b.Functions[r.Getter]; fb == nil || fb.Runtime != RuntimeEngine {
 					bad("%s.%s: its getter %s is not bound to the engine", mn, rn, r.Getter)
+				} else if kb.ContractTyped() && fb.Path == "" {
+					bad("%s.%s: the getter %s of an official collection reads its item path", mn, rn, r.Getter)
 				}
 			}
 			if v := kb.Variant; v != nil {
@@ -263,10 +271,12 @@ func moduleHasField(m *Module, name string) bool {
 	return false
 }
 
-// engineGetter says whether fn is the getter of an engine-bound resource.
+// engineGetter says whether fn is the getter of an engine-bound resource
+// read as its resource is (Engine.Get). An official collection's getter is a
+// read on its path instead, as it was while the framework served the kind.
 func engineGetter(m *Module, b *BindingModule, fn string) bool {
 	for rn, r := range m.Resources {
-		if kb := b.Resources[rn]; r.Getter == fn && kb != nil && kb.Runtime == RuntimeEngine {
+		if kb := b.Resources[rn]; r.Getter == fn && kb != nil && kb.Runtime == RuntimeEngine && !kb.ContractTyped() {
 			return true
 		}
 	}

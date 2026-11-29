@@ -111,8 +111,21 @@ func TestContractCheckCatches(t *testing.T) {
 			fb.Runtime, fb.Path = RuntimeEngine, ""
 		}},
 		{"engine getter with a path", "the getter of an engine kind", func(p *Package) {
-			p.Bindings["dns"].Resources["ARecord"].Runtime = RuntimeEngine
+			kb := p.Bindings["dns"].Resources["ARecord"]
+			kb.Runtime, kb.Verbs = RuntimeEngine, nil
 			p.Bindings["dns"].Functions["getARecord"].Runtime = RuntimeEngine
+		}},
+		{"official collection getter without its path", "reads its item path", func(p *Package) {
+			p.Bindings["dns"].Resources["ARecord"].Runtime = RuntimeEngine
+			fb := p.Bindings["dns"].Functions["getARecord"]
+			fb.Runtime, fb.Path = RuntimeEngine, ""
+		}},
+		{"official collection with fields", "is an official collection", func(p *Package) {
+			kb := p.Bindings["dns"].Resources["ARecord"]
+			kb.Runtime, kb.Fields = RuntimeEngine, map[string]*BindField{"domain": {Type: "string"}}
+		}},
+		{"set on a scalar", "only a list is an order-free set", func(p *Package) {
+			p.Modules["dns"].Resources["ARecord"].Fields.Get("domain").Set = true
 		}},
 		{"engine read without its api", "names its api", func(p *Package) {
 			fb := p.Bindings["dns"].Functions["getARecord"]

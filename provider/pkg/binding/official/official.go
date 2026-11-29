@@ -1,9 +1,10 @@
 // Package official is the official (Integration API) binding of the engine
 // (docs/design/private-binding.md §S2.2, L2): the wire calls for engine-served
-// official kinds, today the site-keyed singletons (AclRuleOrdering, read and
-// replaced on the kind's item path with the site's UUID), and the reads of
-// the engine-served functions (read.go: an object by its path, a collection
-// every page). It maps wire
+// official kinds: the site-keyed singletons (AclRuleOrdering, read and
+// replaced on the kind's item path with the site's UUID), the collections
+// (collection.go: list, get, create, replace, delete on the kind's paths),
+// and the reads of the engine-served functions (read.go: an object by its
+// path, a collection every page). It maps wire
 // outcomes to the engine's domain outcomes (404 is gone, a 400 not-all-*
 // refusal is engine.ErrIncomplete) and never decides what to send. It
 // implements engine.Binding and knows nothing of Pulumi.
@@ -59,8 +60,12 @@ func (b *Binding) url(k *engine.Kind, siteID string) (string, error) {
 	return root + strings.ReplaceAll(k.ItemPath, "{siteId}", url.PathEscape(siteID)), nil
 }
 
-// Get implements engine.Binding: the site's document.
+// Get implements engine.Binding: the site's document, or a collection's
+// object by its id.
 func (b *Binding) Get(ctx context.Context, k *engine.Kind, siteID string) (map[string]any, bool, error) {
+	if !k.KeyedBySite {
+		return b.get(ctx, k, siteID)
+	}
 	u, err := b.url(k, siteID)
 	if err != nil {
 		return nil, false, err
@@ -76,9 +81,12 @@ func (b *Binding) Get(ctx context.Context, k *engine.Kind, siteID string) (map[s
 	return body, true, nil
 }
 
-// Update implements engine.Binding: replaces the site's document and returns
-// the server's answer.
+// Update implements engine.Binding: replaces the site's document (or a
+// collection's object) and returns the server's answer.
 func (b *Binding) Update(ctx context.Context, k *engine.Kind, siteID string, doc map[string]any) (any, error) {
+	if !k.KeyedBySite {
+		return b.replace(ctx, k, siteID, doc)
+	}
 	u, err := b.url(k, siteID)
 	if err != nil {
 		return nil, err
@@ -91,22 +99,34 @@ func (b *Binding) Update(ctx context.Context, k *engine.Kind, siteID string, doc
 }
 
 func (b *Binding) unsupported(op string, k *engine.Kind) error {
-	return internalErr(k, op+": only the read and the replace of a singleton keyed by its site are served this way")
+	return internalErr(k, op+": a singleton keyed by its site is only read and replaced")
 }
 
-// List implements engine.Binding (not served).
-func (b *Binding) List(_ context.Context, k *engine.Kind) ([]map[string]any, error) {
-	return nil, b.unsupported("list", k)
+// List implements engine.Binding: a collection, every page (a singleton
+// keyed by its site has none).
+func (b *Binding) List(ctx context.Context, k *engine.Kind) ([]map[string]any, error) {
+	if k.KeyedBySite {
+		return nil, b.unsupported("list", k)
+	}
+	return b.list(ctx, k)
 }
 
-// Create implements engine.Binding (not served: a singleton is adopted).
-func (b *Binding) Create(_ context.Context, k *engine.Kind, _ any) (any, error) {
-	return nil, b.unsupported("create", k)
+// Create implements engine.Binding: posts a new object of a collection (a
+// singleton is adopted, never created).
+func (b *Binding) Create(ctx context.Context, k *engine.Kind, body any) (any, error) {
+	if k.KeyedBySite {
+		return nil, b.unsupported("create", k)
+	}
+	return b.create(ctx, k, body)
 }
 
-// Delete implements engine.Binding (not served: a singleton is released).
-func (b *Binding) Delete(_ context.Context, k *engine.Kind, _ string) (bool, error) {
-	return false, b.unsupported("delete", k)
+// Delete implements engine.Binding: deletes a collection's object (a
+// singleton is released, never deleted).
+func (b *Binding) Delete(ctx context.Context, k *engine.Kind, id string) (bool, error) {
+	if k.KeyedBySite {
+		return false, b.unsupported("delete", k)
+	}
+	return b.remove(ctx, k, id)
 }
 
 // outcome maps the wire answer to a domain outcome: a 400 saying the order

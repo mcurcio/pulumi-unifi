@@ -277,6 +277,11 @@ func (d *delta) field(where, mod string, b, h *Field, resource bool) {
 			d.add(Breaking, where, "type %s became %s", bt, ht)
 		}
 	}
+	if !b.Set && h.Set {
+		d.add(Compatible, where, "now an order-free list")
+	} else if b.Set && !h.Set {
+		d.add(Breaking, where, "no longer an order-free list (its order now diffs)")
+	}
 	if b.Ordering != h.Ordering {
 		d.add(Breaking, where, "ordering %q became %q", b.Ordering, h.Ordering)
 	}

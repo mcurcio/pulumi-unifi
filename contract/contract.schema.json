@@ -155,6 +155,7 @@
         "replaceOnChange": {"type": "boolean"},
         "secret": {"type": "boolean"},
         "ordering": {"enum": ["leadingBlock"]},
+        "set": {"type": "boolean", "description": "An order-free list: the same members in another order are no change."},
         "output": {"$ref": "#/$defs/field", "description": "The output side, where it differs from the input."}
       },
       "oneOf": [{"required": ["type"]}, {"required": ["oneOf", "discriminator"]}],

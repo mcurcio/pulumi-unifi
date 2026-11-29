@@ -86,7 +86,10 @@ func Run(p *contract.Package, in Inputs) *Report {
 			kb, r := b.Resources[rn], m.Resources[rn]
 			tok := p.Token(mn, rn)
 			switch {
-			case kb.Runtime == contract.RuntimeFramework:
+			case kb.Runtime == contract.RuntimeFramework || kb.ContractTyped():
+				// An official collection the engine serves with its
+				// contract's fields binds to the wire as it did under the
+				// framework.
 				c.frameworkKind(mn, tok, r, kb)
 			case kb.API == "official":
 				c.officialEngineKind(tok, kb)
@@ -211,6 +214,9 @@ func (c *checker) frameworkKind(mod, tok string, r *contract.Resource, kb *contr
 			continue
 		}
 		c.compatible(tok+"."+fn, mod, f, ws.Value)
+		if f.Set && !ws.Value.UniqueItems {
+			c.fail("%s.%s: an order-free set, but the wire list %q is not uniqueItems", tok, fn, w)
+		}
 	}
 	for _, w := range sortedKeys(required) {
 		fn := c.publicOf(r, w)

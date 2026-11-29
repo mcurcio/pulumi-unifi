@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"reflect"
 	"regexp"
 	"sort"
 	"strconv"
@@ -192,8 +193,12 @@ func (e *Engine) Check(k *Kind, olds, news resource.PropertyMap) []Failure {
 		ow = map[string]any{} // old inputs that no longer convert are not the user's fault
 	}
 	checkObject(k.Fields, nw, ow, nil, add)
-	// G-Q1: dropped managed paths need a default.
+	// G-Q1: dropped managed paths need a default, unless the PUT replaces the
+	// object (the console resets what the body leaves out).
 	for _, p := range Dropped(k, ow, nw) {
+		if k.Replace {
+			break
+		}
 		f := FieldAt(k, p)
 		if f == nil || f.ReadOnly || f.OutputOnly {
 			continue
@@ -279,6 +284,9 @@ func checkValue(f *Field, v any) []string {
 		return nil
 	}
 	var out []string
+	if s, ok := v.(string); ok && f.Const != "" && s != f.Const {
+		out = append(out, fmt.Sprintf("must be %q, got %q", f.Const, s))
+	}
 	c := f.Constraints
 	switch f.Type {
 	case "enum":
@@ -396,6 +404,30 @@ func Dropped(k *Kind, olds, news map[string]any) []Path {
 	return out
 }
 
+// sameMembers says whether two wire lists hold the same members, in any
+// order.
+func sameMembers(a, b any) bool {
+	x, ok1 := Normalize(a).([]any)
+	y, ok2 := Normalize(b).([]any)
+	if !ok1 || !ok2 || len(x) != len(y) {
+		return false
+	}
+	used := make([]bool, len(y))
+	for _, e := range x {
+		found := false
+		for i, f := range y {
+			if !used[i] && reflect.DeepEqual(e, f) {
+				used[i], found = true, true
+				break
+			}
+		}
+		if !found {
+			return false
+		}
+	}
+	return true
+}
+
 // ---------------------------------------------------------------- Diff
 
 // DiffResult is the outcome of Diff.
@@ -463,6 +495,9 @@ func (e *Engine) DiffLive(k *Kind, oldInputs, newInputs, oldOutputs resource.Pro
 			}
 			mark(p, "add")
 		case !Equal(ov, nv):
+			if f := FieldAt(k, p); f != nil && f.Set && sameMembers(ov, nv) {
+				continue // the console's own order of a set
+			}
 			mark(p, "update")
 		}
 	}
@@ -503,7 +538,7 @@ func (e *Engine) Create(ctx context.Context, k *Kind, inputs resource.PropertyMa
 	// Rule 3: a natural key names one object. The controller does not
 	// enforce it everywhere (classic accepts duplicate names, probe f1), so a
 	// create never makes a second object with the same key.
-	if k.ListGet && len(k.NaturalKey) > 0 {
+	if k.ListGet && len(k.NaturalKey) > 0 && !k.Replace {
 		hits, err := e.matchKey(ctx, k, body)
 		if err != nil {
 			return "", nil, err
@@ -566,8 +601,9 @@ func (e *Engine) Create(ctx context.Context, k *Kind, inputs resource.PropertyMa
 			return "", nil, fmt.Errorf("create succeeded but the new object could not be found: %w", err)
 		}
 		obj, id = live, idOf(k, live)
-	} else if k.ItemGet || k.ListGet {
-		// Read back, so the outputs are what the controller holds.
+	} else if (k.ItemGet || k.ListGet) && !k.Replace {
+		// Read back, so the outputs are what the controller holds (a replace
+		// kind's create answers the object as the console holds it).
 		if live, err := e.fetch(ctx, k, id); err == nil {
 			obj = live
 		}
@@ -795,7 +831,12 @@ func (e *Engine) Read(ctx context.Context, k *Kind, id string, oldInputs resourc
 		// One import convention (docs/design/public-surface.md §3.4): the
 		// id, or the natural key.
 		var err error
-		if live, err = e.importLookup(ctx, k, raw); err != nil {
+		if k.Replace {
+			live, err = e.importItem(ctx, k, raw)
+		} else {
+			live, err = e.importLookup(ctx, k, raw)
+		}
+		if err != nil {
 			return nil, err
 		}
 	default:
@@ -830,7 +871,7 @@ func (e *Engine) Read(ctx context.Context, k *Kind, id string, oldInputs resourc
 			nk[w] = true
 		}
 		res.Inputs = FromWire(k, live, func(p Path, f *Field) bool {
-			return !f.ReadOnly && !f.OutputOnly && !f.Secret && (f.Required || len(p) == 1 && nk[p[0]])
+			return !f.ReadOnly && !f.OutputOnly && !f.Secret && (f.Required || len(p) == 1 && nk[p[0]] || f.Const != "")
 		})
 		res.Outputs = e.outputs(k, live, nil)
 		return res, nil
@@ -842,14 +883,16 @@ func (e *Engine) Read(ctx context.Context, k *Kind, id string, oldInputs resourc
 	proj := map[string]any{}
 	for _, p := range LeafPaths(k, ow) {
 		f := FieldAt(k, p)
-		if v, ok := Get(live, p); ok && !(f != nil && f.NotReturned) {
+		if v, ok := Get(live, p); ok && !(f != nil && f.NotReturned) && !(k.Replace && v == nil) {
 			Set(proj, p, v)
-		} else if f != nil && (f.NotReturned || f.Secret) {
+		} else if f != nil && (f.NotReturned || f.Secret || k.Replace) {
 			ov, _ := Get(ow, p)
 			Set(proj, p, ov)
 		}
 		// else: absent on the controller, so it drops out of the inputs and
-		// the next diff shows it (rule 1: every managed path round-trips).
+		// the next diff shows it (rule 1: every managed path round-trips). A
+		// replace kind keeps it: the console leaves an unset optional field
+		// out of its answer (or answers it null).
 	}
 	// A declared object container (a {} included) stays declared while the
 	// controller still returns that object, so the refreshed inputs keep the
@@ -964,6 +1007,56 @@ func (e *Engine) importLookup(ctx context.Context, k *Kind, id string) (map[stri
 		return nil, missingf("import id %q is not the id or name of a %s (%v)", id, k.Token, err)
 	}
 	return e.lookupByKey(ctx, k, key)
+}
+
+// importItem is a replace kind's import: the id names the object, or (a kind
+// with a natural key) the collection resolves it, by id first, then by key,
+// within the kind's variant; then the item is read.
+func (e *Engine) importItem(ctx context.Context, k *Kind, id string) (map[string]any, error) {
+	if len(k.NaturalKey) > 0 {
+		all, err := e.bind(k).List(ctx, k)
+		if err != nil {
+			return nil, err
+		}
+		key, keyErr := e.parseNaturalKey(k, id)
+		want := strings.Join(keyValues(k, key), "\x00")
+		var hits, cands []string
+		resolved := ""
+		for _, o := range all {
+			if !inVariant(k, o) {
+				continue
+			}
+			if idOf(k, o) == id {
+				resolved = id
+				break
+			}
+			got := keyValues(k, o)
+			cands = append(cands, strings.Join(got, ";"))
+			if keyErr == nil && strings.Join(got, "\x00") == want {
+				hits = append(hits, idOf(k, o))
+			}
+		}
+		if resolved == "" {
+			switch len(hits) {
+			case 1:
+				resolved = hits[0]
+			case 0:
+				sort.Strings(cands)
+				return nil, missingf("import id %q is not the id or %s of a %s (candidates: %s)", id,
+					strings.Join(k.NaturalKey, "/"), k.Token, listOrNone(cands))
+			default:
+				sort.Strings(hits)
+				return nil, fmt.Errorf("import id %q names %d %s objects: %s; import one by its id", id, len(hits), k.Token,
+					strings.Join(hits, ", "))
+			}
+		}
+		id = resolved
+	}
+	live, err := e.fetch(ctx, k, id)
+	if errors.Is(err, ErrNotFound) {
+		return nil, missingf("import id %q is not the id of a %s", id, k.Token)
+	}
+	return live, err
 }
 
 // lookupByKey lists the collection and returns the one object whose natural
@@ -1095,8 +1188,10 @@ func (e *Engine) Update(ctx context.Context, k *Kind, id string, oldInputs, newI
 	if err := e.checkVariant(k, live); err != nil {
 		return nil, err
 	}
-	body, err := MergeBody(k, live, ow, nw)
-	if err != nil {
+	var body map[string]any
+	if k.Replace {
+		body = ReplaceBody(k, live, ow, nw)
+	} else if body, err = MergeBody(k, live, ow, nw); err != nil {
 		return nil, err
 	}
 	if k.Variant != nil {
@@ -1145,6 +1240,30 @@ func MergeBody(k *Kind, live, olds, news map[string]any) (map[string]any, error)
 		Set(body, p, DeepCopy(v))
 	}
 	return body, nil
+}
+
+// ReplaceBody builds a replace kind's PUT body: the new inputs as declared,
+// and every other input the live object holds and the old inputs did not
+// manage, at its live value (read through its declared shape, so no
+// response-only subfield is sent). An input the program dropped (in the old
+// inputs, not the new) is left out: the console resets it. Output-only and
+// read-only fields are never sent.
+func ReplaceBody(k *Kind, live, olds, news map[string]any) map[string]any {
+	body := DeepCopy(news).(map[string]any)
+	for _, w := range sortedKeys(k.Fields) {
+		f := k.Fields[w]
+		_, declared := news[w]
+		_, managed := olds[w]
+		lv, ok := live[w]
+		if declared || managed || !ok || lv == nil || f.ReadOnly || f.OutputOnly || f.Hidden {
+			continue
+		}
+		pv := fromWire(f, lv, Path{w}, nil)
+		if v, err := toWire(f, pv, w); err == nil && !hasUnknown(v) {
+			body[w] = v
+		}
+	}
+	return body
 }
 
 func stripReadOnly(fs map[string]*Field, obj map[string]any) {

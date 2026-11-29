@@ -19,11 +19,12 @@ import (
 // framework looked only at the shared base's properties and replaced
 // (measured live on AclRuleIpv4, slice 2 step 1).
 func TestDiffVariantFieldsUpdateInPlace(t *testing.T) {
-	rp, err := makeProvider(nil, "unifi", "0.0.0-test",
-		readArtifact(t, "schema.json"), readArtifact(t, "openapi_generated.yml"), readArtifact(t, "metadata.json"))
-	if err != nil {
-		t.Fatal(err)
+	for _, rt := range runtimes {
+		testDiffVariantFieldsUpdateInPlace(t, lifecycleProvider(t, &officialFake{objs: map[string]map[string]any{}}, rt))
 	}
+}
+
+func testDiffVariantFieldsUpdateInPlace(t *testing.T, rp pulumirpc.ResourceProviderServer) {
 	m := func(pm map[string]any) *structpb.Struct {
 		s, err := plugin.MarshalProperties(resource.NewPropertyMapFromMap(pm), plugin.MarshalOptions{})
 		if err != nil {

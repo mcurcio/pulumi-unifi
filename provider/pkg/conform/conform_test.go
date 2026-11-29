@@ -161,6 +161,10 @@ func TestConformCatches(t *testing.T) {
 		{"missing variant", "the variant type=Z is not in the body's mapping", func(p *contract.Package) {
 			p.Bindings["dns"].Resources["ARecord"].Variant.Value = "Z"
 		}},
+		{"engine-served collection binds as the framework's did", "the variant type=Z is not in the body's mapping", func(p *contract.Package) {
+			kb := p.Bindings["dns"].Resources["ARecord"]
+			kb.Runtime, kb.Variant.Value = contract.RuntimeEngine, "Z"
+		}},
 		{"missing field", `the wire body has no field "ttl"`, func(p *contract.Package) {
 			add(t, &p.Modules["dns"].Resources["ARecord"].Fields, "ttl", &contract.Field{Type: "integer"})
 		}},

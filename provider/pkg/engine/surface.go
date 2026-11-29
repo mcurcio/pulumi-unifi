@@ -12,6 +12,7 @@ package engine
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 )
@@ -96,8 +97,24 @@ type Kind struct {
 	// compatibility guarantee (gen sets it on every model-sourced kind): it is
 	// served only on the Network version the surface was built for
 	// (docs/design/public-surface.md §5.2). Empty: no version coupling.
-	VersionPolicy string            `json:"versionPolicy,omitempty"`
-	Fields        map[string]*Field `json:"fields"` // by wire name; the id field is not here
+	VersionPolicy string `json:"versionPolicy,omitempty"`
+	// Replace marks an object of the official API, whose PUT replaces it
+	// whole (measured: a field the body leaves out goes back to its
+	// default). Its fields are its contract's. Its lifecycle keeps the wire
+	// the framework sent for it (docs/design/contract-first.md §8 step 4):
+	//   - an update PUTs the inputs only: the managed ones as declared, every
+	//     other input at its live value, a dropped one left out (the console
+	//     resets it to its own default, so it needs no recorded default),
+	//     output-only fields never;
+	//   - a create's answer is the new object (no read-back);
+	//   - the natural key is a lookup key (an import or a getter names the
+	//     object by it), which the console does not keep unique, so a create
+	//     never refuses a duplicate;
+	//   - an import resolves its id (by id or natural key, in the
+	//     collection) and then reads the item;
+	//   - a refresh keeps a managed input the console does not return.
+	Replace bool              `json:"replace,omitempty"`
+	Fields  map[string]*Field `json:"fields"` // by wire name; the id field is not here
 }
 
 // Shapes of a kind.
@@ -153,6 +170,13 @@ type Field struct {
 	// variant's object shape by that field's value.
 	Discriminator string            `json:"discriminator,omitempty"`
 	Variants      map[string]*Field `json:"variants,omitempty"`
+	// Const is the one value of a constant input (the discriminator a
+	// variant resource pins, which its SDK sets). It is the kind's
+	// Variant: an import reads it back and Check refuses another value.
+	Const string `json:"const,omitempty"`
+	// Set: an order-free list (the console answers it in an order of its
+	// own), so the same members in another order are no change.
+	Set bool `json:"set,omitempty"`
 	// Merge is how the declared value meets the live one on write: empty
 	// (MergeReplace, the declared value replaces the live one) or
 	// MergeLeadingBlock (a list of ids that forms the leading block of the
@@ -261,13 +285,42 @@ func checkKind(k *Kind) error {
 	default:
 		return fmt.Errorf("%s has shape %q", k.Token, k.Shape)
 	}
-	if k.IDField == "" || k.ItemPath == "" || !strings.Contains(k.ItemPath, "{id}") {
+	if k.IDField == "" || k.IDParam() == "" {
 		return fmt.Errorf("%s has no id field or item path", k.Token)
 	}
-	if k.Variant != nil && (k.Variant.Field == "" || k.Variant.Value == "" || k.Fields[k.Variant.Field] != nil) {
-		return fmt.Errorf("%s variant %+v is incomplete or still a field", k.Token, *k.Variant)
+	if k.Replace && (k.API != APIOfficial || !k.ItemGet || !k.ListGet || k.CreateList || k.IsSingleton()) {
+		return fmt.Errorf("%s: a replace kind is a collection with an item GET and a list", k.Token)
+	}
+	if v := k.Variant; v != nil {
+		// The discriminator is no field, or (a replace kind) the constant
+		// input that is the variant.
+		f := k.Fields[v.Field]
+		if v.Field == "" || v.Value == "" || f != nil && (!k.Replace || f.Const != v.Value) {
+			return fmt.Errorf("%s variant %+v is incomplete or still a field", k.Token, *v)
+		}
+	}
+	for w, f := range k.Fields {
+		if f.Const != "" && (k.Variant == nil || w != k.Variant.Field) {
+			return fmt.Errorf("%s.%s: a constant field is the kind's variant", k.Token, f.Property)
+		}
 	}
 	return nil
+}
+
+// reIDParam matches the id parameter an item path ends in.
+var reIDParam = regexp.MustCompile(`\{([A-Za-z]+)\}$`)
+
+// IDParam is the item path's id parameter: "{id}", or, for an official kind,
+// the parameter its last segment is (the official paths name it,
+// "{dnsPolicyId}"); "" when the item path has none.
+func (k *Kind) IDParam() string {
+	if strings.Contains(k.ItemPath, "{id}") {
+		return "{id}"
+	}
+	if m := reIDParam.FindStringSubmatch(k.ItemPath); k.API == APIOfficial && m != nil && m[1] != "siteId" {
+		return m[0]
+	}
+	return ""
 }
 
 // IsOrdering says whether the kind is a site's ordering: a singleton keyed by

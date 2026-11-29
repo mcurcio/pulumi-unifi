@@ -70,42 +70,44 @@ func broadcastWith(rates, k24, k5 string) map[string]any {
 func TestDiffFormerPropertyNamesIsNoChange(t *testing.T) {
 	const id = "33333333-3333-4333-8333-333333333333"
 	const formerRates, rates = "basicDataRateKbpsByFrequencyGHz", "basicDataRateKbpsByFrequencyGhz"
-	for _, former := range [][2]string{{"24", "5"}, {"band2Point4GHz", "band5GHz"}} {
-		live := map[string]any{"type": "STANDARD", "id": id, "name": "ssid", "enabled": true,
-			"basicDataRateKbpsByFrequencyGHz": map[string]any{"2.4": 1000.0, "5": 6000.0}}
-		rp := lifecycleProvider(t, &officialFake{objs: map[string]map[string]any{"/" + id: live}})
-		old, state := broadcastWith(formerRates, former[0], former[1]), broadcastWith(formerRates, former[0], former[1])
-		state["id"] = id
-		news := broadcastWith(rates, "band2Point4Ghz", "band5Ghz")
-		tok := urn("unifi:wifi:StandardBroadcast")
-		ck, err := rp.Check(context.Background(), &pulumirpc.CheckRequest{Urn: tok, Olds: props(t, old), News: props(t, news)})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(ck.GetFailures()) != 0 {
-			t.Fatalf("check failures %v", ck.GetFailures())
-		}
-		resp, err := rp.Diff(context.Background(), &pulumirpc.DiffRequest{Id: id, Urn: tok,
-			Olds: props(t, state), OldInputs: props(t, old), News: ck.GetInputs()})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if resp.GetChanges() == pulumirpc.DiffResponse_DIFF_SOME || len(resp.GetReplaces()) != 0 {
-			t.Errorf("%v: diff of the former names: changes %v replaces %v detailed %v, want no change",
-				former, resp.GetChanges(), resp.GetReplaces(), resp.GetDetailedDiff())
-		}
-		rd, err := rp.Read(context.Background(), &pulumirpc.ReadRequest{Id: id, Urn: tok,
-			Inputs: props(t, old), Properties: props(t, state)})
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, s := range []map[string]any{unprops(t, rd.GetInputs()), unprops(t, rd.GetProperties())} {
-			r, _ := s[rates].(map[string]any)
-			if r["band2Point4Ghz"] != 1000.0 || r["band5Ghz"] != 6000.0 || len(r) != 2 {
-				t.Errorf("%v: refreshed rates %v, want the current names", former, s)
+	for _, rt := range runtimes {
+		for _, former := range [][2]string{{"24", "5"}, {"band2Point4GHz", "band5GHz"}} {
+			live := map[string]any{"type": "STANDARD", "id": id, "name": "ssid", "enabled": true,
+				"basicDataRateKbpsByFrequencyGHz": map[string]any{"2.4": 1000.0, "5": 6000.0}}
+			rp := lifecycleProvider(t, &officialFake{objs: map[string]map[string]any{"/" + id: live}}, rt)
+			old, state := broadcastWith(formerRates, former[0], former[1]), broadcastWith(formerRates, former[0], former[1])
+			state["id"] = id
+			news := broadcastWith(rates, "band2Point4Ghz", "band5Ghz")
+			tok := urn("unifi:wifi:StandardBroadcast")
+			ck, err := rp.Check(context.Background(), &pulumirpc.CheckRequest{Urn: tok, Olds: props(t, old), News: props(t, news)})
+			if err != nil {
+				t.Fatal(err)
 			}
-			if _, stale := s[formerRates]; stale {
-				t.Errorf("%v: the refresh kept %s", former, formerRates)
+			if len(ck.GetFailures()) != 0 {
+				t.Fatalf("check failures %v", ck.GetFailures())
+			}
+			resp, err := rp.Diff(context.Background(), &pulumirpc.DiffRequest{Id: id, Urn: tok,
+				Olds: props(t, state), OldInputs: props(t, old), News: ck.GetInputs()})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if resp.GetChanges() == pulumirpc.DiffResponse_DIFF_SOME || len(resp.GetReplaces()) != 0 {
+				t.Errorf("%v: diff of the former names: changes %v replaces %v detailed %v, want no change",
+					former, resp.GetChanges(), resp.GetReplaces(), resp.GetDetailedDiff())
+			}
+			rd, err := rp.Read(context.Background(), &pulumirpc.ReadRequest{Id: id, Urn: tok,
+				Inputs: props(t, old), Properties: props(t, state)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, s := range []map[string]any{unprops(t, rd.GetInputs()), unprops(t, rd.GetProperties())} {
+				r, _ := s[rates].(map[string]any)
+				if r["band2Point4Ghz"] != 1000.0 || r["band5Ghz"] != 6000.0 || len(r) != 2 {
+					t.Errorf("%v: refreshed rates %v, want the current names", former, s)
+				}
+				if _, stale := s[formerRates]; stale {
+					t.Errorf("%v: the refresh kept %s", former, formerRates)
+				}
 			}
 		}
 	}
@@ -121,30 +123,32 @@ func TestVariantUnionNestedValuesRoundTrip(t *testing.T) {
 		return map[string]any{"type": "WPA2_PERSONAL", "passphrase": pass, "fastRoamingEnabled": false}
 	}
 	live := map[string]any{"type": "STANDARD", "id": id, "name": "ssid", "enabled": true, "securityConfiguration": sec("live-passphrase")}
-	rp := lifecycleProvider(t, &officialFake{objs: map[string]map[string]any{"/" + id: live}})
-	tok := urn("unifi:wifi:StandardBroadcast")
-	old := map[string]any{"type": "STANDARD", "name": "ssid", "enabled": true, "securityConfiguration": sec("old-passphrase")}
-	ck, err := rp.Check(context.Background(), &pulumirpc.CheckRequest{Urn: tok, News: props(t, old)})
-	if err != nil || len(ck.GetFailures()) != 0 {
-		t.Fatalf("check: %v %v", err, ck.GetFailures())
-	}
-	state := map[string]any{"type": "STANDARD", "id": id, "name": "ssid", "enabled": true, "securityConfiguration": sec("old-passphrase")}
-	rd, err := rp.Read(context.Background(), &pulumirpc.ReadRequest{Id: id, Urn: tok, Inputs: props(t, old), Properties: props(t, state)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	in := unprops(t, rd.GetInputs())
-	got, _ := in["securityConfiguration"].(map[string]any)
-	if got["passphrase"] != "live-passphrase" || got["type"] != "WPA2_PERSONAL" || got["fastRoamingEnabled"] != false {
-		t.Errorf("refreshed securityConfiguration %v, want the live WPA2 personal variant", got)
-	}
-	news := map[string]any{"type": "STANDARD", "name": "ssid", "enabled": true, "securityConfiguration": sec("live-passphrase")}
-	resp, err := rp.Diff(context.Background(), &pulumirpc.DiffRequest{Id: id, Urn: tok,
-		Olds: rd.GetProperties(), OldInputs: rd.GetInputs(), News: props(t, news)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if resp.GetChanges() == pulumirpc.DiffResponse_DIFF_SOME {
-		t.Errorf("diff at the live value: %v %v, want no change", resp.GetChanges(), resp.GetDetailedDiff())
-	}
+	eachRuntime(t, func() *officialFake { return &officialFake{objs: map[string]map[string]any{"/" + id: copyObj(live)}} },
+		func(t *testing.T, rp pulumirpc.ResourceProviderServer, _ *officialFake) {
+			tok := urn("unifi:wifi:StandardBroadcast")
+			old := map[string]any{"type": "STANDARD", "name": "ssid", "enabled": true, "securityConfiguration": sec("old-passphrase")}
+			ck, err := rp.Check(context.Background(), &pulumirpc.CheckRequest{Urn: tok, News: props(t, old)})
+			if err != nil || len(ck.GetFailures()) != 0 {
+				t.Fatalf("check: %v %v", err, ck.GetFailures())
+			}
+			state := map[string]any{"type": "STANDARD", "id": id, "name": "ssid", "enabled": true, "securityConfiguration": sec("old-passphrase")}
+			rd, err := rp.Read(context.Background(), &pulumirpc.ReadRequest{Id: id, Urn: tok, Inputs: props(t, old), Properties: props(t, state)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			in := unprops(t, rd.GetInputs())
+			got, _ := in["securityConfiguration"].(map[string]any)
+			if got["passphrase"] != "live-passphrase" || got["type"] != "WPA2_PERSONAL" || got["fastRoamingEnabled"] != false {
+				t.Errorf("refreshed securityConfiguration %v, want the live WPA2 personal variant", got)
+			}
+			news := map[string]any{"type": "STANDARD", "name": "ssid", "enabled": true, "securityConfiguration": sec("live-passphrase")}
+			resp, err := rp.Diff(context.Background(), &pulumirpc.DiffRequest{Id: id, Urn: tok,
+				Olds: rd.GetProperties(), OldInputs: rd.GetInputs(), News: props(t, news)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if resp.GetChanges() == pulumirpc.DiffResponse_DIFF_SOME {
+				t.Errorf("diff at the live value: %v %v, want no change", resp.GetChanges(), resp.GetDetailedDiff())
+			}
+		})
 }
