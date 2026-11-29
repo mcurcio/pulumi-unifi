@@ -413,7 +413,7 @@ The tests that read the spec-stage golden or a generator run (the convention lin
 
 ## 14. As built: step 3
 
-Landed on `research/private-api-model-source` as four commits: `Engine.Invoke` and its gates; the read-only modules' functions (`device`, `client`, `vpn`, `dpi`, `index`: 25); the getters and lists of the framework-served resources (`acl`, `dns`, `firewall`, `network`, `system`, `wifi`: 27); the dispatcher's end of function routing to the framework.
+Landed on `research/private-api-model-source` as five code commits: `Engine.Invoke` and its gates; the read-only modules' functions (`device`, `client`, `vpn`, `dpi`, `index`: 25); the getters and lists of the framework-served resources (`acl`, `dns`, `firewall`, `network`, `system`, `wifi`: 27); the dispatcher's end of function routing to the framework; a fix keeping a refused id the console's answer.
 
 **What exists.**
 - **Engine-served functions.** A function binding with `runtime: engine` and a `path` is a read (`bindings/<module>.yaml`; an engine kind's getter keeps no path). `contract.Surface` compiles each into a surface `Function`: its path, whether it lists (`list<Plural>`), its site scope, a getter's pinned variant (its result type's one constant field), a getter's natural key (its resource's `naturalKey`, else a required `name` input, public-surface.md §3.4) with the collection it is matched in, and its **result shape**: the contract's result type compiled to wire names (through the `propertyNames` map), public names, secrecy and unions (by discriminator, the members' constants or enum values, as `Emit` maps them). All 52 framework functions are engine-served; `metadata.json`'s CRUD map holds resources only; the emitted schema did not change.
