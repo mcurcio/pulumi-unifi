@@ -49,10 +49,11 @@ classic APIs) is an internal routing fact of the plugin; nothing public names it
 - **Self-scoping to write coverage.** The official API is partially writable today (Ubiquiti is
   rolling write endpoints out through 2026). The provider classifies each spec entity by the verbs
   the pinned spec exposes: entities with create/update/delete become managed **resources**, GET-only
-  entities become **data sources**. The pinned 10.4.57 spec yields **21 resources + 50 data
-  sources** (19 of them served by the framework); with the engine-served kinds (the ACL rule order
-  and six model kinds) that makes **26 resources**. Bumping the spec auto-promotes data sources to
-  resources as Ubiquiti ships writes.
+  entities become **data sources**. The pinned 10.4.57 spec yields **19 resources + 52 data
+  sources** (functions), all served by the framework; with the engine-served kinds (the ACL rule
+  order and six model kinds) that makes **26 resources and 59 functions**: every resource has a
+  getter, `get<Resource>`. Bumping the spec auto-promotes data sources to resources as Ubiquiti
+  ships writes.
 
 ## Project scope (built vs. in development)
 

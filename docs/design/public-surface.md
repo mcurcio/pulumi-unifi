@@ -209,7 +209,8 @@ from equalling any alias: `unifi:network:ApGroup` can never come back as a live 
 
 These are the 50 functions of today, renamed. New, for the engine kinds (§6.3): `wifi:getApGroup`,
 `firewall:getAppBlock`, `client:getMemberGroup`, `qos:getRule`, `qos:getBandwidthProfile`,
-`system:getNtpSettings`, `acl:getRuleOrdering`: 57 functions.
+`system:getNtpSettings`, `acl:getRuleOrdering`: 57 functions (as built, 59: the matching list's
+get-one is split by variant, §14.1).
 
 Every getter's id input is `id` (today `dnsPolicyId`, `aclRuleId`, `wifiBroadcastId`, ...). The
 framework's path parameter is mapped in gen: the `{param}` name in `openapi_generated.yml` and the
@@ -394,7 +395,8 @@ renamed `provider/pkg/uosmodel` (named for its role) and `TestLayerBoundaries` f
 
 Every resource has a getter (R5). For engine kinds, gen emits `get<Name>(id | natural key, siteId?)`
 (singletons: `get<Name>(siteId?)`) and dispatch routes Invoke to `engine.Read`. List functions for
-engine kinds wait for the list-envelope fix (§10) so list shapes are not split two ways.
+engine kinds wait for the list-envelope fix (§10) so list shapes are not split two ways. (As built,
+singletons take a required `id` too, and dispatch routes to `engine.Get`: §14.1.)
 
 ### 6.4 One naming rule for `name`
 
@@ -746,6 +748,48 @@ build, one schema, one plugin, one SDK and one token scheme.
     `channel2gLockedTo6`); the vouchers' `rxRateLimitKbps`/`txRateLimitKbps` (a direction a
     rename would have to guess); `idx` (its `index` would collide with the rules' `index` in the
     framework's global name map); the spec's variant names (`PolicyIpv4NamedProtocolDefault`).
+- **Engine-kind getters** (§6.3; after the naming review). Every engine-served kind has its
+  getter, so every one of the 26 resources has one and the schema holds 59 functions
+  (`TestEveryResourceHasGetter`, in `make test` and `make model-check`, fails on a resource
+  without one, or whose getter's result is not its outputs):
+  - **Generated, not written.** `gen.AddEngineGetters` (`pass_engine_getters.go`), called by the
+    one generate path (`provider/pkg/unified`) after public naming, from each surface kind's data
+    (its token, natural key and `keyedBySite`): `unifi:<module>:get<Name>` with a required `id` and
+    the common optional `siteId`, returning `<Name>Result`, which is the resource's outputs
+    (the same property specs, secret marks and required list) plus a required `id`. The kind
+    records its getter's token (`surface.json` `getter`), which dispatch routes to `Engine.Get`,
+    as it routes the resource token to the lifecycle; no token prefix or name is matched. The
+    descriptions follow the functions' rule ("Reads one rule.", "Reads one AP group."), and
+    "Reads a site's NTP settings." for a singleton keyed by its site; `AP` and `NTP` joined the
+    R6 acronyms for them (no spec name changes).
+  - **A pure read.** `Engine.Get` reads through the same bindings, controller, site resolver and
+    version guard as the resource (`versionPolicy: exact` fails a model kind's getter on another
+    Network version, naming both); it never adopts, writes or creates.
+  - **The id is what import takes** (§3.4): the canonical id, a legacy `private:`/`official:`
+    id, or the natural key (the engine's import lookup, shared). Not found is an error that names
+    the operation, the public token and the id, and no wire detail:
+    `get qos:Rule: "x" not found: no object has that id or name`. Two objects with the name ask
+    for the id.
+  - **Singletons: `id` is required, as for every getter**, and names the site (its name or id):
+    `system:getNtpSettings(id="default")`, `acl:getRuleOrdering(id=<site id>)`. Not optional with
+    the provider's site as the default (as §6.3 planned): one getter shape for every kind (the
+    `getter-id` rule, `TestEveryResourceHasGetter`, and one SDK signature), the site is the
+    singleton's identity just as its import id is, and `id` defaulting would make
+    `get_ntp_settings()` silently read whichever site the provider is configured for. The legacy
+    forms import takes (`ntp`, the document's own id, `private:<_id>`, `official:<site id>`) are
+    accepted and read the document of the call's site (`siteId`, else the provider's); a `siteId`
+    that names another site than `id` is an error. The ordering's result is what an import adopts:
+    `orderedRuleIds` and `effectiveOrder` the whole live order, `unlisted` `LAST`.
+  - **Fields.** Hidden fields are never results; a `notReturned` field is absent (the controller
+    does not return it); a secret field the controller returns is returned as a secret value, as
+    the framework's getters return a broadcast's passphrase, and the result type marks it secret
+    as the resource's output is. (A resource's Read keeps an undeclared secret out of state; a
+    getter has no declared inputs and nothing it reads enters state unless the program exports
+    it.) No engine kind has a secret field today; the engine and dispatch tests use a synthetic one.
+  - **Regression.** Every getter is a `read` entry (get, not-found). A collection kind's get reads a
+    fixture made through the provider by its id and by its name, and must equal the resource's own
+    outputs field by field (`Same`; the model's wire names are its own) and the raw object
+    (`Raw`); a singleton's reads the run's site by its name and id against the raw document.
 - **Function descriptions** are written from the public name ("Reads one A record.", "Lists the
   sites."), since every spec summary was an HTTP-verb phrase naming the old entity.
 - **Leak lint details.** The `Page`/`PageDto` type-suffix check of §9.1 is carried by the
@@ -786,9 +830,6 @@ build, one schema, one plugin, one SDK and one token scheme.
 
 ### 14.2 Not done in this step (follow-ups)
 
-- Engine-kind getters (§6.3): the schema has 52 functions (the 50 plus the matching list split by
-  variant), not 59; `TestEveryResourceHasGetter` is not added. The `getter-result`/`getter-id`
-  lint rules already hold the shape they must take.
 - List functions for `firewall` zones and `client` vouchers: the spec has their list paths, but
   no list function is generated (the naming review dropped their orphan page types).
 - `idRefs`/`opaque` and `TestReferenceFieldsClassified` (§3.5); `TestIdentityClaimsMeasured`;

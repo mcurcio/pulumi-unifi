@@ -108,8 +108,10 @@ classified by the verbs the pinned spec exposes: create/update/delete → manage
 → **data source**. The official API is **partially writable** today (Ubiquiti ships writes through 2026);
 the pinned 10.4.57 spec yields **19 framework resources + 52 functions**; with the engine-served kinds
 (`acl:RuleOrdering` from `mappings.yaml` `singletons:`, and six model kinds) the one schema holds
-**26 resources and 52 functions** (`acl:Ipv6Rule` is built but not served). Bumping the pinned spec
-auto-promotes data sources to resources as writes land. No per-resource hand-coding.
+**26 resources and 59 functions** (`acl:Ipv6Rule` is built but not served): every resource has a
+getter `get<Resource>` keyed by `id` (an engine kind's is generated from its surface data,
+`gen.AddEngineGetters`, and served by `engine.Get`; `TestEveryResourceHasGetter`). Bumping the
+pinned spec auto-promotes data sources to resources as writes land. No per-resource hand-coding.
 
 ## Provider config
 

@@ -246,6 +246,17 @@ change; leave this subsection empty when there is no breaking change.
 
 ### Added
 
+- **A getter for every engine-served resource**, as every framework resource
+  has: `acl:getRuleOrdering`, `client:getMemberGroup`, `firewall:getAppBlock`,
+  `qos:getRule`, `qos:getBandwidthProfile`, `system:getNtpSettings` and
+  `wifi:getApGroup` (Python `pulumi_unifi.qos.get_rule(id=...)` and the
+  `_output` forms). Each takes `id` (the id, a legacy prefixed id, or the name,
+  as import does; for `acl:getRuleOrdering` and `system:getNtpSettings` the
+  site's name or id) and the optional `siteId`, and returns `<Name>Result`: the
+  resource's outputs and its `id`. A getter only reads: it never adopts or
+  changes the object. Every resource now has a getter (59 functions); a test
+  fails for a resource without one.
+
 - `unifi:sites/v1:AclRuleOrdering`: the order of a site's ACL rules (first match
   wins), one per site, on the official `acl-rules/ordering` endpoint. The listed
   rules lead the order, in the declared order; unlisted rules follow (`LAST`,
