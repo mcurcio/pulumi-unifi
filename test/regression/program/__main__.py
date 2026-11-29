@@ -46,8 +46,10 @@ def plain(v):
     """An SDK result (output types are plain classes) as JSON-able data."""
     if isinstance(v, (str, int, float, bool)) or v is None:
         return v
-    if isinstance(v, dict):
-        return {k: plain(x) for k, x in v.items()}
+    if type(v) is dict:
+        # A plain dict only: an output type is a dict subclass whose
+        # properties (a matching list's `items`) can shadow dict methods.
+        return {k: plain(x) for k, x in dict.items(v)}
     if isinstance(v, (list, tuple)):
         return [plain(x) for x in v]
     props = {}
