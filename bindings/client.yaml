@@ -20,12 +20,12 @@ resources:
       type: {type: enum, enum: [CLIENTS, USERS]}
 functions:
   getMemberGroup: {runtime: engine}
-  getTeleportClient: {runtime: framework, api: official, path: '/v1/sites/{siteId}/clients/{clientId}'}
-  getVoucher: {runtime: framework, api: official, path: '/v1/sites/{siteId}/hotspot/vouchers/{voucherId}'}
-  getVpnClient: {runtime: framework, api: official, path: '/v1/sites/{siteId}/clients/{clientId}'}
-  getWiredClient: {runtime: framework, api: official, path: '/v1/sites/{siteId}/clients/{clientId}'}
-  getWirelessClient: {runtime: framework, api: official, path: '/v1/sites/{siteId}/clients/{clientId}'}
-  listClients: {runtime: framework, api: official, path: '/v1/sites/{siteId}/clients'}
+  getTeleportClient: {runtime: engine, api: official, path: '/v1/sites/{siteId}/clients/{clientId}'}
+  getVoucher: {runtime: engine, api: official, path: '/v1/sites/{siteId}/hotspot/vouchers/{voucherId}'}
+  getVpnClient: {runtime: engine, api: official, path: '/v1/sites/{siteId}/clients/{clientId}'}
+  getWiredClient: {runtime: engine, api: official, path: '/v1/sites/{siteId}/clients/{clientId}'}
+  getWirelessClient: {runtime: engine, api: official, path: '/v1/sites/{siteId}/clients/{clientId}'}
+  listClients: {runtime: engine, api: official, path: '/v1/sites/{siteId}/clients'}
 # The framework's name map: a public property whose wire name differs, and the former names state is still read through.
 propertyNames:
   dataUsageLimitMegabytes: {wire: dataUsageLimitMBytes, legacy: [dataUsageLimitMBytes]}

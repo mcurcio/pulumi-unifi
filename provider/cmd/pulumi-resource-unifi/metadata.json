@@ -21,60 +21,6 @@
         "unifi:acl:listRules": {
             "r": "/v1/sites/{siteId}/acl-rules"
         },
-        "unifi:client:getTeleportClient": {
-            "r": "/v1/sites/{siteId}/clients/{clientId}"
-        },
-        "unifi:client:getVoucher": {
-            "r": "/v1/sites/{siteId}/hotspot/vouchers/{voucherId}"
-        },
-        "unifi:client:getVpnClient": {
-            "r": "/v1/sites/{siteId}/clients/{clientId}"
-        },
-        "unifi:client:getWiredClient": {
-            "r": "/v1/sites/{siteId}/clients/{clientId}"
-        },
-        "unifi:client:getWirelessClient": {
-            "r": "/v1/sites/{siteId}/clients/{clientId}"
-        },
-        "unifi:client:listClients": {
-            "r": "/v1/sites/{siteId}/clients"
-        },
-        "unifi:device:getDevice": {
-            "r": "/v1/sites/{siteId}/devices/{deviceId}"
-        },
-        "unifi:device:getLocalLag": {
-            "r": "/v1/sites/{siteId}/switching/lags/{lagId}"
-        },
-        "unifi:device:getMcLag": {
-            "r": "/v1/sites/{siteId}/switching/lags/{lagId}"
-        },
-        "unifi:device:getMcLagDomain": {
-            "r": "/v1/sites/{siteId}/switching/mc-lag-domains/{mcLagDomainId}"
-        },
-        "unifi:device:getSwitchStack": {
-            "r": "/v1/sites/{siteId}/switching/switch-stacks/{switchStackId}"
-        },
-        "unifi:device:getSwitchStackLag": {
-            "r": "/v1/sites/{siteId}/switching/lags/{lagId}"
-        },
-        "unifi:device:listDevices": {
-            "r": "/v1/sites/{siteId}/devices"
-        },
-        "unifi:device:listLags": {
-            "r": "/v1/sites/{siteId}/switching/lags"
-        },
-        "unifi:device:listMcLagDomains": {
-            "r": "/v1/sites/{siteId}/switching/mc-lag-domains"
-        },
-        "unifi:device:listPendingDevices": {
-            "r": "/v1/pending-devices"
-        },
-        "unifi:device:listSwitchStacks": {
-            "r": "/v1/sites/{siteId}/switching/switch-stacks"
-        },
-        "unifi:device:listTags": {
-            "r": "/v1/sites/{siteId}/device-tags"
-        },
         "unifi:dns:ARecord": {
             "c": "/v1/sites/{siteId}/dns/policies",
             "r": "/v1/sites/{siteId}/dns/policies/{dnsPolicyId}",
@@ -141,12 +87,6 @@
         "unifi:dns:listRecords": {
             "r": "/v1/sites/{siteId}/dns/policies"
         },
-        "unifi:dpi:listApplicationCategories": {
-            "r": "/v1/dpi/categories"
-        },
-        "unifi:dpi:listApplications": {
-            "r": "/v1/dpi/applications"
-        },
         "unifi:firewall:Ipv4MatchingList": {
             "c": "/v1/sites/{siteId}/traffic-matching-lists",
             "r": "/v1/sites/{siteId}/traffic-matching-lists/{trafficMatchingListId}",
@@ -199,15 +139,6 @@
         "unifi:firewall:listPolicies": {
             "r": "/v1/sites/{siteId}/firewall/policies"
         },
-        "unifi:index:getApplicationInfo": {
-            "r": "/v1/info"
-        },
-        "unifi:index:listCountries": {
-            "r": "/v1/countries"
-        },
-        "unifi:index:listSites": {
-            "r": "/v1/sites"
-        },
         "unifi:network:GatewayNetwork": {
             "c": "/v1/sites/{siteId}/networks",
             "r": "/v1/sites/{siteId}/networks/{networkId}",
@@ -243,12 +174,6 @@
         },
         "unifi:system:listRadiusProfiles": {
             "r": "/v1/sites/{siteId}/radius/profiles"
-        },
-        "unifi:vpn:listServers": {
-            "r": "/v1/sites/{siteId}/vpn/servers"
-        },
-        "unifi:vpn:listSiteToSiteTunnels": {
-            "r": "/v1/sites/{siteId}/vpn/site-to-site-tunnels"
         },
         "unifi:wifi:IotOptimizedBroadcast": {
             "c": "/v1/sites/{siteId}/wifi/broadcasts",

@@ -1,24 +1,24 @@
 # The wire facts of the device module (docs/design/contract-first.md §4.2), keyed by the public names of contract/device.yaml (C2).
 module: device
 functions:
-  getDevice: {runtime: framework, api: official, path: '/v1/sites/{siteId}/devices/{deviceId}'}
-  getLocalLag: {runtime: framework, api: official, path: '/v1/sites/{siteId}/switching/lags/{lagId}'}
-  getMcLag: {runtime: framework, api: official, path: '/v1/sites/{siteId}/switching/lags/{lagId}'}
+  getDevice: {runtime: engine, api: official, path: '/v1/sites/{siteId}/devices/{deviceId}'}
+  getLocalLag: {runtime: engine, api: official, path: '/v1/sites/{siteId}/switching/lags/{lagId}'}
+  getMcLag: {runtime: engine, api: official, path: '/v1/sites/{siteId}/switching/lags/{lagId}'}
   getMcLagDomain:
-    runtime: framework
+    runtime: engine
     api: official
     path: /v1/sites/{siteId}/switching/mc-lag-domains/{mcLagDomainId}
   getSwitchStack:
-    runtime: framework
+    runtime: engine
     api: official
     path: /v1/sites/{siteId}/switching/switch-stacks/{switchStackId}
-  getSwitchStackLag: {runtime: framework, api: official, path: '/v1/sites/{siteId}/switching/lags/{lagId}'}
-  listDevices: {runtime: framework, api: official, path: '/v1/sites/{siteId}/devices'}
-  listLags: {runtime: framework, api: official, path: '/v1/sites/{siteId}/switching/lags'}
-  listMcLagDomains: {runtime: framework, api: official, path: '/v1/sites/{siteId}/switching/mc-lag-domains'}
-  listPendingDevices: {runtime: framework, api: official, path: /v1/pending-devices}
-  listSwitchStacks: {runtime: framework, api: official, path: '/v1/sites/{siteId}/switching/switch-stacks'}
-  listTags: {runtime: framework, api: official, path: '/v1/sites/{siteId}/device-tags'}
+  getSwitchStackLag: {runtime: engine, api: official, path: '/v1/sites/{siteId}/switching/lags/{lagId}'}
+  listDevices: {runtime: engine, api: official, path: '/v1/sites/{siteId}/devices'}
+  listLags: {runtime: engine, api: official, path: '/v1/sites/{siteId}/switching/lags'}
+  listMcLagDomains: {runtime: engine, api: official, path: '/v1/sites/{siteId}/switching/mc-lag-domains'}
+  listPendingDevices: {runtime: engine, api: official, path: /v1/pending-devices}
+  listSwitchStacks: {runtime: engine, api: official, path: '/v1/sites/{siteId}/switching/switch-stacks'}
+  listTags: {runtime: engine, api: official, path: '/v1/sites/{siteId}/device-tags'}
 # The framework's name map: a public property whose wire name differs, and the former names state is still read through.
 propertyNames:
   channelWidthMhz: {wire: channelWidthMHz, legacy: [channelWidthMHz]}
