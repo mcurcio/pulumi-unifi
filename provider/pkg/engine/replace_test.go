@@ -195,3 +195,26 @@ func TestReplaceCheck(t *testing.T) {
 		t.Errorf("a union whose discriminator is not known yet: %v", err)
 	}
 }
+
+// TestReplaceStateFromTheFramework: old inputs a former runtime recorded with
+// a property the kind does not declare (the framework's callers put the id
+// there) are read without it: a diff, a refresh and an update all work.
+func TestReplaceStateFromTheFramework(t *testing.T) {
+	e, k, _ := replaceSetup(t)
+	ctx := context.Background()
+	in := pm(map[string]any{"type": "IPV4", "name": "web"})
+	id, _, err := e.Create(ctx, k, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := pm(map[string]any{"type": "IPV4", "name": "web", "id": id})
+	if d, err := e.DiffLive(k, old, in, old); err != nil || len(d.Changed) != 0 {
+		t.Errorf("diff: %+v %v, want no change", d, err)
+	}
+	if r, err := e.Read(ctx, k, id, old, false); err != nil || r.Inputs["id"].V != nil {
+		t.Errorf("refresh: %v %v", r, err)
+	}
+	if _, err := e.Update(ctx, k, id, old, pm(map[string]any{"type": "IPV4", "name": "web2"})); err != nil {
+		t.Errorf("update: %v", err)
+	}
+}
