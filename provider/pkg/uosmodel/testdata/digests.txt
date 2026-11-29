@@ -5,4 +5,4 @@
 # present). After a reviewed change: UPDATE_GOLDEN=1 make model-check.
 model.json b396e2bb9734b66d4df641998905f75a8586f4f516261a840fa77fb2b8d17f17
 schema.json 70447d7778e84c4d01e89c0e94cb7fcadb6db1ec56ea5c558ec8f7a8fac71219
-surface.json 7c37f29f0cfd234eac4e1e99eac027151be7d568d4e9651e45e716e05f6d3e2f
+surface.json 230d5e6034e4d7e28256e9ce9e48e6d6cf383767729349e55ca582c561a1f894

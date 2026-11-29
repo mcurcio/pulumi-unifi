@@ -12,48 +12,6 @@
             "d": "/v1/sites/{siteId}/acl-rules/{aclRuleId}",
             "p": "/v1/sites/{siteId}/acl-rules/{aclRuleId}"
         },
-        "unifi:dns:ARecord": {
-            "c": "/v1/sites/{siteId}/dns/policies",
-            "r": "/v1/sites/{siteId}/dns/policies/{dnsPolicyId}",
-            "d": "/v1/sites/{siteId}/dns/policies/{dnsPolicyId}",
-            "p": "/v1/sites/{siteId}/dns/policies/{dnsPolicyId}"
-        },
-        "unifi:dns:AaaaRecord": {
-            "c": "/v1/sites/{siteId}/dns/policies",
-            "r": "/v1/sites/{siteId}/dns/policies/{dnsPolicyId}",
-            "d": "/v1/sites/{siteId}/dns/policies/{dnsPolicyId}",
-            "p": "/v1/sites/{siteId}/dns/policies/{dnsPolicyId}"
-        },
-        "unifi:dns:CnameRecord": {
-            "c": "/v1/sites/{siteId}/dns/policies",
-            "r": "/v1/sites/{siteId}/dns/policies/{dnsPolicyId}",
-            "d": "/v1/sites/{siteId}/dns/policies/{dnsPolicyId}",
-            "p": "/v1/sites/{siteId}/dns/policies/{dnsPolicyId}"
-        },
-        "unifi:dns:ForwardDomain": {
-            "c": "/v1/sites/{siteId}/dns/policies",
-            "r": "/v1/sites/{siteId}/dns/policies/{dnsPolicyId}",
-            "d": "/v1/sites/{siteId}/dns/policies/{dnsPolicyId}",
-            "p": "/v1/sites/{siteId}/dns/policies/{dnsPolicyId}"
-        },
-        "unifi:dns:MxRecord": {
-            "c": "/v1/sites/{siteId}/dns/policies",
-            "r": "/v1/sites/{siteId}/dns/policies/{dnsPolicyId}",
-            "d": "/v1/sites/{siteId}/dns/policies/{dnsPolicyId}",
-            "p": "/v1/sites/{siteId}/dns/policies/{dnsPolicyId}"
-        },
-        "unifi:dns:SrvRecord": {
-            "c": "/v1/sites/{siteId}/dns/policies",
-            "r": "/v1/sites/{siteId}/dns/policies/{dnsPolicyId}",
-            "d": "/v1/sites/{siteId}/dns/policies/{dnsPolicyId}",
-            "p": "/v1/sites/{siteId}/dns/policies/{dnsPolicyId}"
-        },
-        "unifi:dns:TxtRecord": {
-            "c": "/v1/sites/{siteId}/dns/policies",
-            "r": "/v1/sites/{siteId}/dns/policies/{dnsPolicyId}",
-            "d": "/v1/sites/{siteId}/dns/policies/{dnsPolicyId}",
-            "p": "/v1/sites/{siteId}/dns/policies/{dnsPolicyId}"
-        },
         "unifi:firewall:Ipv4MatchingList": {
             "c": "/v1/sites/{siteId}/traffic-matching-lists",
             "r": "/v1/sites/{siteId}/traffic-matching-lists/{trafficMatchingListId}",
