@@ -52,13 +52,6 @@ func main() {
 		}
 		return
 	}
-	if len(os.Args) > 1 && os.Args[1] == "contract-import" {
-		if err := contractImport(os.Args[2:]); err != nil {
-			fmt.Fprintf(os.Stderr, "contract-import: %v\n", err)
-			os.Exit(1)
-		}
-		return
-	}
 	if len(os.Args) > 1 && os.Args[1] == "uos-extract" {
 		if err := uosExtract(os.Args[2:]); err != nil {
 			fmt.Fprintf(os.Stderr, "uos-extract: %v\n", err)
