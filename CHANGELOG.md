@@ -271,6 +271,13 @@ change; leave this subsection empty when there is no breaking change.
 
 ### Changed
 
+- Every resource's description ends with "Supported on UniFi Network 10.4.57."
+  (the model kinds had it; now every kind). On a console that runs another
+  Network version, the resources and functions that do not depend on the exact
+  version show a warning naming both versions (once per run); the ones that do
+  still fail with the guard's message. `docs/site/compatibility.md` names the
+  supported version.
+
 ### Fixed
 
 - Setting `siteId` to the provider's own site (its name or id) on a resource

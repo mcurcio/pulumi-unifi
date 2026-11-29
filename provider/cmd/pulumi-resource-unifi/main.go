@@ -9,8 +9,12 @@
 package main
 
 import (
+	"context"
 	_ "embed"
 
+	pprovider "github.com/pulumi/pulumi/pkg/v3/resource/provider"
+	"github.com/pulumi/pulumi/sdk/v3/go/common/diag"
+	"github.com/pulumi/pulumi/sdk/v3/go/common/resource"
 	rpc "github.com/pulumi/pulumi/sdk/v3/proto/go"
 
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/dispatch"
@@ -38,7 +42,14 @@ var surface []byte
 
 func main() {
 	provider.Serve(providerName, version.Version, pulumiSchema, openapiDocBytes, metadataBytes,
-		func(fw rpc.ResourceProviderServer) (rpc.ResourceProviderServer, error) {
-			return dispatch.NewDispatcher(fw, providerName, pulumiSchema, surface)
+		func(host *pprovider.HostClient, fw rpc.ResourceProviderServer) (rpc.ResourceProviderServer, error) {
+			d, err := dispatch.NewDispatcher(fw, providerName, pulumiSchema, surface)
+			if err != nil || host == nil {
+				return d, err
+			}
+			d.Warning = func(ctx context.Context, urn, msg string) {
+				_ = host.Log(ctx, diag.Warning, resource.URN(urn), msg)
+			}
+			return d, nil
 		})
 }

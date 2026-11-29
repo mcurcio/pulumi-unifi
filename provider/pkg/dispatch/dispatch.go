@@ -64,6 +64,11 @@ type Dispatcher struct {
 	// siteErr is set by a Configure whose siteId the console does not have:
 	// every resource returns it (functions take the site as an argument).
 	siteErr error
+
+	// Warning shows a diagnostic to the user (the engine host's log, set by
+	// the plugin's main; nil in tests that do not look). urn is "" for a
+	// function.
+	Warning func(ctx context.Context, urn, msg string)
 }
 
 // errNoKey is the one missing-key error, for every kind.
@@ -206,6 +211,19 @@ func (d *Dispatcher) withSiteID(ctx context.Context, req *pulumirpc.ConfigureReq
 	return fwd, nil
 }
 
+// warnVersion gives the version warning (docs/design/public-surface.md §5.2)
+// for a kind the version guard does not check: a framework kind (k nil) or
+// an engine kind whose versionPolicy is not exact. The exact kinds get the
+// guard's error instead.
+func (d *Dispatcher) warnVersion(ctx context.Context, urn string, k *engine.Kind) {
+	if d.Warning == nil || (k != nil && k.VersionPolicy == engine.VersionExact) {
+		return
+	}
+	if msg := d.guard.warning(ctx); msg != "" {
+		d.Warning(ctx, urn, msg)
+	}
+}
+
 // siteNotFound is err when it says the console has no such site, else nil.
 func siteNotFound(err error) error {
 	var nf *controller.SiteNotFoundError
@@ -237,6 +255,7 @@ func (d *Dispatcher) Check(ctx context.Context, req *pulumirpc.CheckRequest) (*p
 	if err != nil {
 		return nil, err
 	}
+	d.warnVersion(ctx, req.GetUrn(), k)
 	newsS, siteErr := d.canonicalSite(ctx, req.GetNews())
 	if siteErr != nil {
 		return &pulumirpc.CheckResponse{Inputs: req.GetNews(),
@@ -369,6 +388,7 @@ func (d *Dispatcher) Read(ctx context.Context, req *pulumirpc.ReadRequest) (*pul
 	if err != nil {
 		return nil, err
 	}
+	d.warnVersion(ctx, req.GetUrn(), k)
 	if k == nil {
 		resp, err := d.ResourceProviderServer.Read(ctx, req)
 		return resp, failedURN("read", req.GetUrn(), err)
@@ -470,6 +490,7 @@ func (d *Dispatcher) Invoke(ctx context.Context, req *pulumirpc.InvokeRequest) (
 		return nil, d.keyErr
 	}
 	k := d.surface.FindGetter(req.GetTok())
+	d.warnVersion(ctx, "", k)
 	verb, token := "invoke", req.GetTok()
 	if k != nil {
 		verb, token = "get", k.Token

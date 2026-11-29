@@ -30,6 +30,47 @@ type versionGuard struct {
 	mu     sync.Mutex
 	done   bool
 	result error
+	// got is the console's version once read (shared by check and warning).
+	got string
+	// warned is set once warning has run (whatever it found): the warning
+	// is given at most once per Configure, and a console that cannot be
+	// asked is asked once.
+	warned bool
+}
+
+// supports is the first sentence of the version messages (docs/design/
+// public-surface.md §5.2), for an error (lower case) or a diagnostic.
+func (g *versionGuard) supports(got string) string {
+	return fmt.Sprintf("this provider release supports UniFi Network %s; the console runs %s", g.want, got)
+}
+
+// warning is the diagnostic for the kinds the guard does not check (those
+// without versionPolicy exact): the first sentence of §5.2 when the console
+// runs another Network version than the pin, once per Configure; "" when the
+// versions match, the version cannot be read, or it was already given.
+func (g *versionGuard) warning(ctx context.Context) string {
+	if g.want == "" {
+		return ""
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.warned {
+		return ""
+	}
+	g.warned = true
+	got := g.got
+	if got == "" {
+		v, err := g.read(ctx)
+		if err != nil {
+			return ""
+		}
+		got, g.got = v, v
+	}
+	if sameVersion(got, g.want) {
+		return ""
+	}
+	msg := g.supports(got)
+	return strings.ToUpper(msg[:1]) + msg[1:] + "."
 }
 
 func (g *versionGuard) check(ctx context.Context) error {
@@ -41,15 +82,19 @@ func (g *versionGuard) check(ctx context.Context) error {
 	if g.done {
 		return g.result
 	}
-	got, err := g.read(ctx)
-	if err != nil {
-		return fmt.Errorf("reading the console's UniFi Network version: %w", err)
+	got := g.got
+	if got == "" {
+		v, err := g.read(ctx)
+		if err != nil {
+			return fmt.Errorf("reading the console's UniFi Network version: %w", err)
+		}
+		got, g.got = v, v
 	}
 	g.done = true
 	if !sameVersion(got, g.want) {
-		g.result = fmt.Errorf("this provider release supports UniFi Network %s; the console runs %s. "+
-			"These resources are unavailable on it: %s. Use a provider release that matches the console's Network version",
-			g.want, got, strings.Join(g.tokens, ", "))
+		g.result = fmt.Errorf("%s. These resources are unavailable on it: %s. "+
+			"Use a provider release that matches the console's Network version",
+			g.supports(got), strings.Join(g.tokens, ", "))
 	}
 	return g.result
 }

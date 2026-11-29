@@ -828,6 +828,17 @@ build, one schema, one plugin, one SDK and one token scheme.
   reference (a placeholder page says so), never one rendered from the model-free spec-stage golden,
   which would be a second, smaller surface (`TestOnePublishedReference`). `make docs` renders the one
   schema's reference locally.
+- **Version messaging (§5.2), built.** One sentence for every resource, whichever API serves it:
+  `unified` ends each description with "Supported on UniFi Network <pin>." (the model kinds' copy
+  moved there from the model gen, so there is one). The guard's error keeps the §5.2 text; the
+  kinds it does not check (the framework kinds and every engine kind without `versionPolicy: exact`)
+  get its first sentence ("This provider release supports UniFi Network 10.4.57; the console runs
+  X.") as a warning diagnostic through the engine host, once per Configure, on the first Check, Read
+  or Invoke of such a kind; the version is read once and shared with the guard, and a console that
+  cannot be asked is asked once (no warning). `docs/site/compatibility.md` carries the one
+  supported-version line, kept on the pin by `TestCompatibilityPageNamesThePin`.
+- **Diff of the effective site (§4), built.** Dispatch compares the effective sites: a `siteId` equal
+  to the provider's site (name or id) on one side and absent on the other is no move, for every kind.
 
 ### 14.2 Not done in this step (follow-ups)
 
@@ -838,9 +849,6 @@ build, one schema, one plugin, one SDK and one token scheme.
 - Model-kind property descriptions beyond the kinds' own fields (`mappings.yaml
   descriptions.properties` covers each kind's top-level properties; nested types' fields are not yet
   described), and `qos:Rule.index` as output-only with a `qos:RuleOrdering` (§6.2, §10).
-- The warning diagnostic for kinds without `versionPolicy: exact`, the per-resource "Supported on"
-  sentence for framework kinds and the `docs/site/compatibility.md` line (§5.2): the model kinds carry
-  the sentence; the error message is the §5.2 text.
 - `make surface-diff`, `scripts/base-schema.sh` and the new `schema-delta` classes (§7.5): the delta
   gate runs on the spec-stage golden (falling back to the former `schema.json` on the base branch).
 - The drop case on a framework kind in `test-live` (§6.5).

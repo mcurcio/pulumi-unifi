@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	pulumirpc "github.com/pulumi/pulumi/sdk/v3/proto/go"
+
+	"github.com/mcurcio/pulumi-unifi/provider/pkg/internal/fakectl"
 )
 
 // The version guard (docs/design/private-binding.md §S2.6): the first private
@@ -81,5 +83,79 @@ func TestVersionGuardRetriesAReadFailure(t *testing.T) {
 		if sameVersion(got, "1.2.3") != want {
 			t.Errorf("sameVersion(%q, 1.2.3) != %v", got, want)
 		}
+	}
+}
+
+// TestVersionWarning (docs/design/public-surface.md §5.2): the kinds the
+// guard does not check get the first sentence of its message as a warning
+// diagnostic when the console runs another Network version, once per
+// Configure; the exact kinds do not (they get the guard's error), and a
+// matching version warns nothing.
+func TestVersionWarning(t *testing.T) {
+	ctx := context.Background()
+	srv := fakectl.StartEdge("default")
+	t.Cleanup(srv.Close)
+	d, err := NewDispatcher(&recordingFramework{}, "unifi", []byte(`{"name":"unifi"}`), fakectl.SurfaceJSON())
+	if err != nil {
+		t.Fatal(err)
+	}
+	type warning struct{ urn, msg string }
+	var got []warning
+	d.Warning = func(_ context.Context, urn, msg string) { got = append(got, warning{urn, msg}) }
+	cfg := edgeConfig(srv, "default")
+	check := func(urn string) {
+		t.Helper()
+		if _, err := d.Check(ctx, &pulumirpc.CheckRequest{Urn: urn, News: mustStruct(t, map[string]any{"name": "t1"})}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// The matching version: no warning.
+	if _, err := d.Configure(ctx, cfg); err != nil {
+		t.Fatal(err)
+	}
+	check(officialURN)
+	if len(got) != 0 {
+		t.Fatalf("a matching version warned: %v", got)
+	}
+
+	srv.NetworkVersion = "10.9.1"
+	if _, err := d.Configure(ctx, cfg); err != nil {
+		t.Fatal(err)
+	}
+	check(thingURN) // an exact kind: the guard's error is its message, not a warning
+	if len(got) != 0 {
+		t.Fatalf("an exact kind warned: %v", got)
+	}
+	check(officialURN)
+	check(officialURN)
+	if _, err := d.Invoke(ctx, &pulumirpc.InvokeRequest{Tok: "unifi:dns:listRecords", Args: mustStruct(t, map[string]any{})}); err != nil {
+		t.Fatal(err)
+	}
+	want := "This provider release supports UniFi Network 0.0.0-test; the console runs 10.9.1."
+	if len(got) != 1 || got[0].urn != officialURN || got[0].msg != want {
+		t.Fatalf("warnings %v, want one %q on %s", got, want, officialURN)
+	}
+
+	// A new Configure warns again, here for a function (no urn).
+	if _, err := d.Configure(ctx, cfg); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Invoke(ctx, &pulumirpc.InvokeRequest{Tok: "unifi:dns:listRecords", Args: mustStruct(t, map[string]any{})}); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[1].urn != "" || got[1].msg != want {
+		t.Fatalf("warnings %v after a new Configure", got)
+	}
+}
+
+func TestVersionWarningAsksOnce(t *testing.T) {
+	calls := 0
+	g := &versionGuard{want: "1.2.3", read: func(context.Context) (string, error) {
+		calls++
+		return "", errors.New("connection refused")
+	}}
+	if g.warning(context.Background()) != "" || g.warning(context.Background()) != "" || calls != 1 {
+		t.Errorf("a console that cannot be asked: %d reads, want 1 and no warning", calls)
 	}
 }

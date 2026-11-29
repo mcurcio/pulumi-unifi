@@ -7,9 +7,10 @@ import (
 	rpc "github.com/pulumi/pulumi/sdk/v3/proto/go"
 )
 
-// Wrap decorates the framework's server, e.g. with the private-API dispatcher
-// (provider/pkg/private). A nil Wrap serves the framework as is.
-type Wrap func(rpc.ResourceProviderServer) (rpc.ResourceProviderServer, error)
+// Wrap decorates the framework's server with the dispatcher, which is handed
+// the engine host too (for the diagnostics it shows the user). A nil Wrap
+// serves the framework as is.
+type Wrap func(host *provider.HostClient, fw rpc.ResourceProviderServer) (rpc.ResourceProviderServer, error)
 
 // Serve launches the gRPC server for the UniFi resource provider.
 func Serve(providerName, version string, pulumiSchema, openapiDocBytes, metadataBytes []byte, wrap Wrap) {
@@ -18,7 +19,7 @@ func Serve(providerName, version string, pulumiSchema, openapiDocBytes, metadata
 		if err != nil || wrap == nil {
 			return fw, err
 		}
-		return wrap(fw)
+		return wrap(host, fw)
 	})
 	if err != nil {
 		cmdutil.ExitError(err.Error())
