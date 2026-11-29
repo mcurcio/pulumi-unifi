@@ -45,10 +45,12 @@ func (p *unifiProvider) OnDiff(_ context.Context, req *pulumirpc.DiffRequest, _ 
 	if err != nil {
 		return nil, err
 	}
-	props := variantProperties(p.doc, jsonReq.Schema.Value, p.names().sdkDisc(news))
+	disc := p.names().sdkDisc(news)
+	props := variantProperties(p.doc, jsonReq.Schema.Value, disc)
 	if props == nil {
 		return nil, nil
 	}
+	fields := bodyFields(p.doc, jsonReq.Schema.Value, disc)
 	olds, err := plugin.UnmarshalProperties(req.GetOlds(), opts)
 	if err != nil {
 		return nil, err
@@ -72,6 +74,10 @@ func (p *unifiProvider) OnDiff(_ context.Context, req *pulumirpc.DiffRequest, _ 
 		}
 	}
 	for k := range diff.Updates {
+		// A set (uniqueItems) the API answers in its own order is no change.
+		if f := fields[p.names().api(string(k))]; f != nil && f.UniqueItems && sameSet(olds[k], news[k]) {
+			continue
+		}
 		classify(k, pulumirpc.PropertyDiff_UPDATE)
 	}
 	for k := range diff.Deletes {
@@ -84,6 +90,28 @@ func (p *unifiProvider) OnDiff(_ context.Context, req *pulumirpc.DiffRequest, _ 
 	sort.Strings(diffs)
 	return &pulumirpc.DiffResponse{Changes: pulumirpc.DiffResponse_DIFF_SOME, Replaces: replaces,
 		Diffs: append(append([]string(nil), diffs...), replaces...), DetailedDiff: detailed, HasDetailedDiff: true}, nil
+}
+
+// sameSet reports whether two arrays hold the same members, in any order.
+func sameSet(a, b resource.PropertyValue) bool {
+	a, b = unwrap(a), unwrap(b)
+	if !a.IsArray() || !b.IsArray() || len(a.ArrayValue()) != len(b.ArrayValue()) {
+		return false
+	}
+	used := make([]bool, len(b.ArrayValue()))
+	for _, x := range a.ArrayValue() {
+		found := false
+		for i, y := range b.ArrayValue() {
+			if !used[i] && unwrap(x).DeepEquals(unwrap(y)) {
+				used[i], found = true, true
+				break
+			}
+		}
+		if !found {
+			return false
+		}
+	}
+	return true
 }
 
 // unwrap is v without its secret wrapper (a secret compares by its value).
