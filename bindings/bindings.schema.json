@@ -18,6 +18,20 @@
       "propertyNames": {"pattern": "^(get|list)[A-Z][A-Za-z0-9]*$"},
       "additionalProperties": {"$ref": "#/$defs/function"}
     },
+    "propertyNames": {
+      "type": "object",
+      "description": "The framework's name map (metadata.json sdkToApiNameMap/apiToSdkNameMap): a public property of this module's framework kinds and types whose wire name differs, and the former names state is still read through. The map is global, so a wire name is bound once across modules.",
+      "propertyNames": {"pattern": "^[a-z][A-Za-z0-9]*$"},
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["wire"],
+        "properties": {
+          "wire": {"type": "string"},
+          "legacy": {"type": "array", "items": {"type": "string"}}
+        }
+      }
+    },
     "docs": {
       "type": "object",
       "description": "Descriptions borrowed from the pinned spec, by JSON pointer, until the contract says them in its own words.",

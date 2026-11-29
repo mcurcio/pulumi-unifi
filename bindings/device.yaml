@@ -19,6 +19,12 @@ functions:
   listPendingDevices: {runtime: framework, api: official, path: /v1/pending-devices}
   listSwitchStacks: {runtime: framework, api: official, path: '/v1/sites/{siteId}/switching/switch-stacks'}
   listTags: {runtime: framework, api: official, path: '/v1/sites/{siteId}/device-tags'}
+# The framework's name map: a public property whose wire name differs, and the former names state is still read through.
+propertyNames:
+  channelWidthMhz: {wire: channelWidthMHz, legacy: [channelWidthMHz]}
+  frequencyGhz: {wire: frequencyGHz, legacy: [frequencyGHz]}
+  linkPortIndexes: {wire: linkPortIdxs, legacy: [linkPortIdxs]}
+  portIndexes: {wire: portIdxs, legacy: [portIdxs]}
 docs:
   types.Device.uplink: /components/schemas/Device uplink interface overview/description
   types.PoeState: /components/schemas/Port PoE overview/properties/state/description

@@ -183,6 +183,11 @@ func (p *Package) checkBindings() []string {
 				bad("bindings/%s.yaml: function %q is not in the contract", mn, fn)
 			}
 		}
+		for _, pn := range sortedKeys(b.PropertyNames) {
+			if !moduleHasField(m, pn) {
+				bad("bindings/%s.yaml: propertyNames %q is not a field of the module", mn, pn)
+			}
+		}
 		locs := DocLocations(m)
 		for _, k := range sortedKeys(b.Docs) {
 			own, ok := locs[k]
@@ -194,7 +199,44 @@ func (p *Package) checkBindings() []string {
 			}
 		}
 	}
+	errs = append(errs, p.checkNameMap()...)
 	return errs
+}
+
+// checkNameMap: the framework's name map is global, so a public name and a
+// wire name are each bound once across the modules.
+func (p *Package) checkNameMap() []string {
+	var errs []string
+	pubs, wires := map[string]string{}, map[string]string{}
+	for _, mn := range sortedKeys(p.Bindings) {
+		for _, pn := range sortedKeys(p.Bindings[mn].PropertyNames) {
+			w := p.Bindings[mn].PropertyNames[pn].Wire
+			if o, dup := pubs[pn]; dup {
+				errs = append(errs, fmt.Sprintf("bindings/%s.yaml: propertyNames %q is also bound in %s", mn, pn, o))
+			}
+			if o, dup := wires[w]; dup {
+				errs = append(errs, fmt.Sprintf("bindings/%s.yaml: wire name %q is also bound in %s", mn, w, o))
+			}
+			pubs[pn], wires[w] = mn, mn
+		}
+	}
+	return errs
+}
+
+// moduleHasField says whether a resource, a function result or a type of
+// the module has a field of that name.
+func moduleHasField(m *Module, name string) bool {
+	for _, r := range m.Resources {
+		if r.Fields.Get(name) != nil {
+			return true
+		}
+	}
+	for _, t := range m.Types {
+		if t.Fields.Get(name) != nil {
+			return true
+		}
+	}
+	return false
 }
 
 // engineGetter says whether fn is the getter of an engine-bound resource.

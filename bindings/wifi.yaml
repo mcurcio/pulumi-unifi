@@ -39,6 +39,16 @@ functions:
   getIotOptimizedBroadcast: {runtime: framework, api: official, path: '/v1/sites/{siteId}/wifi/broadcasts/{wifiBroadcastId}'}
   getStandardBroadcast: {runtime: framework, api: official, path: '/v1/sites/{siteId}/wifi/broadcasts/{wifiBroadcastId}'}
   listBroadcasts: {runtime: framework, api: official, path: '/v1/sites/{siteId}/wifi/broadcasts'}
+# The framework's name map: a public property whose wire name differs, and the former names state is still read through.
+propertyNames:
+  band2Point4Ghz: {wire: "2.4", legacy: ["24", band2Point4GHz]}
+  band5Ghz: {wire: "5", legacy: ["5", band5GHz]}
+  band5GhzRssiThreshold: {wire: band5GHzRssiThreshold, legacy: [band5GHzRssiThreshold]}
+  band6Ghz: {wire: "6", legacy: ["6", band6GHz]}
+  band6GhzRssiThreshold: {wire: band6GHzRssiThreshold, legacy: [band6GHzRssiThreshold]}
+  basicDataRateKbpsByFrequencyGhz: {wire: basicDataRateKbpsByFrequencyGHz, legacy: [basicDataRateKbpsByFrequencyGHz]}
+  broadcastingFrequenciesGhz: {wire: broadcastingFrequenciesGHz, legacy: [broadcastingFrequenciesGHz]}
+  dtimPeriodByFrequencyGhzOverride: {wire: dtimPeriodByFrequencyGHzOverride, legacy: [dtimPeriodByFrequencyGHzOverride]}
 docs:
   resources.IotOptimizedBroadcast.channel2gLockedTo6: /components/schemas/Wifi broadcast create or update/properties/channel2gLockedTo6/description
   resources.IotOptimizedBroadcast.clientFilteringPolicy: /components/schemas/Wifi broadcast create or update/properties/clientFilteringPolicy/description

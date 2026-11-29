@@ -113,6 +113,14 @@ func TestContractCheckCatches(t *testing.T) {
 			kb := p.Bindings["dns"].Resources["ARecord"]
 			kb.Runtime, kb.Fields = RuntimeEngine, map[string]*BindField{"ttl": {Type: "int"}}
 		}},
+		{"renamed property of nothing", "is not a field of the module", func(p *Package) {
+			p.Bindings["dns"].PropertyNames = map[string]*PropertyName{"gone": {Wire: "gone_x"}}
+		}},
+		{"wire name bound twice", "is also bound in", func(p *Package) {
+			p.Bindings["dns"].PropertyNames = map[string]*PropertyName{"domain": {Wire: "fqdn"}}
+			p.Modules["net"] = &Module{Module: "net"}
+			p.Bindings["net"] = &BindingModule{Module: "net", PropertyNames: map[string]*PropertyName{"host": {Wire: "fqdn"}}}
+		}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			p := mini(t)

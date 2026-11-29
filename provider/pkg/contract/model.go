@@ -230,6 +230,16 @@ type BindingModule struct {
 	// a contract location that has no description of our own yet (see
 	// DocKey). Every entry is text still to be written in our own words.
 	Docs map[string]string `yaml:"docs,omitempty"`
+	// PropertyNames binds a framework property whose wire name differs from
+	// its public name, by public name (the framework's global name map).
+	PropertyNames map[string]*PropertyName `yaml:"propertyNames,omitempty"`
+}
+
+// PropertyName is the wire side of one renamed framework property.
+type PropertyName struct {
+	Wire string `yaml:"wire"`
+	// Legacy lists former public names still read from existing state.
+	Legacy []string `yaml:"legacy,omitempty"`
 }
 
 // The runtimes that serve a kind until the engine serves every kind

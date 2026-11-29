@@ -75,6 +75,44 @@ func (p *Package) CRUDMap() (map[string]*CRUD, error) {
 // MarshalCRUDMap is the CRUD map's serialization (metadata.json's form).
 func MarshalCRUDMap(m map[string]*CRUD) ([]byte, error) { return json.MarshalIndent(m, "", "    ") }
 
+// Metadata is the framework's input (metadata.json), compiled from the
+// bindings alone: the CRUD map and the global property name maps (until the
+// framework is removed, contract-first.md §8 step 5).
+type Metadata struct {
+	CRUDMap          map[string]*CRUD  `json:"crudMap"`
+	AutoNameMap      map[string]string `json:"autoNameMap"`
+	SDKToAPINameMap  map[string]string `json:"sdkToApiNameMap"`
+	APIToSDKNameMap  map[string]string `json:"apiToSdkNameMap"`
+	PathParamNameMap map[string]string `json:"pathParamNameMap"`
+}
+
+// Metadata compiles metadata.json: a public name maps to its wire name, as
+// does each legacy name; the wire name maps back to the public one.
+func (p *Package) Metadata() (*Metadata, error) {
+	crud, err := p.CRUDMap()
+	if err != nil {
+		return nil, err
+	}
+	m := &Metadata{CRUDMap: crud, AutoNameMap: map[string]string{}, SDKToAPINameMap: map[string]string{},
+		APIToSDKNameMap: map[string]string{}, PathParamNameMap: map[string]string{}}
+	for _, mn := range sortedKeys(p.Bindings) {
+		b := p.Bindings[mn]
+		for _, pn := range sortedKeys(b.PropertyNames) {
+			n := b.PropertyNames[pn]
+			m.SDKToAPINameMap[pn] = n.Wire
+			for _, l := range n.Legacy {
+				m.SDKToAPINameMap[l] = n.Wire
+			}
+			m.APIToSDKNameMap[n.Wire] = pn
+		}
+	}
+	return m, nil
+}
+
+// MarshalMetadata is metadata.json's serialization (four-space indent, the
+// framework's own form).
+func MarshalMetadata(m *Metadata) ([]byte, error) { return json.MarshalIndent(m, "", "    ") }
+
 // Surface compiles the engine's surface: every kind the engine serves,
 // from its contract facts (token, getter, shape, natural key, and each
 // field's public name, requiredness, secrecy, ownership and ordering) and its

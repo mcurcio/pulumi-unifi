@@ -318,3 +318,25 @@ func TestContractDocsResolve(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// TestContractCompilesMetadata: metadata.json, the framework's input, is
+// compiled from the bindings alone and is byte-identical to the committed
+// file (model-free; the framework serves it until step 5).
+func TestContractCompilesMetadata(t *testing.T) {
+	p := load(t)
+	m, err := p.Metadata()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := MarshalMetadata(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := os.ReadFile(filepath.Join(repoRoot(t), "provider/cmd/pulumi-resource-unifi/metadata.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, want) {
+		t.Errorf("compile(bindings) is not the committed metadata.json\n%s", firstDiff(got, want))
+	}
+}
