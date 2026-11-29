@@ -172,13 +172,13 @@ func (d *Dispatcher) Configure(ctx context.Context, req *pulumirpc.ConfigureRequ
 // surface.md §4): a site name is resolved to its id once, here, and the
 // framework is configured with the id the engine kinds resolve to as well. A
 // failed lookup (the console not reachable yet) leaves the value as given; the
-// framework's calls then report the console's own answer. A site the console
-// does not have, by name or by id, is the returned error, which every
-// resource then reports (route) before any request uses the site.
+// framework's calls then report the console's own answer. A site name the
+// console does not have is the returned error, which every resource then
+// reports (route) before any request uses it. A site id is used as it is
+// (no lookup): the console answers an unknown one itself.
 func (d *Dispatcher) withSiteID(ctx context.Context, req *pulumirpc.ConfigureRequest, site string) (*pulumirpc.ConfigureRequest, error) {
 	if controller.IsUUID(site) {
-		_, err := d.v2.Sites.Name(ctx, site)
-		return req, siteNotFound(err)
+		return req, nil
 	}
 	id, err := d.v2.Sites.UUID(ctx, site)
 	if err != nil {

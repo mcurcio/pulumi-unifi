@@ -319,7 +319,7 @@ func TestOneSiteResolver(t *testing.T) {
 }
 
 // TestUnknownSiteFailsEveryResource (docs/design/public-surface.md §4): a
-// siteId the console does not have (by name or by id) fails every resource,
+// site name the console does not have fails every resource,
 // framework- or engine-served, with the one resolver's message naming the
 // site, before any request uses it; functions, which take the site as an
 // argument, are not affected. Measured live before the fix
@@ -328,7 +328,7 @@ func TestOneSiteResolver(t *testing.T) {
 // engine kind read the version under it (401 api.err.NoSiteContext).
 func TestUnknownSiteFailsEveryResource(t *testing.T) {
 	ctx := context.Background()
-	for _, site := range []string{"no-such-site", "00000000-0000-4000-8000-000000000000"} {
+	for _, site := range []string{"no-such-site", "No Such Site"} {
 		d, fw, srv := newDispatcher(t)
 		if _, err := d.Configure(ctx, edgeConfig(srv, site)); err != nil {
 			t.Fatalf("%s: Configure: %v (a resource reports the site, not Configure)", site, err)
