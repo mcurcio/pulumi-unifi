@@ -42,9 +42,6 @@ func (g *generator) resource(e private.Expose, k *engine.Kind) (pschema.Resource
 		desc += fmt.Sprintf("\n\nOnly objects with `%s` = `%s` belong to this resource; the other values are separate resources.",
 			k.Variant.Field, k.Variant.Value)
 	}
-	if v := g.m.Source.NetworkVersion; v != "" {
-		desc += "\n\nSupported on UniFi Network " + v + "."
-	}
 	res := pschema.ResourceSpec{
 		ObjectTypeSpec:  pschema.ObjectTypeSpec{Type: "object", Description: desc, Properties: map[string]pschema.PropertySpec{}},
 		InputProperties: map[string]pschema.PropertySpec{},

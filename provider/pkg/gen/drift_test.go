@@ -243,3 +243,25 @@ func indent(lines []string) string {
 	}
 	return "    " + strings.Join(lines, "\n    ")
 }
+
+// TestCompatibilityPageNamesThePin keeps the user docs' one supported-version
+// line (docs/site/compatibility.md, docs/design/public-surface.md §5.2) on
+// the pin: a version bump that leaves the page behind fails here.
+func TestCompatibilityPageNamesThePin(t *testing.T) {
+	dir, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(dir, "..", "..", "..", "docs", "site", "compatibility.md"))
+	if err != nil {
+		t.Fatalf("read docs/site/compatibility.md: %v", err)
+	}
+	for _, want := range []string{
+		"**Supported UniFi Network version: " + PinnedSpecVersion + ".**",
+		`"Supported on UniFi Network ` + PinnedSpecVersion + `."`,
+	} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("docs/site/compatibility.md does not say %s", want)
+		}
+	}
+}

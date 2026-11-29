@@ -545,3 +545,18 @@ func sameShape(a, b *pschema.TypeSpec) bool {
 	}
 	return true
 }
+
+// TestEveryResourceNamesItsVersion (docs/design/public-surface.md §5.2):
+// every resource's description ends with the one version sentence, the
+// pin's Network version, whichever API serves it.
+func TestEveryResourceNamesItsVersion(t *testing.T) {
+	a := generate(t)
+	pkg := schemaOf(t, a.Schema)
+	want := "\n\nSupported on UniFi Network " + model(t).Source.NetworkVersion + "."
+	for _, tok := range sortedTokens(pkg.Resources) {
+		d := pkg.Resources[tok].Description
+		if !strings.HasSuffix(d, want) || strings.Count(d, "Supported on") != 1 {
+			t.Errorf("%s: the description does not end with %q once: %q", tok, strings.TrimSpace(want), d)
+		}
+	}
+}

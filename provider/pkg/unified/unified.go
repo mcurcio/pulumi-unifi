@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 
 	pschema "github.com/pulumi/pulumi/pkg/v3/codegen/schema"
@@ -80,6 +81,9 @@ func Generate(specBytes []byte, m *kind.Model, o *private.Overrides) (*Artifacts
 	if err := addGetters(&pkg, surface); err != nil {
 		return nil, err
 	}
+	if err := addSupportedOn(&pkg, surface.Source.NetworkVersion); err != nil {
+		return nil, err
+	}
 	surf, err := privategen.MarshalSurface(surface)
 	if err != nil {
 		return nil, err
@@ -129,6 +133,35 @@ func addGetters(pkg *pschema.PackageSpec, s *engine.Surface) error {
 		k.Getter = fns[k.Token]
 	}
 	return nil
+}
+
+// supportedOn is the version sentence every resource's description ends
+// with (docs/design/public-surface.md §5.2).
+func supportedOn(version string) string { return "Supported on UniFi Network " + version + "." }
+
+// addSupportedOn ends every resource's description, whichever API serves it,
+// with the Network version this release is built and tested for: the pin,
+// which the spec and the model share (TestPrivateModelPinnedAndCanonical). The kinds the version
+// guard checks fail on another version; the others warn (dispatch).
+func addSupportedOn(pkg *pschema.PackageSpec, version string) error {
+	if version == "" {
+		return errors.New("surface.json names no Network version (the model's source)")
+	}
+	for _, tok := range sortedKeys(pkg.Resources) {
+		r := pkg.Resources[tok]
+		r.Description = strings.TrimRight(r.Description, "\n") + "\n\n" + supportedOn(version)
+		pkg.Resources[tok] = r
+	}
+	return nil
+}
+
+func sortedKeys[V any](m map[string]V) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
 }
 
 // renameSurface gives every engine kind its public token.
