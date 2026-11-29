@@ -151,10 +151,12 @@ func LintPublicSurface(pkg pschema.PackageSpec) []Violation {
 		removed("config."+k, k)
 		desc("config."+k, pkg.Config.Variables[k].Description)
 	}
-	for _, k := range sortedKeys(pkg.Provider.InputProperties) {
-		removed("provider."+k, k)
+	if pkg.Provider != nil {
+		for _, k := range sortedKeys(pkg.Provider.InputProperties) {
+			removed("provider."+k, k)
+		}
+		props("provider", pkg.Provider.InputProperties)
 	}
-	props("provider", pkg.Provider.InputProperties)
 	for _, tok := range sortedKeys(pkg.Resources) {
 		r := pkg.Resources[tok]
 		token(tok, false)

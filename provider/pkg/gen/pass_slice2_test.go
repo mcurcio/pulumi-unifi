@@ -31,7 +31,7 @@ func variantDoc(coll string, own, inline, base []string) *openapi3.T {
 	body := &openapi3.Schema{
 		OneOf: openapi3.SchemaRefs{{Ref: ref, Value: variant}},
 		Discriminator: &openapi3.Discriminator{PropertyName: "type",
-			Mapping: openapi3.StringMap[openapi3.MappingRef]{"MAC": {Ref: ref}}},
+			Mapping: map[string]openapi3.MappingRef{"MAC": {Ref: ref}}},
 	}
 	paths := openapi3.NewPaths()
 	paths.Set(coll, &openapi3.PathItem{Post: &openapi3.Operation{RequestBody: &openapi3.RequestBodyRef{

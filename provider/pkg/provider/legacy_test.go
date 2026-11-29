@@ -32,7 +32,7 @@ func TestLegacyNamesFromNameMap(t *testing.T) {
 func TestRenameLegacyAtEveryDepth(t *testing.T) {
 	l := map[string]string{"24": "band2Point4GHz", "5": "band5GHz"}
 	in := props(t, map[string]any{
-		"name": "x",
+		"name":  "x",
 		"rates": map[string]any{"24": 1000.0, "5": 6000.0},
 		"list":  []any{map[string]any{"5": 1.0}, "s"},
 		"both":  map[string]any{"5": 1.0, "band5GHz": 2.0},

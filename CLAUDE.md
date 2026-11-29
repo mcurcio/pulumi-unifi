@@ -135,7 +135,8 @@ pin ties, `kinds.yaml` resolution, extract-twice determinism; `private-check` is
 `make uos-fetch`, `make uos-model`, `make uos-parity` (Go extractor vs the `tools/uos-extract`
 prototype). There is **no `PRIVATE` switch**: one build, always with the model.
 
-Prereqs: Go 1.26, Pulumi CLI, Python 3 + venv, network access to GitHub (build fetches the pinned
+Prereqs: Go 1.26, the Pulumi CLI 3.278.0 (the Makefile `PULUMI_VERSION`, equal to go.mod's
+pulumi/pkg and pulumi/sdk; `PULUMI=<path>`), Python 3 + venv, network access to GitHub (build fetches the pinned
 spec), Docker (Compose v2) for the mock/e2e tiers, and for live testing a reachable **UniFi OS
 Server** with a minted `X-API-Key` (Network app → Settings → Integrations).
 
@@ -152,7 +153,7 @@ Server** with a minted `X-API-Key` (Network app → Settings → Integrations).
   `POST /api/setup`, `/api/auth/login`, `/proxy/users/api/v2/user/<id>/keys`; the password never
   leaves that process, the key reaches the harness on its stdout into the environment only), gates
   on authenticated JSON and on the edge refusing a keyless call, then runs a real authenticated CRUD
-  round-trip + live read, then a Pulumi CLI driver (`test/e2e/cli`, the one SDK, pinned CLI 3.230.0
+  round-trip + live read, then a Pulumi CLI driver (`test/e2e/cli`, the one SDK, pinned CLI 3.278.0
   via `PULUMI=`) for the ACL rules, their ordering, the alias migration and the **migration proof**: a
   stack created by the provider of `E2E_MIGRATE_FROM` (built in a worktree; old tokens, `official:`/
   `private:` ids) goes through `pulumi up` on the one provider with no change, then refresh normalizes

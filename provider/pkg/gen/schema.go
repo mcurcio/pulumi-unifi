@@ -58,8 +58,11 @@ func PulumiSchema(openAPIDoc openapi3.T) (pschema.PackageSpec, openapigen.Provid
 
 	pkg.Language["python"] = rawMessage(pythongen.PackageInfo{
 		PackageName: "pulumi_unifi",
+		// The runtime of the CLI that generates the SDK (Makefile
+		// PULUMI_VERSION): it reduces a variant union to the member a value's
+		// discriminator selects, which the generated union types rely on.
 		Requires: map[string]string{
-			"pulumi": ">=3.0.0,<4.0.0",
+			"pulumi": ">=3.278.0,<4.0.0",
 		},
 		PyProject: struct {
 			Enabled bool `json:"enabled,omitempty"`
@@ -107,6 +110,10 @@ var passes = []pass{
 	// naming (before token-rename), and after discriminator-inject so the pinned
 	// discriminator is never lifted back into requiredInputs.
 	{name: "variant-required", fn: variantRequiredPass},
+	// Name the wire fields spelled with no letter (mappings.yaml
+	// publicSurface.propertyNames) in lockstep with the name map, so every
+	// schema built from the stage binds (Pulumi refuses such a name).
+	{name: "property-names", fn: applyPropertyNames},
 	// Naming polish: entity-prefix the context-free variant tokens and normalize
 	// function names. Runs after the discriminator value is recovered.
 	{name: "token-rename", fn: tokenRenamePass},

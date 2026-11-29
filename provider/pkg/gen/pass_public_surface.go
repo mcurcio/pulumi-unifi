@@ -33,8 +33,8 @@ type PublicRenames struct {
 //   - every renamed resource keeps its stage token (the legacy token) and the
 //     stage's own aliases as Pulumi aliases, so state moves in place;
 //   - autonaming is removed: `name` is a required input wherever it exists (§6.4);
-//   - a property the wire spells with no letter takes its propertyNames name
-//     (pass_property_names.go), and no property name is left without one.
+//   - no property name is left without a letter (the property-names stage
+//     pass names them: pass_property_names.go).
 //
 // known reports stage tokens that may legitimately be absent from s (a model
 // kind built but not served, or every model kind when s is the spec stage
@@ -54,9 +54,6 @@ func ApplyPublicSurface(s *GenState, known func(string) bool) (*PublicRenames, e
 		}
 	}
 	out := &PublicRenames{Resources: map[string]string{}, Functions: map[string]string{}, Types: map[string]string{}}
-	if err := applyPropertyNames(s); err != nil {
-		return nil, err
-	}
 
 	for _, tok := range sortedKeys(s.Pkg.Resources) {
 		nt, err := publicResourceToken(s, tok)

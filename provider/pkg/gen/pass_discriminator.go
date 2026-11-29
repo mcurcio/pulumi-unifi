@@ -128,7 +128,7 @@ func deriveDiscriminator(doc *openapi3.T, tok, collPath string) (propName, value
 
 // sortedMappingValues returns a discriminator mapping's keys (the discriminator
 // values) sorted, for deterministic error messages.
-func sortedMappingValues(mapping openapi3.StringMap[openapi3.MappingRef]) []string {
+func sortedMappingValues(mapping map[string]openapi3.MappingRef) []string {
 	out := make([]string, 0, len(mapping))
 	for v := range mapping {
 		out = append(out, v)

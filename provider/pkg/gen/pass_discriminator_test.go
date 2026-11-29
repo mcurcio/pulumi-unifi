@@ -14,7 +14,7 @@ import (
 // the given propertyName and value→ref mapping, so deriveDiscriminator has a real
 // spec shape to invert.
 func discDoc(collPath, propName string, mapping map[string]string) *openapi3.T {
-	mref := openapi3.StringMap[openapi3.MappingRef]{}
+	mref := map[string]openapi3.MappingRef{}
 	for v, ref := range mapping {
 		mref[v] = openapi3.MappingRef{Ref: ref}
 	}

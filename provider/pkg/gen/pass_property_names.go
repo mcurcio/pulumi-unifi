@@ -23,6 +23,8 @@ import (
 // the state it is handed, so a stack written before the rename diffs as no
 // change (as the engine's Field.Legacy does for the model kinds).
 //
+// It is a stage pass (schema.go), so the stage and the unified schema both
+// bind; ApplyPublicSurface checks that no name without a letter is left.
 // An entry whose former name names no property is a dead entry (an error).
 // Deterministic: a pure function of the schema and the mapping.
 func applyPropertyNames(s *GenState) error {
@@ -140,7 +142,9 @@ func checkPropertyNames(pkg *pschema.PackageSpec) error {
 		}
 	}
 	check("config", pkg.Config.Variables)
-	check("provider", pkg.Provider.InputProperties)
+	if pkg.Provider != nil {
+		check("provider", pkg.Provider.InputProperties)
+	}
 	for tok, t := range pkg.Types {
 		check(tok, t.Properties)
 	}

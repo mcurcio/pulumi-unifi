@@ -13,7 +13,7 @@ test-mock`) stays the portable gate.
 ## Run it
 
 ```sh
-PULUMI=/path/to/pulumi-3.230.0/pulumi \
+PULUMI=/path/to/pulumi-3.278.0/pulumi \
 UOS_INSTALLER=/path/to/a/local/copy/of/the/pinned/installer \
 make test-e2e-edge        # make test-e2e-private is its former name
 ```

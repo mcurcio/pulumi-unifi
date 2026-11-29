@@ -21,7 +21,7 @@
 # Prereqs: Docker (privileged/caps — local Docker, not a constrained CI service
 # container), Go, Python 3, the pinned UniFi OS Server installer (downloaded
 # once into the cache, or UOS_INSTALLER=<local copy>) and the Pulumi CLI pinned
-# in provider/go.mod (3.230.0; PULUMI=<path>). `make test-e2e` calls this after
+# in provider/go.mod (3.278.0; PULUMI=<path>). `make test-e2e` calls this after
 # `make build`; run directly, it will `make build` if the artifacts are missing.
 #
 # The boot recipe (image, sandbox workarounds, headless bootstrap, readiness) is
@@ -43,6 +43,8 @@
 # The migration proof (cli driver, step 9) needs the provider as it was
 # before the one public surface: E2E_MIGRATE_FROM=<git ref> builds its plugin
 # and SDK in a throwaway worktree (with the same pinned spec and model), or
+# E2E_OLD_PULUMI=<a CLI of that ref's time> generates that ref's SDK (a ref
+# with digit-only property names needs a CLI before ~3.271; default PULUMI);
 # E2E_OLD_BIN=<dir with its plugin> E2E_OLD_SDK=<its sdk/python> reuse a
 # build. Without either the step reports NOT RUN, unless
 # E2E_REQUIRE_MIGRATION=1 makes that a failure.
@@ -93,7 +95,7 @@ fi
 
 PULUMI="${PULUMI:-$(command -v pulumi || true)}"
 if has_driver cli || has_driver edge || has_driver regression; then
-  [ -x "$PULUMI" ] || { echo "ERROR: no Pulumi CLI (set PULUMI=<path>; the pinned version is 3.230.0)" >&2; exit 1; }
+  [ -x "$PULUMI" ] || { echo "ERROR: no Pulumi CLI (set PULUMI=<path>; the pinned version is 3.278.0)" >&2; exit 1; }
 fi
 
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/unifi-e2e.XXXXXX")
@@ -162,7 +164,8 @@ if has_driver cli; then
     mkdir -p "$OLD/wt/build/uos" && cp "$ROOT/build/uos/model.json" "$OLD/wt/build/uos/model.json"
     touch "$OLD/wt/build/uos/model.json"
     # A ref from before the one build needs PRIVATE=1 for its model kinds.
-    PATH="$(dirname "$PULUMI"):$PATH" make -C "$OLD/wt" PRIVATE=1 build python_sdk >"$OLD/build.log" 2>&1 ||
+    OLD_PULUMI="${E2E_OLD_PULUMI:-$PULUMI}"
+    PATH="$(dirname "$OLD_PULUMI"):$PATH" PULUMI="$OLD_PULUMI" make -C "$OLD/wt" PRIVATE=1 build python_sdk >"$OLD/build.log" 2>&1 ||
       { tail -n 30 "$OLD/build.log"; exit 1; }
     E2E_OLD_BIN="$OLD/wt/bin" E2E_OLD_SDK="$OLD/wt/sdk/python"
   fi

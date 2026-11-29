@@ -130,7 +130,7 @@ func packageSpec() pschema.PackageSpec {
 			Variables: configVariables(),
 		},
 
-		Provider: pschema.ResourceSpec{
+		Provider: &pschema.ResourceSpec{
 			ObjectTypeSpec: pschema.ObjectTypeSpec{
 				Description: "The provider type for the unifi package.",
 				Type:        "object",

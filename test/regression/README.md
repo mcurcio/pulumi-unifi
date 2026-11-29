@@ -5,7 +5,7 @@ Python SDK against a real UniFi OS Server, booted fresh and set up headlessly
 once per run (`test/live`).
 
 ```
-make test-regression UOS_INSTALLER=<pinned installer> PULUMI=<3.230.0 CLI>
+make test-regression UOS_INSTALLER=<pinned installer> PULUMI=<the pinned 3.278.0 CLI>
 ```
 
 It is an OFFLINE / local tier like the other live tiers (privileged Docker,

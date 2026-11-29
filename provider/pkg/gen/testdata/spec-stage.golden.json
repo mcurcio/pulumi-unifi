@@ -18,7 +18,7 @@
         "python": {
             "packageName": "pulumi_unifi",
             "requires": {
-                "pulumi": "\u003e=3.0.0,\u003c4.0.0"
+                "pulumi": "\u003e=3.278.0,\u003c4.0.0"
             },
             "pyproject": {
                 "enabled": true

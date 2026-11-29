@@ -25,7 +25,9 @@ func (p *unifiProvider) OnConfigure(_ context.Context, req *pulumirpc.ConfigureR
 	// nil case keeps OnConfigure unit-testable with config passed via Variables.
 	var inputs map[string]pschema.PropertySpec
 	if p.handler != nil {
-		inputs = p.handler.GetSchemaSpec().Provider.InputProperties
+		if pr := p.handler.GetSchemaSpec().Provider; pr != nil {
+			inputs = pr.InputProperties
+		}
 	}
 
 	apiKey := p.configValue(vars, inputs, "apiKey")

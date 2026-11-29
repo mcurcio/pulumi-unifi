@@ -7,7 +7,7 @@
 # driver (e2e_test.go) that way, through test/e2e/run.sh.
 #
 # Usage: test/e2e-private/run.sh [--keep-up] [-- <extra go test args>]
-# Environment: PULUMI (the 3.230.0 CLI), UOS_INSTALLER (the pinned installer).
+# Environment: PULUMI (the pinned 3.278.0 CLI), UOS_INSTALLER (the pinned installer).
 set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 E2E_DRIVERS=edge exec "$HERE/../e2e/run.sh" "$@"
