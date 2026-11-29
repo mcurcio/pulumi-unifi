@@ -1,0 +1,84 @@
+# The wire facts of the dns module (docs/design/contract-first.md §4.2), keyed by the public names of contract/dns.yaml (C2).
+module: dns
+resources:
+  ARecord:
+    runtime: framework
+    api: official
+    collection: /v1/sites/{siteId}/dns/policies
+    itemPath: /v1/sites/{siteId}/dns/policies/{dnsPolicyId}
+    verbs: [create, read, update, delete]
+    variant: {field: type, value: A_RECORD}
+  AaaaRecord:
+    runtime: framework
+    api: official
+    collection: /v1/sites/{siteId}/dns/policies
+    itemPath: /v1/sites/{siteId}/dns/policies/{dnsPolicyId}
+    verbs: [create, read, update, delete]
+    variant: {field: type, value: AAAA_RECORD}
+  CnameRecord:
+    runtime: framework
+    api: official
+    collection: /v1/sites/{siteId}/dns/policies
+    itemPath: /v1/sites/{siteId}/dns/policies/{dnsPolicyId}
+    verbs: [create, read, update, delete]
+    variant: {field: type, value: CNAME_RECORD}
+  ForwardDomain:
+    runtime: framework
+    api: official
+    collection: /v1/sites/{siteId}/dns/policies
+    itemPath: /v1/sites/{siteId}/dns/policies/{dnsPolicyId}
+    verbs: [create, read, update, delete]
+    variant: {field: type, value: FORWARD_DOMAIN}
+  MxRecord:
+    runtime: framework
+    api: official
+    collection: /v1/sites/{siteId}/dns/policies
+    itemPath: /v1/sites/{siteId}/dns/policies/{dnsPolicyId}
+    verbs: [create, read, update, delete]
+    variant: {field: type, value: MX_RECORD}
+  SrvRecord:
+    runtime: framework
+    api: official
+    collection: /v1/sites/{siteId}/dns/policies
+    itemPath: /v1/sites/{siteId}/dns/policies/{dnsPolicyId}
+    verbs: [create, read, update, delete]
+    variant: {field: type, value: SRV_RECORD}
+  TxtRecord:
+    runtime: framework
+    api: official
+    collection: /v1/sites/{siteId}/dns/policies
+    itemPath: /v1/sites/{siteId}/dns/policies/{dnsPolicyId}
+    verbs: [create, read, update, delete]
+    variant: {field: type, value: TXT_RECORD}
+functions:
+  getARecord: {runtime: framework, api: official, path: '/v1/sites/{siteId}/dns/policies/{dnsPolicyId}'}
+  getAaaaRecord: {runtime: framework, api: official, path: '/v1/sites/{siteId}/dns/policies/{dnsPolicyId}'}
+  getCnameRecord: {runtime: framework, api: official, path: '/v1/sites/{siteId}/dns/policies/{dnsPolicyId}'}
+  getForwardDomain: {runtime: framework, api: official, path: '/v1/sites/{siteId}/dns/policies/{dnsPolicyId}'}
+  getMxRecord: {runtime: framework, api: official, path: '/v1/sites/{siteId}/dns/policies/{dnsPolicyId}'}
+  getSrvRecord: {runtime: framework, api: official, path: '/v1/sites/{siteId}/dns/policies/{dnsPolicyId}'}
+  getTxtRecord: {runtime: framework, api: official, path: '/v1/sites/{siteId}/dns/policies/{dnsPolicyId}'}
+  listRecords: {runtime: framework, api: official, path: '/v1/sites/{siteId}/dns/policies'}
+docs:
+  resources.ARecord.ttlSeconds: /components/schemas/IntegrationDnsARecordCreateUpdateDto/allOf/1/properties/ttlSeconds/description
+  resources.AaaaRecord.ttlSeconds: /components/schemas/IntegrationDnsARecordCreateUpdateDto/allOf/1/properties/ttlSeconds/description
+  resources.CnameRecord.ttlSeconds: /components/schemas/IntegrationDnsARecordCreateUpdateDto/allOf/1/properties/ttlSeconds/description
+  resources.ForwardDomain.ipAddress: /components/schemas/IntegrationDnsForwardDomainPolicyCreateUpdateDto/allOf/1/properties/ipAddress/description
+  resources.MxRecord.priority: /components/schemas/IntegrationDnsMxRecordCreateUpdateDto/allOf/1/properties/priority/description
+  resources.SrvRecord.priority: /components/schemas/IntegrationDnsMxRecordCreateUpdateDto/allOf/1/properties/priority/description
+  resources.SrvRecord.protocol: /components/schemas/IntegrationDnsSrvRecordCreateUpdateDto/allOf/1/properties/protocol/description
+  resources.SrvRecord.serverDomain: /components/schemas/IntegrationDnsSrvRecordCreateUpdateDto/allOf/1/properties/serverDomain/description
+  resources.SrvRecord.service: /components/schemas/IntegrationDnsSrvRecordCreateUpdateDto/allOf/1/properties/service/description
+  resources.SrvRecord.weight: /components/schemas/IntegrationDnsSrvRecordCreateUpdateDto/allOf/1/properties/weight/description
+  resources.TxtRecord.text: /components/schemas/IntegrationDnsTxtRecordCreateUpdateDto/allOf/1/properties/text/description
+  types.ARecordResult.ttlSeconds: /components/schemas/IntegrationDnsARecordCreateUpdateDto/allOf/1/properties/ttlSeconds/description
+  types.AaaaRecordResult.ttlSeconds: /components/schemas/IntegrationDnsARecordCreateUpdateDto/allOf/1/properties/ttlSeconds/description
+  types.CnameRecordResult.ttlSeconds: /components/schemas/IntegrationDnsARecordCreateUpdateDto/allOf/1/properties/ttlSeconds/description
+  types.ForwardDomainResult.ipAddress: /components/schemas/IntegrationDnsForwardDomainPolicyCreateUpdateDto/allOf/1/properties/ipAddress/description
+  types.MxRecordResult.priority: /components/schemas/IntegrationDnsMxRecordCreateUpdateDto/allOf/1/properties/priority/description
+  types.SrvRecordResult.priority: /components/schemas/IntegrationDnsMxRecordCreateUpdateDto/allOf/1/properties/priority/description
+  types.SrvRecordResult.protocol: /components/schemas/IntegrationDnsSrvRecordCreateUpdateDto/allOf/1/properties/protocol/description
+  types.SrvRecordResult.serverDomain: /components/schemas/IntegrationDnsSrvRecordCreateUpdateDto/allOf/1/properties/serverDomain/description
+  types.SrvRecordResult.service: /components/schemas/IntegrationDnsSrvRecordCreateUpdateDto/allOf/1/properties/service/description
+  types.SrvRecordResult.weight: /components/schemas/IntegrationDnsSrvRecordCreateUpdateDto/allOf/1/properties/weight/description
+  types.TxtRecordResult.text: /components/schemas/IntegrationDnsTxtRecordCreateUpdateDto/allOf/1/properties/text/description

@@ -100,11 +100,14 @@ schema:: generate_schema
 # + token set + convention linter + leak lint + docs-truth bijection
 # (docs/api-standards.yaml <-> golden).
 # Regenerates the surface IN-PROCESS and asserts it equals the committed goldens;
-# never mutates committed files. Runs over ./pkg/gen/ ONLY (it embeds just
-# mappings.yaml, so it compiles without the cmd package's gitignored embeds).
-# Fails on any drift.
+# never mutates committed files. Runs over ./pkg/gen/ (it embeds just
+# mappings.yaml, so it compiles without the cmd package's gitignored embeds),
+# then the contract gates over ./pkg/contract/ (contract/ + bindings/ load,
+# validate and lint, and the leak and naming lints over the schema the
+# contract emits; docs/design/contract-first.md §8 step 1). Fails on any drift.
 schema-check:: $(SPEC)
 	cd provider && go test -count=1 -run 'TestSpecStageMatchesGolden|TestMetadataMatchesGolden|TestTokenSetMatchesGolden|TestContractLint|TestStandardsInventoryMatchesGolden|TestPublicSurfaceNoLeak' ./pkg/gen/
+	cd provider && go test -count=1 -run 'TestContract' ./pkg/contract/
 
 # HARD breaking-change delta gate (CI supplies the base golden via `git show`).
 # Detects the token-invariant breaking classes (design §4.1 ★) between the
@@ -258,13 +261,16 @@ uos-model:: $(UOS_MODEL)
 # form, the pin ties (Network version == SPEC_VERSION; the installer's
 # integration.json SHA-256 == SPEC_SHA256), kinds.yaml resolving against the
 # model, the slice kinds' facts, and determinism (extract twice -> identical bytes; only when the
-# installer is present, since a cached model has nothing to re-extract from).
+# installer is present, since a cached model has nothing to re-extract from);
+# and the contract's continuity (emit(contract) == the generated schema.json,
+# compile(contract, bindings) == surface.json and metadata.json's crudMap).
 # A skipped model test is a failure here (UNIFI_REQUIRE_UOS_MODEL=1). After a reviewed change:
 # UPDATE_GOLDEN=1 make model-check. (`make test` runs the same model-backed
 # tests when build/uos/model.json is present, and skips them otherwise.)
 model-check:: $(UOS_MODEL)
 	cd provider && UNIFI_REQUIRE_UOS_MODEL=1 UNIFI_UOS_MODEL=$(abspath $(UOS_MODEL)) \
 		UNIFI_UOS_INSTALLER=$(wildcard $(UOS_INSTALLER_FILE)) go test -count=1 -v -run 'TestPrivate|TestUnified|TestPublicSurfaceNoLeak|TestAliasesNeverShadow|TestGenerateRequiresModel|TestOneBuildOutput|TestEveryResourceHasGetter' ./pkg/uosmodel/ ./pkg/uosmodel/gen/ ./pkg/unified/
+	cd provider && UNIFI_REQUIRE_UOS_MODEL=1 UNIFI_UOS_MODEL=$(abspath $(UOS_MODEL)) go test -count=1 -v -run 'TestContract' ./pkg/contract/
 
 # The former name of model-check (one release).
 private-check:: model-check

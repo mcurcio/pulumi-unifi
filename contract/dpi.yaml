@@ -1,0 +1,23 @@
+# The public API of the dpi module (docs/design/contract-first.md §4.1): public meaning only (C2).
+# A field with no description borrows the pinned spec's (bindings/dpi.yaml docs:).
+module: dpi
+functions:
+  listApplicationCategories: {description: Lists the DPI application categories., returns: ApplicationCategoryPage}
+  listApplications: {description: Lists the DPI applications., returns: ApplicationPage}
+types:
+  Application: {fields: {id: {type: integer, required: true}, name: {type: string, required: true}}}
+  ApplicationCategory: {fields: {id: {type: integer, required: true}, name: {type: string, required: true}}}
+  ApplicationCategoryPage:
+    fields:
+      count: {type: integer, required: true}
+      data: {type: list, items: {type: ApplicationCategory}, required: true}
+      limit: {type: integer, required: true}
+      offset: {type: integer, required: true}
+      totalCount: {type: integer, required: true}
+  ApplicationPage:
+    fields:
+      count: {type: integer, required: true}
+      data: {type: list, items: {type: Application}, required: true}
+      limit: {type: integer, required: true}
+      offset: {type: integer, required: true}
+      totalCount: {type: integer, required: true}

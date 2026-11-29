@@ -1,0 +1,117 @@
+# The wire facts of the network module (docs/design/contract-first.md §4.2), keyed by the public names of contract/network.yaml (C2).
+module: network
+resources:
+  GatewayNetwork:
+    runtime: framework
+    api: official
+    collection: /v1/sites/{siteId}/networks
+    itemPath: /v1/sites/{siteId}/networks/{networkId}
+    verbs: [create, read, update, delete]
+    variant: {field: management, value: GATEWAY}
+  SwitchNetwork:
+    runtime: framework
+    api: official
+    collection: /v1/sites/{siteId}/networks
+    itemPath: /v1/sites/{siteId}/networks/{networkId}
+    verbs: [create, read, update, delete]
+    variant: {field: management, value: SWITCH}
+  UnmanagedNetwork:
+    runtime: framework
+    api: official
+    collection: /v1/sites/{siteId}/networks
+    itemPath: /v1/sites/{siteId}/networks/{networkId}
+    verbs: [create, read, update, delete]
+    variant: {field: management, value: UNMANAGED}
+functions:
+  getGatewayNetwork: {runtime: framework, api: official, path: '/v1/sites/{siteId}/networks/{networkId}'}
+  getSwitchNetwork: {runtime: framework, api: official, path: '/v1/sites/{siteId}/networks/{networkId}'}
+  getUnmanagedNetwork: {runtime: framework, api: official, path: '/v1/sites/{siteId}/networks/{networkId}'}
+  listNetworks: {runtime: framework, api: official, path: '/v1/sites/{siteId}/networks'}
+  listWans: {runtime: framework, api: official, path: '/v1/sites/{siteId}/wans'}
+docs:
+  resources.GatewayNetwork.cellularBackupEnabled: /components/schemas/Gateway managed network details/allOf/1/properties/cellularBackupEnabled/description
+  resources.GatewayNetwork.dhcpGuarding: /components/schemas/Create or update Network/properties/dhcpGuarding/description
+  resources.GatewayNetwork.internetAccessEnabled: /components/schemas/Gateway managed network details/allOf/1/properties/internetAccessEnabled/description
+  resources.GatewayNetwork.ipv4Configuration: /components/schemas/Gateway managed network details/allOf/1/properties/ipv4Configuration/description
+  resources.GatewayNetwork.isolationEnabled: /components/schemas/Gateway managed network details/allOf/1/properties/isolationEnabled/description
+  resources.GatewayNetwork.mdnsForwardingEnabled: /components/schemas/IntegrationGatewayManagedNetworkCreateUpdateDto/allOf/1/properties/mdnsForwardingEnabled/description
+  resources.GatewayNetwork.mdnsForwardingEnabled.output: /components/schemas/Gateway managed network details/allOf/1/properties/mdnsForwardingEnabled/description
+  resources.GatewayNetwork.vlanId: /components/schemas/Create or update Network/properties/vlanId/description
+  resources.GatewayNetwork.zoneId: /components/schemas/Gateway managed network details/allOf/1/properties/zoneId/description
+  resources.SwitchNetwork.cellularBackupEnabled: /components/schemas/Gateway managed network details/allOf/1/properties/cellularBackupEnabled/description
+  resources.SwitchNetwork.deviceId: /components/schemas/IntegrationSwitchManagedNetworkCreateUpdateDto/allOf/1/properties/deviceId/description
+  resources.SwitchNetwork.dhcpGuarding: /components/schemas/Create or update Network/properties/dhcpGuarding/description
+  resources.SwitchNetwork.ipv4Configuration: /components/schemas/Gateway managed network details/allOf/1/properties/ipv4Configuration/description
+  resources.SwitchNetwork.isolationEnabled: /components/schemas/Gateway managed network details/allOf/1/properties/isolationEnabled/description
+  resources.SwitchNetwork.vlanId: /components/schemas/Create or update Network/properties/vlanId/description
+  resources.UnmanagedNetwork.dhcpGuarding: /components/schemas/Create or update Network/properties/dhcpGuarding/description
+  resources.UnmanagedNetwork.vlanId: /components/schemas/Create or update Network/properties/vlanId/description
+  types.DhcpGuarding: /components/schemas/Create or update Network/properties/dhcpGuarding/description
+  types.DhcpGuarding.trustedDhcpServerIpAddresses: /components/schemas/Network DHCP Guarding/properties/trustedDhcpServerIpAddresses/description
+  types.GatewayManagedIpv4Configuration: /components/schemas/Gateway managed network details/allOf/1/properties/ipv4Configuration/description
+  types.GatewayManagedIpv4Configuration.additionalHostIpSubnets: /components/schemas/Gateway Managed IPv4 Configuration/properties/additionalHostIpSubnets/description
+  types.GatewayManagedIpv4Configuration.autoScaleEnabled: /components/schemas/Gateway Managed IPv4 Configuration/properties/autoScaleEnabled/description
+  types.GatewayManagedIpv4Configuration.natOutboundIpAddressConfiguration: /components/schemas/Gateway Managed IPv4 Configuration/properties/natOutboundIpAddressConfiguration/description
+  types.GatewayManagedIpv4DhcpServerConfiguration.dnsServerIpAddressesOverride: /components/schemas/Gateway Managed IPv4 DHCP Server Configuration/allOf/1/properties/dnsServerIpAddressesOverride/description
+  types.GatewayManagedIpv4DhcpServerConfiguration.domainName: /components/schemas/Gateway Managed IPv4 DHCP Server Configuration/allOf/1/properties/domainName/description
+  types.GatewayManagedIpv4DhcpServerConfiguration.gatewayIpAddressOverride: /components/schemas/Gateway Managed IPv4 DHCP Server Configuration/allOf/1/properties/gatewayIpAddressOverride/description
+  types.GatewayManagedIpv4DhcpServerConfiguration.leaseTimeSeconds: /components/schemas/Gateway Managed IPv4 DHCP Server Configuration/allOf/1/properties/leaseTimeSeconds/description
+  types.GatewayManagedIpv4DhcpServerConfiguration.ntpServerIpAddresses: /components/schemas/Gateway Managed IPv4 DHCP Server Configuration/allOf/1/properties/ntpServerIpAddresses/description
+  types.GatewayManagedIpv4DhcpServerConfiguration.option43Value: /components/schemas/Gateway Managed IPv4 DHCP Server Configuration/allOf/1/properties/option43Value/description
+  types.GatewayManagedIpv4DhcpServerConfiguration.pxeConfiguration: /components/schemas/Gateway Managed IPv4 DHCP Server Configuration/allOf/1/properties/pxeConfiguration/description
+  types.GatewayManagedIpv4DhcpServerConfiguration.tftpServerAddress: /components/schemas/Gateway Managed IPv4 DHCP Server Configuration/allOf/1/properties/tftpServerAddress/description
+  types.GatewayManagedIpv4DhcpServerConfiguration.timeOffsetSeconds: /components/schemas/Gateway Managed IPv4 DHCP Server Configuration/allOf/1/properties/timeOffsetSeconds/description
+  types.GatewayManagedIpv4DhcpServerConfiguration.winsServerIpAddresses: /components/schemas/Gateway Managed IPv4 DHCP Server Configuration/allOf/1/properties/winsServerIpAddresses/description
+  types.GatewayManagedIpv4DhcpServerConfiguration.wpadUrl: /components/schemas/Gateway Managed IPv4 DHCP Server Configuration/allOf/1/properties/wpadUrl/description
+  types.GatewayNetworkResult.cellularBackupEnabled: /components/schemas/Gateway managed network details/allOf/1/properties/cellularBackupEnabled/description
+  types.GatewayNetworkResult.dhcpGuarding: /components/schemas/Create or update Network/properties/dhcpGuarding/description
+  types.GatewayNetworkResult.internetAccessEnabled: /components/schemas/Gateway managed network details/allOf/1/properties/internetAccessEnabled/description
+  types.GatewayNetworkResult.ipv4Configuration: /components/schemas/Gateway managed network details/allOf/1/properties/ipv4Configuration/description
+  types.GatewayNetworkResult.isolationEnabled: /components/schemas/Gateway managed network details/allOf/1/properties/isolationEnabled/description
+  types.GatewayNetworkResult.mdnsForwardingEnabled: /components/schemas/Gateway managed network details/allOf/1/properties/mdnsForwardingEnabled/description
+  types.GatewayNetworkResult.vlanId: /components/schemas/Create or update Network/properties/vlanId/description
+  types.GatewayNetworkResult.zoneId: /components/schemas/Gateway managed network details/allOf/1/properties/zoneId/description
+  types.GatewayNetworkSummary.vlanId: /components/schemas/Create or update Network/properties/vlanId/description
+  types.IpAddressSelectionMode: /components/schemas/NAT Outbound Auto Configuration/allOf/1/properties/ipAddressSelectionMode/description
+  types.Ipv4DhcpRelayConfiguration.dhcpServerIpAddresses: /components/schemas/IPv4 DHCP Relay Configuration/allOf/1/properties/dhcpServerIpAddresses/description
+  types.Ipv4DhcpServerConfiguration.dnsServerIpAddressesOverride: /components/schemas/Gateway Managed IPv4 DHCP Server Configuration/allOf/1/properties/dnsServerIpAddressesOverride/description
+  types.Ipv4DhcpServerConfiguration.domainName: /components/schemas/Gateway Managed IPv4 DHCP Server Configuration/allOf/1/properties/domainName/description
+  types.Ipv4DhcpServerConfiguration.gatewayIpAddressOverride: /components/schemas/Gateway Managed IPv4 DHCP Server Configuration/allOf/1/properties/gatewayIpAddressOverride/description
+  types.Ipv4DhcpServerConfiguration.leaseTimeSeconds: /components/schemas/Gateway Managed IPv4 DHCP Server Configuration/allOf/1/properties/leaseTimeSeconds/description
+  types.Ipv6AddressSuffixRangeSelector.start: /components/schemas/IntegrationIpv6AddressSuffixRangeSelectorDto/properties/start/description
+  types.Ipv6AddressSuffixRangeSelector.stop: /components/schemas/IntegrationIpv6AddressSuffixRangeSelectorDto/properties/stop/description
+  types.Ipv6ClientAddressAssignment: /components/schemas/Network IPv6 Configuration/properties/clientAddressAssignment/description
+  types.Ipv6ClientAddressAssignment.dhcpConfiguration: /components/schemas/IPv6 Client Address Assignment/properties/dhcpConfiguration/description
+  types.Ipv6ClientAddressAssignment.slaacEnabled: /components/schemas/IPv6 Client Address Assignment/properties/slaacEnabled/description
+  types.Ipv6DhcpConfiguration: /components/schemas/IPv6 Client Address Assignment/properties/dhcpConfiguration/description
+  types.Ipv6DhcpConfiguration.leaseTimeSeconds: /components/schemas/DHCP Configuration for IPv6 Network/properties/leaseTimeSeconds/description
+  types.Ipv6StaticConfiguration.additionalHostIpSubnets: /components/schemas/Gateway Managed IPv4 Configuration/properties/additionalHostIpSubnets/description
+  types.Ipv6StaticConfiguration.clientAddressAssignment: /components/schemas/Network IPv6 Configuration/properties/clientAddressAssignment/description
+  types.Ipv6StaticConfiguration.dnsServerIpAddressesOverride: /components/schemas/Network IPv6 Configuration/properties/dnsServerIpAddressesOverride/description
+  types.Ipv6StaticConfiguration.hostIpAddress: /components/schemas/IPv6 Static Configuration/allOf/1/properties/hostIpAddress/description
+  types.Ipv6StaticConfiguration.routerAdvertisement: /components/schemas/Network IPv6 Configuration/properties/routerAdvertisement/description
+  types.NatOutboundAutoConfiguration.ipAddressSelectionMode: /components/schemas/NAT Outbound Auto Configuration/allOf/1/properties/ipAddressSelectionMode/description
+  types.NatOutboundStaticConfiguration.ipAddressSelectors: /components/schemas/NAT Outbound Static Configuration/allOf/1/properties/ipAddressSelectors/description
+  types.PrefixDelegationIpv6Configuration.additionalHostIpSubnets: /components/schemas/Gateway Managed IPv4 Configuration/properties/additionalHostIpSubnets/description
+  types.PrefixDelegationIpv6Configuration.clientAddressAssignment: /components/schemas/Network IPv6 Configuration/properties/clientAddressAssignment/description
+  types.PrefixDelegationIpv6Configuration.dnsServerIpAddressesOverride: /components/schemas/Network IPv6 Configuration/properties/dnsServerIpAddressesOverride/description
+  types.PrefixDelegationIpv6Configuration.prefixDelegationWanInterfaceId: /components/schemas/Prefix delegation IPv6 Configuration/allOf/1/properties/prefixDelegationWanInterfaceId/description
+  types.PrefixDelegationIpv6Configuration.routerAdvertisement: /components/schemas/Network IPv6 Configuration/properties/routerAdvertisement/description
+  types.PxeConfiguration: /components/schemas/Gateway Managed IPv4 DHCP Server Configuration/allOf/1/properties/pxeConfiguration/description
+  types.RouterAdvertisementConfiguration: /components/schemas/Network IPv6 Configuration/properties/routerAdvertisement/description
+  types.RouterAdvertisementConfiguration.priority: /components/schemas/Router advertisement Configuration/properties/priority/description
+  types.RouterAdvertisementPriority: /components/schemas/Router advertisement Configuration/properties/priority/description
+  types.SwitchManagedIpv4Configuration: /components/schemas/Gateway managed network details/allOf/1/properties/ipv4Configuration/description
+  types.SwitchManagedIpv4Configuration.additionalHostIpSubnets: /components/schemas/Gateway Managed IPv4 Configuration/properties/additionalHostIpSubnets/description
+  types.SwitchManagedIpv4Configuration.autoScaleEnabled: /components/schemas/Gateway Managed IPv4 Configuration/properties/autoScaleEnabled/description
+  types.SwitchNetworkResult.cellularBackupEnabled: /components/schemas/Gateway managed network details/allOf/1/properties/cellularBackupEnabled/description
+  types.SwitchNetworkResult.deviceId: /components/schemas/IntegrationSwitchManagedNetworkCreateUpdateDto/allOf/1/properties/deviceId/description
+  types.SwitchNetworkResult.dhcpGuarding: /components/schemas/Create or update Network/properties/dhcpGuarding/description
+  types.SwitchNetworkResult.ipv4Configuration: /components/schemas/Gateway managed network details/allOf/1/properties/ipv4Configuration/description
+  types.SwitchNetworkResult.isolationEnabled: /components/schemas/Gateway managed network details/allOf/1/properties/isolationEnabled/description
+  types.SwitchNetworkResult.vlanId: /components/schemas/Create or update Network/properties/vlanId/description
+  types.SwitchNetworkSummary.deviceId: /components/schemas/Switch managed network overview/allOf/1/properties/deviceId/description
+  types.SwitchNetworkSummary.vlanId: /components/schemas/Create or update Network/properties/vlanId/description
+  types.UnmanagedNetworkResult.dhcpGuarding: /components/schemas/Create or update Network/properties/dhcpGuarding/description
+  types.UnmanagedNetworkResult.vlanId: /components/schemas/Create or update Network/properties/vlanId/description
+  types.UnmanagedNetworkSummary.vlanId: /components/schemas/Create or update Network/properties/vlanId/description

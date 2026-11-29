@@ -1,0 +1,109 @@
+# The public API of the vpn module (docs/design/contract-first.md §4.1): public meaning only (C2).
+# A field with no description borrows the pinned spec's (bindings/vpn.yaml docs:).
+module: vpn
+functions:
+  listServers: {description: Lists the VPN servers., siteScoped: true, returns: ServerPage}
+  listSiteToSiteTunnels: {description: Lists the VPN site to site tunnels., siteScoped: true, returns: SiteToSiteTunnelPage}
+types:
+  DerivedSiteToSiteTunnelMetadata:
+    fields:
+      origin: {type: string, required: true, const: DERIVED, default: DERIVED}
+      source: {type: DerivedSiteToSiteTunnelMetadataSource, required: true}
+  DerivedSiteToSiteTunnelMetadataSource: {enum: string, values: [{name: Sdwan, value: SDWAN}]}
+  L2tpServer:
+    fields:
+      enabled: {type: boolean, required: true}
+      id: {type: string, required: true}
+      metadata:
+        oneOf: ['index:DerivedEntityMetadata', 'index:UserDefinedEntityMetadata']
+        discriminator: origin
+        required: true
+      name: {type: string, required: true}
+      type: {type: string, required: true, const: L2TP, default: L2TP}
+  OpenVpnServer:
+    fields:
+      enabled: {type: boolean, required: true}
+      id: {type: string, required: true}
+      metadata:
+        oneOf: ['index:DerivedEntityMetadata', 'index:UserDefinedEntityMetadata']
+        discriminator: origin
+        required: true
+      name: {type: string, required: true}
+      type: {type: string, required: true, const: OPENVPN, default: OPENVPN}
+  PptpServer:
+    fields:
+      enabled: {type: boolean, required: true}
+      id: {type: string, required: true}
+      metadata:
+        oneOf: ['index:DerivedEntityMetadata', 'index:UserDefinedEntityMetadata']
+        discriminator: origin
+        required: true
+      name: {type: string, required: true}
+      type: {type: string, required: true, const: PPTP, default: PPTP}
+  ServerPage:
+    fields:
+      count: {type: integer, required: true}
+      data:
+        type: list
+        items:
+          oneOf: [L2tpServer, OpenVpnServer, PptpServer, UidVpnServer, WireguardServer]
+          discriminator: type
+        required: true
+      totalCount: {type: integer, required: true}
+  SiteToSiteIpsecTunnel:
+    fields:
+      id: {type: string, required: true}
+      metadata:
+        oneOf: [DerivedSiteToSiteTunnelMetadata, 'index:UserDefinedEntityMetadata']
+        discriminator: origin
+        required: true
+      name: {type: string, required: true}
+      type: {type: string, required: true, const: IPSEC, default: IPSEC}
+  SiteToSiteOpenVpnTunnel:
+    fields:
+      id: {type: string, required: true}
+      metadata:
+        oneOf: [DerivedSiteToSiteTunnelMetadata, 'index:UserDefinedEntityMetadata']
+        discriminator: origin
+        required: true
+      name: {type: string, required: true}
+      type: {type: string, required: true, const: OPENVPN, default: OPENVPN}
+  SiteToSiteTunnelPage:
+    fields:
+      count: {type: integer, required: true}
+      data:
+        type: list
+        items:
+          oneOf: [SiteToSiteIpsecTunnel, SiteToSiteOpenVpnTunnel, SiteToSiteWireguardTunnel]
+          discriminator: type
+        required: true
+      totalCount: {type: integer, required: true}
+  SiteToSiteWireguardTunnel:
+    fields:
+      id: {type: string, required: true}
+      metadata:
+        oneOf: [DerivedSiteToSiteTunnelMetadata, 'index:UserDefinedEntityMetadata']
+        discriminator: origin
+        required: true
+      name: {type: string, required: true}
+      type: {type: string, required: true, const: WIREGUARD, default: WIREGUARD}
+  UidVpnServer:
+    fields:
+      enabled: {type: boolean, required: true}
+      id: {type: string, required: true}
+      metadata:
+        oneOf: ['index:DerivedEntityMetadata', 'index:UserDefinedEntityMetadata']
+        discriminator: origin
+        required: true
+      name: {type: string, required: true}
+      type: {type: string, required: true, const: UID, default: UID}
+  WireguardServer:
+    fields:
+      enabled: {type: boolean, required: true}
+      id: {type: string, required: true}
+      metadata:
+        oneOf: ['index:DerivedEntityMetadata', 'index:UserDefinedEntityMetadata']
+        discriminator: origin
+        required: true
+      name: {type: string, required: true}
+      type: {type: string, required: true, const: WIREGUARD, default: WIREGUARD}

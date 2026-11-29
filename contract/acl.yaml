@@ -1,0 +1,192 @@
+# The public API of the acl module (docs/design/contract-first.md §4.1): public meaning only (C2).
+# A field with no description borrows the pinned spec's (bindings/acl.yaml docs:).
+module: acl
+resources:
+  Ipv4Rule:
+    description: An IPv4 switch ACL rule. Its position in the site's rule order is set with `acl.RuleOrdering`.
+    aliases: ['unifi:sites/v1:AclRuleIpv4', 'unifi:sites/v1:TrafficMatchIpv4']
+    siteScoped: true
+    getter: getIpv4Rule
+    fields:
+      action: {type: 'index:FilterAction', required: true}
+      enabled: {type: boolean, required: true}
+      name: {type: string, required: true}
+      description: {type: string}
+      destinationFilter:
+        oneOf: [Ipv4RuleNetworkEndpointFilter, Ipv4RulePortEndpointFilter, Ipv4RuleSubnetEndpointFilter]
+        discriminator: type
+        output: {type: any}
+      enforcingDeviceFilter: {type: RuleDevicesFilter}
+      index: {type: integer, required: true, outputOnly: true}
+      metadata:
+        oneOf: ['index:DerivedEntityMetadata', 'index:UserDefinedEntityMetadata']
+        discriminator: origin
+        required: true
+        outputOnly: true
+      protocolFilter: {type: list, items: {type: Protocol}}
+      sourceFilter:
+        oneOf: [Ipv4RuleNetworkEndpointFilter, Ipv4RulePortEndpointFilter, Ipv4RuleSubnetEndpointFilter]
+        discriminator: type
+        output: {type: any}
+      type: {type: string, const: IPV4, default: IPV4, replaceOnChange: true}
+  MacRule:
+    description: A MAC-address switch ACL rule. Its position in the site's rule order is set with `acl.RuleOrdering`.
+    aliases: ['unifi:sites/v1:AclRuleMac', 'unifi:sites/v1:TrafficMatchMac']
+    siteScoped: true
+    getter: getMacRule
+    fields:
+      action: {type: 'index:FilterAction', required: true}
+      enabled: {type: boolean, required: true}
+      name: {type: string, required: true}
+      networkIdFilter: {type: string, required: true}
+      description: {type: string}
+      destinationFilter: {type: MacRuleMacAddressEndpointFilter, output: {type: any}}
+      enforcingDeviceFilter: {type: RuleDevicesFilter}
+      index: {type: integer, required: true, outputOnly: true}
+      metadata:
+        oneOf: ['index:DerivedEntityMetadata', 'index:UserDefinedEntityMetadata']
+        discriminator: origin
+        required: true
+        outputOnly: true
+      sourceFilter: {type: MacRuleMacAddressEndpointFilter, output: {type: any}}
+      type: {type: string, const: MAC, default: MAC, replaceOnChange: true}
+  RuleOrdering:
+    description: 'The order of a site''s ACL rules (first match wins). The listed rules form the leading block of the order, in the declared order; rules the program does not list follow in their current relative order (unlisted: LAST) or fail the update (unlisted: REJECT). Destroying it leaves the order as it is.'
+    aliases: ['unifi:sites/v1:AclRuleOrdering']
+    siteScoped: true
+    shape: singleton
+    keyedBySite: true
+    getter: getRuleOrdering
+    fields:
+      orderedRuleIds:
+        type: list
+        items: {type: string}
+        description: The entries this resource orders. They form the leading block of the site's order, in this order (first match wins). Entries not listed here follow them (see unlisted).
+        required: true
+        ordering: leadingBlock
+      effectiveOrder:
+        type: list
+        items: {type: string}
+        description: The site's full live order, as last read.
+        required: true
+        outputOnly: true
+      unlisted:
+        type: RuleOrderingUnlisted
+        description: 'What happens to live entries not listed: LAST keeps them after the listed ones, in their current relative order; REJECT fails the update.'
+        outputRequired: true
+        default: LAST
+        output:
+          type: RuleOrderingUnlisted
+          description: 'What happens to live entries not listed: LAST keeps them after the listed ones, in their current relative order; REJECT fails the update.'
+          default: LAST
+functions:
+  getIpv4Rule:
+    description: Reads one ACL IPv4 rule.
+    siteScoped: true
+    inputs: {id: {type: string, description: The id of the IPv4 rule to read., required: true}}
+    returns: Ipv4RuleResult
+  getMacRule:
+    description: Reads one ACL MAC rule.
+    siteScoped: true
+    inputs: {id: {type: string, description: The id of the MAC rule to read., required: true}}
+    returns: MacRuleResult
+  getRuleOrdering:
+    description: Reads a site's ACL rule ordering.
+    typedInputs: true
+    inputs:
+      id: {type: string, description: The site (its name or id) whose rule ordering to read., required: true}
+      siteId:
+        type: string
+        description: 'Optional, as for every function: id names the site; a siteId must name the same site.'
+    returns: RuleOrderingResult
+  listRules: {description: Lists the ACL rules., siteScoped: true, returns: RulePage}
+types:
+  Ipv4RuleNetworkEndpointFilter:
+    fields:
+      networkIds: {type: list, items: {type: string}, required: true}
+      portFilter: {type: list, items: {type: integer}}
+      type: {type: string, required: true, const: NETWORKS, default: NETWORKS}
+  Ipv4RulePortEndpointFilter:
+    fields:
+      portFilter: {type: list, items: {type: integer}, required: true}
+      type: {type: string, required: true, const: PORTS, default: PORTS}
+  Ipv4RuleResult:
+    fields:
+      action: {type: 'index:FilterAction', required: true}
+      description: {type: string}
+      destinationFilter: {type: any}
+      enabled: {type: boolean, required: true}
+      enforcingDeviceFilter: {type: RuleDevicesFilter}
+      id: {type: string, required: true}
+      index: {type: integer, required: true}
+      metadata:
+        oneOf: ['index:DerivedEntityMetadata', 'index:UserDefinedEntityMetadata']
+        discriminator: origin
+        required: true
+      name: {type: string, required: true}
+      protocolFilter: {type: list, items: {type: Protocol}}
+      sourceFilter: {type: any}
+      type: {type: string, required: true, const: IPV4, default: IPV4}
+  Ipv4RuleSubnetEndpointFilter:
+    fields:
+      ipAddressesOrSubnets: {type: list, items: {type: string}, required: true}
+      portFilter: {type: list, items: {type: integer}}
+      type: {type: string, required: true, const: IP_ADDRESSES_OR_SUBNETS, default: IP_ADDRESSES_OR_SUBNETS}
+  MacRuleMacAddressEndpointFilter:
+    fields:
+      macAddresses: {type: list, items: {type: string}, required: true}
+      prefixLength: {type: integer}
+      type: {type: string, required: true, const: MAC_ADDRESSES, default: MAC_ADDRESSES}
+  MacRuleResult:
+    fields:
+      action: {type: 'index:FilterAction', required: true}
+      description: {type: string}
+      destinationFilter: {type: any}
+      enabled: {type: boolean, required: true}
+      enforcingDeviceFilter: {type: RuleDevicesFilter}
+      id: {type: string, required: true}
+      index: {type: integer, required: true}
+      metadata:
+        oneOf: ['index:DerivedEntityMetadata', 'index:UserDefinedEntityMetadata']
+        discriminator: origin
+        required: true
+      name: {type: string, required: true}
+      networkIdFilter: {type: string, required: true}
+      sourceFilter: {type: any}
+      type: {type: string, required: true, const: MAC, default: MAC}
+  Protocol: {enum: string, values: [{name: Tcp, value: TCP}, {name: Udp, value: UDP}]}
+  RuleDevicesFilter:
+    fields:
+      deviceIds: {type: list, items: {type: string}, required: true}
+      type: {type: string, required: true, const: DEVICES, default: DEVICES}
+  RuleOrderingResult:
+    fields:
+      effectiveOrder:
+        type: list
+        items: {type: string}
+        description: The site's full live order, as last read.
+        required: true
+      id: {type: string, description: The id of the site., required: true}
+      orderedRuleIds:
+        type: list
+        items: {type: string}
+        description: The entries this resource orders. They form the leading block of the site's order, in this order (first match wins). Entries not listed here follow them (see unlisted).
+        required: true
+      unlisted:
+        type: RuleOrderingUnlisted
+        description: 'What happens to live entries not listed: LAST keeps them after the listed ones, in their current relative order; REJECT fails the update.'
+        required: true
+        default: LAST
+  RuleOrderingUnlisted:
+    description: What happens to the live entries the program does not list.
+    enum: string
+    values:
+      - name: Last
+        value: LAST
+        description: They follow the listed entries, in their current relative order.
+      - {name: Reject, value: REJECT, description: The update fails and names every unlisted entry.}
+  RulePage:
+    fields:
+      count: {type: integer, required: true}
+      data: {type: list, items: {oneOf: [Ipv4RuleResult, MacRuleResult], discriminator: type}, required: true}
+      totalCount: {type: integer, required: true}

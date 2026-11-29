@@ -1,0 +1,98 @@
+# The wire facts of the wifi module (docs/design/contract-first.md §4.2), keyed by the public names of contract/wifi.yaml (C2).
+module: wifi
+resources:
+  ApGroup:
+    runtime: engine
+    api: v2
+    kind: apgroups
+    collection: apgroups
+    listPath: apgroups
+    itemPath: apgroups/{id}
+    createPath: apgroups
+    listGet: true
+    idField: _id
+    envelope: bare
+    versionPolicy: exact
+    fields:
+      attrHiddenId: {wire: attr_hidden_id, type: string, readOnly: true, hidden: true}
+      attrNoDelete: {wire: attr_no_delete, type: bool, readOnly: true, hidden: true}
+      deviceMacAddresses: {wire: device_macs, type: array, items: {type: string}, legacy: [deviceMacs]}
+      externalId: {wire: external_id, type: uuid}
+      forWlanconf: {wire: for_wlanconf, type: bool, hidden: true}
+      name: {type: string, constraints: {nonEmpty: true}}
+  IotOptimizedBroadcast:
+    runtime: framework
+    api: official
+    collection: /v1/sites/{siteId}/wifi/broadcasts
+    itemPath: /v1/sites/{siteId}/wifi/broadcasts/{wifiBroadcastId}
+    verbs: [create, read, update, delete]
+    variant: {field: type, value: IOT_OPTIMIZED}
+  StandardBroadcast:
+    runtime: framework
+    api: official
+    collection: /v1/sites/{siteId}/wifi/broadcasts
+    itemPath: /v1/sites/{siteId}/wifi/broadcasts/{wifiBroadcastId}
+    verbs: [create, read, update, delete]
+    variant: {field: type, value: STANDARD}
+functions:
+  getApGroup: {runtime: engine}
+  getIotOptimizedBroadcast: {runtime: framework, api: official, path: '/v1/sites/{siteId}/wifi/broadcasts/{wifiBroadcastId}'}
+  getStandardBroadcast: {runtime: framework, api: official, path: '/v1/sites/{siteId}/wifi/broadcasts/{wifiBroadcastId}'}
+  listBroadcasts: {runtime: framework, api: official, path: '/v1/sites/{siteId}/wifi/broadcasts'}
+docs:
+  resources.IotOptimizedBroadcast.channel2gLockedTo6: /components/schemas/Wifi broadcast create or update/properties/channel2gLockedTo6/description
+  resources.IotOptimizedBroadcast.clientFilteringPolicy: /components/schemas/Wifi broadcast create or update/properties/clientFilteringPolicy/description
+  resources.IotOptimizedBroadcast.dtimPeriod2gLockedTo3: /components/schemas/Wifi broadcast create or update/properties/dtimPeriod2gLockedTo3/description
+  resources.IotOptimizedBroadcast.uapsdEnabled: /components/schemas/Wifi broadcast create or update/properties/uapsdEnabled/description
+  resources.StandardBroadcast.advertiseDeviceName: /components/schemas/IntegrationStandardWifiBroadcastCreateUpdateDto/allOf/1/properties/advertiseDeviceName/description
+  resources.StandardBroadcast.channel2gLockedTo6: /components/schemas/Wifi broadcast create or update/properties/channel2gLockedTo6/description
+  resources.StandardBroadcast.clientFilteringPolicy: /components/schemas/Wifi broadcast create or update/properties/clientFilteringPolicy/description
+  resources.StandardBroadcast.dtimPeriod2gLockedTo3: /components/schemas/Wifi broadcast create or update/properties/dtimPeriod2gLockedTo3/description
+  resources.StandardBroadcast.handoffSuggestionsConfiguration: /components/schemas/IntegrationStandardWifiBroadcastCreateUpdateDto/allOf/1/properties/handoffSuggestionsConfiguration/description
+  resources.StandardBroadcast.uapsdEnabled: /components/schemas/Wifi broadcast create or update/properties/uapsdEnabled/description
+  types.BlackoutScheduleConfigurationTimeRange.endTime: /components/schemas/IntegrationWifiBlackoutScheduleConfigurationTimeRangeDto/properties/endTime/description
+  types.BlackoutScheduleConfigurationTimeRange.startTime: /components/schemas/IntegrationWifiBlackoutScheduleConfigurationTimeRangeDto/properties/startTime/description
+  types.ClientFilteringPolicy: /components/schemas/Wifi broadcast create or update/properties/clientFilteringPolicy/description
+  types.DevicesFilter.deviceIds: /components/schemas/IntegrationWifiDevicesFilterDto/allOf/1/properties/deviceIds/description
+  types.DtimPeriodConfiguration.band2Point4Ghz: /components/schemas/IntegrationWifiDtimPeriodConfigurationDto/properties/2.4/description
+  types.HandoffSuggestionsConfiguration: /components/schemas/IntegrationStandardWifiBroadcastCreateUpdateDto/allOf/1/properties/handoffSuggestionsConfiguration/description
+  types.HandoffSuggestionsConfiguration.band5GhzRssiThreshold: /components/schemas/IntegrationWifiHandoffSuggestionsConfigurationDto/properties/band5GHzRssiThreshold/description
+  types.HandoffSuggestionsConfiguration.band6GhzRssiThreshold: /components/schemas/IntegrationWifiHandoffSuggestionsConfigurationDto/properties/band6GHzRssiThreshold/description
+  types.IotOptimizedBroadcastResult.channel2gLockedTo6: /components/schemas/Wifi broadcast create or update/properties/channel2gLockedTo6/description
+  types.IotOptimizedBroadcastResult.clientFilteringPolicy: /components/schemas/Wifi broadcast create or update/properties/clientFilteringPolicy/description
+  types.IotOptimizedBroadcastResult.dtimPeriod2gLockedTo3: /components/schemas/Wifi broadcast create or update/properties/dtimPeriod2gLockedTo3/description
+  types.IotOptimizedBroadcastResult.uapsdEnabled: /components/schemas/Wifi broadcast create or update/properties/uapsdEnabled/description
+  types.MulticastFilteringAllowPolicy.sourceMacAddressFilter: /components/schemas/IntegrationWifiMulticastFilteringAllowPolicyDto/allOf/1/properties/sourceMacAddressFilter/description
+  types.OpenEncryption: /components/schemas/IntegrationWifiOpenSecurityConfigurationDetailDto/allOf/1/properties/encryption/description
+  types.OpenSecurityConfiguration.encryption: /components/schemas/IntegrationWifiOpenSecurityConfigurationDetailDto/allOf/1/properties/encryption/description
+  types.PmfMode: /components/schemas/IntegrationWifiWpa2EnterpriseSecurityConfigurationDetailDto/allOf/1/properties/pmfMode/description
+  types.SaeConfiguration: /components/schemas/IntegrationWifiWpa2Wpa3PersonalSecurityConfigurationDetailDto/allOf/1/properties/saeConfiguration/description
+  types.StandardBroadcastResult.advertiseDeviceName: /components/schemas/IntegrationStandardWifiBroadcastCreateUpdateDto/allOf/1/properties/advertiseDeviceName/description
+  types.StandardBroadcastResult.channel2gLockedTo6: /components/schemas/Wifi broadcast create or update/properties/channel2gLockedTo6/description
+  types.StandardBroadcastResult.clientFilteringPolicy: /components/schemas/Wifi broadcast create or update/properties/clientFilteringPolicy/description
+  types.StandardBroadcastResult.dtimPeriod2gLockedTo3: /components/schemas/Wifi broadcast create or update/properties/dtimPeriod2gLockedTo3/description
+  types.StandardBroadcastResult.handoffSuggestionsConfiguration: /components/schemas/IntegrationStandardWifiBroadcastCreateUpdateDto/allOf/1/properties/handoffSuggestionsConfiguration/description
+  types.StandardBroadcastResult.uapsdEnabled: /components/schemas/Wifi broadcast create or update/properties/uapsdEnabled/description
+  types.Wpa2EnterpriseSecurityConfiguration.coaEnabled: /components/schemas/IntegrationWifiWpa2EnterpriseSecurityConfigurationDetailDto/allOf/1/properties/coaEnabled/description
+  types.Wpa2EnterpriseSecurityConfiguration.fastRoamingEnabled: /components/schemas/IntegrationWifiWpa2EnterpriseSecurityConfigurationDetailDto/allOf/1/properties/fastRoamingEnabled/description
+  types.Wpa2EnterpriseSecurityConfiguration.groupRekeyIntervalSeconds: /components/schemas/IntegrationWifiWpa2EnterpriseSecurityConfigurationDetailDto/allOf/1/properties/groupRekeyIntervalSeconds/description
+  types.Wpa2EnterpriseSecurityConfiguration.pmfMode: /components/schemas/IntegrationWifiWpa2EnterpriseSecurityConfigurationDetailDto/allOf/1/properties/pmfMode/description
+  types.Wpa2PersonalSecurityConfiguration.fastRoamingEnabled: /components/schemas/IntegrationWifiWpa2EnterpriseSecurityConfigurationDetailDto/allOf/1/properties/fastRoamingEnabled/description
+  types.Wpa2PersonalSecurityConfiguration.groupRekeyIntervalSeconds: /components/schemas/IntegrationWifiWpa2EnterpriseSecurityConfigurationDetailDto/allOf/1/properties/groupRekeyIntervalSeconds/description
+  types.Wpa2PersonalSecurityConfiguration.pmfMode: /components/schemas/IntegrationWifiWpa2EnterpriseSecurityConfigurationDetailDto/allOf/1/properties/pmfMode/description
+  types.Wpa2Wpa3EnterpriseSecurityConfiguration.coaEnabled: /components/schemas/IntegrationWifiWpa2EnterpriseSecurityConfigurationDetailDto/allOf/1/properties/coaEnabled/description
+  types.Wpa2Wpa3EnterpriseSecurityConfiguration.fastRoamingEnabled: /components/schemas/IntegrationWifiWpa2EnterpriseSecurityConfigurationDetailDto/allOf/1/properties/fastRoamingEnabled/description
+  types.Wpa2Wpa3EnterpriseSecurityConfiguration.groupRekeyIntervalSeconds: /components/schemas/IntegrationWifiWpa2EnterpriseSecurityConfigurationDetailDto/allOf/1/properties/groupRekeyIntervalSeconds/description
+  types.Wpa2Wpa3EnterpriseSecurityConfiguration.pmfMode: /components/schemas/IntegrationWifiWpa2EnterpriseSecurityConfigurationDetailDto/allOf/1/properties/pmfMode/description
+  types.Wpa2Wpa3EnterpriseSecurityConfiguration.wpa3FastRoamingEnabled: /components/schemas/IntegrationWifiWpa2Wpa3EnterpriseSecurityConfigurationDetailDto/allOf/1/properties/wpa3FastRoamingEnabled/description
+  types.Wpa2Wpa3PersonalSecurityConfiguration.fastRoamingEnabled: /components/schemas/IntegrationWifiWpa2EnterpriseSecurityConfigurationDetailDto/allOf/1/properties/fastRoamingEnabled/description
+  types.Wpa2Wpa3PersonalSecurityConfiguration.groupRekeyIntervalSeconds: /components/schemas/IntegrationWifiWpa2EnterpriseSecurityConfigurationDetailDto/allOf/1/properties/groupRekeyIntervalSeconds/description
+  types.Wpa2Wpa3PersonalSecurityConfiguration.pmfMode: /components/schemas/IntegrationWifiWpa2EnterpriseSecurityConfigurationDetailDto/allOf/1/properties/pmfMode/description
+  types.Wpa2Wpa3PersonalSecurityConfiguration.saeConfiguration: /components/schemas/IntegrationWifiWpa2Wpa3PersonalSecurityConfigurationDetailDto/allOf/1/properties/saeConfiguration/description
+  types.Wpa2Wpa3PersonalSecurityConfiguration.wpa3FastRoamingEnabled: /components/schemas/IntegrationWifiWpa2Wpa3EnterpriseSecurityConfigurationDetailDto/allOf/1/properties/wpa3FastRoamingEnabled/description
+  types.Wpa3EnterpriseSecurityConfiguration.coaEnabled: /components/schemas/IntegrationWifiWpa2EnterpriseSecurityConfigurationDetailDto/allOf/1/properties/coaEnabled/description
+  types.Wpa3EnterpriseSecurityConfiguration.fastRoamingEnabled: /components/schemas/IntegrationWifiWpa2EnterpriseSecurityConfigurationDetailDto/allOf/1/properties/fastRoamingEnabled/description
+  types.Wpa3EnterpriseSecurityConfiguration.groupRekeyIntervalSeconds: /components/schemas/IntegrationWifiWpa2EnterpriseSecurityConfigurationDetailDto/allOf/1/properties/groupRekeyIntervalSeconds/description
+  types.Wpa3PersonalSecurityConfiguration.fastRoamingEnabled: /components/schemas/IntegrationWifiWpa2EnterpriseSecurityConfigurationDetailDto/allOf/1/properties/fastRoamingEnabled/description
+  types.Wpa3PersonalSecurityConfiguration.groupRekeyIntervalSeconds: /components/schemas/IntegrationWifiWpa2EnterpriseSecurityConfigurationDetailDto/allOf/1/properties/groupRekeyIntervalSeconds/description
+  types.Wpa3PersonalSecurityConfiguration.saeConfiguration: /components/schemas/IntegrationWifiWpa2Wpa3PersonalSecurityConfigurationDetailDto/allOf/1/properties/saeConfiguration/description

@@ -1,0 +1,27 @@
+# The wire facts of the device module (docs/design/contract-first.md §4.2), keyed by the public names of contract/device.yaml (C2).
+module: device
+functions:
+  getDevice: {runtime: framework, api: official, path: '/v1/sites/{siteId}/devices/{deviceId}'}
+  getLocalLag: {runtime: framework, api: official, path: '/v1/sites/{siteId}/switching/lags/{lagId}'}
+  getMcLag: {runtime: framework, api: official, path: '/v1/sites/{siteId}/switching/lags/{lagId}'}
+  getMcLagDomain:
+    runtime: framework
+    api: official
+    path: /v1/sites/{siteId}/switching/mc-lag-domains/{mcLagDomainId}
+  getSwitchStack:
+    runtime: framework
+    api: official
+    path: /v1/sites/{siteId}/switching/switch-stacks/{switchStackId}
+  getSwitchStackLag: {runtime: framework, api: official, path: '/v1/sites/{siteId}/switching/lags/{lagId}'}
+  listDevices: {runtime: framework, api: official, path: '/v1/sites/{siteId}/devices'}
+  listLags: {runtime: framework, api: official, path: '/v1/sites/{siteId}/switching/lags'}
+  listMcLagDomains: {runtime: framework, api: official, path: '/v1/sites/{siteId}/switching/mc-lag-domains'}
+  listPendingDevices: {runtime: framework, api: official, path: /v1/pending-devices}
+  listSwitchStacks: {runtime: framework, api: official, path: '/v1/sites/{siteId}/switching/switch-stacks'}
+  listTags: {runtime: framework, api: official, path: '/v1/sites/{siteId}/device-tags'}
+docs:
+  types.Device.uplink: /components/schemas/Device uplink interface overview/description
+  types.PoeState: /components/schemas/Port PoE overview/properties/state/description
+  types.PortPoe.enabled: /components/schemas/Port PoE overview/properties/enabled/description
+  types.PortPoe.state: /components/schemas/Port PoE overview/properties/state/description
+  types.UplinkInterface: /components/schemas/Device uplink interface overview/description

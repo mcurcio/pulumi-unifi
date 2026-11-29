@@ -1,0 +1,543 @@
+# The public API of the wifi module (docs/design/contract-first.md §4.1): public meaning only (C2).
+# A field with no description borrows the pinned spec's (bindings/wifi.yaml docs:).
+module: wifi
+resources:
+  ApGroup:
+    description: |-
+      A group of access points that Wi-Fi broadcasts can be limited to.
+
+      Import it by its id or by its natural key (`name`). A managed property removed from the program is reset to its default on the next update.
+    aliases: ['unifi:network:ApGroup']
+    siteScoped: true
+    naturalKey: [name]
+    getter: getApGroup
+    fields:
+      deviceMacAddresses:
+        type: list
+        items: {type: string}
+        description: The MAC addresses of the access points in the group.
+        required: true
+        outputRequired: false
+      name:
+        type: string
+        description: The group's name (its natural key).
+        required: true
+        outputRequired: false
+      externalId:
+        type: string
+        description: An id the controller assigns to the group for cross-references. Set by the controller.
+        outputOnly: true
+  IotOptimizedBroadcast:
+    description: An IoT-optimized WiFi network broadcast (SSID) on UniFi.
+    aliases: ['unifi:sites/v1:WifiBroadcastIotOptimized']
+    siteScoped: true
+    getter: getIotOptimizedBroadcast
+    fields:
+      channel2gLockedTo6: {type: boolean, required: true, default: false}
+      clientIsolationEnabled: {type: boolean, required: true}
+      dtimPeriod2gLockedTo3: {type: boolean, required: true, default: false}
+      enabled: {type: boolean, required: true}
+      hideName: {type: boolean, required: true}
+      multicastToUnicastConversionEnabled: {type: boolean, required: true}
+      name: {type: string, required: true}
+      securityConfiguration:
+        oneOf:
+          - OpenSecurityConfiguration
+          - Wpa2EnterpriseSecurityConfiguration
+          - Wpa2PersonalSecurityConfiguration
+          - Wpa2Wpa3EnterpriseSecurityConfiguration
+          - Wpa2Wpa3PersonalSecurityConfiguration
+          - Wpa3EnterpriseSecurityConfiguration
+          - Wpa3PersonalSecurityConfiguration
+        discriminator: type
+        required: true
+      uapsdEnabled: {type: boolean, required: true}
+      basicDataRateKbpsByFrequencyGhz: {type: BasicDataRateConfiguration}
+      blackoutScheduleConfiguration: {type: BlackoutScheduleConfiguration}
+      broadcastingDeviceFilter: {oneOf: [DeviceTagsFilter, DevicesFilter], discriminator: type}
+      clientFilteringPolicy: {type: ClientFilteringPolicy}
+      mdnsProxyConfiguration: {oneOf: [MdnsProxyAutoConfiguration, MdnsProxyCustomConfiguration], discriminator: mode}
+      metadata:
+        oneOf:
+          - index:DerivedEntityMetadata
+          - index:OrchestratedEntityMetadata
+          - index:UserDefinedEntityMetadata
+        discriminator: origin
+        required: true
+        outputOnly: true
+      multicastFilteringPolicy: {oneOf: [MulticastFilteringAllowPolicy, MulticastFilteringBlockPolicy], discriminator: action}
+      network: {oneOf: [NativeNetwork, SpecificNetwork], discriminator: type}
+      type: {type: string, const: IOT_OPTIMIZED, default: IOT_OPTIMIZED, replaceOnChange: true}
+  StandardBroadcast:
+    description: A standard-profile WiFi network broadcast (SSID) on UniFi.
+    aliases: ['unifi:sites/v1:WifiBroadcastStandard']
+    siteScoped: true
+    getter: getStandardBroadcast
+    fields:
+      advertiseDeviceName: {type: boolean, required: true}
+      arpProxyEnabled: {type: boolean, required: true}
+      broadcastingFrequenciesGhz: {type: list, items: {type: number}, required: true}
+      bssTransitionEnabled: {type: boolean, required: true}
+      channel2gLockedTo6: {type: boolean, required: true, default: false}
+      clientIsolationEnabled: {type: boolean, required: true}
+      dtimPeriod2gLockedTo3: {type: boolean, required: true, default: false}
+      enabled: {type: boolean, required: true}
+      hideName: {type: boolean, required: true}
+      multicastToUnicastConversionEnabled: {type: boolean, required: true}
+      name: {type: string, required: true}
+      securityConfiguration:
+        oneOf:
+          - OpenSecurityConfiguration
+          - Wpa2EnterpriseSecurityConfiguration
+          - Wpa2PersonalSecurityConfiguration
+          - Wpa2Wpa3EnterpriseSecurityConfiguration
+          - Wpa2Wpa3PersonalSecurityConfiguration
+          - Wpa3EnterpriseSecurityConfiguration
+          - Wpa3PersonalSecurityConfiguration
+        discriminator: type
+        required: true
+      uapsdEnabled: {type: boolean, required: true}
+      bandSteeringEnabled: {type: boolean}
+      basicDataRateKbpsByFrequencyGhz: {type: BasicDataRateConfiguration}
+      blackoutScheduleConfiguration: {type: BlackoutScheduleConfiguration}
+      broadcastingDeviceFilter: {oneOf: [DeviceTagsFilter, DevicesFilter], discriminator: type}
+      clientFilteringPolicy: {type: ClientFilteringPolicy}
+      dnsAssistanceConfiguration: {oneOf: [DnsAssistanceAutoConfiguration, DnsAssistanceManualConfiguration], discriminator: mode}
+      dtimPeriodByFrequencyGhzOverride: {type: DtimPeriodConfiguration}
+      handoffSuggestionsConfiguration: {type: HandoffSuggestionsConfiguration}
+      hotspotConfiguration: {oneOf: [CaptivePortalConfiguration, PasspointConfiguration], discriminator: type}
+      mdnsProxyConfiguration: {oneOf: [MdnsProxyAutoConfiguration, MdnsProxyCustomConfiguration], discriminator: mode}
+      metadata:
+        oneOf:
+          - index:DerivedEntityMetadata
+          - index:OrchestratedEntityMetadata
+          - index:UserDefinedEntityMetadata
+        discriminator: origin
+        required: true
+        outputOnly: true
+      mloEnabled: {type: boolean}
+      multicastFilteringPolicy: {oneOf: [MulticastFilteringAllowPolicy, MulticastFilteringBlockPolicy], discriminator: action}
+      network: {oneOf: [NativeNetwork, SpecificNetwork], discriminator: type}
+      type: {type: string, const: STANDARD, default: STANDARD, replaceOnChange: true}
+functions:
+  getApGroup:
+    description: Reads one Wi-Fi AP group.
+    siteScoped: true
+    typedInputs: true
+    inputs: {id: {type: string, description: The id or name of the AP group to read., required: true}}
+    returns: ApGroupResult
+  getIotOptimizedBroadcast:
+    description: Reads one Wi-Fi IoT optimized broadcast.
+    siteScoped: true
+    inputs: {id: {type: string, description: The id of the IoT optimized broadcast to read., required: true}}
+    returns: IotOptimizedBroadcastResult
+  getStandardBroadcast:
+    description: Reads one Wi-Fi standard broadcast.
+    siteScoped: true
+    inputs: {id: {type: string, description: The id of the standard broadcast to read., required: true}}
+    returns: StandardBroadcastResult
+  listBroadcasts: {description: Lists the Wi-Fi broadcasts., siteScoped: true, returns: BroadcastPage}
+types:
+  ApGroupResult:
+    fields:
+      deviceMacAddresses:
+        type: list
+        items: {type: string}
+        description: The MAC addresses of the access points in the group.
+      externalId:
+        type: string
+        description: An id the controller assigns to the group for cross-references. Set by the controller.
+      id: {type: string, description: The id of the AP group., required: true}
+      name: {type: string, description: The group's name (its natural key).}
+  BasicDataRateConfiguration:
+    fields: {band2Point4Ghz: {type: integer, required: true}, band5Ghz: {type: integer, required: true}}
+  BlackoutScheduleConfiguration:
+    fields:
+      days:
+        type: list
+        items:
+          oneOf: [BlackoutScheduleConfigurationPerAllDay, BlackoutScheduleConfigurationPerDayWithTimeRange]
+          discriminator: type
+        required: true
+  BlackoutScheduleConfigurationPerAllDay:
+    fields:
+      day: {type: Weekday, required: true}
+      type: {type: string, required: true, const: ALL_DAY, default: ALL_DAY}
+  BlackoutScheduleConfigurationPerDayWithTimeRange:
+    fields:
+      day: {type: Weekday, required: true}
+      timeRanges: {type: list, items: {type: BlackoutScheduleConfigurationTimeRange}, required: true}
+      type: {type: string, required: true, const: TIME_RANGE, default: TIME_RANGE}
+  BlackoutScheduleConfigurationTimeRange: {fields: {endTime: {type: string, required: true}, startTime: {type: string, required: true}}}
+  BroadcastPage:
+    fields:
+      count: {type: integer, required: true}
+      data:
+        type: list
+        items: {oneOf: [IotOptimizedBroadcastSummary, StandardBroadcastSummary], discriminator: type}
+        required: true
+      totalCount: {type: integer, required: true}
+  CaptivePortalConfiguration: {fields: {type: {type: string, required: true, const: CAPTIVE_PORTAL, default: CAPTIVE_PORTAL}}}
+  ClientFilteringPolicy:
+    fields:
+      action: {type: 'index:FilterAction', required: true}
+      macAddressFilter: {type: list, items: {type: string}, required: true}
+  DerivedNasId:
+    fields:
+      source: {type: DerivedNasIdSource, required: true}
+      type: {type: string, required: true, const: DERIVED, default: DERIVED}
+  DerivedNasIdSource:
+    enum: string
+    values:
+      - {name: DeviceMacAddress, value: DEVICE_MAC_ADDRESS}
+      - {name: DeviceName, value: DEVICE_NAME}
+      - {name: SiteName, value: SITE_NAME}
+      - {name: Bssid, value: BSSID}
+  DeviceTagsFilter:
+    fields:
+      deviceTagIds: {type: list, items: {type: string}, required: true}
+      type: {type: string, required: true, const: DEVICE_TAGS, default: DEVICE_TAGS}
+  DevicesFilter:
+    fields:
+      deviceIds: {type: list, items: {type: string}, required: true}
+      type: {type: string, required: true, const: DEVICES, default: DEVICES}
+  DnsAssistanceAutoConfiguration: {fields: {mode: {type: string, required: true, const: AUTO, default: AUTO}}}
+  DnsAssistanceManualConfiguration:
+    fields:
+      mode: {type: string, required: true, const: MANUAL, default: MANUAL}
+      servers: {type: list, items: {type: string}, required: true}
+  DtimPeriodConfiguration:
+    fields:
+      band2Point4Ghz: {type: integer, required: true}
+      band5Ghz: {type: integer, required: true}
+      band6Ghz: {type: integer, required: true}
+  EnterpriseRadiusConfiguration:
+    fields:
+      macAuthenticationConfiguration: {type: RadiusMacAuthenticationConfiguration}
+      nasId: {oneOf: [DerivedNasId, UserDefinedNasId], discriminator: type, required: true}
+      profileId: {type: string, required: true}
+  HandoffSuggestionsConfiguration: {fields: {band5GhzRssiThreshold: {type: integer}, band6GhzRssiThreshold: {type: integer}}}
+  HotspotConfigurationSummary: {fields: {type: {type: HotspotType, required: true}}}
+  HotspotType:
+    enum: string
+    values: [{name: CaptivePortal, value: CAPTIVE_PORTAL}, {name: Passpoint, value: PASSPOINT}]
+  IotOptimizedBroadcastResult:
+    fields:
+      basicDataRateKbpsByFrequencyGhz: {type: BasicDataRateConfiguration}
+      blackoutScheduleConfiguration: {type: BlackoutScheduleConfiguration}
+      broadcastingDeviceFilter: {oneOf: [DeviceTagsFilter, DevicesFilter], discriminator: type}
+      channel2gLockedTo6: {type: boolean, required: true}
+      clientFilteringPolicy: {type: ClientFilteringPolicy}
+      clientIsolationEnabled: {type: boolean, required: true}
+      dtimPeriod2gLockedTo3: {type: boolean, required: true}
+      enabled: {type: boolean, required: true}
+      hideName: {type: boolean, required: true}
+      id: {type: string, required: true}
+      mdnsProxyConfiguration: {oneOf: [MdnsProxyAutoConfiguration, MdnsProxyCustomConfiguration], discriminator: mode}
+      metadata:
+        oneOf:
+          - index:DerivedEntityMetadata
+          - index:OrchestratedEntityMetadata
+          - index:UserDefinedEntityMetadata
+        discriminator: origin
+        required: true
+      multicastFilteringPolicy: {oneOf: [MulticastFilteringAllowPolicy, MulticastFilteringBlockPolicy], discriminator: action}
+      multicastToUnicastConversionEnabled: {type: boolean, required: true}
+      name: {type: string, required: true}
+      network: {oneOf: [NativeNetwork, SpecificNetwork], discriminator: type}
+      securityConfiguration:
+        oneOf:
+          - OpenSecurityConfiguration
+          - Wpa2EnterpriseSecurityConfiguration
+          - Wpa2PersonalSecurityConfiguration
+          - Wpa2Wpa3EnterpriseSecurityConfiguration
+          - Wpa2Wpa3PersonalSecurityConfiguration
+          - Wpa3EnterpriseSecurityConfiguration
+          - Wpa3PersonalSecurityConfiguration
+        discriminator: type
+        required: true
+      type: {type: string, required: true}
+      uapsdEnabled: {type: boolean, required: true}
+  IotOptimizedBroadcastSummary:
+    fields:
+      broadcastingDeviceFilter: {oneOf: [DeviceTagsFilter, DevicesFilter], discriminator: type}
+      enabled: {type: boolean, required: true}
+      id: {type: string, required: true}
+      metadata:
+        oneOf:
+          - index:DerivedEntityMetadata
+          - index:OrchestratedEntityMetadata
+          - index:UserDefinedEntityMetadata
+        discriminator: origin
+        required: true
+      name: {type: string, required: true}
+      network: {oneOf: [NativeNetwork, SpecificNetwork], discriminator: type}
+      securityConfiguration:
+        oneOf:
+          - OpenSecurityConfigurationSummary
+          - Wpa2EnterpriseSecurityConfigurationSummary
+          - Wpa2PersonalSecurityConfigurationSummary
+          - Wpa2Wpa3EnterpriseSecurityConfigurationSummary
+          - Wpa2Wpa3PersonalSecurityConfigurationSummary
+          - Wpa3EnterpriseSecurityConfigurationSummary
+          - Wpa3PersonalSecurityConfigurationSummary
+        discriminator: type
+        required: true
+      type: {type: string, required: true, const: IOT_OPTIMIZED, default: IOT_OPTIMIZED}
+  MacAddressFormat:
+    enum: string
+    values:
+      - {name: UppercaseNotSeparated, value: UPPERCASE_NOT_SEPARATED}
+      - {name: UppercaseDashSeparated, value: UPPERCASE_DASH_SEPARATED}
+      - {name: UppercaseColonSeparated, value: UPPERCASE_COLON_SEPARATED}
+      - {name: LowercaseNotSeparated, value: LOWERCASE_NOT_SEPARATED}
+      - {name: LowercaseColonSeparated, value: LOWERCASE_COLON_SEPARATED}
+      - {name: LowercaseDashSeparated, value: LOWERCASE_DASH_SEPARATED}
+  MdnsProxyAllowPolicy:
+    fields:
+      action: {type: string, required: true, const: ALLOW, default: ALLOW}
+      bridgingNetworkIds: {type: list, items: {type: string}}
+      deviceFilter: {oneOf: [DeviceTagsFilter, DevicesFilter], discriminator: type}
+      serviceFilter:
+        type: list
+        items: {oneOf: [MdnsProxyCustomService, MdnsProxyPredefinedService], discriminator: type}
+  MdnsProxyAutoConfiguration: {fields: {mode: {type: string, required: true, const: AUTO, default: AUTO}}}
+  MdnsProxyBlockPolicy:
+    fields:
+      action: {type: string, required: true, const: BLOCK, default: BLOCK}
+      deviceFilter: {oneOf: [DeviceTagsFilter, DevicesFilter], discriminator: type}
+  MdnsProxyCustomConfiguration:
+    fields:
+      mode: {type: string, required: true, const: CUSTOM, default: CUSTOM}
+      policies:
+        type: list
+        items: {oneOf: [MdnsProxyAllowPolicy, MdnsProxyBlockPolicy], discriminator: action}
+        required: true
+  MdnsProxyCustomService:
+    fields:
+      name: {type: string, required: true}
+      type: {type: string, required: true, const: CUSTOM, default: CUSTOM}
+      typeDomain: {type: string, required: true}
+  MdnsProxyPredefinedService:
+    fields:
+      name: {type: MdnsProxyPredefinedServiceName, required: true}
+      type: {type: string, required: true, const: PREDEFINED, default: PREDEFINED}
+  MdnsProxyPredefinedServiceName:
+    enum: string
+    values:
+      - {name: AmazonDevices, value: AMAZON_DEVICES}
+      - {name: AndroidTvRemote, value: ANDROID_TV_REMOTE}
+      - {name: AppleAirDrop, value: APPLE_AIR_DROP}
+      - {name: AppleAirPlay, value: APPLE_AIR_PLAY}
+      - {name: AppleFileSharing, value: APPLE_FILE_SHARING}
+      - {name: AppleIchat, value: APPLE_ICHAT}
+      - {name: AppleItunes, value: APPLE_ITUNES}
+      - {name: Aqara, value: AQARA}
+      - {name: Bose, value: BOSE}
+      - {name: DnsServiceDiscovery, value: DNS_SERVICE_DISCOVERY}
+      - {name: FtpServers, value: FTP_SERVERS}
+      - {name: GoogleChromecast, value: GOOGLE_CHROMECAST}
+      - {name: Homekit, value: HOMEKIT}
+      - {name: MatterNetwork, value: MATTER_NETWORK}
+      - {name: PhilipsHue, value: PHILIPS_HUE}
+      - {name: Printers, value: PRINTERS}
+      - {name: Roku, value: ROKU}
+      - {name: Scanners, value: SCANNERS}
+      - {name: Sonos, value: SONOS}
+      - {name: SpotifyConnect, value: SPOTIFY_CONNECT}
+      - {name: SshServers, value: SSH_SERVERS}
+      - {name: TimeCapsule, value: TIME_CAPSULE}
+      - {name: WebServers, value: WEB_SERVERS}
+      - {name: WindowsFileSharingSamba, value: WINDOWS_FILE_SHARING_SAMBA}
+  MulticastFilteringAllowPolicy:
+    fields:
+      action: {type: string, required: true, const: ALLOW, default: ALLOW}
+      sourceMacAddressFilter: {type: list, items: {type: string}, required: true}
+  MulticastFilteringBlockPolicy: {fields: {action: {type: string, required: true, const: BLOCK, default: BLOCK}}}
+  NativeNetwork: {fields: {type: {type: string, required: true, const: NATIVE, default: NATIVE}}}
+  NonEnterpriseRadiusConfiguration:
+    fields:
+      macAuthenticationConfiguration: {type: RadiusMacAuthenticationConfiguration, required: true}
+      nasId: {oneOf: [DerivedNasId, UserDefinedNasId], discriminator: type, required: true}
+      profileId: {type: string, required: true}
+  OpenEncryption:
+    enum: string
+    values:
+      - {name: EnhancedOpen, value: ENHANCED_OPEN}
+      - {name: EnhancedOpenWithTransition, value: ENHANCED_OPEN_WITH_TRANSITION}
+  OpenSecurityConfiguration:
+    fields:
+      encryption: {type: OpenEncryption}
+      radiusConfiguration: {type: NonEnterpriseRadiusConfiguration}
+      type: {type: string, required: true, const: OPEN, default: OPEN}
+  OpenSecurityConfigurationSummary: {fields: {type: {type: string, required: true, const: OPEN, default: OPEN}}}
+  PasspointConfiguration: {fields: {type: {type: string, required: true, const: PASSPOINT, default: PASSPOINT}}}
+  PmfMode: {enum: string, values: [{name: Required, value: REQUIRED}, {name: Optional, value: OPTIONAL}]}
+  PresharedKey:
+    fields:
+      network: {oneOf: [NativeNetwork, SpecificNetwork], discriminator: type, required: true}
+      passphrase: {type: string, required: true, secret: true}
+  RadiusMacAuthenticationConfiguration: {fields: {macAddressFormat: {type: MacAddressFormat, required: true}}}
+  SaeConfiguration:
+    fields:
+      anticloggingThresholdSeconds: {type: integer, required: true}
+      syncTimeSeconds: {type: integer, required: true}
+  SpecificNetwork:
+    fields:
+      networkId: {type: string, required: true}
+      type: {type: string, required: true, const: SPECIFIC, default: SPECIFIC}
+  StandardBroadcastResult:
+    fields:
+      advertiseDeviceName: {type: boolean}
+      arpProxyEnabled: {type: boolean}
+      bandSteeringEnabled: {type: boolean}
+      basicDataRateKbpsByFrequencyGhz: {type: BasicDataRateConfiguration}
+      blackoutScheduleConfiguration: {type: BlackoutScheduleConfiguration}
+      broadcastingDeviceFilter: {oneOf: [DeviceTagsFilter, DevicesFilter], discriminator: type}
+      broadcastingFrequenciesGhz: {type: list, items: {type: number}}
+      bssTransitionEnabled: {type: boolean}
+      channel2gLockedTo6: {type: boolean, required: true}
+      clientFilteringPolicy: {type: ClientFilteringPolicy}
+      clientIsolationEnabled: {type: boolean, required: true}
+      dnsAssistanceConfiguration: {oneOf: [DnsAssistanceAutoConfiguration, DnsAssistanceManualConfiguration], discriminator: mode}
+      dtimPeriod2gLockedTo3: {type: boolean, required: true}
+      dtimPeriodByFrequencyGhzOverride: {type: DtimPeriodConfiguration}
+      enabled: {type: boolean, required: true}
+      handoffSuggestionsConfiguration: {type: HandoffSuggestionsConfiguration}
+      hideName: {type: boolean, required: true}
+      hotspotConfiguration: {oneOf: [CaptivePortalConfiguration, PasspointConfiguration], discriminator: type}
+      id: {type: string, required: true}
+      mdnsProxyConfiguration: {oneOf: [MdnsProxyAutoConfiguration, MdnsProxyCustomConfiguration], discriminator: mode}
+      metadata:
+        oneOf:
+          - index:DerivedEntityMetadata
+          - index:OrchestratedEntityMetadata
+          - index:UserDefinedEntityMetadata
+        discriminator: origin
+        required: true
+      mloEnabled: {type: boolean}
+      multicastFilteringPolicy: {oneOf: [MulticastFilteringAllowPolicy, MulticastFilteringBlockPolicy], discriminator: action}
+      multicastToUnicastConversionEnabled: {type: boolean, required: true}
+      name: {type: string, required: true}
+      network: {oneOf: [NativeNetwork, SpecificNetwork], discriminator: type}
+      securityConfiguration:
+        oneOf:
+          - OpenSecurityConfiguration
+          - Wpa2EnterpriseSecurityConfiguration
+          - Wpa2PersonalSecurityConfiguration
+          - Wpa2Wpa3EnterpriseSecurityConfiguration
+          - Wpa2Wpa3PersonalSecurityConfiguration
+          - Wpa3EnterpriseSecurityConfiguration
+          - Wpa3PersonalSecurityConfiguration
+        discriminator: type
+        required: true
+      type: {type: string, required: true}
+      uapsdEnabled: {type: boolean, required: true}
+  StandardBroadcastSummary:
+    fields:
+      broadcastingDeviceFilter: {oneOf: [DeviceTagsFilter, DevicesFilter], discriminator: type}
+      broadcastingFrequenciesGhz: {type: list, items: {type: number}, required: true}
+      enabled: {type: boolean, required: true}
+      hotspotConfiguration: {type: HotspotConfigurationSummary}
+      id: {type: string, required: true}
+      metadata:
+        oneOf:
+          - index:DerivedEntityMetadata
+          - index:OrchestratedEntityMetadata
+          - index:UserDefinedEntityMetadata
+        discriminator: origin
+        required: true
+      name: {type: string, required: true}
+      network: {oneOf: [NativeNetwork, SpecificNetwork], discriminator: type}
+      securityConfiguration:
+        oneOf:
+          - OpenSecurityConfigurationSummary
+          - Wpa2EnterpriseSecurityConfigurationSummary
+          - Wpa2PersonalSecurityConfigurationSummary
+          - Wpa2Wpa3EnterpriseSecurityConfigurationSummary
+          - Wpa2Wpa3PersonalSecurityConfigurationSummary
+          - Wpa3EnterpriseSecurityConfigurationSummary
+          - Wpa3PersonalSecurityConfigurationSummary
+        discriminator: type
+        required: true
+      type: {type: string, required: true, const: STANDARD, default: STANDARD}
+  UserDefinedNasId:
+    fields:
+      type: {type: string, required: true, const: USER_DEFINED, default: USER_DEFINED}
+      value: {type: string, required: true}
+  Weekday:
+    enum: string
+    values:
+      - {name: Sun, value: SUN}
+      - {name: Mon, value: MON}
+      - {name: Tue, value: TUE}
+      - {name: Wed, value: WED}
+      - {name: Thu, value: THU}
+      - {name: Fri, value: FRI}
+      - {name: Sat, value: SAT}
+  Wpa2EnterpriseSecurityConfiguration:
+    fields:
+      coaEnabled: {type: boolean, required: true}
+      fastRoamingEnabled: {type: boolean}
+      groupRekeyIntervalSeconds: {type: integer}
+      pmfMode: {type: PmfMode}
+      radiusConfiguration: {type: EnterpriseRadiusConfiguration, required: true}
+      type: {type: string, required: true, const: WPA2_ENTERPRISE, default: WPA2_ENTERPRISE}
+  Wpa2EnterpriseSecurityConfigurationSummary: {fields: {type: {type: string, required: true, const: WPA2_ENTERPRISE, default: WPA2_ENTERPRISE}}}
+  Wpa2PersonalSecurityConfiguration:
+    fields:
+      fastRoamingEnabled: {type: boolean}
+      groupRekeyIntervalSeconds: {type: integer}
+      passphrase: {type: string, secret: true}
+      pmfMode: {type: PmfMode}
+      presharedKeys: {type: list, items: {type: PresharedKey}}
+      radiusConfiguration: {type: NonEnterpriseRadiusConfiguration}
+      type: {type: string, required: true, const: WPA2_PERSONAL, default: WPA2_PERSONAL}
+  Wpa2PersonalSecurityConfigurationSummary:
+    fields:
+      presharedKeyNetworkIds: {type: list, items: {oneOf: [NativeNetwork, SpecificNetwork], discriminator: type}}
+      type: {type: string, required: true, const: WPA2_PERSONAL, default: WPA2_PERSONAL}
+  Wpa2Wpa3EnterpriseSecurityConfiguration:
+    fields:
+      coaEnabled: {type: boolean, required: true}
+      fastRoamingEnabled: {type: boolean}
+      groupRekeyIntervalSeconds: {type: integer}
+      pmfMode: {type: PmfMode, required: true}
+      radiusConfiguration: {type: EnterpriseRadiusConfiguration, required: true}
+      type: {type: string, required: true, const: WPA2_WPA3_ENTERPRISE, default: WPA2_WPA3_ENTERPRISE}
+      wpa3FastRoamingEnabled: {type: boolean, required: true}
+  Wpa2Wpa3EnterpriseSecurityConfigurationSummary:
+    fields: {type: {type: string, required: true, const: WPA2_WPA3_ENTERPRISE, default: WPA2_WPA3_ENTERPRISE}}
+  Wpa2Wpa3PersonalSecurityConfiguration:
+    fields:
+      fastRoamingEnabled: {type: boolean}
+      groupRekeyIntervalSeconds: {type: integer}
+      passphrase: {type: string, required: true, secret: true}
+      pmfMode: {type: PmfMode, required: true}
+      radiusConfiguration: {type: NonEnterpriseRadiusConfiguration}
+      saeConfiguration: {type: SaeConfiguration, required: true}
+      type: {type: string, required: true, const: WPA2_WPA3_PERSONAL, default: WPA2_WPA3_PERSONAL}
+      wpa3FastRoamingEnabled: {type: boolean, required: true}
+  Wpa2Wpa3PersonalSecurityConfigurationSummary:
+    fields: {type: {type: string, required: true, const: WPA2_WPA3_PERSONAL, default: WPA2_WPA3_PERSONAL}}
+  Wpa3EnterpriseSecurityConfiguration:
+    fields:
+      coaEnabled: {type: boolean, required: true}
+      fastRoamingEnabled: {type: boolean}
+      groupRekeyIntervalSeconds: {type: integer}
+      radiusConfiguration: {type: EnterpriseRadiusConfiguration, required: true}
+      securityMode: {type: Wpa3EnterpriseSecurityMode, required: true}
+      type: {type: string, required: true, const: WPA3_ENTERPRISE, default: WPA3_ENTERPRISE}
+  Wpa3EnterpriseSecurityConfigurationSummary: {fields: {type: {type: string, required: true, const: WPA3_ENTERPRISE, default: WPA3_ENTERPRISE}}}
+  Wpa3EnterpriseSecurityMode:
+    enum: string
+    values: [{name: Default, value: DEFAULT}, {name: HighSecurity192Bit, value: HIGH_SECURITY_192_BIT}]
+  Wpa3PersonalSecurityConfiguration:
+    fields:
+      fastRoamingEnabled: {type: boolean}
+      groupRekeyIntervalSeconds: {type: integer}
+      passphrase: {type: string, required: true, secret: true}
+      radiusConfiguration: {type: NonEnterpriseRadiusConfiguration}
+      saeConfiguration: {type: SaeConfiguration, required: true}
+      type: {type: string, required: true, const: WPA3_PERSONAL, default: WPA3_PERSONAL}
+  Wpa3PersonalSecurityConfigurationSummary: {fields: {type: {type: string, required: true, const: WPA3_PERSONAL, default: WPA3_PERSONAL}}}
