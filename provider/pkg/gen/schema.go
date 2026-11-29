@@ -194,7 +194,8 @@ func sortedKeys[V any](m map[string]V) []string {
 // Stage runs the spec half of the one generate path (docs/design/public-
 // surface.md §7): sanitize, assert the pinned version, fix, then pulschema and
 // the stage passes. The result carries the stage (legacy) names; the model
-// kinds are merged into it and ApplyPublicSurface names the whole.
+// public API is the contract's (provider/pkg/unified); only the framework's
+// runtime doc is taken from here.
 func Stage(specBytes []byte) (pschema.PackageSpec, openapigen.ProviderMetadata, openapi3.T, error) {
 	sanitized, err := SanitizeSpecBytes(specBytes)
 	if err != nil {
@@ -216,18 +217,6 @@ func Stage(specBytes []byte) (pschema.PackageSpec, openapigen.ProviderMetadata, 
 	}
 	pkg, meta, fixed := PulumiSchema(*doc)
 	return pkg, meta, fixed, nil
-}
-
-// PublicSpecStage is the spec stage named as the public surface: the
-// model-free projection of the one schema (the committed spec-stage golden,
-// an internal test fixture never served).
-func PublicSpecStage(specBytes []byte) (pschema.PackageSpec, openapigen.ProviderMetadata, *PublicRenames, error) {
-	pkg, meta, doc, err := Stage(specBytes)
-	if err != nil {
-		return pkg, meta, nil, err
-	}
-	r, err := ApplyPublicSurface(&GenState{Pkg: &pkg, Meta: &meta, Doc: &doc}, func(string) bool { return true })
-	return pkg, meta, r, err
 }
 
 // ConformanceSpec is the pinned spec as conformance reads it: sanitized

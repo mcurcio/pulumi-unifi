@@ -70,7 +70,7 @@ expose:
 
 # Kinds an official (Integration API) resource already serves. Never exposed
 # privately (whole kinds, frame G-Q4). `official:` lists the golden tokens
-# (provider/pkg/gen/testdata/tokens.txt) that serve the kind.
+# (stage tokens, each a contract resource's alias) that serve the kind.
 officialTwins:
   - kind: static-dns
     official: ["resource:unifi:sites/v1:DnsARecord", "resource:unifi:sites/v1:DnsAaaaRecord", "resource:unifi:sites/v1:DnsCnameRecord", "resource:unifi:sites/v1:DnsMxRecord", "resource:unifi:sites/v1:DnsSrvRecord", "resource:unifi:sites/v1:DnsTxtRecord"]

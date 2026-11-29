@@ -104,28 +104,25 @@ python_sdk:: generate_schema
 # Deterministic umbrella: fetch + regenerate every build artifact from the pinned spec.
 generate:: python_sdk
 
-# Deliberate REBASE of the committed contract goldens (docs/design/public-
-# surface.md §7.2): the spec-stage golden and metadata.json (model-free), then
-# tokens.txt and the schema.json/surface.json digests (from the one build with
-# the model). This is the ONLY sanctioned way to move the public surface; review
-# the resulting git diff before committing. (Does NOT touch reference.md.)
+# Deliberate REBASE of the schema.json/surface.json digests (from the one
+# build with the model) after a reviewed contract change. The public API is
+# moved by editing contract/ and bindings/ (make contract-delta classifies
+# the edit); this only records the bytes it now emits. Review the git diff
+# before committing. (Does NOT touch reference.md.)
 schema:: generate_schema
-	cd provider && UPDATE_GOLDEN=1 go test -count=1 -run 'TestSpecStageMatchesGolden|TestMetadataMatchesGolden' ./pkg/gen/
 	cd provider && UPDATE_GOLDEN=1 UNIFI_REQUIRE_UOS_MODEL=1 UNIFI_UOS_MODEL=$(abspath $(UOS_MODEL)) go test -count=1 -run TestUnifiedSurface ./pkg/unified/
-	@echo "schema goldens rebased — review the git diff before committing"
+	@echo "digests rebased — review the git diff before committing"
 
-# HARD read-only contract gate, model-free: byte-goldens (spec stage + metadata)
-# + token set + convention linter + leak lint + docs-truth bijection
-# (docs/api-standards.yaml <-> golden).
-# Regenerates the surface IN-PROCESS and asserts it equals the committed goldens;
-# never mutates committed files. Runs over ./pkg/gen/ (it embeds just
-# mappings.yaml, so it compiles without the cmd package's gitignored embeds),
-# then the contract gates over ./pkg/contract/ (contract/ + bindings/ load,
-# validate and lint, and the leak and naming lints over the schema the
-# contract emits; docs/design/contract-first.md §8 step 1). Fails on any drift.
+# HARD read-only contract gate, model-free (docs/design/contract-first.md
+# §7.1): contract/ + bindings/ load, validate and pass their checks; the leak
+# and naming lints (and their mutation tests) over the schema the contract
+# emits; metadata.json compiles from the bindings byte for byte; the
+# convention linter and the docs-truth bijection (docs/api-standards.yaml <->
+# the contract's schema); the property names and variant unions on it; the
+# delta classifier's own tests. Never mutates committed files.
 schema-check:: $(SPEC)
-	cd provider && go test -count=1 -run 'TestSpecStageMatchesGolden|TestMetadataMatchesGolden|TestTokenSetMatchesGolden|TestContractLint|TestStandardsInventoryMatchesGolden|TestPublicSurfaceNoLeak' ./pkg/gen/
-	cd provider && go test -count=1 -run 'TestContract' ./pkg/contract/
+	cd provider && go test -count=1 -run 'TestContractLint|TestStandardsInventoryMatchesGolden|TestPropertyNamesOnThePinnedSpec|TestVariantUnionsOnThePinnedSpec' ./pkg/gen/
+	cd provider && go test -count=1 -run 'TestContract|TestLeakLintCatchesMutations' ./pkg/contract/
 
 # HARD contract delta gate (docs/design/contract-first.md §7.2): the
 # contract at CONTRACT_BASE_REF (CI: the PR's base) against the working tree,
@@ -286,7 +283,7 @@ endif
 
 uos-model:: $(UOS_MODEL)
 
-# HARD model gate (needs the model): the one build's surface (tokens.txt, the
+# HARD model gate (needs the model): the one build's surface (the
 # schema.json and surface.json digests, the leak lint over the unified
 # schema, aliases, a getter for every resource), the model digest, canonical
 # form, the pin ties (Network version == SPEC_VERSION; the installer's

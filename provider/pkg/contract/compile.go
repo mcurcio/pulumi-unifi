@@ -324,3 +324,24 @@ func pointer(doc any, ptr string) (string, error) {
 	}
 	return s, nil
 }
+
+// ModelKindTokens lists the tokens of the kinds a model-sourced backend
+// serves (bound to v2 or classic), public and former (their aliases),
+// sorted: what a committed JSON file must never name (the generated
+// unified schema and surface carry them; TestNoUbiquitiArtifacts).
+func (p *Package) ModelKindTokens() []string {
+	var out []string
+	for _, mn := range sortedKeys(p.Bindings) {
+		for _, rn := range sortedKeys(p.Bindings[mn].Resources) {
+			if api := p.Bindings[mn].Resources[rn].API; api != "v2" && api != "classic" {
+				continue
+			}
+			out = append(out, p.Token(mn, rn))
+			if r := p.Modules[mn].Resources[rn]; r != nil {
+				out = append(out, r.Aliases...)
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
+}

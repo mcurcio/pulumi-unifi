@@ -5,8 +5,8 @@
 # (TestStandardsInventoryMatchesGolden) read their expected sets from here.
 #
 # It carries RULES + the module set + the secret/immutable CLAIM lists, NOT a
-# per-token census — the census is the frozen schema.json golden itself, projected
-# to provider/pkg/gen/testdata/tokens.txt. See docs/design/api-contract.md §3.6 /
+# per-token census — the census is the committed contract itself (contract/,
+# docs/design/contract-first.md §7.2). See docs/design/api-contract.md §3.6 /
 # §4.3 / §7.
 version: 1
 

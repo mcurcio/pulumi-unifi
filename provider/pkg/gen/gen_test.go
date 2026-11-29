@@ -78,34 +78,6 @@ func runPipeline(t *testing.T, specBytes []byte) (schemaJSON, metadataJSON, open
 	return schemaJSON, metadataJSON, openapiYAML
 }
 
-// runPublic is runPipeline named as the public surface (ApplyPublicSurface over
-// the spec stage alone): the model-free projection of the one unified schema,
-// which is what the committed spec-stage golden, tokens.txt (for the spec kinds)
-// and the contract gates hold.
-func runPublic(t *testing.T, specBytes []byte) (schemaJSON, metadataJSON []byte, renames *PublicRenames) {
-	t.Helper()
-	sanitized, err := SanitizeSpecBytes(specBytes)
-	if err != nil {
-		t.Fatalf("SanitizeSpecBytes: %v", err)
-	}
-	doc := openapi.GetOpenAPISpec(sanitized)
-	if err := FixOpenAPIDoc(doc); err != nil {
-		t.Fatalf("FixOpenAPIDoc: %v", err)
-	}
-	pkg, metadata, updatedDoc := PulumiSchema(*doc)
-	renames, err = ApplyPublicSurface(&GenState{Pkg: &pkg, Meta: &metadata, Doc: &updatedDoc}, func(string) bool { return true })
-	if err != nil {
-		t.Fatalf("ApplyPublicSurface: %v", err)
-	}
-	if schemaJSON, err = MarshalSchemaJSON(pkg); err != nil {
-		t.Fatalf("marshal schema: %v", err)
-	}
-	if metadataJSON, err = MarshalMetadataJSON(metadata); err != nil {
-		t.Fatalf("marshal metadata: %v", err)
-	}
-	return schemaJSON, metadataJSON, renames
-}
-
 // TestPipelineDeterministic is the regression guard for the discriminator-map
 // ordering bug: running the full codegen pipeline twice over the same spec must
 // produce byte-identical schema.json, metadata.json, AND openapi_generated.yml.

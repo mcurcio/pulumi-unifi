@@ -3,11 +3,14 @@ package gen
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"sort"
 	"testing"
 
 	pschema "github.com/pulumi/pulumi/pkg/v3/codegen/schema"
 	"gopkg.in/yaml.v3"
+
+	"github.com/mcurcio/pulumi-unifi/provider/pkg/contract"
 )
 
 // standardsInventoryPath is the committed machine-checked contract inventory,
@@ -47,7 +50,7 @@ type standardsGuarantees struct {
 // an empty inventory is a hard failure.
 func loadStandardsInventory(t *testing.T) standardsInventory {
 	t.Helper()
-	b, err := os.ReadFile(findGolden(t, standardsInventoryPath))
+	b, err := os.ReadFile(filepath.Join(repoRootDir(t), standardsInventoryPath))
 	if err != nil {
 		t.Fatalf("read standards inventory %s: %v", standardsInventoryPath, err)
 	}
@@ -256,10 +259,10 @@ func propsToSet(m map[string][]string) map[string]map[string]bool {
 	return out
 }
 
-// TestStandardsInventoryMatchesGolden binds docs/api-standards.yaml to the frozen
-// schema.json golden (doc-truth, design §3.6):
+// TestStandardsInventoryMatchesGolden binds docs/api-standards.yaml to the
+// schema the contract emits (doc-truth, design §3.6):
 //
-//	(1) MODULE BIJECTION — the set of modules used by the golden's tokens equals
+//	(1) MODULE BIJECTION — the set of modules used by the contract's tokens equals
 //	    EXACTLY the inventory's modules: list. An undeclared module (in the golden,
 //	    not the yaml) AND a dead declaration (in the yaml, not the golden) both fail.
 //	    This is MODULE granularity, deliberately (§4.3); the per-token census truth
@@ -267,9 +270,8 @@ func propsToSet(m map[string][]string) map[string]map[string]bool {
 //	(2) CLAIM ASSERTIONS — every guarantees.immutableInputs / secretConfig /
 //	    secretProperties entry is realized in the golden, delegating the
 //	    per-property predicate to the SAME helpers the linter uses (one
-//	    implementation). secretProperties is additionally cross-checked against
-//	    pass_secret_fields.secretTypeProperties so the declaration, the shipped
-//	    flag, and the pipeline source all agree.
+//	    implementation). secretProperties is additionally a bijection with
+//	    the contract's secret type properties.
 func TestStandardsInventoryMatchesGolden(t *testing.T) {
 	pkg := loadGoldenSchema(t)
 	inv := loadStandardsInventory(t)
@@ -278,21 +280,18 @@ func TestStandardsInventoryMatchesGolden(t *testing.T) {
 	t.Run("ModuleBijection", func(t *testing.T) {
 		declared := inv.moduleSet()
 		golden := modulesInGolden(pkg)
-		// The model kinds' modules are used too (their public names are
-		// mappings.yaml data; the spec-stage golden does not hold them).
-		for _, nt := range publicSurface().Names {
-			golden[tokenModule(nt)] = true
-		}
+		// The schema is the contract's: every kind, the model kinds' too. The
+		// lint's closed module list (contract.ModuleWords) is the inventory's.
 		closed := map[string]bool{}
-		for _, m := range publicSurface().Modules {
+		for m := range contract.ModuleWords {
 			closed[m] = true
 			if !declared[m] {
-				t.Errorf("mappings.yaml publicSurface.modules lists %q, which %s does not", m, standardsInventoryPath)
+				t.Errorf("the lint's closed module list (contract.ModuleWords) has %q, which %s does not", m, standardsInventoryPath)
 			}
 		}
 		for m := range declared {
 			if !closed[m] {
-				t.Errorf("%s lists module %q, which mappings.yaml publicSurface.modules does not", standardsInventoryPath, m)
+				t.Errorf("%s lists module %q, which the lint's closed module list (contract.ModuleWords) does not", standardsInventoryPath, m)
 			}
 		}
 		for mv := range golden {
@@ -324,20 +323,19 @@ func TestStandardsInventoryMatchesGolden(t *testing.T) {
 		}
 	})
 
-	// (2b) secretProperties cross-check against the pipeline source, so the
-	// declaration cannot drift from what pass_secret_fields actually marks.
-	t.Run("SecretPropertiesMatchPipeline", func(t *testing.T) {
-		// The pass marks stage types; the declaration names public ones.
-		specBytes, err := os.ReadFile(findSpec(t))
-		if err != nil {
-			t.Fatal(err)
+	// (2b) secretProperties BIJECTION against the contract (the author of
+	// the schema): every secret type property it marks is declared, and every
+	// declared one is marked.
+	t.Run("SecretPropertiesMatchContract", func(t *testing.T) {
+		marked := map[string][]string{}
+		for _, tok := range sortedKeys(pkg.Types) {
+			for _, p := range sortedKeys(pkg.Types[tok].Properties) {
+				if pkg.Types[tok].Properties[p].Secret {
+					marked[tok] = append(marked[tok], p)
+				}
+			}
 		}
-		_, _, renames := runPublic(t, specBytes)
-		public := map[string][]string{}
-		for stage, props := range secretTypeProperties {
-			public[renames.Types[stage]] = props
-		}
-		for _, v := range secretPropertiesPipelineMismatch(inv.Guarantees.SecretProperties, public) {
+		for _, v := range secretPropertiesPipelineMismatch(inv.Guarantees.SecretProperties, marked) {
 			t.Error(v)
 		}
 	})

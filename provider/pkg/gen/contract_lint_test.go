@@ -1,33 +1,64 @@
 package gen
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
 	"testing"
 
 	pschema "github.com/pulumi/pulumi/pkg/v3/codegen/schema"
+
+	"github.com/mcurcio/pulumi-unifi/provider/pkg/contract"
 )
 
-// loadGoldenSchema loads the COMMITTED schema.json (the artifact we ship) into a
-// pschema.PackageSpec. The linter deliberately reads the frozen golden — NOT a
-// fresh pipeline run — so it also catches a hand-edited golden that a
-// pipeline-only test would miss. Byte-freeze (TestSpecStageMatchesGolden) already
-// guarantees the golden equals the pipeline output.
+// loadGoldenSchema is the one schema as the contract emits it (contract/ +
+// bindings/, the committed public API, with the descriptions it borrows
+// from the pinned spec): what make generate writes and the plugin serves
+// (docs/design/contract-first.md §8 step 2). The lints read the contract,
+// not a generator run.
 func loadGoldenSchema(t *testing.T) pschema.PackageSpec {
 	t.Helper()
-	b, err := os.ReadFile(findGolden(t, goldenSchemaPath))
+	specBytes, err := os.ReadFile(findSpec(t))
 	if err != nil {
-		t.Fatalf("read golden %s: %v", goldenSchemaPath, err)
+		t.Fatalf("read spec: %v", err)
 	}
-	var pkg pschema.PackageSpec
-	if err := json.Unmarshal(b, &pkg); err != nil {
-		t.Fatalf("unmarshal golden %s: %v", goldenSchemaPath, err)
+	root := repoRootDir(t)
+	p, err := contract.Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	docs, err := p.ResolveDocs(specBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pkg, err := p.Schema(docs)
+	if err != nil {
+		t.Fatal(err)
 	}
 	return pkg
+}
+
+// repoRootDir walks up from the working directory to the repository root
+// (the directory holding contract/provider.yaml).
+func repoRootDir(t *testing.T) string {
+	t.Helper()
+	dir, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for {
+		if _, err := os.Stat(filepath.Join(dir, "contract", "provider.yaml")); err == nil {
+			return dir
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			t.Fatal("contract/provider.yaml not found walking up from the working directory")
+		}
+		dir = parent
+	}
 }
 
 // The allowed module set and the secret/immutable guarantee lists are NOT
@@ -221,17 +252,4 @@ func TestContractLint(t *testing.T) {
 			}
 		}
 	})
-}
-
-// TestPublicSurfaceNoLeak is docs/design/public-surface.md §9.1 over the
-// spec-stage golden (model-free); provider/pkg/unified runs it over the one
-// unified schema. A ratchet allowlist line for a model kind is not judged here.
-func TestPublicSurfaceNoLeak(t *testing.T) {
-	allow, err := os.ReadFile("testdata/leak-allowlist.txt")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, e := range LeakAllowlistErrors(loadGoldenSchema(t), allow, false) {
-		t.Error(e)
-	}
 }

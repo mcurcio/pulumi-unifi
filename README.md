@@ -107,14 +107,16 @@ this repo, which only produces the provider + SDK.
 
 ## API stability
 
-The provider's public surface is owned by this repo: the committed spec-stage golden
-(`provider/pkg/gen/testdata/spec-stage.golden.json`, the spec kinds' public naming), the token
-inventory of the whole schema (`provider/pkg/gen/testdata/tokens.txt`) and its digests are gated, so
-an upstream spec or model bump cannot change the public API without turning a check red. The naming/shape/secret/immutable
+The provider's public surface is owned by this repo: the committed contract (`contract/`, the
+public API, and `bindings/`, its wire mapping) is the only author of the schema, and `make conform`
+checks every binding against the pinned spec and model, so an upstream spec or model bump cannot
+change the public API; it can only fail conformance or show up in `make propose`. The naming/shape/secret/immutable
 rules, the enforced-vs-convention split, and the version & deprecation policy are
 documented in **[docs/api-standards.md](docs/api-standards.md)** (machine-checked
 against the golden via `docs/api-standards.yaml`). To move the surface
-deliberately, run `make schema`, review the diff, and commit. See
+deliberately, edit `contract/` and `bindings/`, run `make contract-delta` (it classifies the change;
+a breaking one needs a CHANGELOG `### Breaking` entry naming it), then `make schema` to record the
+new digests, review the diff, and commit. See
 [docs/design/api-contract.md](docs/design/api-contract.md) for the design.
 
 ## Repo layout

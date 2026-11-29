@@ -1,27 +1,16 @@
 package gen
 
 import (
-	"encoding/json"
-	"os"
 	"strings"
 	"testing"
 
 	pschema "github.com/pulumi/pulumi/pkg/v3/codegen/schema"
 )
 
-// publicPinned is the public spec stage of the pinned spec, decoded.
+// publicPinned is the schema the contract emits.
 func publicPinned(t *testing.T) pschema.PackageSpec {
 	t.Helper()
-	b, err := os.ReadFile(findSpec(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	js, _, _ := runPublic(t, b)
-	var pkg pschema.PackageSpec
-	if err := json.Unmarshal(js, &pkg); err != nil {
-		t.Fatal(err)
-	}
-	return pkg
+	return loadGoldenSchema(t)
 }
 
 func unionMembers(ts pschema.TypeSpec) []string {
@@ -140,4 +129,13 @@ func TestYieldCollidingBases(t *testing.T) {
 	if err := yieldCollidingBases(map[string]any{"A_b": map[string]any{}, "A_B": map[string]any{}}, map[string]string{}, map[string]string{}); err == nil {
 		t.Error("a collision of two plain schemas passed")
 	}
+}
+
+func contains(ss []string, s string) bool {
+	for _, x := range ss {
+		if x == s {
+			return true
+		}
+	}
+	return false
 }

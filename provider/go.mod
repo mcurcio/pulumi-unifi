@@ -7,8 +7,8 @@ require (
 	// grouping and splits oneOf+discriminator bodies into per-variant resources
 	// (binding only create per variant — see pass_coalesce_crud.go). Untagged
 	// pseudo-version: the grouping/splitting/getter-naming/CRUD-binding behavior
-	// this provider depends on can change between commits. On bump, re-verify the
-	// token golden (testdata/tokens.txt) and that the coalesce pass is still
+	// this provider depends on can change between commits. On bump, re-run
+	// make conform (the bindings still resolve) and check that the coalesce pass is still
 	// needed (TestCoalesceStillNeeded). The long-term fix (full-CRUD discriminated
 	// binding) is upstream PR G-U1.
 	github.com/cloudy-sky-software/pulschema v0.0.0-20261009033357-6804330672ad

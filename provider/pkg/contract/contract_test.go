@@ -68,6 +68,20 @@ func specDocs(t *testing.T, p *Package) (Docs, []byte) {
 	return d, b
 }
 
+// loadGoldenSchema is the schema the contract emits, with the borrowed
+// descriptions when the pinned spec is fetched: the surface the plugin
+// serves (the lint's mutation tests start from it).
+func loadGoldenSchema(t *testing.T) pschema.PackageSpec {
+	t.Helper()
+	p := load(t)
+	docs, _ := specDocs(t, p)
+	pkg, err := p.Schema(docs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return pkg
+}
+
 // TestContractLoads: both formats validate, every name resolves, every kind
 // and function has a binding, and C2 holds.
 func TestContractLoads(t *testing.T) {
@@ -96,56 +110,12 @@ func TestContractNoLeak(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	allow, err := os.ReadFile(filepath.Join(repoRoot(t), "provider/pkg/gen/testdata/leak-allowlist.txt"))
+	allow, err := os.ReadFile("testdata/leak-allowlist.txt")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, e := range gen.LeakAllowlistErrors(pkg, allow, true) {
+	for _, e := range LeakAllowlistErrors(pkg, allow, true) {
 		t.Error(e)
-	}
-}
-
-// TestContractTokensMatchInventory: the contract's tokens are tokens.txt.
-func TestContractTokensMatchInventory(t *testing.T) {
-	p := load(t)
-	pkg, err := p.Schema(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want, err := os.ReadFile(filepath.Join(repoRoot(t), "provider/pkg/gen/testdata/tokens.txt"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var got []string
-	for tok := range pkg.Resources {
-		got = append(got, "resource:"+tok)
-	}
-	for tok := range pkg.Functions {
-		got = append(got, "function:"+tok)
-	}
-	for tok := range pkg.Types {
-		got = append(got, "type:"+tok)
-	}
-	var wantLines []string
-	for _, l := range strings.Split(string(want), "\n") {
-		if l = strings.TrimSpace(l); l != "" && !strings.HasPrefix(l, "#") {
-			wantLines = append(wantLines, l)
-		}
-	}
-	gs, ws := map[string]bool{}, map[string]bool{}
-	for _, g := range got {
-		gs[g] = true
-	}
-	for _, w := range wantLines {
-		ws[w] = true
-		if !gs[w] {
-			t.Errorf("tokens.txt names %s; the contract does not", w)
-		}
-	}
-	for _, g := range got {
-		if !ws[g] {
-			t.Errorf("the contract names %s; tokens.txt does not", g)
-		}
 	}
 }
 
@@ -259,5 +229,33 @@ func TestContractCompilesMetadata(t *testing.T) {
 	}
 	if !bytes.Equal(got, want) {
 		t.Errorf("compile(bindings) is not the committed metadata.json\n%s", firstDiff(got, want))
+	}
+}
+
+// TestContractFunctionDescriptionsNameTheirDomain: a function's description
+// names its module's domain (ModuleWords) unless its name already does, so
+// "Reads one rule." cannot be read as any of the rule kinds (the lint's
+// domain rule holds it for every function; these are the examples).
+func TestContractFunctionDescriptionsNameTheirDomain(t *testing.T) {
+	pkg, err := load(t).Schema(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for tok, want := range map[string]string{
+		"unifi:qos:getRule":               "Reads one QoS rule.",
+		"unifi:dns:listRecords":           "Lists the DNS records.",
+		"unifi:acl:getIpv4Rule":           "Reads one ACL IPv4 rule.",
+		"unifi:wifi:listBroadcasts":       "Lists the Wi-Fi broadcasts.",
+		"unifi:firewall:getZone":          "Reads one firewall zone.",
+		"unifi:client:getVpnClient":       "Reads one VPN client.",
+		"unifi:device:listDevices":        "Lists the devices.",
+		"unifi:network:getSwitchNetwork":  "Reads one switch network.",
+		"unifi:index:listSites":           "Lists the sites.",
+		"unifi:system:listRadiusProfiles": "Lists the RADIUS profiles.",
+		"unifi:index:getApplicationInfo":  "Reads the application info.",
+	} {
+		if got := pkg.Functions[tok].Description; got != want {
+			t.Errorf("%s: %q, want %q", tok, got, want)
+		}
 	}
 }

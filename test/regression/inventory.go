@@ -1,25 +1,24 @@
 package regression
 
 import (
-	"bufio"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 	"testing"
+
+	"gopkg.in/yaml.v3"
 )
 
-// The schema's inventory, from the committed contract: tokens.txt (every
-// resource, function and type token of the one schema, gated by the
-// provider's tests) and the spec-stage golden's config variables. When the
-// generated schema is present (a build has run), it is read too and must
-// agree.
+// The schema's inventory, from the committed contract (contract/: every
+// module's resources and functions, provider.yaml's config keys), which is
+// the only author of the one schema. When the generated schema is present
+// (a build has run), it is read too and must agree.
 const (
-	tokensFile = "../../provider/pkg/gen/testdata/tokens.txt"
-	goldenFile = "../../provider/pkg/gen/testdata/spec-stage.golden.json"
-	schemaFile = "../../provider/cmd/pulumi-resource-unifi/schema.json"
+	contractDir = "../../contract"
+	schemaFile  = "../../provider/cmd/pulumi-resource-unifi/schema.json"
 	// metadataFile is the provider's committed name map (and crudMap).
 	metadataFile = "../../provider/cmd/pulumi-resource-unifi/metadata.json"
 )
@@ -79,37 +78,48 @@ func wireNames(v any) any {
 	return v
 }
 
-// LoadInventory reads tokens.txt and the golden's config.
+// LoadInventory reads the contract's tokens and config keys.
 func LoadInventory() (Inventory, error) {
 	inv := Inventory{Resources: map[string]bool{}, Functions: map[string]bool{}, Config: map[string]bool{}}
-	f, err := os.Open(tokensFile)
+	files, err := filepath.Glob(filepath.Join(contractDir, "*.yaml"))
 	if err != nil {
 		return inv, err
 	}
-	defer f.Close()
-	sc := bufio.NewScanner(f)
-	for sc.Scan() {
-		kind, tok, ok := strings.Cut(strings.TrimSpace(sc.Text()), ":")
-		if !ok {
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			return inv, err
+		}
+		if filepath.Base(f) == "provider.yaml" {
+			var pv struct {
+				Name   string               `yaml:"name"`
+				Config map[string]yaml.Node `yaml:"config"`
+			}
+			if err := yaml.Unmarshal(b, &pv); err != nil {
+				return inv, fmt.Errorf("%s: %w", f, err)
+			}
+			for k := range pv.Config {
+				inv.Config[k] = true
+			}
 			continue
 		}
-		switch kind {
-		case "resource":
-			inv.Resources[tok] = true
-		case "function":
-			inv.Functions[tok] = true
+		var m struct {
+			Module    string               `yaml:"module"`
+			Resources map[string]yaml.Node `yaml:"resources"`
+			Functions map[string]yaml.Node `yaml:"functions"`
+		}
+		if err := yaml.Unmarshal(b, &m); err != nil {
+			return inv, fmt.Errorf("%s: %w", f, err)
+		}
+		for n := range m.Resources {
+			inv.Resources["unifi:"+m.Module+":"+n] = true
+		}
+		for n := range m.Functions {
+			inv.Functions["unifi:"+m.Module+":"+n] = true
 		}
 	}
-	if err := sc.Err(); err != nil {
-		return inv, err
-	}
-	cfg, err := schemaConfig(goldenFile)
-	if err != nil {
-		return inv, err
-	}
-	inv.Config = cfg
 	if len(inv.Resources) == 0 || len(inv.Functions) == 0 || len(inv.Config) == 0 {
-		return inv, errors.New("empty inventory: " + tokensFile)
+		return inv, errors.New("empty inventory: " + contractDir)
 	}
 	return inv, nil
 }
@@ -135,22 +145,6 @@ func SchemaInventory(path string) (inv Inventory, ok bool, err error) {
 	}
 	inv = Inventory{Resources: keys(s.Resources), Functions: keys(s.Functions), Config: keys(s.Config.Variables)}
 	return inv, true, nil
-}
-
-func schemaConfig(path string) (map[string]bool, error) {
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	var s struct {
-		Config struct {
-			Variables map[string]json.RawMessage `json:"variables"`
-		} `json:"config"`
-	}
-	if err := json.Unmarshal(b, &s); err != nil {
-		return nil, err
-	}
-	return keys(s.Config.Variables), nil
 }
 
 func keys(m map[string]json.RawMessage) map[string]bool {

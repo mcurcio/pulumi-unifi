@@ -1,11 +1,11 @@
 package uosmodel
 
 import (
-	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/mcurcio/pulumi-unifi/provider/pkg/gen"
+	"github.com/mcurcio/pulumi-unifi/provider/pkg/contract"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/kind"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/uos"
 )
@@ -52,34 +52,25 @@ func TestKindsYAMLValid(t *testing.T) {
 	}
 }
 
-// Every official twin names tokens that exist in the committed golden.
+// Every official twin names a resource of the contract (the public API):
+// kinds.yaml names each by its stage token, which the contract keeps as
+// that resource's alias.
 func TestOfficialTwinsNameGoldenTokens(t *testing.T) {
-	p, err := uos.FindRepoFile("provider/pkg/gen/testdata/tokens.txt")
+	cp, err := uos.FindRepoFile("contract/provider.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := os.ReadFile(p)
+	p, err := contract.Load(filepath.Dir(filepath.Dir(cp)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	golden := map[string]bool{}
-	for _, l := range strings.Split(string(b), "\n") {
-		golden[strings.TrimSpace(l)] = true
-	}
-	// kinds.yaml names the twins by their stage tokens (what the model kinds
-	// are merged against); each must be a live spec-stage resource whose
-	// public token is in the inventory.
-	sp, err := uos.FindRepoFile("openapi/" + gen.SpecFileName())
-	if err != nil {
-		t.Fatal(err)
-	}
-	spec, err := os.ReadFile(sp)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, _, renames, err := gen.PublicSpecStage(spec)
-	if err != nil {
-		t.Fatal(err)
+	aliased := map[string]bool{}
+	for _, m := range p.Modules {
+		for _, r := range m.Resources {
+			for _, a := range r.Aliases {
+				aliased[a] = true
+			}
+		}
 	}
 	o, err := Load()
 	if err != nil {
@@ -87,9 +78,8 @@ func TestOfficialTwinsNameGoldenTokens(t *testing.T) {
 	}
 	for _, tw := range o.OfficialTwins {
 		for _, tok := range tw.Official {
-			pub, ok := renames.Resources[strings.TrimPrefix(tok, "resource:")]
-			if !ok || !golden["resource:"+pub] {
-				t.Errorf("officialTwins %s: %s is not a spec-stage resource in the token inventory", tw.Ref, tok)
+			if !aliased[strings.TrimPrefix(tok, "resource:")] {
+				t.Errorf("officialTwins %s: %s is no contract resource's alias", tw.Ref, tok)
 			}
 		}
 	}

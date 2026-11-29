@@ -1,109 +1,15 @@
 package gen
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
-	pschema "github.com/pulumi/pulumi/pkg/v3/codegen/schema"
 
 	"github.com/cloudy-sky-software/pulumi-provider-framework/openapi"
 )
-
-// goldenTokensPath is the committed token inventory of the ONE unified schema
-// (docs/design/public-surface.md §7.2): every resource, function and type
-// token, prefixed by its kind, one per line, sorted. It holds our editorial
-// names only (no model text), so it is committed while the unified schema is
-// not. provider/pkg/unified's TestUnifiedSurface owns it (it needs the model
-// and rebases it with UPDATE_GOLDEN=1 make model-check); this model-free test
-// checks the part the spec alone decides.
-const goldenTokensPath = "testdata/tokens.txt"
-
-// publicTokens returns the kind-prefixed tokens of the public spec stage.
-func publicTokens(t *testing.T) map[string]bool {
-	t.Helper()
-	specBytes, err := os.ReadFile(findSpec(t))
-	if err != nil {
-		t.Fatalf("read spec: %v", err)
-	}
-	s, _, _ := runPublic(t, specBytes)
-	var pkg pschema.PackageSpec
-	if err := json.Unmarshal(s, &pkg); err != nil {
-		t.Fatal(err)
-	}
-	out := map[string]bool{}
-	for tok := range pkg.Resources {
-		out["resource:"+tok] = true
-	}
-	for tok := range pkg.Functions {
-		out["function:"+tok] = true
-	}
-	for tok := range pkg.Types {
-		out["type:"+tok] = true
-	}
-	return out
-}
-
-// TestTokenSetMatchesGolden is the model-free half of the inventory gate:
-// every token of the public spec stage is in tokens.txt, no function is
-// missing from it, every resource tokens.txt adds is a model kind's public
-// name (mappings.yaml publicSurface.names), and every function it adds is an
-// engine-served kind's getter. The model kinds' own types and the getters
-// are checked with the model (TestUnifiedSurface, TestEveryResourceHasGetter).
-func TestTokenSetMatchesGolden(t *testing.T) {
-	got := publicTokens(t)
-	wantBytes, err := os.ReadFile(goldenTokensPath)
-	if err != nil {
-		t.Fatalf("read golden %s: %v (UPDATE_GOLDEN=1 make model-check writes it)", goldenTokensPath, err)
-	}
-	want := lineSet(strings.TrimRight(string(wantBytes), "\n"))
-	if !sort.StringsAreSorted(strings.Split(strings.TrimRight(string(wantBytes), "\n"), "\n")) {
-		t.Errorf("%s is not sorted", goldenTokensPath)
-	}
-	// The model kinds are checked with the model; so is every engine-served
-	// kind's getter (unified.Generate adds them from surface.json): the model
-	// kinds' and the spec singletons'.
-	modelNames := map[string]bool{}
-	for old, nt := range publicSurface().Names {
-		if _, short := splitToken(old); strings.HasPrefix(old, "unifi:network:") && short != "" {
-			modelNames["resource:"+nt] = true
-			modelNames["function:"+GetterToken(nt)] = true
-		}
-	}
-	for _, sg := range Singletons() {
-		if nt, ok := publicSurface().Names[sg.Token]; ok {
-			modelNames["function:"+GetterToken(nt)] = true
-		}
-	}
-	var missing, extra []string
-	for l := range got {
-		if !want[l] {
-			missing = append(missing, l)
-		}
-	}
-	for l := range want {
-		if got[l] {
-			continue
-		}
-		switch {
-		case strings.HasPrefix(l, "type:"):
-			// a model kind's type: checked with the model
-		case modelNames[l]:
-		default:
-			extra = append(extra, l)
-		}
-	}
-	sort.Strings(missing)
-	sort.Strings(extra)
-	if len(missing)+len(extra) > 0 {
-		t.Errorf("token inventory drifted from %s (review, then UPDATE_GOLDEN=1 make model-check)\n  not in tokens.txt (%d):\n%s\n  in tokens.txt, not derivable (%d):\n%s",
-			goldenTokensPath, len(missing), indent(missing), len(extra), indent(extra))
-	}
-}
 
 // fixedDoc returns the sanitized + FixOpenAPIDoc'd spec — the exact document
 // pulschema consumes, and the one ExcludedPaths is resolved against.
@@ -225,23 +131,6 @@ func TestNoDuplicateShortTokenNames(t *testing.T) {
 	}
 	check("resource", resources)
 	check("function", functions)
-}
-
-func lineSet(s string) map[string]bool {
-	out := map[string]bool{}
-	for _, l := range strings.Split(s, "\n") {
-		if l != "" {
-			out[l] = true
-		}
-	}
-	return out
-}
-
-func indent(lines []string) string {
-	if len(lines) == 0 {
-		return "    (none)"
-	}
-	return "    " + strings.Join(lines, "\n    ")
 }
 
 // TestCompatibilityPageNamesThePin keeps the user docs' one supported-version

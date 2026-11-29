@@ -9,8 +9,9 @@
 #
 # It is //go:embed-ed into the gen binary (loader: mappings.go), so it travels
 # with the build the same way the three generated artifacts travel with the
-# plugin. Editing it changes the generated schema/metadata — review the
-# testdata/tokens.txt golden diff after any change.
+# plugin. It shapes the spec stage, which now only yields the framework's
+# runtime doc (openapi_generated.yml); the public API is contract/ and
+# bindings/ (docs/design/contract-first.md §8 step 2).
 #
 # Contract: an entity/token that this engine cannot derive cleanly AND has no
 # entry here fails the build LOUD ("unmapped entity") rather than shipping a
@@ -278,100 +279,12 @@ singletons:
     name: orderedRuleIds
     merge: leadingBlock
 
-# publicSurface is the public naming of every kind, spec-derived and model-derived
-# alike (docs/design/public-surface.md §2). The passes above build the internal
-# stage (the legacy tokens, which become aliases); pass_public_surface.go then
-# names every resource, function and type of the ONE unified schema
-# `unifi:<module>:<Name>`. Nothing here names a backend: which API serves a kind is
-# an engine routing fact (surface.json), never a public name.
+# publicSurface keeps only what the spec stage still uses: the stage pass
+# property-names (pass_property_names.go) names the wire fields with no letter,
+# so the stage built for the framework's runtime doc binds. The public names
+# themselves are the contract's (contract/, bindings/ propertyNames:;
+# docs/design/contract-first.md §8 step 2); step 5 removes the stage.
 publicSurface:
-  # The closed module list (docs/api-standards.yaml modules: must equal it).
-  modules: [index, network, wifi, firewall, acl, dns, qos, dpi, vpn, client, device, system]
-  # R1: the module (docs/api-standards.yaml), keyed by the first path
-  # segment under the site (/v1/sites/{siteId}/<segment>) ...
-  siteModules:
-    acl-rules: acl
-    clients: client
-    device-tags: device
-    devices: device
-    dns: dns
-    firewall: firewall
-    hotspot: client
-    networks: network
-    radius: system
-    switching: device
-    traffic-matching-lists: firewall
-    vpn: vpn
-    wans: network
-    wifi: wifi
-  # ... or under /v1/<segment> for the controller-wide paths.
-  globalModules:
-    countries: index
-    dpi: dpi
-    info: index
-    pending-devices: device
-    sites: index
-  # R3: a discriminated entity's variants are <Variant><Concept>, keyed by the
-  # collection path (the variant is the stage token minus its entityPrefix).
-  entityConcepts:
-    /v1/sites/{siteId}/acl-rules: Rule
-    /v1/sites/{siteId}/dns/policies: Record
-    /v1/sites/{siteId}/networks: Network
-    /v1/sites/{siteId}/traffic-matching-lists: MatchingList
-    /v1/sites/{siteId}/wifi/broadcasts: Broadcast
-  # R3 overrides where the wire value reads badly.
-  variantNames:
-    Ipv4Addresses: Ipv4
-    Ipv6Addresses: Ipv6
-    Ports: Port
-  # Each module's word in a function description, so a getter or a list names
-  # its domain ("Reads one QoS rule.", "Lists the DNS records."); it is left
-  # out where the name already says it ("Lists the VPN clients"). "" for the
-  # modules whose names are unambiguous alone. Every module has an entry.
-  moduleWords:
-    index: ""
-    network: network
-    wifi: Wi-Fi
-    firewall: firewall
-    acl: ACL
-    dns: DNS
-    qos: QoS
-    dpi: DPI
-    vpn: VPN
-    client: client
-    device: device
-    system: ""
-  # R6: acronyms are Pascal case in every name (longest match first).
-  acronyms:
-    AAAA: Aaaa
-    ACL: Acl
-    AP: Ap
-    CNAME: Cname
-    DHCP: Dhcp
-    DNS: Dns
-    DPI: Dpi
-    IP: Ip
-    IPv4: Ipv4
-    IPv6: Ipv6
-    IpV4: Ipv4
-    IpV6: Ipv6
-    IoT: Iot
-    LAG: Lag
-    MAC: Mac
-    MC: Mc
-    MDNS: Mdns
-    MX: Mx
-    NAT: Nat
-    NTP: Ntp
-    PXE: Pxe
-    PoE: Poe
-    RADIUS: Radius
-    SRV: Srv
-    TXT: Txt
-    VPN: Vpn
-    WAN: Wan
-  # R7: codegen words stripped from type names (a prefix, or "Dto" anywhere).
-  typeNoise: [GetIntegration, Integration, Get]
   # Property names for the wire fields whose derived name reads badly, keyed
   # by the wire name: the per-band settings of a broadcast are keyed "2.4",
   # "5", "6" (no letter: band<GHz>Ghz, as the spec's own
@@ -399,110 +312,3 @@ publicSurface:
     GHz: Ghz
     MHz: Mhz
     MBytes: Megabytes
-  # Type naming (pass_type_names.go): the camel-case words dropped from
-  # every type name (codegen and request/response noise).
-  typeNoiseWords: [Properties, Detail, Details]
-  # The type names no rule derives, keyed by the R7 token (the type's module
-  # and its name before the naming rules), valued by the public name in that
-  # module. Mostly enums, named for the value they hold rather than for the
-  # property path the spec named them after.
-  typeNames:
-    unifi:acl:ProtocolFilterItem: Protocol
-    unifi:device:AdoptedDeviceOverviewFeaturesItem: Feature
-    unifi:device:AdoptedDeviceOverviewInterfacesItem: InterfaceKind
-    unifi:device:DevicePendingAdoption: PendingDevice
-    # A LAG as its owner lists it, the summary of the site-level LAG.
-    unifi:device:LocalLagLocal: LocalLagSummary
-    unifi:device:McLagLocal: McLagSummary
-    unifi:device:SwitchStackLagLocal: SwitchStackLagSummary
-    unifi:device:PortPoeOverviewStandard: PoeStandard
-    unifi:device:PortPoeOverviewState: PoeState
-    unifi:device:WirelessRadioOverviewWlanStandard: WlanStandard
-    unifi:dpi:DpiCategory: ApplicationCategory
-    unifi:firewall:AppBlockScheduleRepeatOnDays: AppBlockWeekday
-    unifi:firewall:ConnectionStateFilterItem: ConnectionState
-    unifi:firewall:FirewallPolicyIpv4AndIpv6NamedProtocolDefaultName: Ipv4AndIpv6ProtocolName
-    unifi:firewall:FirewallPolicyIpv4NamedProtocolDefaultName: Ipv4ProtocolName
-    unifi:firewall:FirewallPolicyIpv4NamedProtocolIcmpPropertiesTypenameFilter: IcmpTypeName
-    unifi:firewall:FirewallPolicyIpv6NamedProtocolDefaultName: Ipv6ProtocolName
-    unifi:firewall:FirewallPolicyIpv6NamedProtocolIcmpv6PropertiesTypenameFilter: Icmpv6TypeName
-    unifi:firewall:FirewallScheduleCustomPropertiesRepeatOnDaysItem: Weekday
-    unifi:firewall:PolicyRegionFilterRegionsItem: Region
-    # ALLOW/BLOCK, shared by the ACL rules and a broadcast's client filter.
-    unifi:index:AclRuleAction: FilterAction
-    unifi:index:CountryDefinition: Country
-    unifi:network:DhcpConfigurationForIpv6Network: Ipv6DhcpConfiguration
-    unifi:network:NatOutboundAutoConfigurationPropertiesIpAddressSelectionMode: IpAddressSelectionMode
-    unifi:network:RouterAdvertisementConfigurationPriority: RouterAdvertisementPriority
-    unifi:qos:RuleScheduleRepeatOnDays: Weekday
-    unifi:wifi:BlackoutScheduleConfigurationPerDayDay: Weekday
-    unifi:wifi:WifiHotspotConfigurationOverview: HotspotConfigurationSummary
-    unifi:wifi:WifiHotspotConfigurationOverviewType: HotspotType
-    unifi:wifi:WifiOpenSecurityConfigurationDetailPropertiesEncryption: OpenEncryption
-    unifi:wifi:WifiRadiusMacAuthenticationConfigurationMacAddressFormat: MacAddressFormat
-    unifi:wifi:WifiWpa2PersonalSecurityConfigurationDetailPropertiesPmfMode: PmfMode
-    unifi:wifi:WifiWpa3EnterpriseSecurityConfigurationDetailPropertiesSecurityMode: Wpa3EnterpriseSecurityMode
-  # Enum values whose wire value starts with a digit, named (no SDK can
-  # spell a name that starts with one; Python fell back to the whole type
-  # name as a prefix).
-  enumValueNames:
-    "802.3af": Ieee8023af
-    "802.3at": Ieee8023at
-    "802.3bt": Ieee8023bt
-    "802.11a": Ieee80211a
-    "802.11b": Ieee80211b
-    "802.11g": Ieee80211g
-    "802.11n": Ieee80211n
-    "802.11ac": Ieee80211ac
-    "802.11ax": Ieee80211ax
-    "802.11be": Ieee80211be
-  # Names no rule derives: the engine-served kinds (no spec path), the
-  # irregular operationIds, and D2's two names. Keyed by the stage token (the
-  # legacy token, kept as the resource's alias).
-  names:
-    # engine-served kinds
-    unifi:sites/v1:AclRuleOrdering: unifi:acl:RuleOrdering
-    unifi:network:AclRuleIpv6: unifi:acl:Ipv6Rule
-    unifi:network:ApGroup: unifi:wifi:ApGroup
-    unifi:network:FirewallAppBlock: unifi:firewall:AppBlock
-    unifi:network:NetworkMembersGroup: unifi:client:MemberGroup
-    unifi:network:QosRule: unifi:qos:Rule
-    unifi:network:UserGroup: unifi:qos:BandwidthProfile
-    unifi:network:SettingNtp: unifi:system:NtpSettings
-    # a variant whose name is not <Variant><Concept>
-    unifi:sites/v1:DnsForwardDomain: unifi:dns:ForwardDomain
-    # functions (R5: get<Resource> / list<Plural>)
-    unifi:info/v1:getInfo: unifi:index:getApplicationInfo
-    unifi:countries/v1:getCountry: unifi:index:listCountries
-    unifi:dpi/v1:getDpiApplication: unifi:dpi:listApplications
-    unifi:dpi/v1:getDpiApplicationCategory: unifi:dpi:listApplicationCategories
-    unifi:sites/v1:listSiteOverviews: unifi:index:listSites
-    unifi:sites/v1:getDnsForwardDomainPolicy: unifi:dns:getForwardDomain
-    # it lists every DNS record and forward domain of the site
-    unifi:sites/v1:listDnsPolicies: unifi:dns:listRecords
-    # the matching list's read is split by variant (openapi_variant_unions.go)
-    unifi:sites/v1:getIpV4TrafficMatchingList: unifi:firewall:getIpv4MatchingList
-    unifi:sites/v1:getIpV6TrafficMatchingList: unifi:firewall:getIpv6MatchingList
-    unifi:sites/v1:getPortTrafficMatchingList: unifi:firewall:getPortMatchingList
-    unifi:sites/v1:listTrafficMatchingLists: unifi:firewall:listMatchingLists
-    unifi:sites/v1:getIpAclRule: unifi:acl:getIpv4Rule
-    unifi:sites/v1:getMacAclRule: unifi:acl:getMacRule
-    unifi:sites/v1:getGatewayManagedNetworkDetails: unifi:network:getGatewayNetwork
-    unifi:sites/v1:getSwitchManagedNetworkDetails: unifi:network:getSwitchNetwork
-    unifi:sites/v1:getUnmanagedNetworkDetails: unifi:network:getUnmanagedNetwork
-    unifi:sites/v1:listNetworksOverviews: unifi:network:listNetworks
-    unifi:sites/v1:listWansOverviews: unifi:network:listWans
-    unifi:sites/v1:getStandardWifiBroadcastDetail: unifi:wifi:getStandardBroadcast
-    unifi:sites/v1:getIotOptimizedWifiBroadcastDetail: unifi:wifi:getIotOptimizedBroadcast
-    unifi:sites/v1:listSiteToSiteVpnTunnels: unifi:vpn:listSiteToSiteTunnels
-    unifi:sites/v1:getWiredClientDetails: unifi:client:getWiredClient
-    unifi:sites/v1:getWirelessClientDetails: unifi:client:getWirelessClient
-    unifi:sites/v1:getVpnClientConnectionDetails: unifi:client:getVpnClient
-    unifi:sites/v1:getTeleportClientConnectionDetails: unifi:client:getTeleportClient
-    unifi:sites/v1:listConnectedClientOverviews: unifi:client:listClients
-    unifi:sites/v1:getAdoptedDeviceDetail: unifi:device:getDevice
-    unifi:sites/v1:listAdoptedDeviceOverviews: unifi:device:listDevices
-    unifi:sites/v1:getLocalLagGlobal: unifi:device:getLocalLag
-    unifi:sites/v1:getMcLagGlobal: unifi:device:getMcLag
-    unifi:sites/v1:getSwitchStackLagGlobal: unifi:device:getSwitchStackLag
-    unifi:sites/v1:listRadiusProfileOverviews: unifi:system:listRadiusProfiles

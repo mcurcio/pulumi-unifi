@@ -1,4 +1,4 @@
-package gen
+package contract
 
 import (
 	"os"
@@ -10,7 +10,7 @@ import (
 
 // TestLeakLintCatchesMutations is the lint's own mutation test
 // (docs/design/public-surface.md §9.1, I2): each mutation plants one backend
-// leak or one name the naming rules removed in the clean spec-stage golden,
+// leak or one name the naming rules removed in the clean schema the contract emits,
 // and the lint must report it under a rule the allowlist may not hold. A rule
 // that stops catching its class of leak fails here, not silently in a shipped
 // schema.

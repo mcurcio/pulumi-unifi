@@ -4,8 +4,8 @@ package unified
 // ones need the extracted model: UNIFI_UOS_MODEL, else the repo's
 // build/uos/model.json (make fetch). Without it they log NOT RUN and skip;
 // with UNIFI_REQUIRE_UOS_MODEL=1 (make model-check) a skip is a failure.
-// Nothing here writes model-derived text into the repo: tokens.txt holds our
-// editorial names, digests.txt hashes only.
+// Nothing here writes model-derived text into the repo: digests.txt holds
+// hashes only.
 
 import (
 	"bytes"
@@ -136,26 +136,10 @@ func TestGenerateStopsOnConformance(t *testing.T) {
 	}
 }
 
-// Tokens is the inventory tokens.txt holds: every resource, function and type
-// token of a schema, prefixed by its kind.
-func Tokens(pkg pschema.PackageSpec) []string {
-	var out []string
-	for t := range pkg.Resources {
-		out = append(out, "resource:"+t)
-	}
-	for t := range pkg.Functions {
-		out = append(out, "function:"+t)
-	}
-	for t := range pkg.Types {
-		out = append(out, "type:"+t)
-	}
-	sort.Strings(out)
-	return out
-}
-
-// TestUnifiedSurface is the one build's golden gate: deterministic, the token
-// inventory equals tokens.txt, the digests match, the schema binds, and the
-// surface and the schema agree.
+// TestUnifiedSurface is the one build's golden gate: deterministic, the
+// digests match (the bytes the plugin serves move only with a reviewed
+// contract change), the schema binds, and the surface and the schema agree.
+// The token census is the contract itself (contract/, make contract-delta).
 func TestUnifiedSurface(t *testing.T) {
 	a := generate(t)
 	again := generate(t)
@@ -163,23 +147,11 @@ func TestUnifiedSurface(t *testing.T) {
 		t.Fatal("two generations from the same pins differ")
 	}
 	pkg := schemaOf(t, a.Schema)
-	tokens := strings.Join(Tokens(pkg), "\n") + "\n"
-	tp := repoFile(t, "provider/pkg/gen/testdata/tokens.txt")
 	dp := repoFile(t, "provider/pkg/uosmodel/testdata/digests.txt")
 	if os.Getenv("UPDATE_GOLDEN") == "1" {
-		if err := os.WriteFile(tp, []byte(tokens), 0o644); err != nil {
-			t.Fatal(err)
-		}
 		writeDigest(t, dp, "schema.json", sum(a.Schema))
 		writeDigest(t, dp, "surface.json", sum(a.Surface))
 		return
-	}
-	want, err := os.ReadFile(tp)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(want) != tokens {
-		t.Errorf("the unified token inventory differs from tokens.txt; review, then UPDATE_GOLDEN=1 make model-check\n%s", lineDiff(string(want), tokens))
 	}
 	d := readDigests(t, dp)
 	for name, b := range map[string][]byte{"schema.json": a.Schema, "surface.json": a.Surface} {
@@ -221,11 +193,11 @@ func TestUnifiedSurface(t *testing.T) {
 // twin in provider/pkg/gen runs over the spec stage alone).
 func TestPublicSurfaceNoLeak(t *testing.T) {
 	a := generate(t)
-	allow, err := os.ReadFile(repoFile(t, "provider/pkg/gen/testdata/leak-allowlist.txt"))
+	allow, err := os.ReadFile(repoFile(t, "provider/pkg/contract/testdata/leak-allowlist.txt"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, e := range gen.LeakAllowlistErrors(schemaOf(t, a.Schema), allow, true) {
+	for _, e := range contract.LeakAllowlistErrors(schemaOf(t, a.Schema), allow, true) {
 		t.Error(e)
 	}
 }
@@ -326,29 +298,6 @@ func writeDigest(t *testing.T, p, name, s string) {
 	if err := os.WriteFile(p, []byte(strings.Join(out, "\n")+"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-}
-
-func lineDiff(want, got string) string {
-	w, g := map[string]bool{}, map[string]bool{}
-	for _, l := range strings.Split(want, "\n") {
-		w[l] = true
-	}
-	for _, l := range strings.Split(got, "\n") {
-		g[l] = true
-	}
-	var out []string
-	for l := range g {
-		if !w[l] {
-			out = append(out, "+ "+l)
-		}
-	}
-	for l := range w {
-		if !g[l] {
-			out = append(out, "- "+l)
-		}
-	}
-	sort.Strings(out)
-	return strings.Join(out, "\n")
 }
 
 // TestOnePublishedReference (docs/design/public-surface.md I1): the published

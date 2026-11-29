@@ -4,7 +4,6 @@ import (
 	_ "embed"
 	"fmt"
 	"sort"
-	"strings"
 	"sync"
 
 	"gopkg.in/yaml.v3"
@@ -86,25 +85,15 @@ type mappingsFile struct {
 	// Singletons are the site-scoped documents the engine serves
 	// (pass_singletons.go).
 	Singletons []Singleton `yaml:"singletons"`
-	// PublicSurface is the public naming of every kind (pass_public_surface.go).
+	// PublicSurface is what the stage keeps of the naming (the property
+	// names); the public names are the contract's.
 	PublicSurface publicSurfaceMappings `yaml:"publicSurface"`
 }
 
-// publicSurfaceMappings is the public naming layer (docs/design/public-surface.md
-// §2): modules by path, variant concepts, acronyms, type noise words and the
-// names no rule derives.
+// publicSurfaceMappings is what the spec stage keeps of the naming layer:
+// the property names its property-names pass gives (the public API's own
+// names are the contract's, docs/design/contract-first.md §8 step 2).
 type publicSurfaceMappings struct {
-	Modules        []string          `yaml:"modules"`
-	SiteModules    map[string]string `yaml:"siteModules"`
-	GlobalModules  map[string]string `yaml:"globalModules"`
-	EntityConcepts map[string]string `yaml:"entityConcepts"`
-	VariantNames   map[string]string `yaml:"variantNames"`
-	Acronyms       map[string]string `yaml:"acronyms"`
-	// ModuleWords is each module's word in a function description ("Reads
-	// one QoS rule."); "" for a module whose names say their domain.
-	ModuleWords map[string]string `yaml:"moduleWords"`
-	TypeNoise   []string          `yaml:"typeNoise"`
-	Names       map[string]string `yaml:"names"`
 	// PropertyNames gives a public name to a wire field whose derived name
 	// reads badly (no letter: a band "2.4"; an abbreviation: durationSec),
 	// keyed by the wire name (pass_property_names.go).
@@ -116,16 +105,6 @@ type publicSurfaceMappings struct {
 	// Units are the unit symbols spelled as Pascal words in every property
 	// name (R6 for units: frequencyGHz -> frequencyGhz), longest match first.
 	Units map[string]string `yaml:"units"`
-	// TypeNames names the types no rule names well, keyed by the R7 token
-	// (module + R7 name: the name before the type naming rules), valued by
-	// the public short name in the same module (pass_public_surface.go).
-	TypeNames map[string]string `yaml:"typeNames"`
-	// TypeNoiseWords are camel-case words dropped from every type name
-	// ("...DetailPropertiesPmfMode" -> "...PmfMode").
-	TypeNoiseWords []string `yaml:"typeNoiseWords"`
-	// EnumValueNames names the enum values whose wire value starts with a
-	// digit (no SDK can spell such a name), keyed by the wire value.
-	EnumValueNames map[string]string `yaml:"enumValueNames"`
 }
 
 // Singleton is one mappings.yaml `singletons:` entry: a site-scoped document
@@ -188,9 +167,6 @@ func (m *mappingsFile) validate() error {
 	}
 	if len(m.Resources.EntityPrefixes) == 0 {
 		return fmt.Errorf("resources.entityPrefixes is empty (mappings.yaml not loaded?)")
-	}
-	if len(m.PublicSurface.SiteModules) == 0 || len(m.PublicSurface.GlobalModules) == 0 {
-		return fmt.Errorf("publicSurface modules are empty (mappings.yaml not loaded?)")
 	}
 	return m.validateSingletons()
 }
@@ -345,26 +321,6 @@ func singletonTokens() map[string]bool {
 	return out
 }
 
-// publicSurface returns the public naming layer (pass_public_surface.go).
+// publicSurface returns what the stage keeps of the naming layer (the
+// property names of pass_property_names.go).
 func publicSurface() *publicSurfaceMappings { return &loadMappings().PublicSurface }
-
-// PublicName is the public token publicSurface.names gives a stage token.
-func PublicName(stage string) (string, bool) {
-	nt, ok := publicSurface().Names[stage]
-	return nt, ok
-}
-
-// ModelKindTokens lists the tokens of the model-sourced kinds, public and
-// legacy (the publicSurface.names entries whose stage token is in the model
-// kinds' stage module), sorted. A committed JSON file naming one would carry a
-// generated unified schema or surface (TestNoUbiquitiArtifacts).
-func ModelKindTokens() []string {
-	var out []string
-	for old, nt := range publicSurface().Names {
-		if strings.HasPrefix(old, "unifi:network:") {
-			out = append(out, old, nt)
-		}
-	}
-	sort.Strings(out)
-	return out
-}

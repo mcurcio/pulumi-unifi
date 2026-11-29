@@ -150,12 +150,12 @@ jobs:
       - name: make test-sdk
         run: make test-sdk $UOS_MODEL_ARG
 
-  # Strong API-contract gate (required), model-free: the committed spec-stage
-  # golden (provider/pkg/gen/testdata/spec-stage.golden.json, the public naming
-  # of the spec kinds) is regenerated in-process from the pinned spec and must
-  # match byte for byte, with tokens.txt, the convention linter and the leak
-  # lint. The unified schema itself is generated, never committed (it carries
-  # model-derived names); its digest is gated by `make model-check`.
+  # Strong API-contract gate (required), model-free: the committed contract
+  # (contract/, bindings/) loads, validates and passes its lints (naming, leak,
+  # separation, convention, docs truth), metadata.json compiles from it byte
+  # for byte, and on a PR the contract delta is classified and gated. The
+  # emitted schema itself is never committed (it carries model-derived names
+  # and borrowed spec text); its digest is gated by `make model-check`.
   contract:
     runs-on: ubuntu-latest
     steps:

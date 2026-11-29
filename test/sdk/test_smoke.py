@@ -1,8 +1,9 @@
 """Python SDK smoke test of the one SDK (docs/design/public-surface.md §2).
 
 Asserts the generated pulumi_unifi SDK is importable and exposes one
-CustomResource class per resource token of the unified token inventory
-(provider/pkg/gen/testdata/tokens.txt), in its domain module, with the legacy
+CustomResource class per resource token of the one schema (the schema the
+contract emits, provider/cmd/pulumi-resource-unifi/schema.json, which the SDK
+is generated from), in its domain module, with the legacy
 token as an alias, and that no versioned or backend-named module remains.
 
 This file lives OUTSIDE the gitignored sdk/ tree (which `make python_sdk`
@@ -13,6 +14,7 @@ pulumi_unifi is absent it skips, so a bare local `pytest` is graceful.
 
 import importlib
 import inspect
+import json
 import pathlib
 
 import pytest
@@ -22,15 +24,17 @@ pulumi_unifi = pytest.importorskip(
     reason="pulumi_unifi not importable; run `make python_sdk` and `pip install ./sdk/python pulumi` first",
 )
 
-TOKENS = pathlib.Path(__file__).resolve().parents[2] / "provider/pkg/gen/testdata/tokens.txt"
+SCHEMA = pathlib.Path(__file__).resolve().parents[2] / "provider/cmd/pulumi-resource-unifi/schema.json"
 
 
 def _tokens(kind):
+    if not SCHEMA.exists():
+        return []
+    section = {"resource": "resources", "function": "functions"}[kind]
     out = []
-    for line in TOKENS.read_text().splitlines():
-        if line.startswith(kind + ":unifi:"):
-            _, _, module, name = line.split(":")
-            out.append((module, name))
+    for tok in sorted(json.loads(SCHEMA.read_text())[section]):
+        _, module, name = tok.split(":")
+        out.append((module, name))
     return out
 
 

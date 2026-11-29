@@ -2,11 +2,12 @@ package gen
 
 import (
 	"encoding/json"
-	"os"
 	"strings"
 	"testing"
 
 	pschema "github.com/pulumi/pulumi/pkg/v3/codegen/schema"
+
+	"github.com/mcurcio/pulumi-unifi/provider/pkg/contract"
 )
 
 // TestCheckPropertyNamesFindsDigitNames: a property name with no ASCII
@@ -24,19 +25,23 @@ func TestCheckPropertyNamesFindsDigitNames(t *testing.T) {
 	}
 }
 
-// TestPropertyNamesOnThePinnedSpec: the public spec stage has no property
+// TestPropertyNamesOnThePinnedSpec: the contract's schema has no property
 // without a letter, the per-band settings and the abbreviations carry their
 // propertyNames names, every unit is a Pascal word, and the name map carries
 // the wire names plus the former SDK names (the framework glue's legacy
 // table).
 func TestPropertyNamesOnThePinnedSpec(t *testing.T) {
-	b, err := os.ReadFile(findSpec(t))
+	pkg := loadGoldenSchema(t)
+	cp, err := contract.Load(repoRootDir(t))
 	if err != nil {
 		t.Fatal(err)
 	}
-	schemaJSON, metaJSON, _ := runPublic(t, b)
-	var pkg pschema.PackageSpec
-	if err := json.Unmarshal(schemaJSON, &pkg); err != nil {
+	md, err := cp.Metadata()
+	if err != nil {
+		t.Fatal(err)
+	}
+	metaJSON, err := contract.MarshalMetadata(md)
+	if err != nil {
 		t.Fatal(err)
 	}
 	if err := checkPropertyNames(&pkg); err != nil {

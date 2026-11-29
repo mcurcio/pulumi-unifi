@@ -9,8 +9,25 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mcurcio/pulumi-unifi/provider/pkg/gen"
+	"github.com/mcurcio/pulumi-unifi/provider/pkg/contract"
 )
+
+var modelTokens []string
+
+// modelKindTokens are the model kinds' tokens, public and former (the
+// contract's resources bound to a model-sourced backend, and their
+// aliases): a committed JSON file naming one would carry a generated
+// unified schema or surface.
+func modelKindTokens(root string) []string {
+	if modelTokens == nil {
+		p, err := contract.Load(root)
+		if err != nil {
+			panic(err)
+		}
+		modelTokens = p.ModelKindTokens()
+	}
+	return modelTokens
+}
 
 // TestNoUbiquitiArtifacts fails if a tracked (or unignored) file looks like
 // Ubiquiti's or like bulk text extracted from it: a class file or jar (other
@@ -85,7 +102,7 @@ func ubiquitiArtifact(root, f, fixtures string) string {
 		if f != fixtureModel && looksLikeModel(b) {
 			return "shaped like an extracted model (kinds + pinned-source provenance)"
 		}
-		for _, tok := range gen.ModelKindTokens() {
+		for _, tok := range modelKindTokens(root) {
 			if bytes.Contains(b, []byte(`"`+tok)) {
 				return "names the model-sourced token " + tok + " (a generated unified schema or surface)"
 			}

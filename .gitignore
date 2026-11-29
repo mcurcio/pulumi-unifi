@@ -15,9 +15,9 @@ vendor/
 /openapi/unifi-network-*.json
 # The one build's schema.json and the engine's surface.json carry names derived
 # from the UniFi OS Server model (docs/design/public-surface.md §7.2): generated,
-# embedded and served, never committed. metadata.json (the spec-only CRUD map) is
-# committed; the reviewable surface is provider/pkg/gen/testdata (the spec-stage
-# golden, tokens.txt). openapi_generated.yml is a purely-internal build artifact.
+# embedded and served, never committed. metadata.json (the spec-only CRUD map,
+# compiled from bindings/) is committed; the reviewable surface is the contract
+# (contract/, bindings/). openapi_generated.yml is a purely-internal build artifact.
 /provider/cmd/pulumi-resource-unifi/openapi_generated.yml
 /provider/cmd/pulumi-resource-unifi/schema.json
 /provider/cmd/pulumi-resource-unifi/surface.json

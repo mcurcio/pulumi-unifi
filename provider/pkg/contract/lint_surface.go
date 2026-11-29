@@ -1,4 +1,4 @@
-package gen
+package contract
 
 import (
 	"fmt"
@@ -90,7 +90,7 @@ var (
 // type and property names, enum names, config keys and every description.
 func LintPublicSurface(pkg pschema.PackageSpec) []Violation {
 	modules := map[string]bool{}
-	for _, m := range publicSurface().Modules {
+	for m := range ModuleWords {
 		modules[m] = true
 	}
 	var out []Violation
@@ -454,3 +454,108 @@ func LeakAllowlistErrors(pkg pschema.PackageSpec, allowlist []byte, full bool) [
 	}
 	return errs
 }
+
+// startsWithWord says whether name starts with the camel-case word prefix,
+// and returns the rest.
+func startsWithWord(name, prefix string) (string, bool) {
+	rest, ok := strings.CutPrefix(name, prefix)
+	return rest, ok && rest != "" && unicode.IsUpper(rune(rest[0]))
+}
+
+// ModuleWords is the closed module list (docs/api-standards.yaml modules:
+// must equal it), with each module's word in a function description, so a
+// getter or a list names its domain ("Reads one QoS rule.", "Lists the DNS
+// records."). "" for the modules whose names are unambiguous alone.
+var ModuleWords = map[string]string{
+	"index":    "",
+	"network":  "network",
+	"wifi":     "Wi-Fi",
+	"firewall": "firewall",
+	"acl":      "ACL",
+	"dns":      "DNS",
+	"qos":      "QoS",
+	"dpi":      "DPI",
+	"vpn":      "VPN",
+	"client":   "client",
+	"device":   "device",
+	"system":   "",
+}
+
+// moduleWordOf is the word of a token's module.
+func moduleWordOf(tok string) string {
+	mod, _ := splitToken(tok)
+	return ModuleWords[mod]
+}
+
+// namesDomain reports whether text names the domain of tok's module: the
+// module has no word, or a word of text (punctuation aside) is it, singular
+// or plural, in any case.
+func namesDomain(tok, text string) bool {
+	mw := strings.ToLower(moduleWordOf(tok))
+	if mw == "" {
+		return true
+	}
+	for _, w := range strings.Fields(text) {
+		l := strings.ToLower(strings.TrimRight(w, ".,;:'"))
+		if l == mw || l == mw+"s" || l == mw+"'s" {
+			return true
+		}
+	}
+	return false
+}
+
+func pascalWord(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
+}
+
+// roleSuffixes are the endings a type named for its module's own entity may
+// carry (client:ClientPage, device:DeviceSummary): R2 keeps the module word.
+var roleSuffixes = map[string]bool{"Page": true, "Summary": true, "Result": true}
+
+// singular is a list function's plural subject in the singular.
+func singular(plural string) string {
+	switch {
+	case strings.HasSuffix(plural, "ies"):
+		return strings.TrimSuffix(plural, "ies") + "y"
+	case strings.HasSuffix(plural, "s"):
+		return strings.TrimSuffix(plural, "s")
+	}
+	return plural
+}
+
+// enumValueName is the name an SDK gives an enum value: its Name, else its
+// string value.
+func enumValueName(e pschema.EnumValueSpec) string {
+	if e.Name != "" {
+		return e.Name
+	}
+	v, _ := e.Value.(string)
+	return v
+}
+
+// The lint's token helpers.
+var funcVerbRE = regexp.MustCompile(`^(get|list)(.*)$`)
+
+// tokenModule is a token's module ("dns" of unifi:dns:ARecord).
+func tokenModule(tok string) string {
+	mod, _ := splitToken(tok)
+	return mod
+}
+
+// functionReturnTypeToken is the type token a function returns, or "".
+func functionReturnTypeToken(f pschema.FunctionSpec) string {
+	if f.ReturnType == nil || f.ReturnType.TypeSpec == nil {
+		return ""
+	}
+	ref, ok := strings.CutPrefix(f.ReturnType.TypeSpec.Ref, "#/types/")
+	if !ok {
+		return ""
+	}
+	return ref
+}
+
+// packageName is the package every public token belongs to.
+const packageName = "unifi"
