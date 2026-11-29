@@ -77,7 +77,7 @@ generated files (`schema.json`, the one schema the framework is built from and G
 backend that serves it). All are gitignored except `metadata.json`; the reviewable record is the
 spec-stage golden and `tokens.txt` in `provider/pkg/gen/testdata`. One generate path takes the
 pinned model as a required input and gives backend-free domain tokens (`unifi:dns:ARecord`,
-`unifi:wifi:ApGroup`, ...); which backend serves a kind is routing data in `surface.json` only. Regeneration is driven by bumping the pinned spec version. A proposal to make the public surface a committed contract and serve every kind through the engine is in [design/contract-first.md](design/contract-first.md) (proposed, not built). (Determinism required one fix: every
+`unifi:wifi:ApGroup`, ...); which backend serves a kind is routing data in `surface.json` only. Regeneration is driven by bumping the pinned spec version. A proposal to make the public surface a committed contract and serve every kind through the engine is in [design/contract-first.md](design/contract-first.md); its step 1 is built: the public API is committed as `contract/` + `bindings/`, byte-identical to the generated schema, and the later steps are proposed. (Determinism required one fix: every
 component schema is given a unique title so discriminated-getter names don't collapse — see
 `ensureSchemaTitles`.)
 

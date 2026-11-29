@@ -18,8 +18,13 @@ is therefore an **offline/local tier, not stock CI** (see `test/e2e/README.md`).
 (docs/design/private-binding.md, slice 2 through §S2.12 step 6b) are built into the **one** provider:
 **one build, one schema, one plugin, one SDK, one token scheme** (docs/design/public-surface.md, built;
 its §14 records the deviations and what is left). Step 6c (serving IPv6 ACL rules) waits for a Network
-version that accepts them. Remaining: Phase 5 (release; publishing the model-derived kinds is owner
-decision D1) and CI for Tier-1 only. Read [docs/DESIGN.md](docs/DESIGN.md) for architecture,
+version that accepts them. The public API is also committed as a **contract** (docs/design/contract-first.md, step 1
+built): `contract/` (public meaning, one YAML per module) + `bindings/` (wire facts), emitted and
+compiled by `provider/pkg/contract`, byte-identical to the generated schema/surface/CRUD map
+(`TestContractMatchesGenerated`). Until step 2 flips authority the generator still authors the
+surface: a change to it needs the same edit in `contract/`/`bindings/`, which the gate names by
+line. Remaining: contract-first steps 2-6, Phase 5 (release; publishing the model-derived kinds
+is owner decision D1, decided: OK) and CI for Tier-1 only. Read [docs/DESIGN.md](docs/DESIGN.md) for architecture,
 [docs/BUILD-PLAN.md](docs/BUILD-PLAN.md) for the sequence. All work happens in this repo; **do not
 modify the separate `iac` repo** — consuming the SDK there is a later, separate effort.
 
@@ -53,7 +58,10 @@ beezly spec (pinned SHA, openapi/fetch.sh)      UniFi OS Server installer (pinne
           plugin pulumi-resource-unifi (dispatch → framework | engine) ─▶ gen-sdk ─▶ sdk/python
 ```
 
-**Nothing model-derived, generated or fetched is committed** except reviewable editorial facts. The
+**Nothing model-derived, generated or fetched is committed** except reviewable editorial facts
+and the contract (`contract/`, `bindings/`: names, paths, types and our own descriptions only,
+owner decision D1; a description still taken from the pinned spec is a `docs:` JSON pointer in
+the binding, never its text, and their count only shrinks). The
 spec, the model, `schema.json` (the ONE schema, served by GetSchema and handed to the framework),
 `surface.json`, `openapi_generated.yml` and `sdk/` are gitignored build artifacts; the plugin
 `//go:embed`s exactly those four files plus nothing else (`TestOneBuildOutput`). Committed:
@@ -136,10 +144,13 @@ installer, downloaded once into a cache outside the repo; `UOS_INSTALLER=<path>`
 installer, `UOS_MODEL=<path>` an extracted model), `make generate` (→ the four generated files + the
 Python SDK; deterministic), `make build` (→ `bin/pulumi-resource-unifi`), `make test` (Go unit gate,
 no Docker; runs the unified gates too when `build/uos/model.json` is present), `make schema-check`
-(model-free contract gate: spec-stage golden, metadata, tokens, linters, leak lint), `make
+(model-free contract gate: spec-stage golden, metadata, tokens, linters, leak lint; `contract/` +
+`bindings/` load, validate, C2 and the leak lint over the schema they emit), `make
 model-check` (model gate: tokens.txt, schema/surface digests, unified leak lint, aliases, model digest,
-pin ties, `kinds.yaml` resolution, extract-twice determinism; `private-check` is its former name),
-`make schema` (deliberate golden rebase), `make test-mock` (Prism TLS mock; Docker), `make install`,
+pin ties, `kinds.yaml` resolution, extract-twice determinism, contract continuity; `private-check`
+is its former name),
+`make schema` (deliberate golden rebase; the contract under `contract/`+`bindings/` is edited by
+hand to match, gated by `TestContractMatchesGenerated`), `make test-mock` (Prism TLS mock; Docker), `make install`,
 `make uos-fetch`, `make uos-model`, `make uos-parity` (Go extractor vs the `tools/uos-extract`
 prototype). There is **no `PRIVATE` switch**: one build, always with the model.
 
@@ -227,6 +238,13 @@ Server** with a minted `X-API-Key` (Network app → Settings → Integrations).
   Network 10.4.57 and 10.5.67 both refuse IPv6 ACL rules, so `kinds.yaml` leaves `servedFrom` unset.
   `CheckTwinVariants` (in `make test`) fails once the official API serves IPV6 itself. Classic kinds
   need measured `verbs:`/`listPath:`/`itemGet:` entries (the model leaves them unknown).
+- **Contract (contract-first.md §4):** `contract/<module>.yaml` names no path, wire field,
+  backend or envelope (C2, `LintSeparation`); a resource's fields are declared with its required
+  inputs first, in their order; a union names its members and the discriminator field, and its
+  mapping is the members' own constants. `bindings/<module>.yaml` carries `runtime` (framework |
+  engine, until step 4), `api`, paths/verbs, the variant, and an engine kind's wire fields;
+  `docs:` borrows spec text by pointer. `provider/pkg/contract` imports no generator or runtime
+  layer (TestLayerBoundaries).
 - **Layers (private-binding.md §S2.2):** `provider/pkg/dispatch` routes (a token in `surface.json` →
   the engine; else → the framework; no token prefix means anything); `provider/pkg/engine` is the one
   lifecycle for every engine-served kind and knows Kinds, not wire formats; `provider/pkg/binding/

@@ -1,6 +1,6 @@
 # Design: contract-first, one lifecycle
 
-**Status:** PROPOSED, not built. Owner review required before any step lands.
+**Status:** step 1 (import) BUILT (§12 records it as built and its deviations); steps 2-6 PROPOSED, not built. D1 decided 2026-11-29 (§10, Q1).
 
 **Basis:** branch `research/private-api-model-source` at `f657f86`. At that commit:
 - one build and one public surface ([public-surface.md](public-surface.md), built);
@@ -258,7 +258,7 @@ The release-time check that the chosen version matches the delta classes, deferr
 
 **Step 0, preconditions (§9).**
 
-**Step 1, import (no behaviour change).** A one-shot `pulumi-gen-unifi contract import` writes `contract/` and `bindings/` from today's unified pipeline. Then it is deleted.
+**Step 1, import (no behaviour change). BUILT (§12).** A one-shot `pulumi-gen-unifi contract import` writes `contract/` and `bindings/` from today's unified pipeline. Then it is deleted.
 
 Gates:
 - **C1 continuity:** `emit(contract)` is byte-identical to the generated `schema.json` at the same commit.
@@ -349,3 +349,23 @@ Gates:
 | Union types render badly in an SDK | Measured before §5.2 is frozen (`make test-sdk`, `typed-inputs`); a precondition, not a surprise. |
 | Licence | §9.1: no step lands before D1 covers it; `TestNoUbiquitiArtifacts` stays. |
 | A second editorial format drifts from the old ones | They are folded, not kept alongside: `mappings.yaml`, `kinds.yaml` and `api-standards.yaml` are deleted in step 2, and their rules become contract lints. |
+
+## 12. As built: step 1
+
+Landed on `research/private-api-model-source` as four commits: the format and `provider/pkg/contract`; the one-shot importer (`pulumi-gen-unifi contract-import`); its reviewed output (`contract/`, `bindings/`, the gates); the importer's deletion.
+
+**What exists.**
+- `contract/contract.schema.json` (`$defs/provider`, `$defs/module`) and `bindings/bindings.schema.json`: JSON Schema 2020-12, unknown keys fail.
+- `contract/provider.yaml` and 12 module files: 26 resources, 59 functions, 302 types. `bindings/`: 12 files; 19 framework kinds and 52 framework reads, 7 engine kinds and their 7 getters.
+- `provider/pkg/contract`: `Load` (validate, decode, `Check`: every name resolves, every kind and function has one binding, a binding names only contract names, an engine field is a contract field or `hidden`, a variant is the contract's constant), `LintSeparation` (C2), `Emit`/`Schema` (C1), `Surface` + `MarshalSurface`, `CRUDMap`, `ResolveDocs`. It imports no generator or runtime layer (`TestLayerBoundaries`).
+- Gates, in `make test`, `make schema-check` (model-free ones) and `make model-check` (all): `TestContractMatchesGenerated` (emit is byte-identical to the generated `schema.json`; the compiled surface equals `surface.json`; the compiled CRUD map equals `metadata.json`'s `crudMap`), `TestContractNoLeak` (the leak and naming lints of public-surface.md §9.1 over the emitted schema, with the same shrink-only allowlist), `TestContractTokensMatchInventory`, `TestContractLoads`, `TestContractFormatRejects`, `TestContractDocsResolve`, and mutation tests of the C2 lint and of `Check`.
+
+**Deviations from §4.**
+1. **Descriptions borrowed by pointer.** 353 description locations hold the pinned spec's own text. Committing it would commit Ubiquiti text (§9.1), so the contract leaves those locations empty and the module's binding names each one's JSON pointer into the pinned spec (`docs:`). `Emit` takes the resolved text, so C1 holds today only together with the fetched spec. The count is a shrink-only ratchet (`borrowedDocs` in `contract_test.go`): writing a location in our own words is a compatible contract edit that drops its `docs:` entry. C1 holds fully at zero.
+2. **Variant constants are public.** A variant resource's discriminator input (`type: {const: A_RECORD, ...}`) and each union member's constant stay in the contract: they are values an SDK user writes. The union mapping is not written: `Emit` derives it from the members' constants (or the enum a member's discriminator takes). The wire discriminator a binding pins is `variant:`; `Check` fails when it is not the contract's constant.
+3. **Engine wire facts stay in the binding.** For an engine kind, the wire's closed enum set, constraints, pattern, nullability, read-only/create-only, the reset value of a dropped field (`default`) and the legacy names are binding facts; the contract gives the public name, requiredness, secrecy, `outputOnly` and `ordering`. The reset values are not schema defaults today: making them contract `default`s would add schema defaults, a contract edit for later.
+4. **Byte continuity facts.** The contract carries what the generated schema does, including what a hand-written contract would not choose: `typedInputs` (the engine getters' inputs are a typed object), `outputRequired` where the output side's requiredness differs, `output:` where the output side's shape differs (the `acl:Ipv4Rule`/`MacRule` filters are `any` as outputs, the known shape defect; one output description), and the declaration order of a resource's fields, whose required inputs come first in their order (it is the order `requiredInputs` is emitted in).
+5. **One format file per directory.** The binding format is `bindings/bindings.schema.json`, beside the files it validates.
+6. **Not yet in the contract:** `acl:Ipv6Rule` (built and tested, not served, so not in the schema; it stays in `kinds.yaml`), the framework's property name maps (`sdkToApiNameMap`, needed when step 2 compiles `metadata.json` from the bindings), versions beyond the exact pin (Q2: exact, so no `since:`/`until:`), and the folding of `mappings.yaml`, `kinds.yaml` and `api-standards.yaml` (step 2).
+
+**Until step 2.** The generator still authors the surface. A change to what it emits needs the same edit in `contract/` or `bindings/`; `TestContractMatchesGenerated` names the first differing line.

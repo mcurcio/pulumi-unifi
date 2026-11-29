@@ -246,6 +246,20 @@ change; leave this subsection empty when there is no breaking change.
 
 ### Added
 
+- **The public API is committed as a contract**
+  ([docs/design/contract-first.md](docs/design/contract-first.md) §8 step 1):
+  `contract/` holds the package (`provider.yaml`) and one hand-reviewed YAML
+  file per domain module, public meaning only; `bindings/` holds each module's
+  wire facts, keyed by the public names; `contract.schema.json` and
+  `bindings.schema.json` validate them. `provider/pkg/contract` loads, lints
+  (C2 separation; the leak and naming lints over the schema it emits), emits
+  `schema.json` and compiles the engine surface and the framework CRUD map.
+  No behaviour change: the gate `TestContractMatchesGenerated` proves the
+  emitted schema byte-identical to the generated one and the compiled surface
+  and CRUD map equal to the generated ones. No description text of the pinned
+  spec is committed: 353 locations borrow theirs by JSON pointer until we
+  write them in our own words.
+
 - **A getter for every engine-served resource**, as every framework resource
   has: `acl:getRuleOrdering`, `client:getMemberGroup`, `firewall:getAppBlock`,
   `qos:getRule`, `qos:getBandwidthProfile`, `system:getNtpSettings` and
