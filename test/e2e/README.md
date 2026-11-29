@@ -109,7 +109,7 @@ No manual steps. `run.sh`:
    uosboot's stdout into `UNIFI_APIKEY` in this process only.
    Right after setup the console has refused the owner's login with a bare 403
    (seen on two boots, 2026-11-28/29); uosboot retries it with a fresh session
-   and logs the refusal. Measured since: 15 consecutive fresh boots
+   and logs the refusal. Measured since: 17 consecutive fresh boots
    (2026-11-29, this sandbox) with no refusal (setup 22-25 s, bootstrap 28 s,
    every login accepted first time), so the cause stays unknown and the
    retry stays.
