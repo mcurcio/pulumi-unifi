@@ -143,6 +143,15 @@ func (c *client) login(ctx context.Context, user, pass string) ([]byte, error) {
 		if !strings.Contains(err.Error(), "HTTP 403") {
 			return nil, err
 		}
+		// The session cookie the setup answer may set is dropped before the
+		// next try: a login is a fresh session (measured: a refusal that
+		// outlasted 20 tries on two fresh boots in a row, 2026-11-29).
+		if u, perr := url.Parse(c.base); perr == nil && i == 0 {
+			logf("login refused (403) right after setup; %d cookie(s) held; retrying without them", len(c.http.Jar.Cookies(u)))
+		}
+		if jar, jerr := cookiejar.New(nil); jerr == nil {
+			c.http.Jar = jar
+		}
 		select {
 		case <-ctx.Done():
 			return nil, ctx.Err()
