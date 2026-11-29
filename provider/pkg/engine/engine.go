@@ -465,8 +465,12 @@ func (e *Engine) DiffLive(k *Kind, oldInputs, newInputs, oldOutputs resource.Pro
 	}
 	var live map[string]any
 	if oldOutputs != nil {
-		if live, err = ToWire(k, oldOutputs); err != nil {
-			return DiffResult{}, err
+		// The outputs as last read hold more than the inputs (the id, a
+		// response-only field, an undeclared one a former runtime kept):
+		// only the declared properties are compared, and outputs that do
+		// not convert are no live value to match.
+		if live, err = ToWire(k, declaredOnly(k, oldOutputs)); err != nil {
+			live = nil
 		}
 	}
 	res := DiffResult{Detailed: map[string]string{}}
@@ -513,6 +517,18 @@ func (e *Engine) DiffLive(k *Kind, oldInputs, newInputs, oldOutputs resource.Pro
 	sort.Strings(res.Changed)
 	sort.Strings(res.Replaces)
 	return res, nil
+}
+
+// declaredOnly is pm without the top-level properties k does not declare.
+func declaredOnly(k *Kind, pm resource.PropertyMap) resource.PropertyMap {
+	props := byProperty(k.Fields)
+	out := resource.PropertyMap{}
+	for key, v := range pm {
+		if _, ok := props[string(key)]; ok || key == PropSiteID {
+			out[key] = v
+		}
+	}
+	return out
 }
 
 // ---------------------------------------------------------------- Create
