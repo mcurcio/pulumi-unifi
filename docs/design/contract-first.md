@@ -323,7 +323,10 @@ Gates:
 
 ## 10. Open questions for the owner
 
-- **Q1 (= D1):** publish and commit the model-derived surface? This blocks the design (§9.1).
+- **Q1 (= D1):** publish and commit the model-derived surface? **Decided 2026-11-29: the owner is fine
+  publishing the SDK.** Under §9.1 that also covers committing `contract/` and `bindings/` (names only,
+  never Ubiquiti files or text). Redistributing Ubiquiti's binaries (the installer, the controller
+  image) is a separate question: they stay unpublished.
 - **Q2, version policy:** exact pin (today) or a supported range with per-version conformance (§6.2)? It decides how much of `provider.yaml` and the bindings' `since:`/`until:` is built in step 1.
 - **Q3, the contract format:** YAML per module (proposed) or the Pulumi schema JSON committed as is.
   - **Against JSON as the contract:** it would save the emitter. But it carries what the schema cannot express, in `x-` extensions: identity, ordering, families, refs, version policy. It also mixes public and wire facts.

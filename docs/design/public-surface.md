@@ -627,7 +627,8 @@ Each is a shape fix, not a backend leak, and each removes lines from the leak al
 - **D1 Publishing.** The one SDK and plugin carry the model kinds; CLAUDE.md says the private binding
   is "not published". Phase 5 publishes the unified provider or nothing; there is no official-only
   build to publish instead. The licence posture for publishing model-derived names is the owner's call
-  at Phase 5 (private-binding.md §9).
+  at Phase 5 (private-binding.md §9). **Decided 2026-11-29: the owner is fine publishing the SDK** (see
+  [contract-first.md](contract-first.md) §10 Q1 for what that covers).
 - **D2 Names.** `qos:BandwidthProfile` for the classic user group (a rate-limit group) and
   `client:MemberGroup` for the network members group (alternative: `firewall:MemberGroup` if it is only
   a policy target). Changing either before release costs one line in `mappings.yaml`.
