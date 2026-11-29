@@ -3,15 +3,12 @@ package provider
 import (
 	"context"
 	"sort"
-	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
 
 	"github.com/pulumi/pulumi/sdk/v3/go/common/resource"
 	"github.com/pulumi/pulumi/sdk/v3/go/common/resource/plugin"
 	pulumirpc "github.com/pulumi/pulumi/sdk/v3/proto/go"
-
-	openapigen "github.com/cloudy-sky-software/pulschema/pkg"
 )
 
 // OnDiff classifies the changes of a discriminated variant against its own
@@ -27,97 +24,87 @@ import (
 //
 // This hook resolves the variant the new inputs name (the discriminator value)
 // and classifies against the base's properties plus the variant's own, allOf
-// members included. A body without a discriminator, or a variant it cannot
-// resolve, falls through to the framework (nil response).
+// members included (bodyFields). A body without a discriminator, or a variant
+// it cannot resolve, falls through to the framework (nil response).
+//
+// A property the new inputs add at the value the object already has (the old
+// outputs) is no change: an import reads back the required inputs only
+// (read.go), so a program that also declares an optional field at its live
+// value imports cleanly, and declaring a field at the value it has never
+// needs a PUT. A change of an input the old inputs hold always diffs.
+//
+// The response is detailed (each property with its kind of change), so a
+// preview names the drifted property (measured: without it, a refreshed
+// drift in DnsARecord.ipv4Address previewed as an update of nothing).
 func (p *unifiProvider) OnDiff(_ context.Context, req *pulumirpc.DiffRequest, _ string, diff *resource.ObjectDiff, jsonReq *openapi3.MediaType) (*pulumirpc.DiffResponse, error) {
 	if diff == nil || jsonReq == nil || jsonReq.Schema == nil || jsonReq.Schema.Value == nil {
 		return nil, nil
 	}
-	news, err := plugin.UnmarshalProperties(req.GetNews(), plugin.MarshalOptions{KeepUnknowns: true, KeepSecrets: true})
+	opts := plugin.MarshalOptions{KeepUnknowns: true, KeepSecrets: true, SkipNulls: true}
+	news, err := plugin.UnmarshalProperties(req.GetNews(), opts)
 	if err != nil {
 		return nil, err
 	}
-	props := variantProperties(p.doc, jsonReq.Schema.Value, news)
+	props := variantProperties(p.doc, jsonReq.Schema.Value, p.names().sdkDisc(news))
 	if props == nil {
 		return nil, nil
 	}
+	olds, err := plugin.UnmarshalProperties(req.GetOlds(), opts)
+	if err != nil {
+		return nil, err
+	}
 	var replaces, diffs []string
-	classify := func(key resource.PropertyKey) {
+	detailed := map[string]*pulumirpc.PropertyDiff{}
+	// kind is the change; its _REPLACE form is the next enum value.
+	classify := func(key resource.PropertyKey, kind pulumirpc.PropertyDiff_Kind) {
 		k := string(key)
-		api := k
-		if v, ok := p.metadata.SDKToAPINameMap[k]; ok {
-			api = v
-		}
-		if props[api] {
+		if props[p.names().api(k)] {
 			diffs = append(diffs, k)
 		} else {
 			replaces = append(replaces, k)
+			kind++
+		}
+		detailed[k] = &pulumirpc.PropertyDiff{Kind: kind, InputDiff: true}
+	}
+	for k, v := range diff.Adds {
+		if live, ok := olds[k]; !ok || !unwrap(live).DeepEquals(unwrap(v)) {
+			classify(k, pulumirpc.PropertyDiff_ADD)
 		}
 	}
-	for k := range diff.Adds {
-		classify(k)
-	}
 	for k := range diff.Updates {
-		classify(k)
+		classify(k, pulumirpc.PropertyDiff_UPDATE)
 	}
 	for k := range diff.Deletes {
-		classify(k)
+		classify(k, pulumirpc.PropertyDiff_DELETE)
+	}
+	if len(diffs)+len(replaces) == 0 {
+		return &pulumirpc.DiffResponse{Changes: pulumirpc.DiffResponse_DIFF_NONE}, nil
 	}
 	sort.Strings(replaces)
 	sort.Strings(diffs)
 	return &pulumirpc.DiffResponse{Changes: pulumirpc.DiffResponse_DIFF_SOME, Replaces: replaces,
-		Diffs: append(append([]string(nil), diffs...), replaces...)}, nil
+		Diffs: append(append([]string(nil), diffs...), replaces...), DetailedDiff: detailed, HasDetailedDiff: true}, nil
+}
+
+// unwrap is v without its secret wrapper (a secret compares by its value).
+func unwrap(v resource.PropertyValue) resource.PropertyValue {
+	for v.IsSecret() {
+		v = v.SecretValue().Element
+	}
+	return v
 }
 
 // variantProperties returns the API property names a discriminated update body
-// accepts for the variant the inputs name: the base's properties, the variant
+// accepts for the variant disc names: the base's properties, the variant
 // schema's, and those of its allOf members. nil when the body has no
 // discriminator or the variant does not resolve.
-func variantProperties(doc *openapi3.T, body *openapi3.Schema, news resource.PropertyMap) map[string]bool {
-	d := body.Discriminator
-	if d == nil || d.PropertyName == "" || len(d.Mapping) == 0 {
-		return nil
-	}
-	v, ok := news[resource.PropertyKey(openapigen.ToSdkName(d.PropertyName))]
-	if !ok || !v.IsString() {
-		return nil
-	}
-	ref, ok := d.Mapping[v.StringValue()]
-	if !ok {
-		return nil
-	}
-	// The mapping names a component; a body that also lists the variants
-	// under oneOf carries the same schema there.
-	variant := ref.Value
-	for _, m := range body.OneOf {
-		if variant == nil && m != nil && m.Ref == ref.Ref {
-			variant = m.Value
-		}
-	}
-	if name := strings.TrimPrefix(ref.Ref, "#/components/schemas/"); variant == nil && doc != nil && doc.Components != nil {
-		if sr := doc.Components.Schemas[name]; sr != nil {
-			variant = sr.Value
-		}
-	}
-	if variant == nil {
+func variantProperties(doc *openapi3.T, body *openapi3.Schema, disc func(string) (string, bool)) map[string]bool {
+	if variantSchema(doc, body, disc) == nil {
 		return nil
 	}
 	out := map[string]bool{}
-	var add func(s *openapi3.Schema, depth int)
-	add = func(s *openapi3.Schema, depth int) {
-		if s == nil || depth > 8 {
-			return
-		}
-		for name := range s.Properties {
-			out[name] = true
-		}
-		for _, m := range s.AllOf {
-			if m != nil {
-				add(m.Value, depth+1)
-			}
-		}
+	for name := range bodyFields(doc, body, disc) {
+		out[name] = true
 	}
-	add(body, 0)
-	add(variant, 0)
 	return out
 }

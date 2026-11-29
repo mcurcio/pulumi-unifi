@@ -13,8 +13,6 @@ import (
 	"testing"
 
 	pulumirpc "github.com/pulumi/pulumi/sdk/v3/proto/go"
-
-	fwRest "github.com/cloudy-sky-software/pulumi-provider-framework/rest"
 )
 
 // TestSecureTLSPathTrustsCAviaSSLCertFile is the no-Docker partial of E-M4.3: the
@@ -74,7 +72,7 @@ func TestSecureTLSPathTrustsCAviaSSLCertFile(t *testing.T) {
 	// The transport must NOT be the bare insecure *http.Transport injected by the
 	// allowInsecure path — with verification on it must remain the framework's own
 	// (wrapped) client.
-	h := rp.(*fwRest.Provider)
+	h := rp.(*framework).Provider
 	if _, isInsecure := h.GetHTTPClient().Transport.(*http.Transport); isInsecure {
 		t.Error("default secure path replaced the framework transport with a plain *http.Transport")
 	}

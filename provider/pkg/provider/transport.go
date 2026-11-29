@@ -13,7 +13,8 @@ import (
 // rateLimitTransport wrapper and exposes no transport setter, so the whole
 // Transport is replaced; controller.RetryTransport puts the same 429 retry
 // back, so allowInsecure behaves the same for every kind
-// (docs/design/public-surface.md §4).
+// (docs/design/public-surface.md §4). The 404 observer (read.go) stays
+// outermost.
 func injectInsecureTransport(c *http.Client) {
-	c.Transport = controller.RetryTransport(controller.Transport(true))
+	c.Transport = observeNotFound{controller.RetryTransport(controller.Transport(true))}
 }

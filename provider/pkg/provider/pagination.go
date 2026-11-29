@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/pulumi/pulumi/sdk/v3/go/common/resource"
 	"github.com/pulumi/pulumi/sdk/v3/go/common/resource/plugin"
 	pulumirpc "github.com/pulumi/pulumi/sdk/v3/proto/go"
 
@@ -60,35 +61,55 @@ func (p *unifiProvider) OnPostInvoke(ctx context.Context, req *pulumirpc.InvokeR
 	}
 
 	fetch := func(offset, limit int) (map[string]any, error) {
-		httpReq, err := p.handler.CreateGetRequest(ctx, readPath, args, nil)
-		if err != nil {
-			return nil, fmt.Errorf("creating paginated get request: %w", err)
-		}
-		q := httpReq.URL.Query()
-		q.Set("offset", strconv.Itoa(offset))
-		q.Set("limit", strconv.Itoa(limit))
-		httpReq.URL.RawQuery = q.Encode()
-
-		resp, err := p.handler.GetHTTPClient().Do(httpReq)
-		if err != nil {
-			return nil, fmt.Errorf("executing paginated get request: %w", err)
-		}
-		defer resp.Body.Close()
-		if resp.StatusCode != http.StatusOK {
-			// Best-effort error context, bounded: a misbehaving controller (or a
-			// MITM on the insecure path) could return a multi-MB body, so cap the
-			// read at 4 KiB. The discarded ReadAll error is intentional.
-			body, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
-			return nil, fmt.Errorf("paginated get %s returned %s: %s", readPath, resp.Status, string(body))
-		}
-		var page map[string]any
-		if err := json.NewDecoder(resp.Body).Decode(&page); err != nil {
-			return nil, fmt.Errorf("decoding paginated response: %w", err)
-		}
-		return page, nil
+		return p.getPage(ctx, readPath, args, offset, limit)
 	}
 
 	return aggregatePages(ctx, first, fetch)
+}
+
+// getPage GETs one offset/limit window of the collection at path (its path
+// parameters from args and the global ones), through the framework's client.
+func (p *unifiProvider) getPage(ctx context.Context, path string, args resource.PropertyMap, offset, limit int) (map[string]any, error) {
+	httpReq, err := p.handler.CreateGetRequest(ctx, path, args, nil)
+	if err != nil {
+		return nil, fmt.Errorf("creating paginated get request: %w", err)
+	}
+	q := httpReq.URL.Query()
+	q.Set("offset", strconv.Itoa(offset))
+	q.Set("limit", strconv.Itoa(limit))
+	httpReq.URL.RawQuery = q.Encode()
+
+	resp, err := p.handler.GetHTTPClient().Do(httpReq)
+	if err != nil {
+		return nil, fmt.Errorf("executing paginated get request: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		// Best-effort error context, bounded: a misbehaving controller (or a
+		// MITM on the insecure path) could return a multi-MB body, so cap the
+		// read at 4 KiB. The discarded ReadAll error is intentional.
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
+		return nil, fmt.Errorf("paginated get %s returned %s: %s", path, resp.Status, string(body))
+	}
+	var page map[string]any
+	if err := json.NewDecoder(resp.Body).Decode(&page); err != nil {
+		return nil, fmt.Errorf("decoding paginated response: %w", err)
+	}
+	return page, nil
+}
+
+// listAll is every row of the collection at path, page by page.
+func (p *unifiProvider) listAll(ctx context.Context, path string, args resource.PropertyMap) ([]any, error) {
+	fetch := func(offset, limit int) (map[string]any, error) { return p.getPage(ctx, path, args, offset, limit) }
+	first, err := fetch(0, listPageLimit)
+	if err != nil {
+		return nil, err
+	}
+	all, err := aggregatePages(ctx, first, fetch)
+	if err != nil {
+		return nil, err
+	}
+	return toSlice(all["data"]), nil
 }
 
 // aggregatePages assembles a complete UniFi list response from its first page by

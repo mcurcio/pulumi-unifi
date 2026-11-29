@@ -189,6 +189,11 @@ Server** with a minted `X-API-Key` (Network app → Settings → Integrations).
   body) and prunes orphan keys → all 19 framework resources round-trip full CRUD; `crudMap` keys =
   exactly the live resource + function tokens, minus the engine-served singletons (which have none).
   Long-term fix is upstream.
+- **Framework lifecycle corrections:** the framework reads the discriminated body's base only and PUTs
+  the inputs alone, and an official PUT replaces the object. `provider/pkg/provider` (body.go, read.go,
+  update.go, diff.go, import.go) resolves the variant: refresh and import inputs (import = required
+  inputs), a detailed diff (an add at the live value is no change), an update that keeps unmanaged
+  fields, 404 = gone on read and delete, import by name. `make test-regression` measures each live.
 - **ACL rules (slice 2):** `acl:Ipv4Rule`/`acl:MacRule` (stage `AclRuleIpv4`/`AclRuleMac`, formerly
   `TrafficMatchIpv4`/`TrafficMatchMac`; every former token is an alias, so state migrates in place).
   `index` is output only (`outputOnly:`); the order is `acl:RuleOrdering`, served

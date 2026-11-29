@@ -1,8 +1,9 @@
 // Package provider implements the UniFi provider's callback hooks on top of the
-// generic cloudy-sky-software REST CRUD framework. For the read-path MVP the
-// only behavior we override is authentication (X-API-Key), API-key/site config,
-// and injecting the site ID into the {siteId} path parameter. All CRUD lifecycle
-// hooks fall through to the framework's Unimplemented defaults.
+// generic cloudy-sky-software REST CRUD framework: authentication (X-API-Key),
+// the connection config, the {siteId} path parameter, list pagination, and the
+// lifecycle corrections the official (discriminated, full-PUT) resources need
+// (body.go, diff.go, read.go, update.go). Every other hook falls through to
+// the framework's Unimplemented defaults.
 //
 // The hand-written surface is split by responsibility:
 //   - provider.go    assembly/lifecycle (the struct, makeProvider, GetGlobalPathParams)
@@ -10,6 +11,10 @@
 //   - auth.go        GetAuthorizationHeader
 //   - pagination.go  OnPostInvoke list-page auto-aggregation
 //   - transport.go   the allowInsecure transport
+//   - body.go        a request body's fields, for a discriminated variant
+//   - diff.go        OnDiff (variant fields update in place; adds at the live value)
+//   - read.go        the framework server's Read and Delete corrections
+//   - update.go      OnPreUpdate (an update keeps the unmanaged fields)
 package provider
 
 import (
@@ -80,7 +85,9 @@ func makeProvider(host *provider.HostClient, name, version string, pulumiSchemaB
 		return nil, err
 	}
 	p.handler = rp.(*fwRest.Provider)
-	return rp, nil
+	c := p.handler.GetHTTPClient()
+	c.Transport = observeNotFound{c.Transport}
+	return &framework{Provider: p.handler, p: p}, nil
 }
 
 // GetGlobalPathParams supplies the {siteId} path parameter shared by all

@@ -110,6 +110,9 @@ func TestOnConfigureRejectsURLApiHost(t *testing.T) {
 // unwrapRetry returns the TLS transport under the 429 retry wrapper.
 func unwrapRetry(t *testing.T, rt http.RoundTripper) *http.Transport {
 	t.Helper()
+	if o, ok := rt.(observeNotFound); ok {
+		rt = o.next
+	}
 	u, ok := rt.(interface{ Unwrap() http.RoundTripper })
 	if !ok {
 		t.Fatalf("Transport = %T, want the 429 retry wrapper (allowInsecure keeps 429 retry)", rt)

@@ -287,10 +287,12 @@ official twin, and the move of such a kind must carry a measured `uuid` identity
 `pulumi import <token> <name> <X>`, where X is the canonical id, a legacy prefixed id (normalized), the
 natural key for kinds that have one, or, for singletons, the site name or UUID (the legacy `ntp` is
 still accepted for NtpSettings). Natural key: a required `name` input by default, `naturalKey:` in
-`mappings.yaml`/`kinds.yaml` overrides. This holds for **every** kind: for framework tokens, dispatch
-resolves a natural key before forwarding Read, through one `binding/official` list call whose path is
-the crudMap item path minus `/{param}` (the derivation `coalesceDiscriminatedCRUD` already uses). Error:
-`import id "X" is not the id or name of a <Resource>`.
+`kinds.yaml` overrides for engine kinds. This holds for **every** kind: for framework tokens, the
+framework glue (`provider/pkg/provider/import.go`) resolves a required `name` before the framework's
+Read, through one paged list of the crudMap collection path (the derivation `coalesceDiscriminatedCRUD`
+already uses), matched within the token's variant (its pinned discriminator); no framework kind has
+another natural key, so `mappings.yaml` has no override. Error:
+`import id "X" is not the id or name of a <Resource>` (with the names it found).
 
 ### 3.5 Cross-kind references
 
