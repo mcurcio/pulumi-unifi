@@ -314,7 +314,7 @@ live probe in the build step.
 |---|---|---|
 | `apiKey` (env `UNIFI_APIKEY`, secret) | Kept; **required for every resource and function**. | "API key for the UniFi console (Network → Settings → Integrations)." |
 | `apiHost` (env `UNIFI_API_HOST`) | Kept. | "Host[:port] of the UniFi console." |
-| `siteId` (env `UNIFI_SITEID`, default `default`) | Kept under its name (a rename would break config for nothing). One meaning: a site name or UUID, resolved once by `controller.SiteResolver` for **every** kind. Dispatch resolves it in Configure and passes the UUID to the framework; a per-resource or per-function `siteId` is resolved through the same resolver in the framework pre-request callback. | "Site name or id (default `default`)." |
+| `siteId` (env `UNIFI_SITEID`, default `default`) | Kept under its name (a rename would break config for nothing). One meaning: a site name or UUID, resolved once by `controller.SiteResolver` for **every** kind. Dispatch resolves it in Configure and passes the UUID to the framework; a per-resource or per-function `siteId` is resolved through the same resolver in the framework pre-request callback. (Since contract-first.md step 3 every function is the engine's, which resolves the call's site, else the provider's, through the same resolver.) | "Site name or id (default `default`)." |
 | `allowInsecure` (env `UNIFI_ALLOW_INSECURE`) | Kept; same behaviour for every kind. The framework's insecure transport is built from the controller transport, which retries 429 on both TLS paths. | "Skip TLS certificate verification (self-signed console certificates)." |
 | `networkBaseUrl` | **Removed** from schema and code, with the keyless pre-wizard path. The private e2e tier boots a fresh controller, sets it up headlessly (`test/live/uosboot`), mints a key and runs through the authenticated edge. | n/a |
 
@@ -325,7 +325,8 @@ where it meets the one resolver for every kind: Check canonicalizes a resource's
 id (an unknown site is a check failure), Diff compares the ids (a state holding the name is no change)
 and the effective sites (a `siteId` set to the provider's site, by name or id, on one side only is no
 move, for framework and engine kinds alike), and Invoke resolves a function's; the engine scopes every binding call of a resource to its site, and
-the framework falls back to the provider's resolved site when the input is absent.
+the framework falls back to the provider's resolved site when the input is absent. (Every function is
+the engine's since contract-first.md step 3: a function without `siteId` reads the provider's site.)
 
 `dispatch.officialErr` is deleted; a missing key has one error for every kind (§5).
 
@@ -798,8 +799,8 @@ build, one schema, one plugin, one SDK and one token scheme.
     that names another site than `id` is an error. The ordering's result is what an import adopts:
     `orderedRuleIds` and `effectiveOrder` the whole live order, `unlisted` `LAST`.
   - **Fields.** Hidden fields are never results; a `notReturned` field is absent (the controller
-    does not return it); a secret field the controller returns is returned as a secret value, as
-    the framework's getters return a broadcast's passphrase, and the result type marks it secret
+    does not return it); a secret field the controller returns is returned as a secret value (as
+    every getter does since contract-first.md step 3, a broadcast's passphrase included), and the result type marks it secret
     as the resource's output is. (A resource's Read keeps an undeclared secret out of state; a
     getter has no declared inputs and nothing it reads enters state unless the program exports
     it.) No engine kind has a secret field today; the engine and dispatch tests use a synthetic one.
