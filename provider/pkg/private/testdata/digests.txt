@@ -4,5 +4,5 @@
 # surface.json by `make model-check` (and by `make test` when the model is
 # present). After a reviewed change: UPDATE_GOLDEN=1 make model-check.
 model.json b396e2bb9734b66d4df641998905f75a8586f4f516261a840fa77fb2b8d17f17
-schema.json 449f5ed0334887b8fe5e6db63fbfdba1c8ad17241432568b745346943d3f5316
+schema.json dad635efe24b3fa566ab1f31e51709673b3a472c36f5f7a9e3b4e6b94fb3ffa5
 surface.json 9ca9946b9e6eef174959c3ad8d16f3f21336c096aed862714b26c6aff319965d

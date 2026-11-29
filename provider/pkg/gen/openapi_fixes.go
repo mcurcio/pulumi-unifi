@@ -61,6 +61,9 @@ func FixOpenAPIDoc(openAPIDoc *openapi3.T) error {
 	// is split by variant, and every other use of a family base becomes the
 	// family's union.
 	splitSharedGetters(openAPIDoc)
+	if err := addMeasuredFields(openAPIDoc); err != nil {
+		return err
+	}
 	if _, err := unionFamilyRefs(openAPIDoc); err != nil {
 		return fmt.Errorf("variant families: %w", err)
 	}
@@ -160,5 +163,49 @@ func rewriteServerURL(openAPIDoc *openapi3.T) error {
 		return fmt.Errorf("spec server URL %q is not the expected relative %q; the base-path rewrite may be stale — re-evaluate rewriteServerURL on this spec bump", got, expectedServerURL)
 	}
 	openAPIDoc.Servers[0].URL = absolute
+	return nil
+}
+
+// measuredFields are fields the controller returns that the spec omits,
+// each measured live (a typed SDK result reduces a variant only when the
+// value names declared fields alone, so an undeclared field leaves the whole
+// item untyped). Added as an allOf member of the component, optional.
+var measuredFields = []struct {
+	component, property, typ, description string
+}{
+	// Measured on 10.4.57 (make test-regression, network:listNetworks and
+	// system:listRadiusProfiles): metadata {"configurable": true,
+	// "origin": "SYSTEM_DEFINED"}. The spec's own network metadata says
+	// "Orchestrated or System-defined configurable network support".
+	{"System_defined_entity_metadata", "configurable", openapi3.TypeBoolean, "Whether the system-defined object can be changed."},
+	{"Orchestrated_entity_metadata", "configurable", openapi3.TypeBoolean, "Whether the orchestrated object can be changed."},
+}
+
+// addMeasuredFields adds measuredFields to their components. A component
+// that is gone, or that already declares the field (the spec caught up), is
+// an error: the entry is to be removed on that spec bump.
+func addMeasuredFields(doc *openapi3.T) error {
+	if doc.Components == nil || len(doc.Components.Schemas) == 0 {
+		return nil // a unit fixture with no schemas
+	}
+	for _, f := range measuredFields {
+		sr := doc.Components.Schemas[f.component]
+		if sr == nil || sr.Value == nil {
+			return fmt.Errorf("measured field %s.%s: no component %q (spec drift?)", f.component, f.property, f.component)
+		}
+		if _, ok := sr.Value.Properties[f.property]; ok {
+			return fmt.Errorf("measured field %s.%s: the spec declares it now; drop the entry", f.component, f.property)
+		}
+		for _, m := range sr.Value.AllOf {
+			if m != nil && m.Value != nil && m.Value.Properties[f.property] != nil {
+				return fmt.Errorf("measured field %s.%s: the spec declares it now; drop the entry", f.component, f.property)
+			}
+		}
+		sr.Value.AllOf = append(sr.Value.AllOf, &openapi3.SchemaRef{Value: &openapi3.Schema{
+			Type: &openapi3.Types{openapi3.TypeObject},
+			Properties: openapi3.Schemas{f.property: &openapi3.SchemaRef{Value: &openapi3.Schema{
+				Type: &openapi3.Types{f.typ}, Description: f.description}}},
+		}})
+	}
 	return nil
 }

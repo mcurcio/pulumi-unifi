@@ -6489,6 +6489,10 @@
         },
         "unifi:index:OrchestratedEntityMetadata": {
             "properties": {
+                "configurable": {
+                    "type": "boolean",
+                    "description": "Whether the orchestrated object can be changed."
+                },
                 "origin": {
                     "type": "string",
                     "const": "ORCHESTRATED",
@@ -6544,6 +6548,10 @@
         },
         "unifi:index:SystemDefinedEntityMetadata": {
             "properties": {
+                "configurable": {
+                    "type": "boolean",
+                    "description": "Whether the system-defined object can be changed."
+                },
                 "origin": {
                     "type": "string",
                     "const": "SYSTEM_DEFINED",
