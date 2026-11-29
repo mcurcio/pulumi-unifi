@@ -260,6 +260,9 @@ outputOnly:
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := Lint(g, out.Schema, out.Surface); err != nil {
+		t.Fatal(err)
+	}
 	var spec pschema.PackageSpec
 	if err := json.Unmarshal(out.Schema, &spec); err != nil {
 		t.Fatal(err)

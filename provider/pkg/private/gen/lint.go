@@ -122,6 +122,13 @@ func lintFields(tok string, fs map[string]*engine.Field, props map[string]pschem
 			add("%s.%s: the name looks secret but the field is not (record it in kinds.yaml notSecret: to clear it)", tok, f.Property)
 		}
 		p, ok := props[f.Property]
+		if f.Hidden {
+			// Controller-internal (kinds.yaml hidden:): never a property.
+			if ok {
+				add("%s.%s: a hidden field is in the schema", tok, f.Property)
+			}
+			continue
+		}
 		if !ok {
 			add("%s.%s: in surface.json but not in the schema", tok, f.Property)
 			continue
