@@ -11,6 +11,7 @@ It runs in its own pytest process (`make test-sdk`), because it installs the
 mock runtime globally.
 """
 
+import asyncio
 import pathlib
 import re
 
@@ -42,6 +43,10 @@ class _Mocks(pulumi.runtime.Mocks):
         return {}
 
 
+# The mock runtime registers the root stack on the current event loop. Python
+# 3.14+ no longer creates one implicitly in the main thread
+# (asyncio.get_event_loop), so make it explicit.
+asyncio.set_event_loop(asyncio.new_event_loop())
 pulumi.runtime.set_mocks(_Mocks(), preview=False)
 
 
