@@ -360,3 +360,12 @@ func TestStandardsInventoryMatchesGolden(t *testing.T) {
 		}
 	})
 }
+
+// namesSet turns a slice of names into a set.
+func namesSet(names []string) map[string]bool {
+	set := make(map[string]bool, len(names))
+	for _, n := range names {
+		set[n] = true
+	}
+	return set
+}

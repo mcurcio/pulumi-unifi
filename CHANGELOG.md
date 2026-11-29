@@ -14,12 +14,13 @@ stability contract is described in
 ### Breaking
 
 <!--
-List token-invariant breaking changes here, one bullet each: an added required
-input, a removed output property, a type narrowing (string -> enum, enum value
-removal, array -> scalar), an added replaceOnChanges, or a removed secret
-(design api-contract.md §4.1). A non-empty bullet in THIS subsection is required
-by TestNoUnacknowledgedBreakingDelta (`make schema-delta`) to merge such a
-change; leave this subsection empty when there is no breaking change.
+List breaking contract changes here, one bullet each, naming the token they
+touch (unifi:<module>:<Name> or <module>:<Name>): a removed kind, function,
+type, field or alias, a new required input, a narrowed type, an enum value
+removed, an added replaceOnChanges, a removed secret, an identity change
+(docs/design/contract-first.md §7.2). `make contract-delta` fails on a
+breaking change no bullet in THIS subsection names; a rename without an alias
+always fails. Leave this subsection empty when there is no breaking change.
 -->
 
 - **One provider, one API** ([docs/design/public-surface.md](docs/design/public-surface.md)).

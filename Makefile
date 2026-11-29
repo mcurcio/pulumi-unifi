@@ -35,7 +35,7 @@ BIN          := $(WORKING_DIR)/bin
 
 LDFLAGS      := -ldflags "-X $(VERSION_PATH)=$(VERSION)"
 
-.PHONY: conform propose uos-fetch uos-model uos-prune model-check private-check uos-parity test-e2e-private test-e2e-edge test-live test-regression ensure fetch gen generate_schema python_sdk generate schema schema-check schema-delta schema-compare lint-schema build install test test-mock test-sdk test-e2e docs-gen docs docs-serve clean
+.PHONY: conform propose uos-fetch uos-model uos-prune model-check private-check uos-parity test-e2e-private test-e2e-edge test-live test-regression ensure fetch gen generate_schema python_sdk generate schema schema-check contract-delta schema-delta schema-compare lint-schema build install test test-mock test-sdk test-e2e docs-gen docs docs-serve clean
 
 DOCSVENV     := $(WORKING_DIR)/.docsvenv
 
@@ -127,14 +127,27 @@ schema-check:: $(SPEC)
 	cd provider && go test -count=1 -run 'TestSpecStageMatchesGolden|TestMetadataMatchesGolden|TestTokenSetMatchesGolden|TestContractLint|TestStandardsInventoryMatchesGolden|TestPublicSurfaceNoLeak' ./pkg/gen/
 	cd provider && go test -count=1 -run 'TestContract' ./pkg/contract/
 
-# HARD breaking-change delta gate (CI supplies the base golden via `git show`).
-# Detects the token-invariant breaking classes (design §4.1 ★) between the
-# base-branch golden ($(OLD_SCHEMA)) and the committed golden, and FAILS unless
-# CHANGELOG.md's `## [Unreleased]` / `### Breaking` section acknowledges them
-# (§4.3). Skips cleanly when CONTRACT_BASE_SCHEMA is unset (local dev) or the base
-# lacks the file (first introduction). Runs over ./pkg/gen/ only — no cmd embeds.
-schema-delta::
-	cd provider && CONTRACT_BASE_SCHEMA=$(OLD_SCHEMA) go test -count=1 -run TestNoUnacknowledgedBreakingDelta ./pkg/gen/
+# HARD contract delta gate (docs/design/contract-first.md §7.2): the
+# contract at CONTRACT_BASE_REF (CI: the PR's base) against the working tree,
+# every change classified additive / compatible / breaking (and the version
+# bump they need, §7.3). A breaking change fails unless a `### Breaking`
+# bullet under `## [Unreleased]` in CHANGELOG.md names its token; a rename
+# without an alias always fails. Skips without CONTRACT_BASE_REF (local dev)
+# or when the base has no contract (first introduction). Model-free.
+CONTRACT_BASE_REF ?=
+CONTRACT_BASE_DIR := build/contract-base
+contract-delta::
+	@if [ -z "$(CONTRACT_BASE_REF)" ]; then \
+	  echo "contract-delta: CONTRACT_BASE_REF unset (CI sets the PR's base): nothing to compare"; exit 0; fi; \
+	rm -rf $(CONTRACT_BASE_DIR) && mkdir -p $(CONTRACT_BASE_DIR); \
+	if git cat-file -e "$(CONTRACT_BASE_REF):contract/provider.yaml" 2>/dev/null; then \
+	  git archive "$(CONTRACT_BASE_REF)" contract bindings | tar -x -C $(CONTRACT_BASE_DIR); \
+	else echo "contract-delta: $(CONTRACT_BASE_REF) has no contract (first introduction)"; fi; \
+	cd provider && CONTRACT_BASE=$(abspath $(CONTRACT_BASE_DIR)) go test -count=1 -v -run 'TestContractDelta$$' ./pkg/contract/
+
+# The former name of contract-delta (one release). OLD_SCHEMA is ignored:
+# the contract, not a schema, is compared.
+schema-delta:: contract-delta
 
 # ADVISORY semantic classification (never fails the build). Categorizes the
 # committed golden against a base schema via pulumi's schema-tools, emitting the
