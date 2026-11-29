@@ -39,7 +39,7 @@ const (
 // The lifecycle steps each class promises. A read entry lists its own checks
 // (a subset of ReadChecks); a config behaviour is one step, its id.
 var (
-	CRUDSteps      = []string{"create", "read", "no-op", "update", "drift", "import", "destroy"}
+	CRUDSteps      = []string{"create", "read", "no-op", "update", "drift", "import", "destroy", "gone"}
 	SingletonSteps = []string{"adopt", "update", "drift", "release"}
 	ReadChecks     = []string{"get", "list", "empty", "not-found"}
 )

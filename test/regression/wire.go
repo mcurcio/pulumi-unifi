@@ -51,8 +51,11 @@ func officialPut(l *Live, t testing.TB, rel string, edit func(map[string]any)) {
 	if !ok {
 		t.Fatalf("PUT %s: no such object", rel)
 	}
-	delete(o, "id")
-	delete(o, "metadata")
+	// The response-only fields; the PUT refuses an unknown property
+	// (measured: 400 api.request.unknown-property for a network's default).
+	for _, f := range []string{"id", "metadata", "default"} {
+		delete(o, f)
+	}
 	edit(o)
 	if code, b := l.Ctl.Do("PUT", l.official(rel), o); code/100 != 2 {
 		t.Fatalf("raw PUT %s: %d %.300s", rel, code, b)
@@ -124,4 +127,21 @@ func v2Put(l *Live, t testing.TB, list, item, idField, id string, edit func(map[
 	if code, b := l.Ctl.Do("PUT", l.v2(item+"/"+id), o); code/100 != 2 {
 		t.Fatalf("raw PUT v2 %s/%s: %d %.300s", item, id, code, b)
 	}
+}
+
+// defaultNetworkID is the id of the site's system-defined Default network
+// (every fresh site has it).
+func (l *Live) defaultNetworkID(t testing.TB) string {
+	t.Helper()
+	if l.defaultNet != "" {
+		return l.defaultNet
+	}
+	for _, o := range officialList(l, t, "/networks") {
+		if d, _ := o["default"].(bool); d {
+			l.defaultNet = fmt.Sprint(o["id"])
+			return l.defaultNet
+		}
+	}
+	t.Fatalf("the site has no default network")
+	return ""
 }

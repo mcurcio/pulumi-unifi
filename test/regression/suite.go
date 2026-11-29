@@ -41,6 +41,8 @@ type Live struct {
 	Site   harness.Site
 	// Prefix makes every name this run creates unique and sweepable.
 	Prefix string
+
+	defaultNet string // the Default network's id, once read
 }
 
 // Provider is the stack config that points the provider at the controller

@@ -34,14 +34,33 @@ type CRUDFixture struct {
 	DriftField string
 	// Undo puts the drifted field back (raw wire), when the provider did not.
 	Undo func(l *Live, t testing.TB, id string)
+	// Unmanaged changes, behind the provider's back, inputs the program never
+	// declares; the update must keep them (rule 2). nil only with
+	// NoUnmanaged, the reason the kind has none.
+	Unmanaged   *Unmanaged
+	NoUnmanaged string
 	// ImportID is the id `import` takes (nil: the id).
 	ImportID func(l *Live, id string) string
+	// Remove deletes the object behind the provider's back (raw wire).
+	Remove func(l *Live, t testing.TB, id string)
 	// Sweep deletes what a failed run left behind (raw wire, by l.Prefix).
 	Sweep func(l *Live, t testing.TB)
 }
 
+// Unmanaged is an out-of-band change of inputs the program does not declare.
+type Unmanaged struct {
+	Set  func(l *Live, t testing.TB, id string)
+	Want Values // the wire values Set made, which the update must keep
+}
+
 // crudSuite is the suite that runs fx through CRUDSteps.
 func crudSuite(name string, fx CRUDFixture) *Suite {
+	if (fx.Unmanaged == nil) == (fx.NoUnmanaged == "") {
+		panic("regression: crud suite " + name + ": give Unmanaged, or NoUnmanaged with the reason the kind has no unmanaged input")
+	}
+	if fx.Remove == nil || fx.Get == nil || fx.Drift == nil || fx.Undo == nil || fx.Sweep == nil {
+		panic("regression: crud suite " + name + ": Get, Drift, Undo, Remove and Sweep are required")
+	}
 	return &Suite{Name: name, Covers: []string{fx.Token}, Run: func(r *Run) { runCRUD(r, name, fx) }}
 }
 
@@ -82,12 +101,23 @@ func runCRUD(r *Run, name string, fx CRUDFixture) {
 			s.Up("--expect-no-changes")
 		}) &&
 		r.Step(item, "update", func(t *testing.T) {
+			// An unmanaged field set elsewhere first: the update keeps it.
+			if u := fx.Unmanaged; u != nil {
+				u.Set(l, t, id)
+				harness.Expect(t, item+" after the out-of-band change of an unmanaged field", get(t), u.Want(l))
+				s.NoChanges()
+			} else {
+				t.Logf("no unmanaged field: %s", fx.NoUnmanaged)
+			}
 			decl(fx.Update, "")
 			s.Up()
 			if got := s.IDs()["res"]; got != id {
 				t.Fatalf("update replaced the object (%s -> %s); want an in-place update", id, got)
 			}
 			harness.Expect(t, item+" after update", get(t), fx.WantUpdate(l))
+			if u := fx.Unmanaged; u != nil {
+				harness.Expect(t, item+" after update (the unmanaged field kept)", get(t), u.Want(l))
+			}
 			s.NoChanges()
 		})
 	if !ok {
@@ -129,10 +159,33 @@ func runCRUD(r *Run, name string, fx CRUDFixture) {
 		imp.Declare(Spec{Resources: []Resource{{Name: "res", Token: fx.Token, Inputs: fx.Update(l)}}})
 		imp.NoChanges()
 	})
-	r.Step(item, "destroy", func(t *testing.T) {
+	destroyed := r.Step(item, "destroy", func(t *testing.T) {
 		s.Must("destroy", "--yes", "--skip-preview", "-s", s.Name)
 		if _, ok := fx.Get(l, t, id); ok {
 			t.Fatalf("%s %s still on the controller after destroy", item, id)
+		}
+	})
+	if !destroyed {
+		return
+	}
+	// An object deleted behind the provider's back: a refresh finds it gone
+	// (and plans its re-creation), and a destroy that does not refresh still
+	// succeeds (the delete finds nothing to delete).
+	r.Step(item, "gone", func(t *testing.T) {
+		decl(fx.Create, "")
+		s.Up()
+		gid := s.IDs()["res"]
+		fx.Remove(l, t, gid)
+		if _, ok := fx.Get(l, t, gid); ok {
+			t.Fatalf("the out-of-band delete of %s did not land", gid)
+		}
+		ch := s.Preview("--refresh")
+		if len(ch) != 1 || ch[0].Op != "create" || !strings.HasSuffix(ch[0].URN, "::res") {
+			t.Fatalf("preview --refresh after an out-of-band delete: %s; want res found gone and re-created", describe(ch))
+		}
+		s.Must("destroy", "--yes", "--skip-preview", "-s", s.Name)
+		if _, ok := s.urn("res"); ok {
+			t.Fatalf("destroy left the gone %s in the state", gid)
 		}
 	})
 }
@@ -141,10 +194,13 @@ func runCRUD(r *Run, name string, fx CRUDFixture) {
 type SingletonFixture struct {
 	Token          string
 	Create, Update Values
+	// Setup makes what the object refers to (raw wire; nil: nothing), before
+	// the original is read; Restore undoes it.
+	Setup func(l *Live, t testing.TB)
 	// Get reads the one object independently (raw wire).
 	Get func(l *Live, t testing.TB) map[string]any
-	// ID is the id the provider must adopt (from the object).
-	ID                     func(obj map[string]any) string
+	// ID is the id the provider must adopt (from the object or the run).
+	ID                     func(l *Live, obj map[string]any) string
 	WantCreate, WantUpdate Values
 	Drift                  func(l *Live, t testing.TB)
 	DriftField             string
@@ -159,6 +215,9 @@ func singletonSuite(name string, fx SingletonFixture) *Suite {
 
 func runSingleton(r *Run, name string, fx SingletonFixture) {
 	item, l := fx.Token, r.Live
+	if fx.Setup != nil {
+		fx.Setup(l, r.T)
+	}
 	original := fx.Get(l, r.T)
 	r.T.Cleanup(func() { fx.Restore(l, r.T, original) }) // after the destroy
 	s := r.Stack(name)
@@ -169,7 +228,7 @@ func runSingleton(r *Run, name string, fx SingletonFixture) {
 	_ = r.Step(item, "adopt", func(t *testing.T) {
 		decl(fx.Create)
 		s.Up()
-		if got, want := s.IDs()["res"], fx.ID(original); got != want {
+		if got, want := s.IDs()["res"], fx.ID(l, original); got != want {
 			t.Fatalf("id %q, want %q (the existing object, adopted)", got, want)
 		}
 		harness.Expect(t, item+" after adopt", fx.Get(l, t), fx.WantCreate(l))

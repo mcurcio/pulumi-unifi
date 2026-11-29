@@ -6,7 +6,7 @@
 # without an entry and on an entry that names no token.
 #
 # class:
-#   crud       create, read, no-op, update, drift, import, destroy
+#   crud       create, read, no-op, update, drift, import, destroy, gone
 #   singleton  adopt, update, drift, release (the object always exists)
 #   read       a function; checks: any of get, list, empty, not-found
 #   config     one provider configuration behaviour
@@ -23,24 +23,24 @@ server: "UniFi OS Server 5.1.15 (Network 10.4.57), fresh headless setup: one sit
 
 resources:
   # acl
-  unifi:acl:Ipv4Rule: {class: crud}
-  unifi:acl:MacRule: {class: crud}
-  unifi:acl:RuleOrdering: {class: singleton}
+  unifi:acl:Ipv4Rule: {class: crud, suite: acl-ipv4-rule}
+  unifi:acl:MacRule: {class: crud, suite: acl-mac-rule}
+  unifi:acl:RuleOrdering: {class: singleton, suite: acl-rule-ordering}
   # client
   unifi:client:MemberGroup: {class: crud}
   # dns
   unifi:dns:ARecord: {class: crud, suite: dns-a-record}
-  unifi:dns:AaaaRecord: {class: crud}
-  unifi:dns:CnameRecord: {class: crud}
-  unifi:dns:ForwardDomain: {class: crud}
-  unifi:dns:MxRecord: {class: crud}
-  unifi:dns:SrvRecord: {class: crud}
-  unifi:dns:TxtRecord: {class: crud}
+  unifi:dns:AaaaRecord: {class: crud, suite: dns-aaaa-record}
+  unifi:dns:CnameRecord: {class: crud, suite: dns-cname-record}
+  unifi:dns:ForwardDomain: {class: crud, suite: dns-forward-domain}
+  unifi:dns:MxRecord: {class: crud, suite: dns-mx-record}
+  unifi:dns:SrvRecord: {class: crud, suite: dns-srv-record}
+  unifi:dns:TxtRecord: {class: crud, suite: dns-txt-record}
   # firewall
   unifi:firewall:AppBlock: {class: crud}
-  unifi:firewall:Ipv4MatchingList: {class: crud}
-  unifi:firewall:Ipv6MatchingList: {class: crud}
-  unifi:firewall:PortMatchingList: {class: crud}
+  unifi:firewall:Ipv4MatchingList: {class: crud, suite: firewall-ipv4-matching-list}
+  unifi:firewall:Ipv6MatchingList: {class: crud, suite: firewall-ipv6-matching-list}
+  unifi:firewall:PortMatchingList: {class: crud, suite: firewall-port-matching-list}
   unifi:firewall:Policy:
     class: blocked
     reason: "Network 10.4.57 refuses it: GET and POST /firewall/policies answer 400 api.firewall.zone-based-firewall-not-configured (\"Zone Based Firewall is not configured\") on a controller without a gateway"
@@ -54,7 +54,7 @@ resources:
   unifi:network:SwitchNetwork:
     class: blocked
     reason: "needs an adopted L3 switch (deviceId): the devices list is empty and POST /networks (management SWITCH) answers 400 api.request.invalid-reference (\"Device with id=... does not exist\")"
-  unifi:network:UnmanagedNetwork: {class: crud}
+  unifi:network:UnmanagedNetwork: {class: crud, suite: network-unmanaged-network}
   # qos
   unifi:qos:BandwidthProfile: {class: crud}
   unifi:qos:Rule: {class: crud}
@@ -62,8 +62,8 @@ resources:
   unifi:system:NtpSettings: {class: singleton, suite: system-ntp-settings}
   # wifi
   unifi:wifi:ApGroup: {class: crud, suite: wifi-ap-group}
-  unifi:wifi:IotOptimizedBroadcast: {class: crud}
-  unifi:wifi:StandardBroadcast: {class: crud}
+  unifi:wifi:IotOptimizedBroadcast: {class: crud, suite: wifi-iot-optimized-broadcast}
+  unifi:wifi:StandardBroadcast: {class: crud, suite: wifi-standard-broadcast}
 
 functions:
   # acl (fixtures: rules created through the provider)

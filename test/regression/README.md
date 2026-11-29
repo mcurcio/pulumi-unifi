@@ -28,12 +28,21 @@ provider config variable, has an entry. `make test` runs
 - an entry names a suite that is not registered or does not cover it, or a
   registered suite covers an entry that does not name it.
 
+The crud steps: `create` (a raw GET shows the declared values), `read`
+(refresh keeps the id, then no changes), `no-op`, `update` (in place, the
+unmanaged field kept, a dropped field reset), `drift` (an out-of-band change of
+a managed field shows as exactly that property, and `up --refresh` puts it
+back), `import` (into a second stack by the documented import id: the name for
+a kind with a required name, else the id; then no changes), `destroy` (gone on
+the controller) and `gone` (an object deleted out of band: a refresh finds it
+gone, a destroy that does not refresh still succeeds).
+
 Classes and the steps each promises (a run passes an entry only when every
 promised step passed):
 
 | class | steps |
 |---|---|
-| `crud` | create, read, no-op, update, drift, import, destroy |
+| `crud` | create, read, no-op, update, drift, import, destroy, gone |
 | `singleton` | adopt, update, drift, release |
 | `read` | its own `checks`: get, list, empty, not-found |
 | `config` | the behaviour itself |
@@ -51,7 +60,13 @@ three generic lifecycles (`lifecycle.go`) and a fixture:
 
 - `crudSuite(name, CRUDFixture{...})`: the inputs to create and update, the
   independent wire read (`Get`), the expected wire values, an out-of-band
-  change of a managed field (`Drift`) and a sweep of leftovers;
+  change of a managed field (`Drift`), an out-of-band change of inputs the
+  program never declares (`Unmanaged`, which the update must keep; a kind
+  whose inputs are all required says so in `NoUnmanaged`), the raw delete
+  (`Remove`) and a sweep of leftovers. An official (framework-served) kind is
+  data: `officialSuite(name, OfficialKind{...})` derives its fixture from the
+  collection path, the variant's discriminator and the inputs, since the
+  official API's wire names are the schema's;
 - `singletonSuite(name, SingletonFixture{...})`: the same, plus `Restore`,
   which always puts the object back as it was before the run;
 - `readSuite(name, ReadFixture{...})`: fixtures declared through the provider
