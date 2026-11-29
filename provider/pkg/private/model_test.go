@@ -142,9 +142,18 @@ func writeDigest(t *testing.T, name, sum string) {
 // equal to the model file.
 func TestPrivateModelDeterministic(t *testing.T) {
 	b := modelBytes(t)
+	// Extraction determinism is a property of the extractor and the pinned
+	// installer, not of the model file: it is checked wherever the installer
+	// is present (CI: on every model-cache miss, and the cache key covers the
+	// pins and the extractor sources, so any change that could break it is a
+	// miss). With only an extracted model (UOS_MODEL=<path>, a cache hit) it
+	// is NOT RUN, unless UNIFI_REQUIRE_UOS_INSTALLER=1 demands it.
 	inst := os.Getenv("UNIFI_UOS_INSTALLER")
 	if inst == "" {
-		notRun(t, "no installer: UNIFI_UOS_INSTALLER unset")
+		if os.Getenv("UNIFI_REQUIRE_UOS_INSTALLER") == "1" {
+			t.Fatal("NOT RUN (no installer: UNIFI_UOS_INSTALLER unset) but UNIFI_REQUIRE_UOS_INSTALLER=1")
+		}
+		t.Skip("NOT RUN (no installer: only an extracted model was given)")
 	}
 	pp, _ := uos.FindRepoFile("uos/pin.env")
 	pin, err := uos.ReadPin(pp)
