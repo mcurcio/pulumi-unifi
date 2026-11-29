@@ -71,6 +71,42 @@ func expectSameAsWire(t testing.TB, res, raw map[string]any) {
 	}
 }
 
+// expectSameAsOutputs requires a getter's result to be the resource's
+// outputs, field by field (SDK names; a null field is an unset one), with the
+// resource's id: what the resource reads, the getter reads.
+func expectSameAsOutputs(t testing.TB, res, outs map[string]any, id string) {
+	t.Helper()
+	if outs == nil {
+		t.Fatal("no outputs of the fixture to compare with")
+	}
+	if got := fmt.Sprint(res["id"]); got != id {
+		t.Errorf("result id %s, the resource's %s", got, id)
+	}
+	got, want := normalize(res).(map[string]any), normalize(outs).(map[string]any)
+	keys := map[string]bool{}
+	for k := range got {
+		keys[k] = true
+	}
+	for k := range want {
+		keys[k] = true
+	}
+	var sorted []string
+	for k := range keys {
+		sorted = append(sorted, k)
+	}
+	sort.Strings(sorted)
+	for _, k := range sorted {
+		if k == "id" {
+			continue
+		}
+		gj, _ := json.Marshal(got[k])
+		wj, _ := json.Marshal(want[k])
+		if string(gj) != string(wj) {
+			t.Errorf("result %s = %s, the resource's output %s", k, gj, wj)
+		}
+	}
+}
+
 // normalize drops null object fields (an unset optional output) so a result
 // compares with the wire, which omits them.
 func normalize(v any) any {

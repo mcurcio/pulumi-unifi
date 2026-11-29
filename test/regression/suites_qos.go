@@ -1,7 +1,7 @@
 package regression
 
 // The qos group: the QoS rule (private v2) and the bandwidth profile
-// (classic usergroup), both engine-served.
+// (classic usergroup), both engine-served, and their getters.
 
 func init() {
 	name := func(l *Live, short, suffix string) string { return l.Prefix + "-" + short + suffix }
@@ -70,5 +70,25 @@ func init() {
 		DriftField: "downloadLimitKbps",
 		Unmanaged:  map[string]any{"qos_rate_max_up": 250},
 		ImportID:   byName(bpUpdate),
+	}))
+}
+
+// The getters, over one rule and one bandwidth profile made through the
+// provider.
+func init() {
+	rule := func(l *Live) string { return l.Prefix + "-read-qos" }
+	bwp := func(l *Live) string { return l.Prefix + "-read-bwp" }
+	register(readSuite("qos-read", ReadFixture{
+		Setup: func(l *Live) []Resource {
+			return []Resource{
+				{Name: "qr", Token: "unifi:qos:Rule", Inputs: map[string]any{
+					"name": rule(l), "objective": "LIMIT", "schedule": map[string]any{"mode": "ALWAYS"},
+					"source": map[string]any{"matchingTarget": "ANY"}, "destination": map[string]any{"matchingTarget": "ANY"},
+					"downloadLimitKbps": 1000}},
+				{Name: "bp", Token: "unifi:qos:BandwidthProfile", Inputs: map[string]any{"name": bwp(l), "downloadLimitKbps": 500}},
+			}
+		},
+		Checks: append(engineGets("unifi:qos:getRule", "qr", rule, V2Store{Coll: "qos-rules", ListPath: "qos-rules", IDField: "_id"}),
+			engineGets("unifi:qos:getBandwidthProfile", "bp", bwp, ClassicStore{Path: "rest/usergroup"})...),
 	}))
 }

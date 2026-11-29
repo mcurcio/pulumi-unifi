@@ -70,6 +70,8 @@ functions:
   unifi:acl:getIpv4Rule: {class: read, checks: [get, not-found], suite: acl-read}
   unifi:acl:getMacRule: {class: read, checks: [get, not-found], suite: acl-read}
   unifi:acl:listRules: {class: read, checks: [list], suite: acl-read}
+  # acl: the site's rule ordering, read by the site's name and id
+  unifi:acl:getRuleOrdering: {class: read, checks: [get, not-found], suite: acl-read}
   # client: no client can connect to a device-less controller (the clients
   # list is empty), so the per-type client reads are checked not-found only.
   unifi:client:getTeleportClient: {class: read, checks: [not-found], limit: "no client can connect: the clients list is empty on a device-less controller", suite: client-read}
@@ -79,6 +81,8 @@ functions:
   unifi:client:listClients: {class: read, checks: [empty], limit: "no client can connect: the clients list is empty on a device-less controller", suite: client-read}
   # client: vouchers (fixture: POST /hotspot/vouchers answers 201)
   unifi:client:getVoucher: {class: read, checks: [get, not-found], suite: client-read}
+  # client: the members group (fixture: a group made through the provider)
+  unifi:client:getMemberGroup: {class: read, checks: [get, not-found], suite: client-read}
   # device: nothing can be adopted (measured: devices, pending devices, lags,
   # MC-LAG domains, switch stacks and device tags all list empty)
   unifi:device:getDevice: {class: read, checks: [not-found], limit: "no device can be adopted: the devices list is empty", suite: device-read}
@@ -110,6 +114,7 @@ functions:
   unifi:firewall:getIpv6MatchingList: {class: read, checks: [get, not-found], suite: firewall-read}
   unifi:firewall:getPortMatchingList: {class: read, checks: [get, not-found], suite: firewall-read}
   unifi:firewall:listMatchingLists: {class: read, checks: [list], suite: firewall-read}
+  unifi:firewall:getAppBlock: {class: read, checks: [get, not-found], suite: firewall-read}
   unifi:firewall:getPolicy:
     class: blocked
     reason: "Network 10.4.57 refuses the firewall policy API without a gateway: 400 api.firewall.zone-based-firewall-not-configured"
@@ -129,12 +134,18 @@ functions:
   unifi:network:getUnmanagedNetwork: {class: read, checks: [get, not-found], suite: network-read}
   unifi:network:listNetworks: {class: read, checks: [list], suite: network-read}
   unifi:network:listWans: {class: read, checks: [empty], limit: "no gateway: the WANs list is empty", suite: network-read}
-  # system (two radius profiles exist: Default and UID)
+  # qos (fixtures: a rule and a bandwidth profile made through the provider)
+  unifi:qos:getBandwidthProfile: {class: read, checks: [get, not-found], suite: qos-read}
+  unifi:qos:getRule: {class: read, checks: [get, not-found], suite: qos-read}
+  # system (two radius profiles exist: Default and UID; the NTP settings are
+  # read by the site's name and id)
+  unifi:system:getNtpSettings: {class: read, checks: [get, not-found], suite: system-read}
   unifi:system:listRadiusProfiles: {class: read, checks: [list], suite: system-read}
   # vpn (no gateway: both lists are empty)
   unifi:vpn:listServers: {class: read, checks: [empty], limit: "no gateway: the VPN servers list is empty", suite: system-read}
   unifi:vpn:listSiteToSiteTunnels: {class: read, checks: [empty], limit: "no gateway: the site-to-site tunnels list is empty", suite: system-read}
-  # wifi (fixtures: broadcasts created through the provider)
+  # wifi (fixtures: broadcasts and an AP group created through the provider)
+  unifi:wifi:getApGroup: {class: read, checks: [get, not-found], suite: wifi-read}
   unifi:wifi:getIotOptimizedBroadcast: {class: read, checks: [get, not-found], suite: wifi-read}
   unifi:wifi:getStandardBroadcast: {class: read, checks: [get, not-found], suite: wifi-read}
   unifi:wifi:listBroadcasts: {class: read, checks: [list], suite: wifi-read}

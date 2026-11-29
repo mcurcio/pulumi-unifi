@@ -64,3 +64,50 @@ func expectEmpty(t testing.TB, res map[string]any) {
 		t.Fatalf("total_count %v, want 0", tc)
 	}
 }
+
+// The getters of the engine-served kinds (docs/design/public-surface.md
+// §6.3). Their wire names are the model's, so a get is compared with the
+// fixture resource's own outputs (Same) and, independently, with the raw
+// object (Raw): the getter must read what the resource reads, and that must
+// be what the controller holds.
+
+// engineGets are a collection kind's getter checks over the declared fixture
+// ref: by its id, by its name (the natural key), and not found. name is the
+// fixture's name; store reads it raw.
+func engineGets(fn, ref string, name func(*Live) string, store Store) []ReadCheck {
+	raw := func(l *Live, t testing.TB, res map[string]any, ids map[string]string) {
+		t.Helper()
+		o, ok := store.Get(l, t, ids[ref])
+		if !ok {
+			t.Fatalf("raw read of %s %s: not found", ref, ids[ref])
+		}
+		if store.ID(o) != fmt.Sprint(res["id"]) || fmt.Sprint(o["name"]) != fmt.Sprint(res["name"]) {
+			t.Errorf("result id %v name %v, the raw object %s %v", res["id"], res["name"], store.ID(o), o["name"])
+		}
+	}
+	return []ReadCheck{
+		{Token: fn, Check: "get", Args: siteArgs(nil), Refs: map[string]string{"id": ref}, Same: ref, Raw: raw},
+		{Token: fn, Check: "get", Args: func(l *Live) map[string]any { return siteArgs(map[string]any{"id": name(l)})(l) },
+			Same: ref, Raw: raw},
+		missingOf(fn, "id"),
+	}
+}
+
+// siteGets are a singleton's getter checks: read by the site's name and by
+// its id (raw checks what the controller holds), and not found (a site the
+// controller does not have; no siteId, which would name another site).
+func siteGets(fn string, raw func(l *Live, t testing.TB, res map[string]any)) []ReadCheck {
+	check := func(l *Live, t testing.TB, res map[string]any, _ map[string]string) {
+		t.Helper()
+		if got := fmt.Sprint(res["id"]); got != l.Site.ID {
+			t.Errorf("result id %s, want the site's id %s", got, l.Site.ID)
+		}
+		raw(l, t, res)
+	}
+	return []ReadCheck{
+		{Token: fn, Check: "get", Args: func(l *Live) map[string]any { return map[string]any{"id": l.Site.Name} }, Raw: check},
+		{Token: fn, Check: "get", Args: func(l *Live) map[string]any { return map[string]any{"id": l.Site.ID, "siteId": l.Site.ID} },
+			Raw: check},
+		{Token: fn, Check: "not-found", Args: Fixed(map[string]any{"id": Missing})},
+	}
+}

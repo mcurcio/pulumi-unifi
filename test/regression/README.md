@@ -84,7 +84,12 @@ three generic lifecycles (`lifecycle.go`) and a fixture:
   object field by field (in the SDK's names; a field the result drops is a
   failure), a `list` must hold exactly the raw list's items, every page of
   it, in order and field by field, an `empty` list must be empty there too,
-  and a `not-found` read must fail saying so.
+  and a `not-found` read must fail saying so. An engine-served kind's getter
+  (whose wire names are the model's own) is checked by `engineGets` /
+  `siteGets`: a get by id and by name must equal the fixture resource's own
+  outputs field by field (`Same`, which exports them from the program) and
+  the raw object (`Raw`); a singleton's get reads the run's site by its name
+  and its id against the raw document.
 
 The `config` suite exercises every provider config behaviour, each in its own
 stack, over three probes that take every path a call can take: a framework

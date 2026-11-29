@@ -113,8 +113,25 @@ func init() {
 }
 
 // The rule functions, over one rule of each served type made through the
-// provider.
+// provider, and the site's rule ordering (its getter reads the whole order).
 func init() {
+	order := func(l *Live, t testing.TB, res map[string]any) {
+		t.Helper()
+		o, ok := officialGet(l, t, "/acl-rules/ordering")
+		if !ok {
+			t.Fatal("raw GET /acl-rules/ordering: not found")
+		}
+		want := fmt.Sprint(o["orderedAclRuleIds"])
+		if got := fmt.Sprint(res["ordered_rule_ids"]); got != want {
+			t.Errorf("ordered_rule_ids %s, the API answers %s", got, want)
+		}
+		if got := fmt.Sprint(res["effective_order"]); got != want {
+			t.Errorf("effective_order %s, the API answers %s", got, want)
+		}
+		if res["unlisted"] != "LAST" {
+			t.Errorf("unlisted %v, want LAST (what an import adopts)", res["unlisted"])
+		}
+	}
 	register(readSuite("acl-read", ReadFixture{
 		Setup: func(l *Live) []Resource {
 			return []Resource{
@@ -124,12 +141,12 @@ func init() {
 					"name": l.Prefix + "-read-aclmac", "enabled": true, "action": "BLOCK", "networkIdFilter": l.DefaultNetwork()}},
 			}
 		},
-		Checks: []ReadCheck{
+		Checks: append(siteGets("unifi:acl:getRuleOrdering", order),
 			getOf("unifi:acl:getIpv4Rule", "id", "r4", "/acl-rules/%s"),
 			missingOf("unifi:acl:getIpv4Rule", "id"),
 			getOf("unifi:acl:getMacRule", "id", "rmac", "/acl-rules/%s"),
 			missingOf("unifi:acl:getMacRule", "id"),
 			listOf("unifi:acl:listRules", "/acl-rules", "r4", "rmac"),
-		},
+		),
 	}))
 }

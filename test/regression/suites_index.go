@@ -1,5 +1,10 @@
 package regression
 
+import (
+	"fmt"
+	"testing"
+)
+
 // The index group (site-less) and the read-only catalogues: the application
 // info, the countries, the sites, and the DPI categories and applications
 // (35 and 2112 on 10.4.57: the list check reads every page of both sides).
@@ -14,13 +19,28 @@ func init() {
 			{Token: "unifi:dpi:listApplications", Check: "list", Wire: root("/dpi/applications")},
 		},
 	}))
+	// The NTP settings' getter reads the site's one document (as the
+	// resource names its fields).
+	ntp := func(l *Live, t testing.TB, res map[string]any) {
+		t.Helper()
+		docs := classicDocs(l, t, "rest/setting/ntp")
+		if len(docs) != 1 {
+			t.Fatalf("rest/setting/ntp: %d documents, want the one", len(docs))
+		}
+		for py, wire := range map[string]string{"mode": "setting_preference", "ntp_server1": "ntp_server_1",
+			"ntp_server2": "ntp_server_2", "ntp_server3": "ntp_server_3", "ntp_server4": "ntp_server_4"} {
+			if got, want := fmt.Sprint(res[py]), fmt.Sprint(docs[0][wire]); got != want {
+				t.Errorf("%s = %s, the API answers %s = %s", py, got, wire, want)
+			}
+		}
+	}
 	register(readSuite("system-read", ReadFixture{
-		Checks: []ReadCheck{
+		Checks: append(siteGets("unifi:system:getNtpSettings", ntp),
 			// The two system-defined profiles (Default and UID).
 			listOf("unifi:system:listRadiusProfiles", "/radius/profiles"),
 			// No gateway: both lists are empty.
 			emptyOf("unifi:vpn:listServers", "/vpn/servers"),
 			emptyOf("unifi:vpn:listSiteToSiteTunnels", "/vpn/site-to-site-tunnels"),
-		},
+		),
 	}))
 }

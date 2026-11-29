@@ -100,20 +100,25 @@ func init() {
 	}))
 
 	// The broadcast functions, over one broadcast of each variant made
-	// through the provider.
+	// through the provider, and the AP group's getter over one AP group.
 	register(readSuite("wifi-read", ReadFixture{
 		Setup: func(l *Live) []Resource {
 			return []Resource{
 				{Name: "std", Token: "unifi:wifi:StandardBroadcast", Inputs: standardBroadcast("read-ssid", "", false)(l)},
 				{Name: "iot", Token: "unifi:wifi:IotOptimizedBroadcast", Inputs: iotBroadcast("read-iot", "", false)(l)},
+				{Name: "apg", Token: "unifi:wifi:ApGroup", Inputs: map[string]any{"name": apgName(l), "deviceMacAddresses": []string{}}},
 			}
 		},
-		Checks: []ReadCheck{
+		Checks: append(engineGets("unifi:wifi:getApGroup", "apg", apgName, V2Store{Coll: "apgroups", ListPath: "apgroups", IDField: "_id"}),
 			getOf("unifi:wifi:getStandardBroadcast", "id", "std", "/wifi/broadcasts/%s"),
 			missingOf("unifi:wifi:getStandardBroadcast", "id"),
 			getOf("unifi:wifi:getIotOptimizedBroadcast", "id", "iot", "/wifi/broadcasts/%s"),
 			missingOf("unifi:wifi:getIotOptimizedBroadcast", "id"),
 			listOf("unifi:wifi:listBroadcasts", "/wifi/broadcasts", "std", "iot"),
-		},
+		),
 	}))
 }
+
+// apgName is the read suite's AP group (engine-served; no device MACs, as
+// nothing can be adopted).
+func apgName(l *Live) string { return l.Prefix + "-read-apg" }

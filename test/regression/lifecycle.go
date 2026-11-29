@@ -329,6 +329,13 @@ type ReadCheck struct {
 	// Want checks more of the result (nil: nothing more); ids are the
 	// setup's ids.
 	Want func(t testing.TB, result map[string]any, ids map[string]string)
+	// Same, for a get of an engine-served kind (whose wire names are the
+	// model's, not the schema's): the declared resource whose outputs the
+	// result must equal, field by field, and whose id it must carry. Raw is
+	// then the independent half: it checks the result against the raw
+	// object (nil: Wire).
+	Same string
+	Raw  func(l *Live, t testing.TB, result map[string]any, ids map[string]string)
 }
 
 // readSuite is the suite that runs fx's checks.
@@ -377,10 +384,15 @@ func runRead(r *Run, name string, fx ReadFixture) {
 		}
 		for i, c := range present {
 			spec.Invokes = append(spec.Invokes, invoke(i, c))
+			for j := range spec.Resources {
+				if c.Same != "" && spec.Resources[j].Name == c.Same {
+					spec.Resources[j].Outputs = true
+				}
+			}
 		}
 		s.Declare(spec)
 		s.Up()
-		ids, results := s.IDs(), s.Invokes()
+		ids, results, outs := s.IDs(), s.Invokes(), s.ResourceOutputs()
 		for k, v := range raw {
 			ids[k] = v
 		}
@@ -389,6 +401,16 @@ func runRead(r *Run, name string, fx ReadFixture) {
 			r.Soft(c.Token, c.Check, func(t *testing.T) {
 				if res == nil {
 					t.Fatalf("no result for %s", c.Token)
+				}
+				if c.Same != "" {
+					expectSameAsOutputs(t, res, outs[c.Same], ids[c.Same])
+				}
+				if c.Raw != nil {
+					c.Raw(l, t, res, ids)
+					if c.Want != nil {
+						c.Want(t, res, ids)
+					}
+					return
 				}
 				if c.Wire == nil {
 					t.Fatalf("%s %s: no wire check", c.Token, c.Check)

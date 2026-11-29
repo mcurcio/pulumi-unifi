@@ -4,7 +4,7 @@ Every suite drives this same program through the Pulumi CLI and the one Python
 SDK. What it declares comes from the stack config value `spec` (JSON), which
 the Go harness (test/regression/stack.go) writes before each step:
 
-  resources  [{name, token, inputs, import?, typed?}]
+  resources  [{name, token, inputs, import?, typed?, outputs?}]
              token unifi:<module>:<Name> -> pulumi_unifi.<module>.<Name>
              (module "index" -> pulumi_unifi); inputs are keyword arguments,
              already in the SDK's Python names; import adopts an existing
@@ -14,14 +14,17 @@ the Go harness (test/regression/stack.go) writes before each step:
              names): what a typed program can set (an Args class that lacks
              a field fails the program). Where the field is a union of
              variant Args classes, the value's discriminator picks the one
-             variant whose fixed discriminator it carries.
+             variant whose fixed discriminator it carries. With outputs, the
+             resource's outputs are exported (a getter's result is compared
+             with them).
   invokes    [{name, token, fn, args, refs?}]
              fn is the SDK's Python function name (get_a_record); the
              *_output form is called, so refs ({arg: resource name}) can pass
              a declared resource's id. Every invoke depends on every declared
              resource, so a list reads the fixtures it is meant to find.
 
-Exports: ids {name: id} and invokes {name: result as a plain dict}.
+Exports: ids {name: id}, invokes {name: result as a plain dict} and outputs
+{name: the outputs of a resource declared with outputs, as a plain dict}.
 The API key comes from the UNIFI_APIKEY environment variable only.
 """
 
@@ -132,7 +135,16 @@ def typed_inputs(cls, inputs, home):
             for k, v in inputs.items()}
 
 
+def outputs_of(res):
+    """A resource's outputs (the properties its SDK class declares) as one
+    output of a plain dict."""
+    names = sorted(n for n, v in vars(type(res)).items() if isinstance(v, property) and not n.startswith("_"))
+    return pulumi.Output.all(*[getattr(res, n) for n in names]).apply(
+        lambda vals: {n: plain(v) for n, v in zip(names, vals)})
+
+
 declared = {}
+exported = {}
 for r in spec.get("resources", []):
     home = module(r["token"])
     cls = getattr(home, r["token"].split(":")[2])
@@ -141,6 +153,8 @@ for r in spec.get("resources", []):
     if r.get("typed"):
         inputs = typed_inputs(cls, inputs, home)
     declared[r["name"]] = cls(r["name"], opts=opts, **inputs)
+    if r.get("outputs"):
+        exported[r["name"]] = outputs_of(declared[r["name"]])
 
 results = {}
 for i in spec.get("invokes", []):
@@ -153,3 +167,4 @@ for i in spec.get("invokes", []):
 
 pulumi.export("ids", {name: r.id for name, r in declared.items()})
 pulumi.export("invokes", results)
+pulumi.export("outputs", exported)

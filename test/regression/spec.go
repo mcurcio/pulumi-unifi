@@ -24,6 +24,9 @@ type Resource struct {
 	// Typed builds every nested object with the SDK's typed Args class
 	// (nested keys in schema names) instead of a plain dict.
 	Typed bool
+	// Outputs exports the resource's outputs (SDK names), for a getter's
+	// result to be compared with.
+	Outputs bool
 }
 
 // Invoke is one declared function call.
@@ -42,6 +45,7 @@ func (s Spec) JSON() string {
 		Inputs map[string]any `json:"inputs,omitempty"`
 		Import string         `json:"import,omitempty"`
 		Typed  bool           `json:"typed,omitempty"`
+		Outs   bool           `json:"outputs,omitempty"`
 	}
 	type inv struct {
 		Name  string            `json:"name"`
@@ -55,7 +59,7 @@ func (s Spec) JSON() string {
 		Invokes   []inv `json:"invokes"`
 	}{Resources: []res{}, Invokes: []inv{}}
 	for _, r := range s.Resources {
-		doc.Resources = append(doc.Resources, res{Name: r.Name, Token: r.Token, Inputs: pyKeys(r.Inputs), Import: r.Import, Typed: r.Typed})
+		doc.Resources = append(doc.Resources, res{Name: r.Name, Token: r.Token, Inputs: pyKeys(r.Inputs), Import: r.Import, Typed: r.Typed, Outs: r.Outputs})
 	}
 	for _, i := range s.Invokes {
 		refs := map[string]string{}

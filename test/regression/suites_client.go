@@ -39,9 +39,15 @@ func init() {
 // The client functions. No client can connect to a device-less controller
 // (the clients list is empty), so the per-type client reads are checked
 // not-found only. A voucher is made raw (no resource makes one: POST
-// /hotspot/vouchers answers 201 with the vouchers made).
+// /hotspot/vouchers answers 201 with the vouchers made). The members group's
+// getter reads one group made through the provider.
 func init() {
+	nmgName := func(l *Live) string { return l.Prefix + "-read-nmg" }
 	register(readSuite("client-read", ReadFixture{
+		Setup: func(l *Live) []Resource {
+			return []Resource{{Name: "nmg", Token: "unifi:client:MemberGroup",
+				Inputs: map[string]any{"name": nmgName(l), "type": "CLIENTS", "members": []string{"02:00:5e:00:00:30"}}}}
+		},
 		Raw: func(l *Live, t testing.TB) map[string]string {
 			var made []string // every voucher the POST made, deleted even if the check below fails
 			t.Cleanup(func() {
@@ -64,8 +70,9 @@ func init() {
 			}
 			return map[string]string{"voucher": made[0]}
 		},
-		Checks: []ReadCheck{
-			{Token: "unifi:client:getVoucher", Check: "get", Args: siteArgs(nil),
+		Checks: append(engineGets("unifi:client:getMemberGroup", "nmg", nmgName,
+			V2Store{Coll: "network-members-group", ListPath: "network-members-groups", IDField: "id"}),
+			ReadCheck{Token: "unifi:client:getVoucher", Check: "get", Args: siteArgs(nil),
 				RawRefs: map[string]string{"id": "voucher"}, Wire: at("/hotspot/vouchers/%s", "voucher")},
 			missingOf("unifi:client:getVoucher", "id"),
 			emptyOf("unifi:client:listClients", "/clients"),
@@ -73,6 +80,6 @@ func init() {
 			missingOf("unifi:client:getVpnClient", "id"),
 			missingOf("unifi:client:getWiredClient", "id"),
 			missingOf("unifi:client:getWirelessClient", "id"),
-		},
+		),
 	}))
 }

@@ -63,8 +63,10 @@ func init() {
 }
 
 // The matching list functions, over one list of each variant made through
-// the provider (each variant's getter reads its own; the list holds all).
+// the provider (each variant's getter reads its own; the list holds all),
+// and the app block's getter over one app block.
 func init() {
+	fabName := func(l *Live) string { return l.Prefix + "-read-fab" }
 	register(readSuite("firewall-read", ReadFixture{
 		Setup: func(l *Live) []Resource {
 			ml := func(name, token, short string, item map[string]any) Resource {
@@ -75,9 +77,12 @@ func init() {
 				ml("ml4", "unifi:firewall:Ipv4MatchingList", "4", map[string]any{"type": "IP_ADDRESS", "value": "192.0.2.1"}),
 				ml("ml6", "unifi:firewall:Ipv6MatchingList", "6", map[string]any{"type": "IP_ADDRESS", "value": "2001:db8::1"}),
 				ml("mlp", "unifi:firewall:PortMatchingList", "p", map[string]any{"type": "PORT_NUMBER", "value": 443}),
+				{Name: "fab", Token: "unifi:firewall:AppBlock", Inputs: map[string]any{"name": fabName(l),
+					"applicationIds": []int{5}, "schedule": map[string]any{"mode": "ALWAYS"}}},
 			}
 		},
-		Checks: []ReadCheck{
+		Checks: append(engineGets("unifi:firewall:getAppBlock", "fab", fabName,
+			V2Store{Coll: "firewall-app-blocks", ListPath: "firewall-app-blocks", IDField: "_id"}),
 			getOf("unifi:firewall:getIpv4MatchingList", "id", "ml4", "/traffic-matching-lists/%s"),
 			missingOf("unifi:firewall:getIpv4MatchingList", "id"),
 			getOf("unifi:firewall:getIpv6MatchingList", "id", "ml6", "/traffic-matching-lists/%s"),
@@ -85,6 +90,6 @@ func init() {
 			getOf("unifi:firewall:getPortMatchingList", "id", "mlp", "/traffic-matching-lists/%s"),
 			missingOf("unifi:firewall:getPortMatchingList", "id"),
 			listOf("unifi:firewall:listMatchingLists", "/traffic-matching-lists", "ml4", "ml6", "mlp"),
-		},
+		),
 	}))
 }

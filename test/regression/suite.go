@@ -232,6 +232,17 @@ func (s *Stack) Invokes() map[string]any {
 	return out
 }
 
+// ResourceOutputs are the outputs the program exports for the resources
+// declared with Outputs (SDK names), by resource name.
+func (s *Stack) ResourceOutputs() map[string]map[string]any {
+	s.T.Helper()
+	out := map[string]map[string]any{}
+	if raw, ok := s.Outputs(s.Name)["outputs"]; ok {
+		decode(s.T, raw, &out)
+	}
+	return out
+}
+
 // URN returns the URN of the declared resource name in the stack's state.
 func (s *Stack) URN(name string) string {
 	s.T.Helper()
