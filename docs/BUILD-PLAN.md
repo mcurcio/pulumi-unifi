@@ -124,21 +124,22 @@ Tier-2 provisioning.)*
 
 ### Phase 5 hardening (from the triad review)
 
-- **CI determinism gate must cover all four artifacts.** Nothing is committed to diff against, so the
-  guard is re-run-equality, not committed-match: `make generate` twice and byte-compare `schema.json`,
-  `metadata.json`, `openapi_generated.yml`, and `sdk/` across the two runs. `TestPipelineDeterministic`
-  covers schema + metadata; extend it (or a CI step) to the OpenAPI doc and SDK.
-- **Token-set / exclusion drift guard.** On spec bump, diff the resource + function token set and
-  require human sign-off on additions (catches `ExcludedPaths` drift and surprise resource promotion).
-  Add a no-Docker unit test asserting (a) the integration token still exists in `schema.json` and
-  (b) every `excludedPaths` entry matches a path in the sanitized spec — converts two silent
-  spec-bump failures into loud ones in the default gate.
-- **Harden `test-mock` teardown** (`Makefile`): a `compose up --wait` failure currently leaves the
-  stack up (teardown is welded to the test command's exit, not bring-up). Wrap bring-up + run +
-  down in one block with a trap so cleanup is unconditional.
-- **Record dependency-pin rationale.** `pulschema` / `pulumi-provider-framework` are untagged
-  `v0.0.0-<sha>` pseudo-versions; add a one-line note per pin (what each SHA provides) so the next
-  bump isn't archaeology.
+All four items are **built** (verified before the contract freeze):
+
+- **CI determinism gate covers all four artifacts, built.** The CI `determinism` job runs `make
+  generate` twice and byte-compares the generated artifacts and `sdk/` across the two runs (nothing
+  generated is committed, so the guard is re-run-equality); `TestPipelineDeterministic` covers schema +
+  metadata in `make test`.
+- **Token-set / exclusion drift guard, built.** `provider/pkg/gen/testdata/tokens.txt` is the committed
+  inventory of every resource, function and type token: `TestTokenSetMatchesGolden` (model-free, `make
+  test`) and `TestUnifiedSurface` (with the model) fail on any addition or removal until the golden is
+  rebased deliberately (the human sign-off). The dead-entry check is `TestExcludedPathsResolve` and
+  `TestMappingsExcludedPathsMatchSpec`: every `excludedPaths` entry must match a path in the fixed spec.
+- **`test-mock` teardown is unconditional, built.** The `Makefile` recipe is one shell block with `trap
+  'docker compose ... down -v' EXIT` around bring-up, the readiness wait and the run, so a failing `up
+  --wait` still tears the stack down.
+- **Dependency-pin rationale, built.** `provider/go.mod` carries a note on each untagged pseudo-version
+  pin (`pulschema`, `pulumi-provider-framework`): what the SHA provides and what to re-verify on a bump.
 
 **Done when:** a tagged release's `PluginDownloadURL` resolves and `pulumi up` auto-installs the
 plugin on a clean machine/container.

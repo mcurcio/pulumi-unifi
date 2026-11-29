@@ -160,10 +160,11 @@ test:: $(SPEC)
 # Bring-up + run + teardown are one shell block with `trap … EXIT`, so the stack
 # is torn down even when `up --wait` itself fails (F-M5.4) — previously the down
 # was welded to the test command's exit and a bring-up failure left it up.
+# `down -v` also drops the anonymous volumes the caddy image declares.
 test-mock:: build
 	./test/mock/gen-certs.sh
 	set -e; \
-	trap 'docker compose -f $(MOCK_COMPOSE) down' EXIT; \
+	trap 'docker compose -f $(MOCK_COMPOSE) down -v' EXIT; \
 	docker compose -f $(MOCK_COMPOSE) up -d --wait; \
 	echo "waiting for the mock to serve through TLS (Prism boot lags container state)..."; \
 	ready=; \
