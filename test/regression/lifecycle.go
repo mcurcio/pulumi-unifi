@@ -289,7 +289,11 @@ func expectDrift(t *testing.T, ch []harness.Step, field string) {
 // ReadFixture is a set of read checks over fixtures the suite declares
 // through the provider.
 type ReadFixture struct {
-	Setup  func(l *Live) []Resource // nil: none
+	Setup func(l *Live) []Resource // nil: none
+	// Raw makes fixtures no resource can (raw wire; nil: none): their ids
+	// by name, for RawRefs and the wire paths. Its cleanup runs on failure
+	// too.
+	Raw    func(l *Live, t testing.TB) (ids map[string]string, cleanup func())
 	Checks []ReadCheck
 }
 
@@ -299,7 +303,15 @@ type ReadCheck struct {
 	Check string // one of ReadChecks
 	Args  Values // nil: none
 	Refs  map[string]string
-	// Want checks the result (get, list, empty); ids are the setup's ids.
+	// RawRefs: argument -> the id of a Raw fixture.
+	RawRefs map[string]string
+	// Wire is the raw path (from the edge root) that answers the same read,
+	// the independent check: a get must equal its object field by field (in
+	// the SDK's names), a list must hold exactly its ids and total, an empty
+	// list must be empty there too. nil only for not-found.
+	Wire func(l *Live, ids map[string]string) string
+	// Want checks more of the result (nil: nothing more); ids are the
+	// setup's ids.
 	Want func(t testing.TB, result map[string]any, ids map[string]string)
 }
 
@@ -327,10 +339,19 @@ func runRead(r *Run, name string, fx ReadFixture) {
 		}
 	}
 	l := r.Live
+	raw := map[string]string{}
+	if fx.Raw != nil {
+		ids, cleanup := fx.Raw(l, r.T)
+		r.T.Cleanup(cleanup) // after the stacks' destroy
+		raw = ids
+	}
 	invoke := func(i int, c ReadCheck) Invoke {
-		inv := Invoke{Name: fmt.Sprintf("c%d", i), Token: c.Token, Refs: c.Refs}
+		inv := Invoke{Name: fmt.Sprintf("c%d", i), Token: c.Token, Refs: c.Refs, Args: map[string]any{}}
 		if c.Args != nil {
 			inv.Args = c.Args(l)
+		}
+		for arg, ref := range c.RawRefs {
+			inv.Args[arg] = raw[ref]
 		}
 		return inv
 	}
@@ -346,20 +367,39 @@ func runRead(r *Run, name string, fx ReadFixture) {
 		s.Declare(spec)
 		s.Up()
 		ids, results := s.IDs(), s.Invokes()
+		for k, v := range raw {
+			ids[k] = v
+		}
 		for i, c := range present {
 			res, _ := results[fmt.Sprintf("c%d", i)].(map[string]any)
-			r.Step(c.Token, c.Check, func(t *testing.T) {
+			r.Soft(c.Token, c.Check, func(t *testing.T) {
 				if res == nil {
 					t.Fatalf("no result for %s", c.Token)
 				}
-				c.Want(t, res, ids)
+				if c.Wire == nil {
+					t.Fatalf("%s %s: no wire check", c.Token, c.Check)
+				}
+				path := c.Wire(l, ids)
+				switch c.Check {
+				case "get":
+					raw, ok := rawGet(l, t, path)
+					if !ok {
+						t.Fatalf("raw GET %s: not found", path)
+					}
+					expectSameAsWire(t, res, raw)
+				case "list", "empty":
+					expectSameList(t, l, res, path, c.Check == "empty")
+				}
+				if c.Want != nil {
+					c.Want(t, res, ids)
+				}
 			})
 		}
 	}
 	if len(missing) > 0 {
 		s := r.Stack(name + "-nf")
 		for i, c := range missing {
-			r.Step(c.Token, c.Check, func(t *testing.T) {
+			r.Soft(c.Token, c.Check, func(t *testing.T) {
 				s.Declare(Spec{Invokes: []Invoke{invoke(i, c)}})
 				out, err := s.Run("preview", "-s", s.Name)
 				if err == nil {

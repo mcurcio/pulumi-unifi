@@ -218,6 +218,11 @@ Server** with a minted `X-API-Key` (Network app → Settings → Integrations).
   path (gen + the model merge + public naming); `provider/pkg/private` keeps the overrides, the model
   gen and the model checks. `TestLayerBoundaries` checks the imports, `TestNoBackendInMessages` the
   runtime messages.
+- **Polymorphic nested types (open defect):** a discriminated object used anywhere but as a whole
+  resource body (a nested property, a list item, a getter shared by the variants) is typed as its
+  base alone, so SDK inputs and outputs lack every variant field (e.g. a broadcast's
+  `securityConfiguration.passphrase`, a matching list's `items`). `make test-regression` fails
+  those reads; see test/regression/README.md "Known defects".
 - **Ids:** the canonical id, no prefix (the site id for `acl:RuleOrdering`, the object id for model
   kinds). Legacy `private:<id>`/`official:<site>` ids are accepted everywhere and Read returns the
   canonical id, so `pulumi refresh` rewrites state. Import takes the id or the natural key.

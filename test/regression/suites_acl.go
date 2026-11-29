@@ -108,3 +108,25 @@ func init() {
 		},
 	}))
 }
+
+// The rule functions, over one rule of each served type made through the
+// provider.
+func init() {
+	register(readSuite("acl-read", ReadFixture{
+		Setup: func(l *Live) []Resource {
+			return []Resource{
+				{Name: "r4", Token: "unifi:acl:Ipv4Rule", Inputs: map[string]any{
+					"name": l.Prefix + "-read-acl4", "enabled": true, "action": "BLOCK", "protocolFilter": []string{"TCP"}}},
+				{Name: "rmac", Token: "unifi:acl:MacRule", Inputs: map[string]any{
+					"name": l.Prefix + "-read-aclmac", "enabled": true, "action": "BLOCK", "networkIdFilter": l.defaultNetworkID(l.Ctl.T)}},
+			}
+		},
+		Checks: []ReadCheck{
+			getOf("unifi:acl:getIpv4Rule", "aclRuleId", "r4", "/acl-rules/%s"),
+			missingOf("unifi:acl:getIpv4Rule", "aclRuleId"),
+			getOf("unifi:acl:getMacRule", "aclRuleId", "rmac", "/acl-rules/%s"),
+			missingOf("unifi:acl:getMacRule", "aclRuleId"),
+			listOf("unifi:acl:listRules", "/acl-rules", "r4", "rmac"),
+		},
+	}))
+}

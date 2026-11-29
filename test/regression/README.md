@@ -66,11 +66,35 @@ three generic lifecycles (`lifecycle.go`) and a fixture:
   (`Remove`) and a sweep of leftovers. An official (framework-served) kind is
   data: `officialSuite(name, OfficialKind{...})` derives its fixture from the
   collection path, the variant's discriminator and the inputs, since the
-  official API's wire names are the schema's;
+  official API's wire names are the schema's. A model kind (private v2 or
+  classic, engine-served) is data too: `modelSuite(name, ModelKind{...})`
+  takes its `Store` (`V2Store` or `ClassicStore`: the raw collection, item
+  path and id field) and the expected wire values separately from the inputs,
+  since the model's wire names are its own (snake_case), so the check never
+  relies on the provider's name mapping;
 - `singletonSuite(name, SingletonFixture{...})`: the same, plus `Restore`,
   which always puts the object back as it was before the run;
 - `readSuite(name, ReadFixture{...})`: fixtures declared through the provider
-  and one check per function and step.
+  (or made raw, `Raw`, where no resource makes one: a hotspot voucher) and
+  one check per function and step. Every check has its independent half,
+  `Wire`, the raw path that answers the same read: a `get` must equal the raw
+  object field by field (in the SDK's names; a field the result drops is a
+  failure), a `list` must hold exactly the raw list's items, every page of
+  it, in order and field by field, an `empty` list must be empty there too,
+  and a `not-found` read must fail saying so.
+
+The `config` suite exercises every provider config behaviour, each in its own
+stack, over three probes that take every path a call can take: a framework
+function (`index:getInfo`), a framework resource (`dns:TxtRecord`) and an
+engine resource with an exact version policy (`qos:BandwidthProfile`). A
+behaviour either works (every probe succeeds and its object is read back raw
+on the site, then destroyed) or fails each probe alone with the expected
+message, never a crash, and creates nothing. The key, where a behaviour sets
+it in stack config, reaches `pulumi config set --secret` on stdin, never a
+command line; the suite then checks that neither the stack config nor the
+state nor `stack export` holds it in plaintext. The version guard is
+exercised against the same console through a local TLS proxy that answers
+its Network version (`stat/sysinfo`) as another release (`proxy.go`).
 
 Every suite drives the one data-driven program in `program/`: the harness
 writes the resources and invokes to declare as the stack config value `spec`
@@ -87,3 +111,24 @@ the shared live harness (`test/live/harness`), the same the CLI driver
 `REGRESSION_SUITES=dns-a-record,dns-read` runs only those suites (the others
 report `not-run`); `REGRESSION_STRICT=1` fails the run while any entry is
 pending.
+
+## Known defects the suite measures
+
+- **Polymorphic nested and list types collapse to their base** (all
+  framework-served functions over discriminated objects). The spec models 77
+  objects as a base with a `discriminator.mapping` to variants (`allOf` the
+  base plus their own fields); the schema types every use of such an object
+  that is not a whole resource body (a nested property, a list item, a
+  getter shared by the variants) as the base alone, so the SDK result drops
+  every variant field. Measured on 10.4.57: `dns:listPolicies` items lose
+  `ipv4Address`, `ttlSeconds`, `text`, ...; `acl:listRules` loses
+  `protocolFilter` and `networkIdFilter`; `firewall:getMatchingList` and
+  `listMatchingLists` lose `items`; `wifi:getStandardBroadcast` /
+  `getIotOptimizedBroadcast` lose `securityConfiguration.passphrase` (and
+  `fastRoamingEnabled`), `listBroadcasts` loses
+  `broadcastingFrequenciesGHz`; `network:getGatewayNetwork` loses the DHCP
+  details of `ipv4Configuration`, and every `metadata` loses `configurable`
+  (`listNetworks`, `listRadiusProfiles`). The same types are the inputs'
+  nested types (`securityConfiguration`, matching list `items`), so a typed
+  SDK program cannot set them either (the suites pass them as plain dicts).
+  Those read items fail until the schema represents the variants.

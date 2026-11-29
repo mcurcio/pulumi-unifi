@@ -86,6 +86,9 @@ type Run struct {
 	// on it and are recorded as skipped.
 	broken map[string]string
 	stacks []*Stack
+	// cur is the running step's test (nil between steps): a stack made
+	// inside a step reports to it.
+	cur *testing.T
 }
 
 // NewRun is a run of suite s under t.
@@ -118,10 +121,12 @@ func (r *Run) step(item, step string, fn func(t *testing.T), breaks bool) bool {
 	ok := r.T.Run(subtestName(item, step), func(t *testing.T) {
 		// The stacks report to the running step (FailNow must be called
 		// from its own goroutine), then back to the suite.
+		r.cur = t
 		for _, s := range r.stacks {
 			s.T = t
 		}
 		defer func() {
+			r.cur = nil
 			for _, s := range r.stacks {
 				s.T = r.T
 			}
@@ -154,9 +159,24 @@ type Stack struct {
 // Its cleanup destroys whatever the stack still holds and removes it.
 func (r *Run) Stack(name string) *Stack {
 	r.T.Helper()
+	return r.StackWith(name, r.Live.Provider(), nil)
+}
+
+// StackWith is Stack with its own provider config and, when env is not nil,
+// the child environment env makes of the default one (the config suite's
+// variations: no key, a wrong key, the host from the environment).
+func (r *Run) StackWith(name string, cfg map[string]string, env func([]string) []string) *Stack {
+	r.T.Helper()
 	stack := r.Live.Prefix + "-" + name
-	p := harness.NewCLI(r.T, r.Live.Pulumi, r.Live.Work, "program", "program-"+name)
-	p.StackInit(stack, r.Live.Provider())
+	var t testing.TB = r.T
+	if r.cur != nil {
+		t = r.cur
+	}
+	p := harness.NewCLI(t, r.Live.Pulumi, r.Live.Work, "program", "program-"+name)
+	if env != nil {
+		p.Env = env(p.Env)
+	}
+	p.StackInit(stack, cfg)
 	s := &Stack{CLI: p, Name: stack}
 	r.stacks = append(r.stacks, s)
 	r.T.Cleanup(func() {

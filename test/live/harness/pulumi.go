@@ -53,10 +53,20 @@ func NewCLI(t testing.TB, bin, work, progSrc, name string, extraEnv ...string) *
 // text both.
 func (p *CLI) Run(args ...string) (string, error) {
 	p.T.Helper()
+	return p.RunInput("", args...)
+}
+
+// RunInput is Run with input on the command's stdin (how a secret reaches
+// `pulumi config set --secret` without ever being on a command line).
+func (p *CLI) RunInput(input string, args ...string) (string, error) {
+	p.T.Helper()
 	args = append(args, "--non-interactive")
 	cmd := exec.Command(p.Bin, args...)
 	cmd.Dir = p.Dir
 	cmd.Env = p.Env
+	if input != "" {
+		cmd.Stdin = strings.NewReader(input)
+	}
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	start := time.Now()

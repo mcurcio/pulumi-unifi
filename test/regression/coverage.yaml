@@ -27,7 +27,7 @@ resources:
   unifi:acl:MacRule: {class: crud, suite: acl-mac-rule}
   unifi:acl:RuleOrdering: {class: singleton, suite: acl-rule-ordering}
   # client
-  unifi:client:MemberGroup: {class: crud}
+  unifi:client:MemberGroup: {class: crud, suite: client-member-group}
   # dns
   unifi:dns:ARecord: {class: crud, suite: dns-a-record}
   unifi:dns:AaaaRecord: {class: crud, suite: dns-aaaa-record}
@@ -37,7 +37,7 @@ resources:
   unifi:dns:SrvRecord: {class: crud, suite: dns-srv-record}
   unifi:dns:TxtRecord: {class: crud, suite: dns-txt-record}
   # firewall
-  unifi:firewall:AppBlock: {class: crud}
+  unifi:firewall:AppBlock: {class: crud, suite: firewall-app-block}
   unifi:firewall:Ipv4MatchingList: {class: crud, suite: firewall-ipv4-matching-list}
   unifi:firewall:Ipv6MatchingList: {class: crud, suite: firewall-ipv6-matching-list}
   unifi:firewall:PortMatchingList: {class: crud, suite: firewall-port-matching-list}
@@ -56,8 +56,8 @@ resources:
     reason: "needs an adopted L3 switch (deviceId): the devices list is empty and POST /networks (management SWITCH) answers 400 api.request.invalid-reference (\"Device with id=... does not exist\")"
   unifi:network:UnmanagedNetwork: {class: crud, suite: network-unmanaged-network}
   # qos
-  unifi:qos:BandwidthProfile: {class: crud}
-  unifi:qos:Rule: {class: crud}
+  unifi:qos:BandwidthProfile: {class: crud, suite: qos-bandwidth-profile}
+  unifi:qos:Rule: {class: crud, suite: qos-rule}
   # system
   unifi:system:NtpSettings: {class: singleton, suite: system-ntp-settings}
   # wifi
@@ -67,47 +67,47 @@ resources:
 
 functions:
   # acl (fixtures: rules created through the provider)
-  unifi:acl:getIpv4Rule: {class: read, checks: [get, not-found]}
-  unifi:acl:getMacRule: {class: read, checks: [get, not-found]}
-  unifi:acl:listRules: {class: read, checks: [list]}
+  unifi:acl:getIpv4Rule: {class: read, checks: [get, not-found], suite: acl-read}
+  unifi:acl:getMacRule: {class: read, checks: [get, not-found], suite: acl-read}
+  unifi:acl:listRules: {class: read, checks: [list], suite: acl-read}
   # client: no client can connect to a device-less controller (the clients
   # list is empty), so the per-type client reads are checked not-found only.
-  unifi:client:getTeleportClient: {class: read, checks: [not-found], limit: "no client can connect: the clients list is empty on a device-less controller"}
-  unifi:client:getVpnClient: {class: read, checks: [not-found], limit: "no client can connect: the clients list is empty on a device-less controller"}
-  unifi:client:getWiredClient: {class: read, checks: [not-found], limit: "no client can connect: the clients list is empty on a device-less controller"}
-  unifi:client:getWirelessClient: {class: read, checks: [not-found], limit: "no client can connect: the clients list is empty on a device-less controller"}
-  unifi:client:listClients: {class: read, checks: [empty], limit: "no client can connect: the clients list is empty on a device-less controller"}
+  unifi:client:getTeleportClient: {class: read, checks: [not-found], limit: "no client can connect: the clients list is empty on a device-less controller", suite: client-read}
+  unifi:client:getVpnClient: {class: read, checks: [not-found], limit: "no client can connect: the clients list is empty on a device-less controller", suite: client-read}
+  unifi:client:getWiredClient: {class: read, checks: [not-found], limit: "no client can connect: the clients list is empty on a device-less controller", suite: client-read}
+  unifi:client:getWirelessClient: {class: read, checks: [not-found], limit: "no client can connect: the clients list is empty on a device-less controller", suite: client-read}
+  unifi:client:listClients: {class: read, checks: [empty], limit: "no client can connect: the clients list is empty on a device-less controller", suite: client-read}
   # client: vouchers (fixture: POST /hotspot/vouchers answers 201)
-  unifi:client:getVoucher: {class: read, checks: [get, not-found]}
+  unifi:client:getVoucher: {class: read, checks: [get, not-found], suite: client-read}
   # device: nothing can be adopted (measured: devices, pending devices, lags,
   # MC-LAG domains, switch stacks and device tags all list empty)
-  unifi:device:getDevice: {class: read, checks: [not-found], suite: device-read, limit: "no device can be adopted: the devices list is empty"}
-  unifi:device:getLocalLag: {class: read, checks: [not-found], limit: "no device can be adopted: the lags list is empty"}
-  unifi:device:getMcLag: {class: read, checks: [not-found], limit: "no device can be adopted: the lags list is empty"}
-  unifi:device:getMcLagDomain: {class: read, checks: [not-found], limit: "no device can be adopted: the MC-LAG domains list is empty"}
-  unifi:device:getSwitchStack: {class: read, checks: [not-found], limit: "no device can be adopted: the switch stacks list is empty"}
-  unifi:device:getSwitchStackLag: {class: read, checks: [not-found], limit: "no device can be adopted: the lags list is empty"}
-  unifi:device:listDevices: {class: read, checks: [empty], suite: device-read, limit: "no device can be adopted: the devices list is empty"}
-  unifi:device:listLags: {class: read, checks: [empty], limit: "no device can be adopted"}
-  unifi:device:listMcLagDomains: {class: read, checks: [empty], limit: "no device can be adopted"}
-  unifi:device:listPendingDevices: {class: read, checks: [empty], limit: "no device is waiting for adoption"}
-  unifi:device:listSwitchStacks: {class: read, checks: [empty], limit: "no device can be adopted"}
-  unifi:device:listTags: {class: read, checks: [empty], limit: "device tags need devices; the list is empty"}
+  unifi:device:getDevice: {class: read, checks: [not-found], limit: "no device can be adopted: the devices list is empty", suite: device-read}
+  unifi:device:getLocalLag: {class: read, checks: [not-found], limit: "no device can be adopted: the lags list is empty", suite: device-read}
+  unifi:device:getMcLag: {class: read, checks: [not-found], limit: "no device can be adopted: the lags list is empty", suite: device-read}
+  unifi:device:getMcLagDomain: {class: read, checks: [not-found], limit: "no device can be adopted: the MC-LAG domains list is empty", suite: device-read}
+  unifi:device:getSwitchStack: {class: read, checks: [not-found], limit: "no device can be adopted: the switch stacks list is empty", suite: device-read}
+  unifi:device:getSwitchStackLag: {class: read, checks: [not-found], limit: "no device can be adopted: the lags list is empty", suite: device-read}
+  unifi:device:listDevices: {class: read, checks: [empty], limit: "no device can be adopted: the devices list is empty", suite: device-read}
+  unifi:device:listLags: {class: read, checks: [empty], limit: "no device can be adopted", suite: device-read}
+  unifi:device:listMcLagDomains: {class: read, checks: [empty], limit: "no device can be adopted", suite: device-read}
+  unifi:device:listPendingDevices: {class: read, checks: [empty], limit: "no device is waiting for adoption", suite: device-read}
+  unifi:device:listSwitchStacks: {class: read, checks: [empty], limit: "no device can be adopted", suite: device-read}
+  unifi:device:listTags: {class: read, checks: [empty], limit: "device tags need devices; the list is empty", suite: device-read}
   # dns (fixtures: records created through the provider)
   unifi:dns:getARecord: {class: read, checks: [get, not-found], suite: dns-read}
-  unifi:dns:getAaaaRecord: {class: read, checks: [get, not-found]}
-  unifi:dns:getCnameRecord: {class: read, checks: [get, not-found]}
-  unifi:dns:getForwardDomain: {class: read, checks: [get, not-found]}
-  unifi:dns:getMxRecord: {class: read, checks: [get, not-found]}
-  unifi:dns:getSrvRecord: {class: read, checks: [get, not-found]}
-  unifi:dns:getTxtRecord: {class: read, checks: [get, not-found]}
+  unifi:dns:getAaaaRecord: {class: read, checks: [get, not-found], suite: dns-read}
+  unifi:dns:getCnameRecord: {class: read, checks: [get, not-found], suite: dns-read}
+  unifi:dns:getForwardDomain: {class: read, checks: [get, not-found], suite: dns-read}
+  unifi:dns:getMxRecord: {class: read, checks: [get, not-found], suite: dns-read}
+  unifi:dns:getSrvRecord: {class: read, checks: [get, not-found], suite: dns-read}
+  unifi:dns:getTxtRecord: {class: read, checks: [get, not-found], suite: dns-read}
   unifi:dns:listPolicies: {class: read, checks: [list], suite: dns-read}
   # dpi (read-only catalogues: 35 categories, 2112 applications)
-  unifi:dpi:listApplicationCategories: {class: read, checks: [list]}
-  unifi:dpi:listApplications: {class: read, checks: [list]}
+  unifi:dpi:listApplicationCategories: {class: read, checks: [list], suite: index-read}
+  unifi:dpi:listApplications: {class: read, checks: [list], suite: index-read}
   # firewall
-  unifi:firewall:getMatchingList: {class: read, checks: [get, not-found]}
-  unifi:firewall:listMatchingLists: {class: read, checks: [list]}
+  unifi:firewall:getMatchingList: {class: read, checks: [get, not-found], suite: firewall-read}
+  unifi:firewall:listMatchingLists: {class: read, checks: [list], suite: firewall-read}
   unifi:firewall:getPolicy:
     class: blocked
     reason: "Network 10.4.57 refuses the firewall policy API without a gateway: 400 api.firewall.zone-based-firewall-not-configured"
@@ -118,39 +118,40 @@ functions:
     class: blocked
     reason: "GET /firewall/policies answers 400 api.firewall.zone-based-firewall-not-configured on a controller without a gateway"
   # index (site-less)
-  unifi:index:getInfo: {class: read, checks: [get]}
-  unifi:index:listCountries: {class: read, checks: [list]}
-  unifi:index:listSites: {class: read, checks: [list]}
+  unifi:index:getInfo: {class: read, checks: [get], suite: index-read}
+  unifi:index:listCountries: {class: read, checks: [list], suite: index-read}
+  unifi:index:listSites: {class: read, checks: [list], suite: index-read}
   # network
-  unifi:network:getGatewayNetwork: {class: read, checks: [get, not-found], limit: "get reads the system-defined Default network (no gateway network can be created)"}
-  unifi:network:getSwitchNetwork: {class: read, checks: [not-found], limit: "no switch network can be created (needs an adopted L3 switch)"}
-  unifi:network:getUnmanagedNetwork: {class: read, checks: [get, not-found]}
-  unifi:network:listNetworks: {class: read, checks: [list]}
-  unifi:network:listWans: {class: read, checks: [empty], limit: "no gateway: the WANs list is empty"}
+  unifi:network:getGatewayNetwork: {class: read, checks: [get, not-found], limit: "get reads the system-defined Default network (no gateway network can be created)", suite: network-read}
+  unifi:network:getSwitchNetwork: {class: read, checks: [not-found], limit: "no switch network can be created (needs an adopted L3 switch)", suite: network-read}
+  unifi:network:getUnmanagedNetwork: {class: read, checks: [get, not-found], suite: network-read}
+  unifi:network:listNetworks: {class: read, checks: [list], suite: network-read}
+  unifi:network:listWans: {class: read, checks: [empty], limit: "no gateway: the WANs list is empty", suite: network-read}
   # system (two radius profiles exist: Default and UID)
-  unifi:system:listRadiusProfiles: {class: read, checks: [list]}
+  unifi:system:listRadiusProfiles: {class: read, checks: [list], suite: system-read}
   # vpn (no gateway: both lists are empty)
-  unifi:vpn:listServers: {class: read, checks: [empty], limit: "no gateway: the VPN servers list is empty"}
-  unifi:vpn:listSiteToSiteTunnels: {class: read, checks: [empty], limit: "no gateway: the site-to-site tunnels list is empty"}
+  unifi:vpn:listServers: {class: read, checks: [empty], limit: "no gateway: the VPN servers list is empty", suite: system-read}
+  unifi:vpn:listSiteToSiteTunnels: {class: read, checks: [empty], limit: "no gateway: the site-to-site tunnels list is empty", suite: system-read}
   # wifi (fixtures: broadcasts created through the provider)
-  unifi:wifi:getIotOptimizedBroadcast: {class: read, checks: [get, not-found]}
-  unifi:wifi:getStandardBroadcast: {class: read, checks: [get, not-found]}
-  unifi:wifi:listBroadcasts: {class: read, checks: [list]}
+  unifi:wifi:getIotOptimizedBroadcast: {class: read, checks: [get, not-found], suite: wifi-read}
+  unifi:wifi:getStandardBroadcast: {class: read, checks: [get, not-found], suite: wifi-read}
+  unifi:wifi:listBroadcasts: {class: read, checks: [list], suite: wifi-read}
 
 config:
   apiKey:
-    - {id: required, class: config, what: "a stack without a key fails with a message naming apiKey / UNIFI_APIKEY"}
-    - {id: env, class: config, what: "UNIFI_APIKEY supplies the key (the suites rely on it)"}
-    - {id: rejected, class: config, what: "a wrong key fails every kind with an authentication error, not a crash"}
-    - {id: secret, class: config, what: "a key set in stack config is stored encrypted, never in plaintext state or a transcript"}
+    - {id: required, class: config, what: "a stack without a key fails with a message naming apiKey / UNIFI_APIKEY", suite: config}
+    - {id: env, class: config, what: "UNIFI_APIKEY supplies the key (the suites rely on it)", suite: config}
+    - {id: rejected, class: config, what: "a wrong key fails every kind with an authentication error, not a crash", suite: config}
+    - {id: secret, class: config, what: "a key set in stack config is stored encrypted, never in plaintext state or a transcript", suite: config}
   apiHost:
-    - {id: host, class: config, what: "apiHost (host:port) selects the console edge for every kind"}
-    - {id: env, class: config, what: "UNIFI_API_HOST supplies the host when config does not"}
+    - {id: host, class: config, what: "apiHost (host:port) selects the console edge for every kind; a host where no console listens fails each with a connection error", suite: config}
+    - {id: env, class: config, what: "UNIFI_API_HOST supplies the host when config does not", suite: config}
+    - {id: version-guard, class: config, what: "a console whose Network version is not the pin's fails the model (versionPolicy exact) kinds with a message naming both versions; the official kinds keep working", suite: config}
   siteId:
-    - {id: default, class: config, what: "unset, the site is \"default\", resolved to its id"}
-    - {id: name, class: config, what: "a site name is resolved to its id once and used by every kind"}
-    - {id: id, class: config, what: "a site id is used as it is"}
-    - {id: unknown, class: config, what: "an unknown site fails with a message naming the site"}
+    - {id: default, class: config, what: "unset, the site is \"default\", resolved to its id", suite: config}
+    - {id: name, class: config, what: "a site name is resolved to its id once and used by every kind", suite: config}
+    - {id: id, class: config, what: "a site id is used as it is", suite: config}
+    - {id: unknown, class: config, what: "an unknown site fails with a message naming the site", suite: config}
   allowInsecure:
-    - {id: "on", class: config, what: "true accepts the console's self-signed certificate for framework and engine kinds"}
-    - {id: "off", class: config, what: "false (the default) refuses the self-signed certificate with a TLS error"}
+    - {id: "on", class: config, what: "true accepts the console's self-signed certificate for framework and engine kinds", suite: config}
+    - {id: "off", class: config, what: "false (the default) refuses the self-signed certificate with a TLS error", suite: config}

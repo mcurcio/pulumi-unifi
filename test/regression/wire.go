@@ -3,6 +3,7 @@ package regression
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/mcurcio/pulumi-unifi/test/live/harness"
@@ -144,4 +145,99 @@ func (l *Live) defaultNetworkID(t testing.TB) string {
 	}
 	t.Fatalf("the site has no default network")
 	return ""
+}
+
+// Store is one model kind's collection on the wire (v2 or classic): the
+// independent read, write and delete a fixture needs. It knows a path and an
+// id field, never a Pulumi token.
+type Store interface {
+	Get(l *Live, t testing.TB, id string) (map[string]any, bool)
+	List(l *Live, t testing.TB) []map[string]any
+	// Put replaces the object with the live one after edit (as another tool
+	// would change it).
+	Put(l *Live, t testing.TB, id string, edit func(map[string]any))
+	// Delete removes it; a missing object is not an error.
+	Delete(l *Live, t testing.TB, id string) int
+	ID(o map[string]any) string
+}
+
+// V2Store is a private v2 collection: Coll is the item path's collection,
+// List the list path (they differ for some kinds), IDField "_id" or "id".
+type V2Store struct{ Coll, ListPath, IDField string }
+
+func (s V2Store) Get(l *Live, t testing.TB, id string) (map[string]any, bool) {
+	t.Helper()
+	return v2Get(l, t, s.ListPath, s.IDField, id)
+}
+func (s V2Store) List(l *Live, t testing.TB) []map[string]any {
+	t.Helper()
+	return v2List(l, t, s.ListPath)
+}
+func (s V2Store) Put(l *Live, t testing.TB, id string, edit func(map[string]any)) {
+	t.Helper()
+	v2Put(l, t, s.ListPath, s.Coll, s.IDField, id, edit)
+}
+func (s V2Store) Delete(l *Live, t testing.TB, id string) int {
+	t.Helper()
+	code, _ := l.Ctl.Do("DELETE", l.v2(s.Coll+"/"+id), nil)
+	return code
+}
+func (s V2Store) ID(o map[string]any) string { return fmt.Sprint(o[s.IDField]) }
+
+// ClassicStore is a classic rest collection (rest/<name>), id field _id.
+type ClassicStore struct{ Path string }
+
+func (s ClassicStore) Get(l *Live, t testing.TB, id string) (map[string]any, bool) {
+	t.Helper()
+	for _, o := range classicDocs(l, t, s.Path) {
+		if fmt.Sprint(o["_id"]) == id {
+			return o, true
+		}
+	}
+	return nil, false
+}
+func (s ClassicStore) List(l *Live, t testing.TB) []map[string]any {
+	t.Helper()
+	return classicDocs(l, t, s.Path)
+}
+func (s ClassicStore) Put(l *Live, t testing.TB, id string, edit func(map[string]any)) {
+	t.Helper()
+	o, ok := s.Get(l, t, id)
+	if !ok {
+		t.Fatalf("PUT classic %s/%s: no such object", s.Path, id)
+	}
+	edit(o)
+	classicPut(l, t, s.Path, o)
+}
+func (s ClassicStore) Delete(l *Live, t testing.TB, id string) int {
+	t.Helper()
+	code, _ := l.Ctl.Do("DELETE", l.classic(s.Path+"/"+id), nil)
+	return code
+}
+func (s ClassicStore) ID(o map[string]any) string { return fmt.Sprint(o["_id"]) }
+
+// officialListAll reads every object of an official collection (rel may be
+// site-less: a path from /v1), page by page, and the collection's totalCount.
+func officialListAll(l *Live, t testing.TB, path string) ([]map[string]any, int) {
+	t.Helper()
+	var out []map[string]any
+	total := -1
+	for offset := 0; ; {
+		sep := "?"
+		if strings.Contains(path, "?") {
+			sep = "&"
+		}
+		page, _ := l.Ctl.JSON("GET", fmt.Sprintf("%s%soffset=%d&limit=200", path, sep, offset), nil, 200).(map[string]any)
+		data, _ := page["data"].([]any)
+		for _, v := range data {
+			out = append(out, v.(map[string]any))
+		}
+		if tc, ok := page["totalCount"].(float64); ok {
+			total = int(tc)
+		}
+		offset += len(data)
+		if len(data) == 0 || (total >= 0 && offset >= total) {
+			return out, total
+		}
+	}
 }
