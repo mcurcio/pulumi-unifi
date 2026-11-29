@@ -273,6 +273,11 @@ change; leave this subsection empty when there is no breaking change.
 
 ### Fixed
 
+- Setting `siteId` to the provider's own site (its name or id) on a resource
+  that had none, or removing such a `siteId`, is no change: it previewed as a
+  move to another site (a replacement). For every resource; a real change of
+  site is still a replacement.
+
 - System-defined and orchestrated `metadata` declare `configurable`, which
   the controller returns and the spec omits (measured on 10.4.57); without it
   a listed network did not reduce to its variant type.

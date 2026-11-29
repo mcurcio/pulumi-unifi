@@ -15,6 +15,7 @@ type recordingFramework struct {
 	failingFramework
 	check  *pulumirpc.CheckRequest
 	invoke *pulumirpc.InvokeRequest
+	diff   *pulumirpc.DiffRequest
 }
 
 func (f *recordingFramework) Check(_ context.Context, r *pulumirpc.CheckRequest) (*pulumirpc.CheckResponse, error) {
@@ -87,5 +88,66 @@ func TestOneSiteConcept(t *testing.T) {
 		News:      mustStruct(t, map[string]any{"name": "t1", "siteId": "8c7d8f04-0000-4000-8000-0000000000e2"})})
 	if err != nil || len(resp.GetReplaces()) != 1 || resp.GetReplaces()[0] != "siteId" {
 		t.Errorf("a resource moved to another site: %v %v, want a replacement", resp, err)
+	}
+}
+
+func (f *recordingFramework) Diff(_ context.Context, r *pulumirpc.DiffRequest) (*pulumirpc.DiffResponse, error) {
+	f.diff = r
+	if r.GetOldInputs().GetFields()["siteId"].GetStringValue() != r.GetNews().GetFields()["siteId"].GetStringValue() {
+		return &pulumirpc.DiffResponse{Changes: pulumirpc.DiffResponse_DIFF_SOME, Replaces: []string{"siteId"}}, nil
+	}
+	return &pulumirpc.DiffResponse{Changes: pulumirpc.DiffResponse_DIFF_NONE}, nil
+}
+
+// TestDiffEffectiveSite: a siteId equal to the provider's site (its name or
+// its id) on one side of a diff, and absent on the other, is no move, for a
+// framework resource and an engine resource alike; another site is still a
+// replacement.
+func TestDiffEffectiveSite(t *testing.T) {
+	ctx := context.Background()
+	srv := fakectl.StartEdge("default")
+	t.Cleanup(srv.Close)
+	fw := &recordingFramework{}
+	d, err := NewDispatcher(fw, "unifi", []byte(`{"name":"unifi"}`), fakectl.SurfaceJSON())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Configure(ctx, edgeConfig(srv, "default")); err != nil {
+		t.Fatal(err)
+	}
+	const other = "8c7d8f04-0000-4000-8000-0000000000e2"
+	none := map[string]any{"name": "t1"}
+	site := func(s string) map[string]any { return map[string]any{"name": "t1", "siteId": s} }
+	cases := []struct {
+		name       string
+		olds, news map[string]any
+		move       bool
+	}{
+		{"added as the provider's site name", none, site("default"), false},
+		{"added as the provider's site id", none, site(fakectl.EdgeSiteUUID), false},
+		{"removed, was the provider's site id", site(fakectl.EdgeSiteUUID), none, false},
+		{"removed, was the provider's site name", site("default"), none, false},
+		{"added as another site", none, site(other), true},
+		{"removed, was another site", site(other), none, true},
+	}
+	for _, urn := range []string{officialURN, thingURN} {
+		for _, c := range cases {
+			resp, err := d.Diff(ctx, &pulumirpc.DiffRequest{Urn: urn, Id: "x",
+				OldInputs: mustStruct(t, c.olds), Olds: mustStruct(t, c.olds), News: mustStruct(t, c.news)})
+			if err != nil {
+				t.Fatalf("%s: %s: %v", urn, c.name, err)
+			}
+			moved := len(resp.GetReplaces()) == 1 && resp.GetReplaces()[0] == "siteId"
+			if moved != c.move || (!c.move && resp.GetChanges() != pulumirpc.DiffResponse_DIFF_NONE) {
+				t.Errorf("%s: %s: changes %v replaces %v, want a move: %v", urn, c.name, resp.GetChanges(), resp.GetReplaces(), c.move)
+			}
+		}
+	}
+	// The framework is handed both sides on the one site.
+	if _, err := d.Diff(ctx, &pulumirpc.DiffRequest{Urn: officialURN, Id: "x", OldInputs: mustStruct(t, none), News: mustStruct(t, site("default"))}); err != nil {
+		t.Fatal(err)
+	}
+	if o, n := fw.diff.GetOldInputs().GetFields()["siteId"].GetStringValue(), fw.diff.GetNews().GetFields()["siteId"].GetStringValue(); o != fakectl.EdgeSiteUUID || n != fakectl.EdgeSiteUUID {
+		t.Errorf("framework diff: old siteId %q, new %q, want both %s", o, n, fakectl.EdgeSiteUUID)
 	}
 }

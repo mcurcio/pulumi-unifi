@@ -44,3 +44,52 @@ func (d *Dispatcher) canonicalSite(ctx context.Context, s *structpb.Struct) (*st
 	out.Fields[siteKey] = structpb.NewStringValue(id)
 	return out, nil
 }
+
+// effectiveSites makes the inputs of a diff name their effective sites: a
+// resource without a siteId is on the provider's site, so a siteId that one
+// side sets to the provider's site (its name or its id) and the other side
+// leaves out is no move. The side without it is given the other side's
+// value, for the framework and the engine alike; every other pair is
+// returned as given (a real change of site stays a replacement). The
+// provider's site is the one Configure resolved, through the one resolver.
+func (d *Dispatcher) effectiveSites(ctx context.Context, olds, news *structpb.Struct) (*structpb.Struct, *structpb.Struct) {
+	if olds == nil || news == nil {
+		return olds, news // no old inputs to compare (a state that predates them)
+	}
+	o, n := siteValue(olds), siteValue(news)
+	switch {
+	case o == "" && n != "" && d.isProviderSite(ctx, n):
+		return withSiteValue(olds, n), news
+	case n == "" && o != "" && d.isProviderSite(ctx, o):
+		return olds, withSiteValue(news, o)
+	}
+	return olds, news
+}
+
+// isProviderSite reports whether site (a name or an id) is the provider's
+// site: the configured value as given, or the id the resolver gives it.
+func (d *Dispatcher) isProviderSite(ctx context.Context, site string) bool {
+	if site == d.site {
+		return true
+	}
+	if controller.IsUUID(d.site) {
+		return false
+	}
+	id, err := d.v2.Sites.UUID(ctx, d.site)
+	return err == nil && id == site
+}
+
+// siteValue is a struct's siteId string, or "" when it sets none.
+func siteValue(s *structpb.Struct) string {
+	return s.GetFields()[siteKey].GetStringValue()
+}
+
+// withSiteValue is a copy of s with its siteId set to site.
+func withSiteValue(s *structpb.Struct, site string) *structpb.Struct {
+	out := &structpb.Struct{Fields: make(map[string]*structpb.Value, len(s.GetFields())+1)}
+	for k, f := range s.GetFields() {
+		out.Fields[k] = f
+	}
+	out.Fields[siteKey] = structpb.NewStringValue(site)
+	return out
+}

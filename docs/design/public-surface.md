@@ -322,8 +322,9 @@ Per-resource `siteId`: every site-scoped resource and function gets the same opt
 (replaceOnChanges on resources, from `mappings.yaml descriptions.inputs.siteId`). Engine kinds gain it
 through gen from the kind's site scope; on functions it stops being required. As built, dispatch is
 where it meets the one resolver for every kind: Check canonicalizes a resource's `siteId` to the site's
-id (an unknown site is a check failure), Diff compares the ids (a state holding the name is no change),
-and Invoke resolves a function's; the engine scopes every binding call of a resource to its site, and
+id (an unknown site is a check failure), Diff compares the ids (a state holding the name is no change)
+and the effective sites (a `siteId` set to the provider's site, by name or id, on one side only is no
+move, for framework and engine kinds alike), and Invoke resolves a function's; the engine scopes every binding call of a resource to its site, and
 the framework falls back to the provider's resolved site when the input is absent.
 
 `dispatch.officialErr` is deleted; a missing key has one error for every kind (§5).
