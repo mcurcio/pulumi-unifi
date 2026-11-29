@@ -261,6 +261,22 @@ always fails. Leave this subsection empty when there is no breaking change.
   spec is committed: 353 locations borrow theirs by JSON pointer until we
   write them in our own words.
 
+- **The contract is the only author of the schema** (contract-first.md §8
+  step 2): `make generate` emits `schema.json`, `surface.json` and
+  `metadata.json` from `contract/` and `bindings/` (the bytes did not change).
+  The pinned spec and model now feed **`make conform`** (every binding must
+  resolve against them, or the build stops: endpoints and verbs, fields and
+  their types, required fields, enums, variants, the version pins) and
+  **`make propose`** (`build/conform/proposals.md` and `proposals.json`: what a
+  new spec or model offers, for a person to take as a contract edit). A spec
+  bump no longer changes the API by itself.
+- **`make contract-delta`** replaces `make schema-delta` (its former name, kept
+  one release): every change to the contract against the base is classified
+  additive, compatible or breaking, with the version bump it needs; a breaking
+  change must be named in a `### Breaking` bullet here, and a rename without
+  an alias always fails. The spec-stage golden and `tokens.txt` are retired:
+  the contract is the census.
+
 - **A getter for every engine-served resource**, as every framework resource
   has: `acl:getRuleOrdering`, `client:getMemberGroup`, `firewall:getAppBlock`,
   `qos:getRule`, `qos:getBandwidthProfile`, `system:getNtpSettings` and

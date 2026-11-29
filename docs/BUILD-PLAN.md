@@ -130,10 +130,10 @@ All four items are **built** (verified before the contract freeze):
   generate` twice and byte-compares the generated artifacts and `sdk/` across the two runs (nothing
   generated is committed, so the guard is re-run-equality); `TestPipelineDeterministic` covers schema +
   metadata in `make test`.
-- **Token-set / exclusion drift guard, built.** `provider/pkg/gen/testdata/tokens.txt` is the committed
-  inventory of every resource, function and type token: `TestTokenSetMatchesGolden` (model-free, `make
-  test`) and `TestUnifiedSurface` (with the model) fail on any addition or removal until the golden is
-  rebased deliberately (the human sign-off). The dead-entry check is `TestExcludedPathsResolve` and
+- **Token-set / exclusion drift guard, built.** The committed contract (`contract/`) is the inventory
+  of every resource, function and type token (docs/design/contract-first.md §13; `tokens.txt` is
+  retired): a token added or removed is a contract edit, classified by `make contract-delta`, and
+  `TestUnifiedSurface` (with the model) holds the emitted bytes to their digests. The dead-entry check is `TestExcludedPathsResolve` and
   `TestMappingsExcludedPathsMatchSpec`: every `excludedPaths` entry must match a path in the fixed spec.
 - **`test-mock` teardown is unconditional, built.** The `Makefile` recipe is one shell block with `trap
   'docker compose ... down -v' EXIT` around bring-up, the readiness wait and the run, so a failing `up

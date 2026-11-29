@@ -18,12 +18,13 @@ is therefore an **offline/local tier, not stock CI** (see `test/e2e/README.md`).
 (docs/design/private-binding.md, slice 2 through §S2.12 step 6b) are built into the **one** provider:
 **one build, one schema, one plugin, one SDK, one token scheme** (docs/design/public-surface.md, built;
 its §14 records the deviations and what is left). Step 6c (serving IPv6 ACL rules) waits for a Network
-version that accepts them. The public API is also committed as a **contract** (docs/design/contract-first.md, step 1
-built): `contract/` (public meaning, one YAML per module) + `bindings/` (wire facts), emitted and
-compiled by `provider/pkg/contract`, byte-identical to the generated schema/surface/CRUD map
-(`TestContractMatchesGenerated`). Until step 2 flips authority the generator still authors the
-surface: a change to it needs the same edit in `contract/`/`bindings/`, which the gate names by
-line. Remaining: contract-first steps 2-6, Phase 5 (release; publishing the model-derived kinds
+version that accepts them. The public API is a committed **contract** (docs/design/contract-first.md,
+steps 1-2 built, §12-§13): `contract/` (public meaning, one YAML per module) + `bindings/` (wire
+facts) are the **only author** of `schema.json`, `surface.json` and `metadata.json`
+(`provider/pkg/contract`, `provider/pkg/unified`); the pinned spec and model feed conformance
+(`make conform`, blocking; `make propose`, advisory), the borrowed descriptions and the framework's
+runtime doc. To change the API, edit the contract; `make contract-delta` classifies the change.
+Remaining: contract-first steps 3-6, Phase 5 (release; publishing the model-derived kinds
 is owner decision D1, decided: OK) and CI for Tier-1 only. Read [docs/DESIGN.md](docs/DESIGN.md) for architecture,
 [docs/BUILD-PLAN.md](docs/BUILD-PLAN.md) for the sequence. All work happens in this repo; **do not
 modify the separate `iac` repo** — consuming the SDK there is a later, separate effort.
@@ -42,18 +43,17 @@ build flag and no second variant; if one appears, the design is broken. Not terr
 
 ## Codegen pipeline
 
-The provider is **generated, not hand-written** — the pinned spec is the source of truth. Hand-written
-Go is confined to thin glue (auth callbacks, codegen entrypoint, spec fixes + an `ExcludedPaths` list).
+The provider is **generated, not hand-written** — the committed contract is the source of truth
+for the public API, and the pinned inputs are checked against it. Hand-written Go is confined to
+thin glue (auth callbacks, codegen entrypoint, spec fixes + an `ExcludedPaths` list).
 
 ```
-beezly spec (pinned SHA, openapi/fetch.sh)      UniFi OS Server installer (pinned, uos/fetch.sh)
-   └─▶ FixOpenAPIDoc + ExcludedPaths               └─▶ uos-extract ─▶ build/uos/model.json
-          └─▶ pulschema + stage passes (gen)                │   (digest-verified, gitignored)
-                 └─▶ spec stage ─────────────┬──────────────┘
-                                            ▼  modelgen.Generate: merge the model kinds
-                          gen.ApplyPublicSurface: unifi:<module>:<Name>, aliases, type names
-                                            ▼  (provider/pkg/unified: the one generate path)
-            schema.json + metadata.json + openapi_generated.yml + surface.json
+contract/ + bindings/ (committed) ──▶ conform.Run against the pinned inputs (a failure stops the build)
+   │                                     ▲ beezly spec (pinned SHA)   ▲ build/uos/model.json (pinned installer)
+   ├─▶ contract.Emit (+ borrowed spec descriptions) ─▶ schema.json
+   ├─▶ contract.Surface ─▶ surface.json      ├─▶ contract.Metadata ─▶ metadata.json
+   └─ spec ─▶ FixOpenAPIDoc + pulschema + stage passes (gen.Stage) ─▶ openapi_generated.yml
+                       (provider/pkg/unified: the one generate path)
                                             ▼
           plugin pulumi-resource-unifi (dispatch → framework | engine) ─▶ gen-sdk ─▶ sdk/python
 ```
@@ -65,11 +65,10 @@ the binding, never its text, and their count only shrinks). The
 spec, the model, `schema.json` (the ONE schema, served by GetSchema and handed to the framework),
 `surface.json`, `openapi_generated.yml` and `sdk/` are gitignored build artifacts; the plugin
 `//go:embed`s exactly those four files plus nothing else (`TestOneBuildOutput`). Committed:
-`metadata.json` (spec-only CRUD map), `provider/pkg/gen/testdata/spec-stage.golden.json` (the
-public naming of the spec kinds, model-free, an internal fixture never served),
-`provider/pkg/gen/testdata/tokens.txt` (every resource, function and type token of the unified
-schema), `leak-allowlist.txt`, and `provider/pkg/uosmodel/testdata/digests.txt` (hashes of the model,
-schema.json, surface.json). `make build`/`make test` fetch + regenerate on demand; the first build
+`metadata.json` (the framework's CRUD and name maps, compiled from `bindings/`, byte-checked by
+`TestContractCompilesMetadata`), `provider/pkg/contract/testdata/leak-allowlist.txt`, and
+`provider/pkg/uosmodel/testdata/digests.txt` (hashes of the model, schema.json, surface.json). The
+contract is the token census (the spec-stage golden and `tokens.txt` are retired). `make build`/`make test` fetch + regenerate on demand; the first build
 on a machine downloads the 875 MB installer once unless `UOS_INSTALLER=` or `UOS_MODEL=` is given.
 
 Toolchain roles:
@@ -77,31 +76,31 @@ Toolchain roles:
 - [pulumi-provider-framework](https://github.com/cloudy-sky-software/pulumi-provider-framework) — generic Go HTTP CRUD runtime executing `metadata.json`. This is the plugin binary. It derives the **auth header name from the spec's security scheme** and swaps **only the server host** (`apiHost`) at runtime. The framework issues a single GET per list read; the provider's `OnPostInvoke` glue auto-aggregates `offset`/`limit` pages (limit 200) into one result.
 - `pulumi package gen-sdk` — emits language SDKs (Python first).
 
-The pipeline is **deterministic**: same pinned spec + same fixes/exclusions → identical
-`schema.json`, `metadata.json`, and SDK. Regeneration is driven by bumping the pinned spec version,
-not by editing generated output. (Determinism required `ensureSchemaTitles`: every component schema
+The pipeline is **deterministic**: same contract + same pinned inputs → identical `schema.json`,
+`metadata.json`, `surface.json` and SDK. A spec bump changes nothing public by itself: `make
+conform` says whether the bindings still resolve, `make propose` what the new spec offers, and a
+person accepts a proposal by editing the contract (docs/design/contract-first.md §6.1). (Determinism required `ensureSchemaTitles`: every component schema
 gets a unique title so discriminated-getter names don't collapse.) After pulschema runs, a
 deterministic gen-layer post-process `coalesceDiscriminatedCRUD` repairs the discriminated resources'
 CRUD bindings (see Gotchas).
 
 ## Two key design concepts
 
-**Public naming (one surface)** — `mappings.yaml` `publicSurface:` names every kind, spec or model:
-R1 module by path segment (or `names:` for engine kinds), R2 no repeated module word, R3
+**Public naming (one surface)** — every kind, spec or model, is named in the contract
+(`contract/<module>.yaml`) by the naming rules: R1 module per file, R2 no repeated module word, R3
 `<Variant><Concept>`, R5 `get<Resource>`/`list<Plural>` (every getter keyed by `id`), R6 acronyms
-and units (`Ghz`, `Mhz`) in Pascal case, R7 type noise stripped and types placed by their users
-(`pass_public_surface.go`), then the type naming rules (`pass_type_names.go`: R2 for types, no
-`Detail`/`Overview`/`Properties`/`Item`, a getter's result `<X>Result` where a resource `<X>`
-exists else `<X>`, a list item `<X>Summary`, a page `<Singular>Page`, `typeNames:` for the rest).
-A wire field whose derived name reads badly (a broadcast's per-band `2.4`/`5`/`6`, `durationSec`)
-takes a `propertyNames:` name (`band2Point4Ghz`, `durationSeconds`) through the SDK↔API name map;
-every former SDK name of a renamed property stays readable from state
-(`provider/pkg/provider/legacy.go`; `Field.Legacy` via `kinds.yaml rename:` for engine kinds), and
-a property name with no letter fails the build. Every resource keeps its stage (legacy) token and
-its aliases, so state migrates in place. `TestPublicSurfaceNoLeak` (in `make test`, over the spec
-stage and, with the model, the unified schema) fails on any backend word, URL version, wire detail
-or name the naming rules would not give (never allowlisted); only three shape defects may sit in
-its shrink-only allowlist.
+and units (`Ghz`, `Mhz`) in Pascal case, R7 no type noise, a getter's result `<X>Result` where a
+resource `<X>` exists else `<X>`, a list item `<X>Summary`, a page `<Singular>Page`. The rules are
+lints over the schema the contract emits (`provider/pkg/contract/lint_surface.go`: the naming,
+domain and leak rules, mutation-tested; `TestContractNoLeak`), never generator passes. A wire field
+whose name reads badly (a broadcast's per-band `2.4`/`5`/`6`, `durationSec`) takes a public name
+(`band2Point4Ghz`, `durationSeconds`) bound in `bindings/<module>.yaml propertyNames:` (wire name
+and former names), compiled into the framework's SDK↔API name map; every former SDK name stays
+readable from state (`provider/pkg/provider/legacy.go`; a bound field's `legacy:` for engine kinds).
+Every resource keeps its stage (legacy) token and its aliases, so state migrates in place; a
+removed alias or a rename without one fails `make contract-delta`. The leak lint fails on any
+backend word, URL version, wire detail or name the naming rules would not give (never
+allowlisted); only three shape defects may sit in its shrink-only allowlist.
 
 **Resource grouping (auto-derived; the editorial layer is exclusions)** — OpenAPI is operation-centric;
 Pulumi is resource-centric. **pulschema auto-derives** the grouping from the
@@ -118,8 +117,9 @@ the pinned 10.4.57 spec yields **19 framework resources + 52 functions**; with t
 (`acl:RuleOrdering` from `mappings.yaml` `singletons:`, and six model kinds) the one schema holds
 **26 resources and 59 functions** (`acl:Ipv6Rule` is built but not served): every resource has a
 getter `get<Resource>` keyed by `id` (an engine kind's is generated from its surface data,
-`gen.AddEngineGetters`, and served by `engine.Get`; `TestEveryResourceHasGetter`). Bumping the
-pinned spec auto-promotes data sources to resources as writes land. No per-resource hand-coding.
+a contract function bound to the engine, served by `engine.Get`; `TestEveryResourceHasGetter`). Bumping the
+pinned spec no longer moves the API by itself: a write that lands shows up in `make propose` as a
+new verb on a bound path, and taking it is a contract + binding edit. No per-resource Go code.
 
 ## Provider config
 
@@ -144,13 +144,17 @@ installer, downloaded once into a cache outside the repo; `UOS_INSTALLER=<path>`
 installer, `UOS_MODEL=<path>` an extracted model), `make generate` (→ the four generated files + the
 Python SDK; deterministic), `make build` (→ `bin/pulumi-resource-unifi`), `make test` (Go unit gate,
 no Docker; runs the unified gates too when `build/uos/model.json` is present), `make schema-check`
-(model-free contract gate: spec-stage golden, metadata, tokens, linters, leak lint; `contract/` +
-`bindings/` load, validate, C2 and the leak lint over the schema they emit), `make
-model-check` (model gate: tokens.txt, schema/surface digests, unified leak lint, aliases, model digest,
-pin ties, `kinds.yaml` resolution, extract-twice determinism, contract continuity; `private-check`
-is its former name),
-`make schema` (deliberate golden rebase; the contract under `contract/`+`bindings/` is edited by
-hand to match, gated by `TestContractMatchesGenerated`), `make test-mock` (Prism TLS mock; Docker), `make install`,
+(model-free contract gate: `contract/` + `bindings/` load, validate, C2, the leak and naming
+lints over the schema they emit, metadata.json compiled byte for byte, the convention linter and
+docs-truth bijection), `make conform` (every binding against the pinned spec and model; blocking,
+and `make generate` runs it first), `make propose` (`build/conform/proposals.md` + `.json`: new
+endpoints, verbs, fields, enum values, variants, deprecations), `make contract-delta
+CONTRACT_BASE_REF=<ref>` (every contract change classified additive/compatible/breaking; a breaking
+one needs a CHANGELOG `### Breaking` bullet naming its token; a rename without an alias always
+fails; `schema-delta` is its former name), `make model-check` (model gate: schema/surface digests,
+unified leak lint, aliases, conformance on the real inputs, model digest, pin ties, `kinds.yaml`
+resolution, extract-twice determinism; `private-check` is its former name), `make schema` (rebase
+the digests after a reviewed contract change), `make test-mock` (Prism TLS mock; Docker), `make install`,
 `make uos-fetch`, `make uos-model`, `make uos-parity` (Go extractor vs the `tools/uos-extract`
 prototype). There is **no `PRIVATE` switch**: one build, always with the model.
 
@@ -231,9 +235,10 @@ Server** with a minted `X-API-Key` (Network app → Settings → Integrations).
   See docs/design/private-binding.md Part 2.
 - **Model kinds (slice 2):** 4 v2 kinds, the classic bandwidth profile (`qos:BandwidthProfile`, the
   model's `UserGroup`) and the settings singleton `system:NtpSettings` (`shape: singleton`).
-  `kinds.yaml` keeps source facts and each kind's stage token (`token:`, the alias source);
-  `mappings.yaml` `publicSurface.names` gives its public token and `descriptions.resources` its
-  domain-terms description. `acl:Ipv6Rule` (the G-Q4 variant exception: only
+  The contract names each and describes it in domain terms, its binding carries the wire facts
+  (checked against the model by `make conform`); `kinds.yaml` keeps source facts and each kind's
+  stage token (`token:`, an alias), which drive the model-side generator `uosmodel/gen` (it builds
+  `acl:Ipv6Rule` and the model checks), not the served schema. `acl:Ipv6Rule` (the G-Q4 variant exception: only
   `type: IPV6`, which the official API does not serve) is built and Tier-1 tested but **NOT SERVED**:
   Network 10.4.57 and 10.5.67 both refuse IPv6 ACL rules, so `kinds.yaml` leaves `servedFrom` unset.
   `CheckTwinVariants` (in `make test`) fails once the official API serves IPV6 itself. Classic kinds
@@ -243,8 +248,10 @@ Server** with a minted `X-API-Key` (Network app → Settings → Integrations).
   inputs first, in their order; a union names its members and the discriminator field, and its
   mapping is the members' own constants. `bindings/<module>.yaml` carries `runtime` (framework |
   engine, until step 4), `api`, paths/verbs, the variant, and an engine kind's wire fields;
-  `docs:` borrows spec text by pointer. `provider/pkg/contract` imports no generator or runtime
-  layer (TestLayerBoundaries).
+  `docs:` borrows spec text by pointer; `propertyNames:` binds a framework property's wire name.
+  `provider/pkg/contract` imports no generator or runtime layer (TestLayerBoundaries);
+  `provider/pkg/conform` checks the bindings against the pinned inputs and imports only the
+  contract and the model types.
 - **Layers (private-binding.md §S2.2):** `provider/pkg/dispatch` routes (a token in `surface.json` →
   the engine; else → the framework; no token prefix means anything); `provider/pkg/engine` is the one
   lifecycle for every engine-served kind and knows Kinds, not wire formats; `provider/pkg/binding/

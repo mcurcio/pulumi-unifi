@@ -1,5 +1,11 @@
 # Design: The Owned Stable API Contract
 
+> **Superseded by [contract-first.md](contract-first.md)** (steps 1-2 built, §12-§13): the
+> committed `contract/` + `bindings/` are the only author of `schema.json`. The byte golden this
+> document freezes (later the spec-stage golden), `tokens.txt` and `TestNoUnacknowledgedBreakingDelta`
+> (`make schema-delta`) are retired; `make contract-delta` classifies and gates every contract change,
+> and the contract is the token census. The taxonomy and the version policy below carry over.
+
 Status: IMPLEMENTED on `contract/api-stability` (beads P1/P2/T/A/B/C/K/E/F/G/H).
 The design below is the frozen source of truth; §3.4 and §7 carry errata
 reconciled with the shipped code (TokenGrammar split; property-level descriptions

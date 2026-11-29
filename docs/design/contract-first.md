@@ -267,7 +267,7 @@ Gates:
 
 Lints pass. The importer is reviewed, its output is reviewed, and the output is committed.
 
-**Step 2, flip authority.**
+**Step 2, flip authority. BUILT (§13).**
 - **Emission:** `make generate` emits `schema.json` from `contract/`.
 - **Spec and model:** they feed only `make conform` and `make propose`.
 - **Framework input:** the framework still runs, fed a `metadata.json` compiled from `bindings/`.
@@ -366,6 +366,48 @@ Landed on `research/private-api-model-source` as four commits: the format and `p
 3. **Engine wire facts stay in the binding.** For an engine kind, the wire's closed enum set, constraints, pattern, nullability, read-only/create-only, the reset value of a dropped field (`default`) and the legacy names are binding facts; the contract gives the public name, requiredness, secrecy, `outputOnly` and `ordering`. The reset values are not schema defaults today: making them contract `default`s would add schema defaults, a contract edit for later.
 4. **Byte continuity facts.** The contract carries what the generated schema does, including what a hand-written contract would not choose: `typedInputs` (the engine getters' inputs are a typed object), `outputRequired` where the output side's requiredness differs, `output:` where the output side's shape differs (the `acl:Ipv4Rule`/`MacRule` filters are `any` as outputs, the known shape defect; one output description), and the declaration order of a resource's fields, whose required inputs come first in their order (it is the order `requiredInputs` is emitted in).
 5. **One format file per directory.** The binding format is `bindings/bindings.schema.json`, beside the files it validates.
-6. **Not yet in the contract:** `acl:Ipv6Rule` (built and tested, not served, so not in the schema; it stays in `kinds.yaml`), the framework's property name maps (`sdkToApiNameMap`, needed when step 2 compiles `metadata.json` from the bindings), versions beyond the exact pin (Q2: exact, so no `since:`/`until:`), and the folding of `mappings.yaml`, `kinds.yaml` and `api-standards.yaml` (step 2).
+6. **Not yet in the contract:** `acl:Ipv6Rule` (built and tested, not served, so not in the schema; it stays in `kinds.yaml`), the framework's property name maps (`sdkToApiNameMap`; in the bindings since step 2, §13), versions beyond the exact pin (Q2: exact, so no `since:`/`until:`), and the folding of `mappings.yaml`, `kinds.yaml` and `api-standards.yaml` (step 2).
 
 **Until step 2.** The generator still authors the surface. A change to what it emits needs the same edit in `contract/` or `bindings/`; `TestContractMatchesGenerated` names the first differing line.
+
+## 13. As built: step 2
+
+Landed on `research/private-api-model-source` as five commits: `metadata.json` compiled from the bindings; `provider/pkg/conform`; the flip of `make generate`; `make contract-delta`; the retirement of the generator's naming.
+
+**What exists.**
+- **One author.** `pulumi-gen-unifi schema` loads `contract/` + `bindings/`, runs conformance (a failure stops the build), then writes `schema.json` (`contract.Emit`, with the borrowed descriptions), `surface.json` (`contract.Surface`) and `metadata.json` (`contract.Metadata`: the CRUD map and the property name maps, from `bindings/<module>.yaml propertyNames:`). `provider/pkg/unified` is that path. The four artifacts and the SDK were byte-identical across the flip: the `schema.json`/`surface.json` digests in `digests.txt` did not move.
+- **Conformance** (`provider/pkg/conform`, `make conform`): every binding against the pinned spec (read sanitized but not rewritten, `gen.ConformanceSpec`) and the pinned model. Checked: the version pins (`provider.yaml versions` = the spec's and the model's); each framework verb's path and method; the variant in the body's discriminator mapping; each input a wire field of a compatible type (through the name map), into named object types and across a wire family's variants; each required wire field a required input, a constant or a default; a contract enum a subset of the wire's; each function's path; an official engine kind's GET/PUT and bound fields; a model kind's existence, collection, item path and id field, each bound field's existence, wire type and enum, and the model's required fields covered. Mutation tests cover each rule (`TestConformCatches`); `TestConformsToThePinnedInputs` and `TestGenerateStopsOnConformance` run on the real inputs (`make model-check`).
+- **Proposals** (`make propose`): `build/conform/proposals.md` and `proposals.json` list new endpoints, verbs, fields, enum values, variants and deprecations (on the pin today: 9, the 3 voucher operations, 4 verbs on bound paths and the deprecated ACL rule `index` of both rule kinds).
+- **The delta gate** (`make contract-delta CONTRACT_BASE_REF=<ref>`, CI's `contract` job on a PR): `contract.Delta` classifies every change (§7.2), the test logs the version bump the classes need (§7.3), and a breaking change fails unless a `### Breaking` bullet under `## [Unreleased]` names its token (`unifi:<module>:<Name>` or `<module>:<Name>`); a rename without an alias always fails. A rename with an alias is compared through it. `make schema-delta` is its former name.
+- **Lints over the contract** (§7.1): the leak and naming lint, its mutation test and the shrink-only allowlist moved to `provider/pkg/contract` (`lint_surface.go`, `testdata/leak-allowlist.txt`), with the closed module list and the module words (`ModuleWords`).
+
+**Retired, and what keeps each guarantee.**
+
+| Retired | Replaced by |
+|---|---|
+| `TestSpecStageMatchesGolden` + `spec-stage.golden.json` (the spec kinds' public naming, byte-frozen) | the committed contract is the public API; `make contract-delta` gates every change to it; the `schema.json` digest (`TestUnifiedSurface`) freezes the emitted bytes |
+| `TestTokenSetMatchesGolden`, `TestContractTokensMatchInventory`, the tokens part of `TestUnifiedSurface` + `tokens.txt` (the census) | the contract is the census; a removed or renamed token is a breaking `contract-delta` |
+| `TestMetadataMatchesGolden` (stage metadata = committed `metadata.json`) | `TestContractCompilesMetadata` (compiled from the bindings, byte-identical) and conformance (every bound path and verb is served) |
+| `TestContractMatchesGenerated` (step 1 continuity) | no second author is left; the unchanged digests proved continuity at the flip |
+| `TestNoUnacknowledgedBreakingDelta`, `TestBreakingDeltaFollowsAliases`, `TestBreakingDeltaFlagsRemovedInput` | `TestContractDelta`, `TestContractDeltaClasses` (incl. a rename compared through its alias, a field no longer an input, a removed function input), `TestContractRenameWithoutAliasAlwaysFails`, `TestContractAcknowledgement` |
+| `TestPublicSurfaceNoLeak` over the spec stage (`provider/pkg/gen`) | `TestContractNoLeak` over the whole emitted schema (model kinds included); the unified twin stays |
+| `TestAddEngineGetters`, the getter rule of `ApplyPublicSurface` | the getters are contract functions; `TestEveryResourceHasGetter` and the lint's getter rules |
+| `TestFunctionDescriptionsNameTheirDomain` (the generator's description rule) | `TestContractFunctionDescriptionsNameTheirDomain` over the contract, and the lint's `domain` rule |
+| `TestOfficialTwinsNameGoldenTokens` against `tokens.txt` | the same test against the contract: each twin is a contract resource's alias |
+| the stage-type bijection of the secret properties (`SecretPropertiesMatchPipeline`) | `SecretPropertiesMatchContract`: the declaration is a bijection with the contract's secret type properties |
+| the alias half of `TestAliasesNeverShadow` (from the generator's rename map) | every resource keeps an alias; removing one is a breaking delta |
+| `TestNotServedNamesThePublicToken` | `acl:Ipv6Rule` is not in the contract; `TestServedFromGatesTheVariantKind` keeps the not-served gate |
+| the schema-tools advisory CI job (`schema-contract`) | the classification `make contract-delta` logs |
+
+The tests that read the spec-stage golden or a generator run (the convention linter, the docs-truth bijection, the property names, the variant unions, the lint's mutation test) now read the schema the contract emits.
+
+**Deviations.**
+1. **Borrowed descriptions still read the spec.** The 353 locations of §12 deviation 1 resolve from the pinned spec at generate time, so the spec feeds the emitted text as well as conformance; a pointer that stops resolving fails the build. The ratchet is unchanged.
+2. **The framework's runtime doc is still the spec's.** `openapi_generated.yml` comes from the spec stage (`gen.Stage`: sanitize, fix, pulschema and the stage passes); the framework looks operations up in it until step 5. The stage schema and metadata it also produces are discarded. Its `property-names` pass and the three tables it reads (`publicSurface: propertyNames, formerPropertyNames, units`) stay with it; every other naming table of `mappings.yaml` is gone.
+3. **`kinds.yaml` keeps its stage tokens.** Its naming (`token:`, `rename:`) still drives `uosmodel/gen`, the model-side generator that builds `acl:Ipv6Rule` and runs the model checks; it no longer feeds the served schema. Conformance checks the served model kinds' bindings against the model directly. Folding the rest of `kinds.yaml` into `bindings/` waits for `acl:Ipv6Rule` to join the contract.
+4. **Excluded paths.** The spec paths left unbound on purpose (`mappings.yaml excludedPaths`) are never proposed. The voucher endpoints, `POST`/`DELETE` on devices (adopt, remove) and `GET /firewall/zones` are proposed, since the contract does not take them; `excludeResources` (the voucher and device-adoption resources) is a resource-level exclusion conformance does not read.
+5. **The ack names the token.** The old gate passed on any non-empty `### Breaking` bullet; the contract gate needs one that names the token, a stricter reading of §7.2.
+6. **Two docs-truth bijections still read gen tables.** `SecretConfigMatchesPipeline` and `ImmutableInputsMatchPipeline` compare `docs/api-standards.yaml` with `mappings.yaml`/gen tables that no longer feed the schema; their `...Realized` twins check the declarations against the contract's schema. Rebinding them to the contract is left for step 5.
+
+**Gates at this step.** `make test`, `make schema-check`, `make model-check`, determinism (two `make generate` runs: the four artifacts and `sdk/` identical, and identical to the step's start), `make test-sdk`, `make test-mock`, `make contract-delta` against step 1's commit (3 compatible binding changes: a patch). The live tiers are recorded in the step's report.
+

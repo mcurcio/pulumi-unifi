@@ -75,9 +75,9 @@ identical `schema.json`, `metadata.json`, `surface.json` and SDK. There is **one
 generated files (`schema.json`, the one schema the framework is built from and GetSchema serves;
 `metadata.json`; `openapi_generated.yml`; `surface.json`, every kind the engine serves with the
 backend that serves it). All are gitignored except `metadata.json`; the reviewable record is the
-spec-stage golden and `tokens.txt` in `provider/pkg/gen/testdata`. One generate path takes the
+committed contract (`contract/`, `bindings/`), which is their only author. One generate path takes the
 pinned model as a required input and gives backend-free domain tokens (`unifi:dns:ARecord`,
-`unifi:wifi:ApGroup`, ...); which backend serves a kind is routing data in `surface.json` only. Regeneration is driven by bumping the pinned spec version. A proposal to make the public surface a committed contract and serve every kind through the engine is in [design/contract-first.md](design/contract-first.md); its step 1 is built: the public API is committed as `contract/` + `bindings/`, byte-identical to the generated schema, and the later steps are proposed. (Determinism required one fix: every
+`unifi:wifi:ApGroup`, ...); which backend serves a kind is routing data in `surface.json` only. A spec bump changes no public name by itself: `make conform` checks every binding against the pinned spec and model and `make propose` lists what they offer. The plan to make the public surface a committed contract and serve every kind through the engine is [design/contract-first.md](design/contract-first.md); steps 1-2 are built (the contract is committed and is the only author of the schema), the later steps are proposed. (Determinism required one fix: every
 component schema is given a unique title so discriminated-getter names don't collapse — see
 `ensureSchemaTitles`.)
 

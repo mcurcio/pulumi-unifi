@@ -651,6 +651,14 @@ Recorded when the design met the code. Each item is either a deliberate deviatio
 work not done in this step (a follow-up). Nothing here reintroduces a second variant: there is one
 build, one schema, one plugin, one SDK and one token scheme.
 
+> **Since [contract-first.md](contract-first.md) step 2** (§13), the committed contract is the
+> only author of the schema: `ApplyPublicSurface` (`pass_public_surface.go`), the type naming pass,
+> the engine getter pass, the naming tables of `mappings.yaml publicSurface:`, the spec-stage golden
+> and `tokens.txt` are retired. The naming rules below hold as lints over the contract's schema
+> (`provider/pkg/contract/lint_surface.go`, allowlist `provider/pkg/contract/testdata/leak-allowlist.txt`);
+> `make schema-delta` is the former name of `make contract-delta`. Where this section names a
+> retired file or pass, it records how the surface was first built.
+
 ### 14.1 Deviations
 
 - **Build order.** Done in four commits (one build and the public surface; the live drivers and the

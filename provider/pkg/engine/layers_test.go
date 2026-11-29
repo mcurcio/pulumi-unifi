@@ -34,6 +34,9 @@ func TestLayerBoundaries(t *testing.T) {
 		// The contract outlives the generator (contract-first.md §8 step 5):
 		// it knows the surface format, never the generator or a runtime layer.
 		{"../contract", []string{"net/http", mod + "binding", mod + "controller", mod + "dispatch", mod + "gen", mod + "uosmodel", mod + "unified", mod + "provider"}},
+		// Conformance reads the contract and the pinned inputs, handed to it
+		// already loaded: no generator, no runtime layer (contract-first.md §6).
+		{"../conform", []string{"net/http", mod + "binding", mod + "controller", mod + "dispatch", mod + "engine", mod + "gen", mod + "uosmodel", mod + "unified", mod + "provider"}},
 	}
 	for _, r := range rules {
 		files, err := filepath.Glob(filepath.Join(r.dir, "*.go"))

@@ -6,6 +6,12 @@
 > of one build with one surface (public-surface.md §7, §14). Where this document describes the
 > `PRIVATE` switch, `schema.merged.json` or a model-free build, that is history: there is one build,
 > always with the model. The bindings, engine and Kind model described here stay.
+>
+> **Since [contract-first.md](contract-first.md) step 2** (§13) the committed contract names and
+> describes the model kinds and their bindings carry the wire facts, checked against the model by
+> `make conform`; `kinds.yaml` keeps source facts and stage tokens for the model-side generator.
+> Where this document names `tokens.txt`, the spec-stage golden or `mappings.yaml publicSurface.names`,
+> read the contract.
 
 **Status:** Part 1 (§0-§14) is the decided and built design for the first private-API slice: built,
 measured and green (§14). Part 2 (§S2.0-§S2.14) is the **decided design for slice 2 and the official

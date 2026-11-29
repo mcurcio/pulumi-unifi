@@ -20,7 +20,7 @@ Every resource token and every function token of the one schema, and every
 provider config variable, has an entry. `make test` runs
 `TestCoverageManifest` (Tier-1, no Docker), which fails when:
 
-- a token of the schema (`provider/pkg/gen/testdata/tokens.txt`, and the
+- a token of the schema (the committed contract, `contract/`, and the
   generated `schema.json` when a build has run) has no entry, or an entry names
   no token; a config variable has no behaviour, or a behaviour no variable;
 - a class does not fit its kind, a blocked entry gives no reason, a read entry

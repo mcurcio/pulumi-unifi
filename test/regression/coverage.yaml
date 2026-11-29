@@ -1,7 +1,7 @@
 # The regression coverage manifest (test/regression/README.md).
 #
-# Every resource and function token of the one schema
-# (provider/pkg/gen/testdata/tokens.txt) and every provider config variable
+# Every resource and function token of the one schema (the committed
+# contract, contract/) and every provider config variable
 # has an entry here; `make test` (TestCoverageManifest) fails on a token
 # without an entry and on an entry that names no token.
 #
