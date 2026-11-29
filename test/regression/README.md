@@ -117,22 +117,17 @@ pending.
 
 ## Known defects the suite measures
 
-- **Polymorphic nested and list types collapse to their base** (all
-  framework-served functions over discriminated objects). The spec models 77
-  objects as a base with a `discriminator.mapping` to variants (`allOf` the
-  base plus their own fields); the schema types every use of such an object
-  that is not a whole resource body (a nested property, a list item, a
-  getter shared by the variants) as the base alone, so the SDK result drops
-  every variant field. Measured on 10.4.57: `dns:listPolicies` items lose
-  `ipv4Address`, `ttlSeconds`, `text`, ...; `acl:listRules` loses
-  `protocolFilter` and `networkIdFilter`; `firewall:getMatchingList` and
-  `listMatchingLists` lose `items`; `wifi:getStandardBroadcast` /
-  `getIotOptimizedBroadcast` lose `securityConfiguration.passphrase` (and
-  `fastRoamingEnabled`), `listBroadcasts` loses
-  `broadcastingFrequenciesGHz`; `network:getGatewayNetwork` loses the DHCP
-  details of `ipv4Configuration`, and every `metadata` loses `configurable`
-  (`listNetworks`, `listRadiusProfiles`). The same types are the inputs'
-  nested types (`securityConfiguration`, matching list `items`), so a typed
-  SDK program cannot set them either: the `typed-inputs` step of those crud
-  entries fails (the other steps pass them as plain dicts). Those read and
-  crud items fail until the schema represents the variants.
+- **Polymorphic nested and list types (fixed).** The spec models 77
+  objects as a base with a `discriminator.mapping` to variants; every use of
+  one that is not a whole resource body (a nested property, a list item, a
+  read result) was typed as the base alone, which dropped every variant
+  field (measured on 10.4.57: `dns:listPolicies` items, `acl:listRules`
+  filters, matching list `items`, a broadcast's `securityConfiguration`, a
+  network's `ipv4Configuration` DHCP details, `metadata.configurable`) and
+  failed 15 items (5 `typed-inputs` crud steps, 10 reads). Those uses are
+  now unions of the variant types (CLAUDE.md "Variant families are
+  unions"): the read checks compare each item field by field in the SDK's
+  names (the wire keys through the provider's name map), and `typed-inputs`
+  builds the variant Args class the value's discriminator selects. The
+  matching list's read is one getter per variant (`firewall:get*MatchingList`,
+  each read over a list of its own variant).

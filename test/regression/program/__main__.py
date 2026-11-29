@@ -12,7 +12,9 @@ the Go harness (test/regression/stack.go) writes before each step:
              object is built with the SDK's typed Args class instead of a
              plain dict (its keys schema names, turned into the Args' Python
              names): what a typed program can set (an Args class that lacks
-             a field fails the program).
+             a field fails the program). Where the field is a union of
+             variant Args classes, the value's discriminator picks the one
+             variant whose fixed discriminator it carries.
   invokes    [{name, token, fn, args, refs?}]
              fn is the SDK's Python function name (get_a_record); the
              *_output form is called, so refs ({arg: resource name}) can pass
@@ -71,35 +73,60 @@ def py_name(s: str) -> str:
 ARGS_REF = re.compile(r"ForwardRef\('(?:_?(\w+)\.)?(\w+Args)'\)")
 
 
-def args_class(annotation, home):
-    """The typed Args class an annotation names (None for a scalar or a map)."""
-    m = ARGS_REF.search(str(annotation))
-    if not m:
-        return None
-    mod = importlib.import_module(f"pulumi_unifi.{m.group(1)}") if m.group(1) else home
-    return getattr(mod, m.group(2))
+def args_classes(annotation, home):
+    """The typed Args classes an annotation names: one for an object, the
+    variants for a union, none for a scalar or a map."""
+    out = []
+    for mod_name, cls_name in ARGS_REF.findall(str(annotation)):
+        mod = importlib.import_module(f"pulumi_unifi.{mod_name}") if mod_name else home
+        cls = getattr(mod, cls_name)
+        if cls not in out:
+            out.append(cls)
+    return out
 
 
-def typed(value, cls, home):
+def build(value, cls, home):
     """value (plain JSON, schema key names) built with the Args class cls."""
-    if isinstance(value, list):
-        return [typed(v, cls, home) for v in value]
-    if not isinstance(value, dict) or cls is None:
-        return value
     params = inspect.signature(cls.__init__).parameters
     kwargs = {}
     for k, v in value.items():
         name = py_name(k)
         if name not in params:
             raise TypeError(f"{cls.__name__} has no field {name!r} (schema {k!r}): a typed program cannot set it")
-        kwargs[name] = typed(v, args_class(params[name].annotation, home), home)
-    return cls(**kwargs)
+        kwargs[name] = typed(v, args_classes(params[name].annotation, home), home)
+    obj = cls(**kwargs)
+    # A variant fixes its discriminator whatever is passed: the value must
+    # still carry what it was given (else it is another variant's).
+    for k, v in value.items():
+        if isinstance(v, (str, int, float, bool)) and pulumi.get(obj, py_name(k)) != v:
+            raise TypeError(f"{cls.__name__} fixes {k!r} to {pulumi.get(obj, py_name(k))!r}, not {v!r}")
+    return obj
+
+
+def typed(value, classes, home):
+    """value built with the Args class of classes it belongs to (the one, or
+    for a union the variant its discriminator selects)."""
+    if isinstance(value, list):
+        return [typed(v, classes, home) for v in value]
+    if not isinstance(value, dict) or not classes:
+        return value
+    if len(classes) == 1:
+        return build(value, classes[0], home)
+    built, errors = [], []
+    for cls in classes:
+        try:
+            built.append(build(value, cls, home))
+        except TypeError as e:
+            errors.append(str(e))
+    if len(built) != 1:
+        raise TypeError(f"{len(built)} of the variants {[c.__name__ for c in classes]} take {value!r}: {errors}")
+    return built[0]
 
 
 def typed_inputs(cls, inputs, home):
     """A resource's keyword arguments with every nested object typed."""
     params = inspect.signature(cls._internal_init).parameters
-    return {k: typed(v, args_class(params[k].annotation, home), home) if k in params else v
+    return {k: typed(v, args_classes(params[k].annotation, home), home) if k in params else v
             for k, v in inputs.items()}
 
 

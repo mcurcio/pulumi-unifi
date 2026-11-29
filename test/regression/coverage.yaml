@@ -106,7 +106,9 @@ functions:
   unifi:dpi:listApplicationCategories: {class: read, checks: [list], suite: index-read}
   unifi:dpi:listApplications: {class: read, checks: [list], suite: index-read}
   # firewall
-  unifi:firewall:getMatchingList: {class: read, checks: [get, not-found], suite: firewall-read}
+  unifi:firewall:getIpv4MatchingList: {class: read, checks: [get, not-found], suite: firewall-read}
+  unifi:firewall:getIpv6MatchingList: {class: read, checks: [get, not-found], suite: firewall-read}
+  unifi:firewall:getPortMatchingList: {class: read, checks: [get, not-found], suite: firewall-read}
   unifi:firewall:listMatchingLists: {class: read, checks: [list], suite: firewall-read}
   unifi:firewall:getPolicy:
     class: blocked

@@ -78,3 +78,39 @@ def test_provider_has_no_network_base_url():
     params = inspect.signature(pulumi_unifi.ProviderArgs.__init__).parameters
     assert "network_base_url" not in params
     assert {"api_key", "api_host", "site_id", "allow_insecure"} <= set(params)
+
+
+def test_variant_union_inputs_are_typed():
+    """A field holding a variant family takes the variants' typed Args
+    (docs/design/contract-first.md §5.2): a broadcast's security
+    configuration, a matching list's items."""
+    wifi = importlib.import_module("pulumi_unifi.wifi")
+    ann = str(inspect.signature(wifi.StandardBroadcast._internal_init).parameters["security_configuration"].annotation)
+    for variant in ("Open", "Wpa2Personal", "Wpa3Personal", "Wpa2Wpa3Personal", "Wpa2Enterprise", "Wpa3Enterprise", "Wpa2Wpa3Enterprise"):
+        assert f"Wifi{variant}SecurityConfigurationDetailArgs" in ann, ann
+    args = wifi.WifiWpa2PersonalSecurityConfigurationDetailArgs(passphrase="x" * 8, fast_roaming_enabled=True)
+    assert args.type == "WPA2_PERSONAL", "a variant fixes its discriminator"
+    firewall = importlib.import_module("pulumi_unifi.firewall")
+    ann = str(inspect.signature(firewall.Ipv4MatchingList._internal_init).parameters["items"].annotation)
+    assert "AddressIpv4MatchingArgs" in ann and "SubnetIpv4MatchingArgs" in ann, ann
+
+
+def test_variant_union_outputs_reduce_to_their_variant():
+    """A function result holding a family is typed per variant: the runtime
+    reduces the wire value to the member its discriminator selects."""
+    from pulumi.runtime import rpc
+
+    get = importlib.import_module("pulumi_unifi.wifi.get_standard_broadcast")
+    wire = {"securityConfiguration": {"type": "WPA2_PERSONAL", "passphrase": "x" * 8, "fastRoamingEnabled": True},
+            "name": "ssid"}
+    res = rpc.translate_output_properties(wire, lambda k: k, get.GetStandardBroadcastResult)
+    sc = res.security_configuration
+    assert type(sc).__name__ == "WifiWpa2PersonalSecurityConfigurationDetail", type(sc)
+    assert sc.fast_roaming_enabled is True and sc.passphrase == "x" * 8
+    lists = importlib.import_module("pulumi_unifi.dns.list_policies")
+    page = rpc.translate_output_properties(
+        {"data": [{"type": "A_RECORD", "id": "1", "domain": "a.test", "ipv4Address": "192.0.2.1", "ttlSeconds": 60, "enabled": True,
+                   "metadata": {"origin": "USER_DEFINED"}}], "count": 1, "offset": 0, "limit": 25, "totalCount": 1},
+        lambda k: k, lists.ListPoliciesResult)
+    item = page.data[0]
+    assert type(item).__name__ == "DnsARecord" and item.ipv4_address == "192.0.2.1", (type(item), item)

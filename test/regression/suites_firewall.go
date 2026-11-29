@@ -62,17 +62,29 @@ func init() {
 	}))
 }
 
-// The matching list functions, over a list made through the provider.
+// The matching list functions, over one list of each variant made through
+// the provider (each variant's getter reads its own; the list holds all).
 func init() {
 	register(readSuite("firewall-read", ReadFixture{
 		Setup: func(l *Live) []Resource {
-			return []Resource{{Name: "ml", Token: "unifi:firewall:Ipv4MatchingList", Inputs: map[string]any{
-				"name": l.Prefix + "-read-ml", "items": []map[string]any{{"type": "IP_ADDRESS", "value": "192.0.2.1"}}}}}
+			ml := func(name, token, short string, item map[string]any) Resource {
+				return Resource{Name: name, Token: token, Inputs: map[string]any{
+					"name": l.Prefix + "-read-ml" + short, "items": []map[string]any{item}}}
+			}
+			return []Resource{
+				ml("ml4", "unifi:firewall:Ipv4MatchingList", "4", map[string]any{"type": "IP_ADDRESS", "value": "192.0.2.1"}),
+				ml("ml6", "unifi:firewall:Ipv6MatchingList", "6", map[string]any{"type": "IP_ADDRESS", "value": "2001:db8::1"}),
+				ml("mlp", "unifi:firewall:PortMatchingList", "p", map[string]any{"type": "PORT_NUMBER", "value": 443}),
+			}
 		},
 		Checks: []ReadCheck{
-			getOf("unifi:firewall:getMatchingList", "trafficMatchingListId", "ml", "/traffic-matching-lists/%s"),
-			missingOf("unifi:firewall:getMatchingList", "trafficMatchingListId"),
-			listOf("unifi:firewall:listMatchingLists", "/traffic-matching-lists", "ml"),
+			getOf("unifi:firewall:getIpv4MatchingList", "trafficMatchingListId", "ml4", "/traffic-matching-lists/%s"),
+			missingOf("unifi:firewall:getIpv4MatchingList", "trafficMatchingListId"),
+			getOf("unifi:firewall:getIpv6MatchingList", "trafficMatchingListId", "ml6", "/traffic-matching-lists/%s"),
+			missingOf("unifi:firewall:getIpv6MatchingList", "trafficMatchingListId"),
+			getOf("unifi:firewall:getPortMatchingList", "trafficMatchingListId", "mlp", "/traffic-matching-lists/%s"),
+			missingOf("unifi:firewall:getPortMatchingList", "trafficMatchingListId"),
+			listOf("unifi:firewall:listMatchingLists", "/traffic-matching-lists", "ml4", "ml6", "mlp"),
 		},
 	}))
 }
