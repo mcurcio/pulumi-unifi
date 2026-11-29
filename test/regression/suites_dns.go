@@ -2,7 +2,7 @@ package regression
 
 import "strings"
 
-// The dns group: the record kinds (official, framework-served) and their
+// The dns group: the record kinds (official, engine-served since contract-first.md §8 step 4) and their
 // functions. Every input of a record kind is required, so none has an
 // unmanaged field; a record has no name, so it imports by its id.
 

@@ -66,7 +66,7 @@ three generic lifecycles (`lifecycle.go`) and a fixture:
   change of a managed field (`Drift`), an out-of-band change of inputs the
   program never declares (`Unmanaged`, which the update must keep; a kind
   whose inputs are all required says so in `NoUnmanaged`), the raw delete
-  (`Remove`) and a sweep of leftovers. An official (framework-served) kind is
+  (`Remove`) and a sweep of leftovers. An official kind (framework- or engine-served) is
   data: `officialSuite(name, OfficialKind{...})` derives its fixture from the
   collection path, the variant's discriminator and the inputs, since the
   official API's wire names are the schema's. A model kind (private v2 or
@@ -92,9 +92,9 @@ three generic lifecycles (`lifecycle.go`) and a fixture:
   and its id against the raw document.
 
 The `config` suite exercises every provider config behaviour, each in its own
-stack, over three probes that take every path a call can take: a framework
-function (`index:getApplicationInfo`), a framework resource (`dns:TxtRecord`) and an
-engine resource with an exact version policy (`qos:BandwidthProfile`). A
+stack, over three probes that take every path a call can take: a
+function (`index:getApplicationInfo`), an official resource (`dns:TxtRecord`) and
+a model resource with an exact version policy (`qos:BandwidthProfile`). A
 behaviour either works (every probe succeeds and its object is read back raw
 on the site, then destroyed) or fails each probe alone with the expected
 message, never a crash, and creates nothing. The key, where a behaviour sets

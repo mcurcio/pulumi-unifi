@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// The acl group: the IPv4 and MAC rule kinds (official, framework-served)
+// The acl group: the IPv4 and MAC rule kinds (official, engine-served since contract-first.md §8 step 4)
 // and the site's rule ordering (official, engine-served singleton).
 
 func init() {

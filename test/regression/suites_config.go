@@ -13,9 +13,9 @@ import (
 
 // The config group: every provider config behaviour (coverage.yaml config),
 // each through its own stack, over three probes that between them take every
-// path a call can take: a framework-served function (index:getInfo), a
-// framework-served resource (dns:TxtRecord) and an engine-served resource
-// whose version policy is exact (qos:BandwidthProfile, a model kind).
+// path a call can take: a function (index:getApplicationInfo), an official
+// resource (dns:TxtRecord, engine-served since contract-first.md §8 step 4)
+// and a model resource whose version policy is exact (qos:BandwidthProfile).
 
 // probe is one of the three.
 type probe struct {
@@ -27,11 +27,11 @@ var probes = []probe{
 	{"function", func(*Live, string) Spec {
 		return Spec{Invokes: []Invoke{{Name: "info", Token: "unifi:index:getApplicationInfo"}}}
 	}},
-	{"framework resource", func(l *Live, tag string) Spec {
+	{"official resource", func(l *Live, tag string) Spec {
 		return Spec{Resources: []Resource{{Name: "txt", Token: "unifi:dns:TxtRecord", Inputs: map[string]any{
 			"domain": l.Prefix + "-cfg-" + tag + ".regression.test", "enabled": true, "text": "v=config"}}}}
 	}},
-	{"engine resource", func(l *Live, tag string) Spec {
+	{"model resource", func(l *Live, tag string) Spec {
 		return Spec{Resources: []Resource{{Name: "bwp", Token: "unifi:qos:BandwidthProfile", Inputs: map[string]any{
 			"name": l.Prefix + "-cfg-" + tag}}}}
 	}},
@@ -185,8 +185,8 @@ func init() {
 		v, id string
 		run   func(r *Run, t *testing.T, tag string)
 	}
-	every := []string{"function", "framework resource", "engine resource"}
-	resources := []string{"framework resource", "engine resource"}
+	every := []string{"function", "official resource", "model resource"}
+	resources := []string{"official resource", "model resource"}
 	bs := []behaviour{
 		{"apiKey", "required", func(r *Run, t *testing.T, tag string) {
 			s := r.StackWith("cfg-"+tag, r.Live.Provider(), setEnv("UNIFI_APIKEY", ""))
@@ -243,9 +243,9 @@ func init() {
 			// suite cleanup) still goes through it after a failed step.
 			proxy := versionProxy(r.T, r.Live.Host, "10.0.0")
 			s := r.StackWith("cfg-"+tag, with(r.Live.Provider(), "unifi:apiHost", proxy), nil)
-			fails(t, r.Live, s, tag, regexp.MustCompile(regexp.QuoteMeta("supports UniFi Network "+pin+"; the console runs 10.0.0")), "engine resource")
+			fails(t, r.Live, s, tag, regexp.MustCompile(regexp.QuoteMeta("supports UniFi Network "+pin+"; the console runs 10.0.0")), "model resource")
 			// The official kinds are not version-coupled: they keep working.
-			s.Declare(all(r.Live, tag, "function", "framework resource"))
+			s.Declare(all(r.Live, tag, "function", "official resource"))
 			s.Up()
 			s.Must("destroy", "--yes", "--skip-preview", "-s", s.Name)
 			sweepConfig(r.Live, t, tag)

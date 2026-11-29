@@ -1,6 +1,6 @@
 package regression
 
-// The firewall group: the traffic matching lists (official, framework-served).
+// The firewall group: the traffic matching lists (official, engine-served since contract-first.md §8 step 4).
 // A matching list's inputs (name, items) are both required, so none has an
 // unmanaged field. Zones and policies are blocked (coverage.yaml).
 
