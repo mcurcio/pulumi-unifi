@@ -52,7 +52,7 @@ func inputs(t *testing.T) Inputs {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := &kind.Model{Kinds: []*kind.Kind{{Name: "things", API: "v2", Collection: "things", ItemPath: "things/{id}", IDField: "_id",
+	m := &kind.Model{Source: kind.Source{NetworkVersion: "1", UOSVersion: "2"}, Kinds: []*kind.Kind{{Name: "things", API: "v2", Collection: "things", ItemPath: "things/{id}", IDField: "_id",
 		Fields: map[string]*kind.Field{
 			"_id":  {Type: "string"},
 			"name": {Type: "string", Required: true},
@@ -103,7 +103,7 @@ func pkg(t *testing.T) *contract.Package {
 			"listItems":  {Runtime: contract.RuntimeFramework, Path: "/c"},
 		},
 	}
-	return &contract.Package{Provider: &contract.Provider{Name: "unifi"}, Modules: map[string]*contract.Module{"dns": m},
+	return &contract.Package{Provider: &contract.Provider{Name: "unifi", Versions: contract.Versions{Network: "1", UOS: "2"}}, Modules: map[string]*contract.Module{"dns": m},
 		Bindings: map[string]*contract.BindingModule{"dns": b}}
 }
 
@@ -176,6 +176,12 @@ func TestConformCatches(t *testing.T) {
 		{"enum value the wire lacks", "enum Mode value Z is not a wire value", func(p *contract.Package) {
 			ty := p.Modules["dns"].Types["Mode"]
 			ty.Values = append(ty.Values, contract.EnumValue{Value: "Z"})
+		}},
+		{"another Network version", "versions.network 9 is not the pinned spec's version 1", func(p *contract.Package) {
+			p.Provider.Versions.Network = "9"
+		}},
+		{"another UniFi OS version", "are not the pinned model's", func(p *contract.Package) {
+			p.Provider.Versions.UOS = "9"
 		}},
 		{"model kind missing", `the model has no v2 kind "gone"`, func(p *contract.Package) {
 			p.Bindings["dns"].Resources["Thing"].Kind = "gone"

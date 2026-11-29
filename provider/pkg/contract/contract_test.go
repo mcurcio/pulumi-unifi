@@ -1,15 +1,13 @@
 package contract
 
-// Gates of the contract (docs/design/contract-first.md §8 step 1). The
-// model-free ones (TestContract*) load, validate and lint contract/ and
-// bindings/ and run the leak and naming lints over the schema the contract
-// emits; TestContractMatchesGenerated proves continuity with the generator
-// (it needs the model: UNIFI_UOS_MODEL, else build/uos/model.json; without
-// it, NOT RUN, and with UNIFI_REQUIRE_UOS_MODEL=1 a skip is a failure).
+// Gates of the contract (docs/design/contract-first.md §7.1, §8 step 2),
+// model-free: they load, validate and lint contract/ and bindings/, run the
+// leak and naming lints over the schema the contract emits, and compile
+// metadata.json. The contract is the generator's only input for the public
+// API (provider/pkg/unified), so there is no second author to compare with.
 
 import (
 	"bytes"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -19,9 +17,6 @@ import (
 	pschema "github.com/pulumi/pulumi/pkg/v3/codegen/schema"
 
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/gen"
-	"github.com/mcurcio/pulumi-unifi/provider/pkg/kind"
-	"github.com/mcurcio/pulumi-unifi/provider/pkg/unified"
-	"github.com/mcurcio/pulumi-unifi/provider/pkg/uosmodel"
 )
 
 // borrowedDocs is the number of descriptions the contract still borrows
@@ -151,80 +146,6 @@ func TestContractTokensMatchInventory(t *testing.T) {
 		if !ws[g] {
 			t.Errorf("the contract names %s; tokens.txt does not", g)
 		}
-	}
-}
-
-func model(t *testing.T) *kind.Model {
-	t.Helper()
-	path := os.Getenv("UNIFI_UOS_MODEL")
-	if path == "" {
-		path = filepath.Join(repoRoot(t), "build/uos/model.json")
-	}
-	b, err := os.ReadFile(path)
-	if err != nil {
-		if os.Getenv("UNIFI_REQUIRE_UOS_MODEL") == "1" {
-			t.Fatalf("NOT RUN (no model: %v) but UNIFI_REQUIRE_UOS_MODEL=1", err)
-		}
-		t.Skipf("NOT RUN (no model: make fetch): %v", err)
-	}
-	m, err := kind.Parse(b)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return m
-}
-
-// TestContractMatchesGenerated is step 1's continuity gate: at this commit,
-// emit(contract) is byte-identical to the generated schema.json, and
-// compile(contract, bindings) equals surface.json (the engine kinds) and
-// metadata.json's crudMap (the framework kinds).
-func TestContractMatchesGenerated(t *testing.T) {
-	m := model(t)
-	p := load(t)
-	docs, spec := specDocs(t, p)
-	if spec == nil {
-		t.Fatal("the pinned spec is required (make fetch)")
-	}
-	o, err := uosmodel.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-	a, err := unified.Generate(spec, m, o)
-	if err != nil {
-		t.Fatal(err)
-	}
-	b, err := p.Emit(docs)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(b, a.Schema) {
-		t.Errorf("emit(contract) is not byte-identical to the generated schema.json (C1 continuity)\n%s", firstDiff(b, a.Schema))
-	}
-	s, err := p.Surface()
-	if err != nil {
-		t.Fatal(err)
-	}
-	sb, err := MarshalSurface(s)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(sb, a.Surface) {
-		t.Errorf("compile(contract, bindings) is not the generated surface.json\n%s", firstDiff(sb, a.Surface))
-	}
-	cm, err := p.CRUDMap()
-	if err != nil {
-		t.Fatal(err)
-	}
-	var meta struct {
-		CRUDMap map[string]*CRUD `json:"crudMap"`
-	}
-	if err := json.Unmarshal(a.Metadata, &meta); err != nil {
-		t.Fatal(err)
-	}
-	got, _ := MarshalCRUDMap(cm)
-	want, _ := MarshalCRUDMap(meta.CRUDMap)
-	if !bytes.Equal(got, want) {
-		t.Errorf("compile(contract, bindings) is not metadata.json's crudMap\n%s", firstDiff(got, want))
 	}
 }
 

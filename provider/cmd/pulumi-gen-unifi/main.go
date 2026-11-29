@@ -1,12 +1,14 @@
 // Code generator for the UniFi Pulumi provider: the one generate path
-// (docs/design/public-surface.md §7).
+// (docs/design/contract-first.md §8 step 2).
 //
-// It reads the pinned OpenAPI spec and the pinned UniFi OS Server model (both
-// codegen inputs, both fetched at build and never committed) and writes the
+// The contract (contract/ + bindings/, committed) is the only author of the
 // four files the plugin embeds: schema.json (the one schema), metadata.json,
-// openapi_generated.yml and surface.json.
+// openapi_generated.yml (the framework's runtime doc, from the spec) and
+// surface.json. The pinned OpenAPI spec and the pinned UniFi OS Server model
+// (both fetched at build, never committed) feed conformance, which every
+// command runs first: a binding that does not resolve stops the build.
 //
-// Usage: pulumi-gen-unifi [-spec PATH] -model build/uos/model.json [-out DIR] schema
+// Usage: pulumi-gen-unifi [-contract ROOT] [-spec PATH] -model build/uos/model.json [-out DIR] schema|conform|propose
 //
 //	pulumi-gen-unifi uos-extract -installer F -pin uos/pin.env [-spec-pin openapi/pin.env] -out build/uos/model.json
 //	pulumi-gen-unifi uos-image -installer F -pin uos/pin.env | docker load
@@ -27,21 +29,24 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/pulumi/pulumi/sdk/v3/go/common/util/contract"
+	pcontract "github.com/pulumi/pulumi/sdk/v3/go/common/util/contract"
 
+	"github.com/mcurcio/pulumi-unifi/provider/pkg/contract"
 	providerSchemaGen "github.com/mcurcio/pulumi-unifi/provider/pkg/gen"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/kind"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/unified"
-	"github.com/mcurcio/pulumi-unifi/provider/pkg/uosmodel"
 	providerVersion "github.com/mcurcio/pulumi-unifi/provider/pkg/version"
 )
 
-// Language is the SDK/codegen target requested on the command line.
-type Language string
-
+// The generator's commands.
 const (
-	// Schema generates the Pulumi package schema + metadata + fixed OpenAPI doc.
-	Schema Language = "schema"
+	// Schema writes the four files the plugin embeds, after conformance.
+	Schema = "schema"
+	// Conform checks every binding against the pinned inputs (a failure
+	// exits non-zero) and writes nothing.
+	Conform = "conform"
+	// Propose writes the proposals report and its JSON twin (-out DIR).
+	Propose = "propose"
 )
 
 func main() {
@@ -59,36 +64,36 @@ func main() {
 		}
 		return
 	}
-	flag.Usage = func() {
-		_, err := fmt.Fprint(flag.CommandLine.Output(), "Usage: pulumi-gen-unifi [flags] <language>\n")
-		contract.IgnoreError(err)
-		flag.PrintDefaults()
-	}
 
-	var version, specPath, modelPath, digestsPath, outDir string
+	var version, specPath, modelPath, digestsPath, root, outDir string
 	flag.StringVar(&version, "version", providerVersion.Version, "provider version (unused: the schema carries none)")
 	flag.StringVar(&specPath, "spec", filepath.Join("openapi", providerSchemaGen.SpecFileName()), "path to the pinned OpenAPI spec (fetched at build by openapi/fetch.sh)")
 	flag.StringVar(&modelPath, "model", "", "path to the pinned UniFi OS Server model (build/uos/model.json; make fetch)")
 	flag.StringVar(&digestsPath, "digests", filepath.Join("provider", "pkg", "uosmodel", "testdata", "digests.txt"), "the committed digests; the model must match its model.json line")
-	flag.StringVar(&outDir, "out", filepath.Join("provider", "cmd", "pulumi-resource-unifi"), "directory to write generated artifacts into")
+	flag.StringVar(&root, "contract", ".", "the repository root holding contract/ and bindings/")
+	flag.StringVar(&outDir, "out", filepath.Join("provider", "cmd", "pulumi-resource-unifi"), "directory to write into (schema: the plugin's embeds; propose: the report)")
 	flag.Parse()
 	_ = version
 
 	args := flag.Args()
-	if len(args) != 1 || Language(args[0]) != Schema {
+	if len(args) != 1 || (args[0] != Schema && args[0] != Conform && args[0] != Propose) {
 		flag.Usage()
 		os.Exit(2)
 	}
-	if err := generate(specPath, modelPath, digestsPath, outDir); err != nil {
-		fmt.Fprintf(os.Stderr, "schema: %v\n", err)
+	if err := run(args[0], root, specPath, modelPath, digestsPath, outDir); err != nil {
+		fmt.Fprintf(os.Stderr, "%s: %v\n", args[0], err)
 		os.Exit(1)
 	}
 }
 
-// generate runs the one generate path and writes its four artifacts.
-func generate(specPath, modelPath, digestsPath, outDir string) error {
+// run loads the contract and the pinned inputs, then runs one command.
+func run(cmd, root, specPath, modelPath, digestsPath, outDir string) error {
 	if modelPath == "" {
 		return unified.ErrNoModel
+	}
+	p, err := contract.Load(root)
+	if err != nil {
+		return err
 	}
 	specBytes, err := os.ReadFile(specPath)
 	if err != nil {
@@ -105,11 +110,38 @@ func generate(specPath, modelPath, digestsPath, outDir string) error {
 	if err != nil {
 		return err
 	}
-	o, err := uosmodel.Load()
-	if err != nil {
-		return err
+	switch cmd {
+	case Conform:
+		r, err := unified.Conform(p, specBytes, m)
+		if err != nil {
+			return err
+		}
+		if err := r.Err(); err != nil {
+			return err
+		}
+		fmt.Fprintf(os.Stderr, "conform: every binding resolves against Network %s (%d proposals: make propose)\n", m.Source.NetworkVersion, len(r.Proposals))
+		return nil
+	case Propose:
+		r, err := unified.Conform(p, specBytes, m)
+		if err != nil {
+			return err
+		}
+		j, err := r.JSON()
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(outDir, 0o755); err != nil {
+			return err
+		}
+		for name, b := range map[string][]byte{"proposals.md": r.Markdown(), "proposals.json": j} {
+			if err := writeAtomic(filepath.Join(outDir, name), b); err != nil {
+				return err
+			}
+		}
+		fmt.Fprintf(os.Stderr, "propose: %d proposals, %d failures -> %s\n", len(r.Proposals), len(r.Failures), filepath.Join(outDir, "proposals.md"))
+		return r.Err()
 	}
-	a, err := unified.Generate(specBytes, m, o)
+	a, err := unified.Generate(p, specBytes, m)
 	if err != nil {
 		return err
 	}
@@ -125,11 +157,8 @@ func generate(specPath, modelPath, digestsPath, outDir string) error {
 	if err := json.Unmarshal(a.Schema, &counts); err != nil {
 		return err
 	}
-	fmt.Fprintf(os.Stderr, "schema: Network %s: %d resources, %d functions, %d types\n", m.Source.NetworkVersion,
-		len(counts.Resources), len(counts.Functions), len(counts.Types))
-	for _, n := range a.NotServed {
-		fmt.Fprintln(os.Stderr, "schema: "+n)
-	}
+	fmt.Fprintf(os.Stderr, "schema: from contract/ (Network %s): %d resources, %d functions, %d types; conformance passed (%d proposals)\n",
+		m.Source.NetworkVersion, len(counts.Resources), len(counts.Functions), len(counts.Types), len(a.Conformance.Proposals))
 	return nil
 }
 
@@ -155,8 +184,8 @@ func checkDigest(model []byte, digestsPath string) error {
 
 func init() {
 	flag.Usage = func() {
-		_, err := fmt.Fprint(flag.CommandLine.Output(), "Usage: pulumi-gen-unifi [flags] schema\n")
-		contract.IgnoreError(err)
+		_, err := fmt.Fprint(flag.CommandLine.Output(), "Usage: pulumi-gen-unifi [flags] schema|conform|propose\n")
+		pcontract.IgnoreError(err)
 		flag.PrintDefaults()
 	}
 }

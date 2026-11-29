@@ -79,6 +79,7 @@ func Run(p *contract.Package, in Inputs) *Report {
 		c.fail("the pinned model is required")
 		return c.r
 	}
+	c.pins()
 	for _, mn := range sortedKeys(p.Bindings) {
 		b, m := p.Bindings[mn], p.Modules[mn]
 		for _, rn := range sortedKeys(b.Resources) {
@@ -113,6 +114,23 @@ func Run(p *contract.Package, in Inputs) *Report {
 		return a.Detail < b.Detail
 	})
 	return c.r
+}
+
+// pins: the versions the contract is built for are the pinned inputs'
+// (I5): provider.yaml's Network version is the spec's and the model's, and
+// its UniFi OS version is the model's.
+func (c *checker) pins() {
+	v := c.p.Provider.Versions
+	if c.in.Spec.Info == nil || c.in.Spec.Info.Version != v.Network {
+		got := "none"
+		if c.in.Spec.Info != nil {
+			got = c.in.Spec.Info.Version
+		}
+		c.fail("provider.yaml: versions.network %s is not the pinned spec's version %s", v.Network, got)
+	}
+	if s := c.in.Model.Source; s.NetworkVersion != v.Network || s.UOSVersion != v.UOS {
+		c.fail("provider.yaml: versions %s/%s are not the pinned model's (Network %s, UniFi OS %s)", v.Network, v.UOS, s.NetworkVersion, s.UOSVersion)
+	}
 }
 
 func (c *checker) fail(f string, a ...any) { c.r.Failures = append(c.r.Failures, fmt.Sprintf(f, a...)) }

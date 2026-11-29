@@ -22,11 +22,11 @@ import (
 
 	pschema "github.com/pulumi/pulumi/pkg/v3/codegen/schema"
 
+	"github.com/mcurcio/pulumi-unifi/provider/pkg/contract"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/engine"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/gen"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/kind"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/uos"
-	"github.com/mcurcio/pulumi-unifi/provider/pkg/uosmodel"
 )
 
 func repoFile(t *testing.T, rel string) string {
@@ -75,14 +75,20 @@ func model(t *testing.T) *kind.Model {
 	return m
 }
 
-func generate(t *testing.T) *Artifacts {
+func load(t *testing.T) *contract.Package {
 	t.Helper()
-	m := model(t)
-	o, err := uosmodel.Load()
+	root := filepath.Dir(filepath.Dir(repoFile(t, "contract/provider.yaml")))
+	p, err := contract.Load(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, err := Generate(spec(t), m, o)
+	return p
+}
+
+func generate(t *testing.T) *Artifacts {
+	t.Helper()
+	m := model(t)
+	a, err := Generate(load(t), spec(t), m)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,12 +106,33 @@ func schemaOf(t *testing.T, b []byte) pschema.PackageSpec {
 
 // TestGenerateRequiresModel: there is no build without the model kinds.
 func TestGenerateRequiresModel(t *testing.T) {
-	o, err := uosmodel.Load()
+	if _, err := Generate(load(t), nil, nil); !errors.Is(err, ErrNoModel) || !strings.Contains(err.Error(), "make fetch") {
+		t.Fatalf("Generate without a model: %v, want %v", err, ErrNoModel)
+	}
+}
+
+// TestConformsToThePinnedInputs: every binding resolves against the pinned
+// spec and model (docs/design/contract-first.md §6; the build runs the same
+// check and stops on a failure).
+func TestConformsToThePinnedInputs(t *testing.T) {
+	r, err := Conform(load(t), spec(t), model(t))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Generate(nil, nil, o); !errors.Is(err, ErrNoModel) || !strings.Contains(err.Error(), "make fetch") {
-		t.Fatalf("Generate without a model: %v, want %v", err, ErrNoModel)
+	if err := r.Err(); err != nil {
+		t.Error(err)
+	}
+}
+
+// TestGenerateStopsOnConformance: a binding that does not resolve stops
+// the build, and the error names it.
+func TestGenerateStopsOnConformance(t *testing.T) {
+	m := model(t)
+	p := load(t)
+	p.Bindings["dns"].Functions["getARecord"].Path = "/v1/sites/{siteId}/dns/gone/{dnsPolicyId}"
+	_, err := Generate(p, spec(t), m)
+	if err == nil || !strings.Contains(err.Error(), "the spec has no path /v1/sites/{siteId}/dns/gone/{dnsPolicyId}") {
+		t.Fatalf("Generate with a binding to no path: %v", err)
 	}
 }
 
@@ -223,10 +250,11 @@ func TestAliasesNeverShadow(t *testing.T) {
 			owner[al.Type] = tok
 		}
 	}
-	// Every resource keeps its stage token as an alias: state moves in place.
-	for old, nt := range generate(t).Renames.Resources {
-		if old != nt && owner[old] != nt {
-			t.Errorf("%s: its former token %s is not its alias", nt, old)
+	// Every resource keeps its former token as an alias: state moves in
+	// place (removing one is a breaking contract delta, make contract-delta).
+	for _, tok := range sortedTokens(pkg.Resources) {
+		if len(pkg.Resources[tok].Aliases) == 0 {
+			t.Errorf("%s has no alias: its former token is gone", tok)
 		}
 	}
 }
@@ -321,15 +349,6 @@ func lineDiff(want, got string) string {
 	}
 	sort.Strings(out)
 	return strings.Join(out, "\n")
-}
-
-// TestNotServedNamesThePublicToken: the generator's NOT SERVED line names the
-// kind by its public token, never by its stage (legacy) token.
-func TestNotServedNamesThePublicToken(t *testing.T) {
-	got := strings.Join(generate(t).NotServed, "|")
-	if got != "unifi:acl:Ipv6Rule: NOT SERVED (servedFrom unset)" {
-		t.Errorf("NotServed %q", got)
-	}
 }
 
 // TestOnePublishedReference (docs/design/public-surface.md I1): the published
