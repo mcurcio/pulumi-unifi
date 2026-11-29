@@ -319,7 +319,7 @@ Gates:
    - `<Resource>Result` getter types (**done**);
    - `dns:listPolicies` → `dns:listRecords` (**done**);
    - `qos:RuleOrdering`;
-   - D2 names.
+   - D2 names (**decided 2026-11-29: keep `qos:BandwidthProfile` and `client:MemberGroup`**).
 
    The three done items landed with the API naming review (public-surface.md §14.1, "API naming
    review"), which also named every type, enum and property by rule and added the naming lints.

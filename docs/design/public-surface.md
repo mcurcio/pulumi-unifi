@@ -632,6 +632,7 @@ Each is a shape fix, not a backend leak, and each removes lines from the leak al
 - **D2 Names.** `qos:BandwidthProfile` for the classic user group (a rate-limit group) and
   `client:MemberGroup` for the network members group (alternative: `firewall:MemberGroup` if it is only
   a policy target). Changing either before release costs one line in `mappings.yaml`.
+  **Decided 2026-11-29: keep both names.**
 - **D3 CI and fork PRs.** Fork PRs can restore base-branch caches; either fork PRs download from the
   vendor URL, or they skip the model-dependent jobs.
 
