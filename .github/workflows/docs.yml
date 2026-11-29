@@ -1,29 +1,79 @@
 name: Docs
 
-# Publishes the versioned documentation site (MkDocs Material + mike) to the
-# gh-pages branch. Triggers on release tags, and on manual dispatch so docs can
-# be published before the first real release (dispatch deploys under a `dev`
-# label). The narrative pages are hand-written; the API reference page is a
-# placeholder until owner decision D1 (see the step below).
+# Builds and publishes the documentation site (MkDocs Material + mike) to the
+# gh-pages branch, which GitHub Pages serves at https://mcurcio.github.io/pulumi-unifi/.
+#
+# - pull requests: build only (`mkdocs build --strict`), so a broken page or
+#   reference fails the PR before it reaches the site;
+# - push to main: publish the `dev` version (the docs of the unreleased head);
+# - a `v*` tag: publish that version, move `latest` onto it, make it the default;
+# - manual dispatch: publish `dev`.
+#
+# The API reference is generated from the provider's one schema (docs/design/
+# public-surface.md I1: the same schema the plugin serves and the SDK is built
+# from), never from a second, model-free variant. Publishing its names is owner
+# decision D1, decided 2026-11-29: publish.
 on:
+  pull_request:
   push:
+    branches: [main]
     tags: ["v*"]
   workflow_dispatch:
 
-# mike pushes to the gh-pages branch.
 permissions:
-  contents: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: false
+  contents: read
 
 env:
   GO_VERSION: "1.26"
+  UOS_MODEL_ARG: UOS_MODEL=build/uos/model.json
 
 jobs:
-  publish:
+  build:
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: provider/go.sum
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      # The one schema needs the pinned model, the second codegen input: the
+      # same cache entry ci.yml restores (same key), extracted from the pinned
+      # installer on a miss. Neither the model, the installer nor the schema is
+      # uploaded; only the rendered site is.
+      - name: restore the pinned model
+        id: uos-model
+        uses: actions/cache@v4
+        with:
+          path: build/uos/model.json
+          key: uos-model-${{ hashFiles('uos/pin.env', 'openapi/pin.env', 'provider/pkg/uos/*.go', 'provider/pkg/kind/*.go') }}
+      - name: extract the model (cache miss)
+        if: steps.uos-model.outputs.cache-hit != 'true'
+        run: make uos-model
+      # make docs: generate the one schema, render the reference page from it,
+      # then mkdocs build --strict (warnings fail).
+      - name: build the site from the one schema
+        run: make docs $UOS_MODEL_ARG
+      - name: keep the rendered reference for the deploy job
+        uses: actions/upload-artifact@v4
+        with:
+          name: reference
+          path: docs/site/reference.md
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    # mike commits and pushes to gh-pages.
+    permissions:
+      contents: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     steps:
       # Full history + gh-pages so mike can rebase its version index. The repo
       # tracks no LFS objects, so skip LFS.
@@ -33,39 +83,20 @@ jobs:
           lfs: false
       - name: fetch gh-pages for mike
         run: git fetch origin gh-pages --depth=1 || true
-
-      - uses: actions/setup-go@v5
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: provider/go.sum
       - uses: actions/setup-python@v5
         with:
           python-version: "3.x"
-
-      # One public surface (docs/design/public-surface.md I1): the only API
-      # reference is the one schema's, and publishing its model-derived names is
-      # owner decision D1 (§12). Until D1 is decided no reference is published at
-      # all (never a second, model-free variant); `make docs` renders the one
-      # schema's reference locally.
-      - name: the API reference is not published (owner decision D1)
-        run: |
-          cat > docs/site/reference.md <<'MD'
-          # Reference
-
-          The API reference is not published yet. It is generated from the
-          provider's one schema, and publishing it waits on an owner decision.
-          Build it locally with `make docs`, or read the schema the plugin
-          serves (`pulumi package get-schema unifi`).
-          MD
-
+      - name: the reference rendered by the build job
+        uses: actions/download-artifact@v4
+        with:
+          name: reference
+          path: docs/site
       - name: install docs tooling
         run: pip install mkdocs-material mike
-
       - name: configure git author for mike
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-
       - name: deploy with mike
         run: |
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
@@ -74,8 +105,8 @@ jobs:
             mike deploy --push --update-aliases "${GITHUB_REF_NAME}" latest
             mike set-default --push latest
           else
-            # Manual dispatch: publish only the `dev` preview. Never touch the
-            # `latest` alias or the site default so a preview cannot hijack the
-            # public release once a real tag exists.
+            # main or a manual dispatch: publish only the `dev` version. Never
+            # touch `latest` or the site default, so unreleased docs cannot
+            # replace a release's.
             mike deploy --push dev
           fi

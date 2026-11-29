@@ -41,42 +41,59 @@ BANNER = """<!--
 
 
 def type_name(ref):
-    """'#/types/unifi:sites/v1:FirewallPolicySource' -> 'FirewallPolicySource'."""
+    """'#/types/unifi:wifi:WifiSecurity' -> 'WifiSecurity'."""
     return ref.rsplit(":", 1)[-1]
 
 
-def ref_type_name(ref):
-    """Render any schema $ref as a short, readable type string.
+def type_anchor(token):
+    """A stable heading id for a type token: 'unifi:wifi:Foo' -> 'type-wifi-foo'."""
+    _, module, name = token.split(":", 2)
+    return ("type-%s-%s" % (module, name)).lower()
 
-    - '#/types/unifi:...:FirewallPolicySource' -> 'FirewallPolicySource'
-      (the token after the final ':').
-    - 'pulumi.json#/Any' / '.../Asset' / '.../Archive' -> the final path
-      segment lowercased ('any', 'asset', 'archive').
-    - Anything else -> a clean fallback: the final segment after the last
-      '/' or ':', never the raw 'pulumi.json#/...' string.
+
+def ref_type_name(ref, types=None):
+    """Render a schema $ref as a short type name, linked to its entry in the
+    Types section when the schema defines it.
+
+    - '#/types/unifi:wifi:Foo' -> [`Foo`](#type-wifi-foo)
+    - 'pulumi.json#/Any' / '.../Asset' / '.../Archive' -> `any`, `asset`, ...
+    - anything else -> its final segment, never the raw ref.
     """
     if ref.startswith("#/types/"):
-        return type_name(ref)
+        token = ref[len("#/types/"):]
+        if types is not None and token in types:
+            return "[`%s`](#%s)" % (type_name(token), type_anchor(token))
+        return "`%s`" % type_name(token)
     if ref.startswith("pulumi.json#/"):
-        return ref.rsplit("/", 1)[-1].lower()
-    # Unexpected shape: take the final path/token segment.
+        return "`%s`" % ref.rsplit("/", 1)[-1].lower()
     tail = ref.rsplit("/", 1)[-1]
-    return tail.rsplit(":", 1)[-1]
+    return "`%s`" % tail.rsplit(":", 1)[-1]
 
 
-def render_type(prop):
+def render_type(prop, types=None):
     """Render a Pulumi property type spec as a short, readable string."""
     if not isinstance(prop, dict):
         return "-"
+    if "const" in prop:
+        return "`%s`" % json.dumps(prop["const"])
+    if "oneOf" in prop:
+        # A variant family: one of its variant types, told apart by the
+        # discriminator property.
+        members = [render_type(m, types) for m in prop["oneOf"]]
+        disc = (prop.get("discriminator") or {}).get("propertyName")
+        text = "one of " + " \\| ".join(members)
+        if disc:
+            text += " (by `%s`)" % disc
+        return text
     if "$ref" in prop:
-        return "`%s`" % ref_type_name(prop["$ref"])
+        return ref_type_name(prop["$ref"], types)
     t = prop.get("type")
     if t == "array":
-        return "List&lt;%s&gt;" % _inner(render_type(prop.get("items", {})))
+        return "List&lt;%s&gt;" % _inner(render_type(prop.get("items", {}), types))
     if t == "object":
         ap = prop.get("additionalProperties")
         if ap is not None:
-            return "Map&lt;%s&gt;" % _inner(render_type(ap))
+            return "Map&lt;%s&gt;" % _inner(render_type(ap, types))
         return "`object`"
     if t:
         return "`%s`" % t
@@ -85,7 +102,7 @@ def render_type(prop):
 
 def _inner(rendered):
     """Strip surrounding backticks so nested renders read as List<Foo>."""
-    if rendered.startswith("`") and rendered.endswith("`"):
+    if rendered.startswith("`") and rendered.endswith("`") and rendered.count("`") == 2:
         return rendered[1:-1]
     return rendered
 
@@ -97,7 +114,7 @@ def esc(text):
     return " ".join(str(text).split()).replace("|", "\\|")
 
 
-def render_table(properties, required):
+def render_table(properties, required, types=None):
     """Render a name/type/required/description table, sorted by name."""
     req = set(required or [])
     lines = [
@@ -110,15 +127,15 @@ def render_table(properties, required):
             "| `%s` | %s | %s | %s |"
             % (
                 name,
-                render_type(prop),
+                render_type(prop, types),
                 "yes" if name in req else "no",
-                esc(prop.get("description")),
+                ("**Secret.** " if prop.get("secret") else "") + esc(prop.get("description")),
             )
         )
     return "\n".join(lines)
 
 
-def render_resources(resources):
+def render_resources(resources, types):
     out = ["## Resources", ""]
     if not resources:
         out.append("_No resources in the current schema._")
@@ -138,31 +155,31 @@ def render_resources(resources):
             # Resources carry input-required under `requiredInputs`; fall back
             # to `required` for robustness against older/other shapes.
             out.append(
-                render_table(inputs, res.get("requiredInputs", res.get("required")))
+                render_table(inputs, res.get("requiredInputs", res.get("required")), types)
             )
             out.append("")
         outputs = res.get("properties", {})
         if outputs:
             out.append("**Outputs**")
             out.append("")
-            out.append(render_table(outputs, res.get("required")))
+            out.append(render_table(outputs, res.get("required"), types))
             out.append("")
     return out
 
 
-def render_function_io(io):
+def render_function_io(io, types):
     """A function's inputs/outputs is either {properties,required} or a $ref."""
     if not io:
         return None
     if "$ref" in io:
-        return "Returns: %s" % render_type(io)
+        return "Returns: %s" % render_type(io, types)
     props = io.get("properties", {})
     if not props:
         return None
-    return render_table(props, io.get("required"))
+    return render_table(props, io.get("required"), types)
 
 
-def render_functions(functions):
+def render_functions(functions, types):
     out = ["## Data Sources", ""]
     if not functions:
         out.append("_No data sources in the current schema._")
@@ -175,13 +192,13 @@ def render_functions(functions):
         if fn.get("description"):
             out.append(esc(fn["description"]))
             out.append("")
-        inputs = render_function_io(fn.get("inputs"))
+        inputs = render_function_io(fn.get("inputs"), types)
         if inputs:
             out.append("**Inputs**")
             out.append("")
             out.append(inputs)
             out.append("")
-        outputs = render_function_io(fn.get("outputs"))
+        outputs = render_function_io(fn.get("outputs"), types)
         if outputs:
             out.append("**Outputs**")
             out.append("")
@@ -190,20 +207,53 @@ def render_functions(functions):
     return out
 
 
+def render_types(types):
+    """Every object and enum type, so each linked type name resolves."""
+    out = ["## Types", ""]
+    if not types:
+        out.append("_No types in the current schema._")
+        out.append("")
+        return out
+    for token in sorted(types):
+        ty = types[token]
+        out.append("### `%s` { #%s }" % (token, type_anchor(token)))
+        out.append("")
+        if ty.get("description"):
+            out.append(esc(ty["description"]))
+            out.append("")
+        if "enum" in ty:
+            out.append("Values:")
+            out.append("")
+            for v in ty["enum"]:
+                line = "- `%s`" % json.dumps(v.get("value"))
+                if v.get("description"):
+                    line += ": " + esc(v["description"])
+                out.append(line)
+            out.append("")
+            continue
+        props = ty.get("properties", {})
+        if props:
+            out.append(render_table(props, ty.get("required"), types))
+            out.append("")
+    return out
+
+
 def build(schema):
     resources = schema.get("resources", {})
     functions = schema.get("functions", {})
+    types = schema.get("types", {})
     lines = ["# API Reference", ""]
     lines.append(BANNER)
     lines.append("")
     lines.append(
-        "Generated from schema version `%s` covering **%d resources** and "
-        "**%d data sources**."
-        % (schema.get("version") or "unreleased", len(resources), len(functions))
+        "Generated from schema version `%s` covering **%d resources**, "
+        "**%d data sources** and **%d types**."
+        % (schema.get("version") or "unreleased", len(resources), len(functions), len(types))
     )
     lines.append("")
-    lines.extend(render_resources(resources))
-    lines.extend(render_functions(functions))
+    lines.extend(render_resources(resources, types))
+    lines.extend(render_functions(functions, types))
+    lines.extend(render_types(types))
     # Single trailing newline, deterministic.
     return "\n".join(lines).rstrip("\n") + "\n"
 

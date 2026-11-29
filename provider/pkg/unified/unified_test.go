@@ -332,17 +332,32 @@ func TestNotServedNamesThePublicToken(t *testing.T) {
 	}
 }
 
-// TestOnePublishedReference (docs/design/public-surface.md I1): the docs
-// workflow never renders an API reference from anything but the one schema;
-// in particular never from the model-free spec-stage golden, which would
-// publish a second, smaller surface. Until owner decision D1 it publishes none.
+// TestOnePublishedReference (docs/design/public-surface.md I1): the published
+// API reference is rendered from the one schema and nothing else. docs.yml
+// builds the site with `make docs`, whose reference step renders
+// $(SCHEMA_FILE), the schema the plugin embeds and serves; it never names the
+// model-free spec-stage golden (a second, smaller surface) or a schema path
+// of its own.
 func TestOnePublishedReference(t *testing.T) {
-	b, err := os.ReadFile(repoFile(t, ".github/workflows/docs.yml"))
+	wf, err := os.ReadFile(repoFile(t, ".github/workflows/docs.yml"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s := string(b); strings.Contains(s, "gen_reference.py") || strings.Contains(s, "spec-stage.golden.json") {
-		t.Error("docs.yml renders an API reference from a second schema (publish none until D1, then the one schema)")
+	w := string(wf)
+	if !regexp.MustCompile(`(?m)^\s*run: make docs\b`).MatchString(w) {
+		t.Error("docs.yml must build the site with `make docs` (the one schema's reference)")
+	}
+	for _, bad := range []string{"spec-stage.golden.json", "gen_reference.py", "--schema"} {
+		if strings.Contains(w, bad) {
+			t.Errorf("docs.yml names %q: the reference must come from `make docs` alone", bad)
+		}
+	}
+	mk, err := os.ReadFile(repoFile(t, "Makefile"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !regexp.MustCompile(`docs/gen_reference\.py --schema \$\(SCHEMA_FILE\)`).Match(mk) {
+		t.Error("make docs-gen must render the reference from $(SCHEMA_FILE), the one schema")
 	}
 }
 

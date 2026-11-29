@@ -40,6 +40,21 @@ extra:
   version:
     provider: mike
 
+# admonition: the reference page's notice; attr_list: its stable type
+# anchors ({ #type-<module>-<name> }), which its type links point at.
+# --strict turns these warnings into failures: a broken link or anchor
+# fails the build (and the PR).
+validation:
+  links:
+    anchors: warn
+  anchors: warn
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - toc:
+      permalink: true
+
 nav:
   - Home: index.md
   - Installation: installation.md
