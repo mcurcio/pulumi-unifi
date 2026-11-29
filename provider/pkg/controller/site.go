@@ -69,6 +69,18 @@ func (r *SiteResolver) load(ctx context.Context, site string) error {
 	return nil
 }
 
+// SiteNotFoundError is the answer for a site the controller does not have
+// (its site list was read; the site is not on it), as opposed to a failure
+// to read the list.
+type SiteNotFoundError struct {
+	Site  string
+	Sites []string // the sites it has, by name
+}
+
+func (e *SiteNotFoundError) Error() string {
+	return fmt.Sprintf("site %q not found on the controller (sites: %v); set siteId to a site name or UUID", e.Site, e.Sites)
+}
+
 // UUID returns the site's official UUID.
 func (r *SiteResolver) UUID(ctx context.Context, site string) (string, error) {
 	if site == "" {
@@ -88,7 +100,7 @@ func (r *SiteResolver) UUID(ctx context.Context, site string) (string, error) {
 	if id, ok := r.byName[site]; ok {
 		return id, nil
 	}
-	return "", fmt.Errorf("site %q not found on the controller (sites: %v); set siteId to a site name or UUID", site, r.refs)
+	return "", &SiteNotFoundError{Site: site, Sites: r.refs}
 }
 
 // Name returns the site name the private APIs take in their paths. A name is
@@ -110,5 +122,5 @@ func (r *SiteResolver) Name(ctx context.Context, site string) (string, error) {
 	if ref, ok := r.refOf[strings.ToLower(site)]; ok {
 		return ref, nil
 	}
-	return "", fmt.Errorf("site %q not found on the controller (sites: %v); set siteId to a site name or UUID", site, r.refs)
+	return "", &SiteNotFoundError{Site: site, Sites: r.refs}
 }

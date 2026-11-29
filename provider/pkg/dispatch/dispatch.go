@@ -60,6 +60,9 @@ type Dispatcher struct {
 	// keyErr is set by a Configure without apiKey: every resource and
 	// function needs it (one connection model), so every call returns it.
 	keyErr error
+	// siteErr is set by a Configure whose siteId the console does not have:
+	// every resource returns it (functions take the site as an argument).
+	siteErr error
 }
 
 // errNoKey is the one missing-key error, for every kind.
@@ -120,6 +123,9 @@ func (d *Dispatcher) route(urn string) (*engine.Kind, error) {
 	if d.keyErr != nil {
 		return nil, d.keyErr
 	}
+	if d.siteErr != nil {
+		return nil, d.siteErr
+	}
 	return d.served(urn), nil
 }
 
@@ -157,22 +163,27 @@ func (d *Dispatcher) Configure(ctx context.Context, req *pulumirpc.ConfigureRequ
 		return &pulumirpc.ConfigureResponse{AcceptSecrets: true}, nil
 	}
 	d.keyErr = nil
-	return d.ResourceProviderServer.Configure(ctx, d.withSiteID(ctx, req, site))
+	fwd, siteErr := d.withSiteID(ctx, req, site)
+	d.siteErr = siteErr
+	return d.ResourceProviderServer.Configure(ctx, fwd)
 }
 
 // withSiteID is the one site resolver for every kind (docs/design/public-
 // surface.md §4): a site name is resolved to its id once, here, and the
 // framework is configured with the id the engine kinds resolve to as well. A
 // failed lookup (the console not reachable yet) leaves the value as given; the
-// framework's calls then report the console's own answer.
-func (d *Dispatcher) withSiteID(ctx context.Context, req *pulumirpc.ConfigureRequest, site string) *pulumirpc.ConfigureRequest {
+// framework's calls then report the console's own answer. A site the console
+// does not have, by name or by id, is the returned error, which every
+// resource then reports (route) before any request uses the site.
+func (d *Dispatcher) withSiteID(ctx context.Context, req *pulumirpc.ConfigureRequest, site string) (*pulumirpc.ConfigureRequest, error) {
 	if controller.IsUUID(site) {
-		return req
+		_, err := d.v2.Sites.Name(ctx, site)
+		return req, siteNotFound(err)
 	}
 	id, err := d.v2.Sites.UUID(ctx, site)
 	if err != nil {
 		logging.V(3).Infof("unifi: site %q not resolved at configure: %v", site, err)
-		return req
+		return req, siteNotFound(err)
 	}
 	vars := make(map[string]string, len(req.GetVariables())+1)
 	for k, v := range req.GetVariables() {
@@ -190,7 +201,16 @@ func (d *Dispatcher) withSiteID(ctx context.Context, req *pulumirpc.ConfigureReq
 		args.Fields["siteId"] = structpb.NewStringValue(id)
 		fwd.Args = args
 	}
-	return fwd
+	return fwd, nil
+}
+
+// siteNotFound is err when it says the console has no such site, else nil.
+func siteNotFound(err error) error {
+	var nf *controller.SiteNotFoundError
+	if errors.As(err, &nf) {
+		return nf
+	}
+	return nil
 }
 
 // ---------------------------------------------------------------- resources

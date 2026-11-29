@@ -3,6 +3,7 @@ package dispatch
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -314,5 +315,42 @@ func TestOneSiteResolver(t *testing.T) {
 	}
 	if d.v2.Sites != d.classic.Sites || n != 1 {
 		t.Errorf("one resolver, one site list per Configure: shared %v, %d lists", d.v2.Sites == d.classic.Sites, n)
+	}
+}
+
+// TestUnknownSiteFailsEveryResource (docs/design/public-surface.md §4): a
+// siteId the console does not have (by name or by id) fails every resource,
+// framework- or engine-served, with the one resolver's message naming the
+// site, before any request uses it; functions, which take the site as an
+// argument, are not affected. Measured live before the fix
+// (test/regression config:siteId/unknown): a framework kind sent the name on
+// as the site id (400 "'no-such-site' is not a valid 'siteId' value") and an
+// engine kind read the version under it (401 api.err.NoSiteContext).
+func TestUnknownSiteFailsEveryResource(t *testing.T) {
+	ctx := context.Background()
+	for _, site := range []string{"no-such-site", "00000000-0000-4000-8000-000000000000"} {
+		d, fw, srv := newDispatcher(t)
+		if _, err := d.Configure(ctx, edgeConfig(srv, site)); err != nil {
+			t.Fatalf("%s: Configure: %v (a resource reports the site, not Configure)", site, err)
+		}
+		want := fmt.Sprintf("site %q not found on the controller", site)
+		for _, urn := range []string{officialURN, thingURN} {
+			_, cerr := d.Check(ctx, &pulumirpc.CheckRequest{Urn: urn})
+			_, err := d.Create(ctx, &pulumirpc.CreateRequest{Urn: urn})
+			for what, e := range map[string]error{"Check": cerr, "Create": err} {
+				if e == nil || !strings.Contains(e.Error(), want) {
+					t.Errorf("%s: %s %s: %v; want %q", site, what, urn, e, want)
+				}
+			}
+		}
+		for _, c := range fw.calls {
+			if c != "Configure" {
+				t.Errorf("%s: the framework was called (%v); want the site refused first", site, fw.calls)
+			}
+		}
+		// A function goes on to the framework (the fake has no Invoke).
+		if _, err := d.Invoke(ctx, &pulumirpc.InvokeRequest{Tok: "unifi:index:listSites"}); err != nil && strings.Contains(err.Error(), want) {
+			t.Errorf("%s: a function: %v; the configured site does not concern it", site, err)
+		}
 	}
 }
