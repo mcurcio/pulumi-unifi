@@ -345,3 +345,53 @@ func TestOnePublishedReference(t *testing.T) {
 		t.Error("docs.yml renders an API reference from a second schema (publish none until D1, then the one schema)")
 	}
 }
+
+// TestNoFreeFormMaps: no property of the one schema is a free-form map
+// (additionalProperties). Every object is typed, so every key in state is a
+// property name of a known type. That is what keeps the framework glue's
+// former-name rewrite (provider/pkg/provider/legacy.go), which renames a
+// former key at every depth of old state as the framework's own name map
+// does, from ever touching a user's map key. A spec bump that adds a map
+// fails here first; scope the rewrite by path before allowing it.
+func TestNoFreeFormMaps(t *testing.T) {
+	pkg := schemaOf(t, generate(t).Schema)
+	var found []string
+	var walk func(where string, p *pschema.TypeSpec)
+	walk = func(where string, p *pschema.TypeSpec) {
+		if p == nil {
+			return
+		}
+		if p.AdditionalProperties != nil {
+			found = append(found, where)
+		}
+		walk(where+"[]", p.Items)
+		for i := range p.OneOf {
+			walk(where, &p.OneOf[i])
+		}
+	}
+	props := func(owner string, ps map[string]pschema.PropertySpec) {
+		for n := range ps {
+			p := ps[n].TypeSpec
+			walk(owner+"."+n, &p)
+		}
+	}
+	for tok, r := range pkg.Resources {
+		props(tok, r.InputProperties)
+		props(tok, r.Properties)
+	}
+	for tok, ty := range pkg.Types {
+		props(tok, ty.Properties)
+	}
+	for tok, f := range pkg.Functions {
+		if f.Inputs != nil {
+			props(tok, f.Inputs.Properties)
+		}
+		if f.Outputs != nil {
+			props(tok, f.Outputs.Properties)
+		}
+	}
+	sort.Strings(found)
+	for _, w := range found {
+		t.Errorf("%s is a free-form map", w)
+	}
+}

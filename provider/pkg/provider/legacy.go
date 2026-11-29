@@ -13,7 +13,9 @@ import (
 // stack written before a rename diffs as no change and a refresh writes the
 // current names; the new inputs are never rewritten (a program that still
 // spells a former name is refused by Check as an unknown property would be).
-// The rewrite is by key at every depth, as the framework's own name map is.
+// The rewrite is by key at every depth, as the framework's own name map is;
+// that is safe because the schema has no free-form maps, so every key is a
+// property name of a known type (TestNoFreeFormMaps in provider/pkg/unified).
 
 // legacy is n's former-name table: former SDK name → current SDK name.
 func (n names) legacy() map[string]string {
