@@ -106,6 +106,9 @@ func TestContractCheckCatches(t *testing.T) {
 		{"docs of nothing", "names no contract location", func(p *Package) {
 			p.Bindings["dns"].Docs = map[string]string{"resources.Gone": "/info/description"}
 		}},
+		{"engine function of no engine kind", "the getter of an engine kind", func(p *Package) {
+			p.Bindings["dns"].Functions["getARecord"].Runtime = RuntimeEngine
+		}},
 		{"engine field not public", "is not a contract field", func(p *Package) {
 			kb := p.Bindings["dns"].Resources["ARecord"]
 			kb.Runtime, kb.Fields = RuntimeEngine, map[string]*BindField{"ttl": {Type: "int"}}

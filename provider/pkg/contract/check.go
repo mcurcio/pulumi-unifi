@@ -174,6 +174,8 @@ func (p *Package) checkBindings() []string {
 				bad("%s.%s: no binding", mn, fn)
 			} else if fb.Runtime == RuntimeFramework && fb.Path == "" {
 				bad("%s.%s: a framework function names its path", mn, fn)
+			} else if fb.Runtime == RuntimeEngine && !engineGetter(m, b, fn) {
+				bad("%s.%s: an engine function is the getter of an engine kind", mn, fn)
 			}
 		}
 		for _, fn := range sortedKeys(b.Functions) {
@@ -193,6 +195,16 @@ func (p *Package) checkBindings() []string {
 		}
 	}
 	return errs
+}
+
+// engineGetter says whether fn is the getter of an engine-bound resource.
+func engineGetter(m *Module, b *BindingModule, fn string) bool {
+	for rn, r := range m.Resources {
+		if kb := b.Resources[rn]; r.Getter == fn && kb != nil && kb.Runtime == RuntimeEngine {
+			return true
+		}
+	}
+	return false
 }
 
 // DocLocations lists every description location of a module (see DocKey),
