@@ -21,25 +21,23 @@
 // https://<apiHost>/proxy/network with the key, and so do the raw checks.
 // The key is never logged, put on a command line or in stack config. The
 // Pulumi CLI and the provider get the caller's environment without its other
-// UNIFI_* variables (childEnv), so a developer's real site never reaches the
+// UNIFI_* variables (harness.ChildEnv), so a developer's real site never reaches the
 // throwaway controller. (The keyless pre-wizard mode is gone: §4.)
 package e2e
 
 import (
-	"bytes"
-	"crypto/tls"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"sort"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/mcurcio/pulumi-unifi/test/live/harness"
 )
 
 // kind is one private kind as the raw checks see it.
@@ -72,10 +70,9 @@ const site = "default"
 // --- raw controller access ---------------------------------------------------
 
 type ctl struct {
-	t    *testing.T
-	base string // the Network application root (direct, or <edge>/proxy/network)
-	http *http.Client
-	key  string // X-API-Key for the edge; empty in direct mode. Never logged.
+	t testing.TB
+	*harness.Controller
+	base string // the Network application root behind the edge (harness.NetworkRoot)
 }
 
 func (c *ctl) do(method, path string, body any) (int, []byte) {
@@ -83,33 +80,11 @@ func (c *ctl) do(method, path string, body any) (int, []byte) {
 	return c.doURL(method, c.base+"/v2/api/site/"+site+"/"+path, body, true)
 }
 
-// doURL sends one raw request; withKey=false omits the key (the edge must
-// refuse it).
-func (c *ctl) doURL(method, url string, body any, withKey bool) (int, []byte) {
+// doURL sends one raw request to a path from the edge root; withKey=false
+// omits the key (the edge must refuse it).
+func (c *ctl) doURL(method, path string, body any, withKey bool) (int, []byte) {
 	c.t.Helper()
-	var rd io.Reader
-	if body != nil {
-		b, err := json.Marshal(body)
-		if err != nil {
-			c.t.Fatal(err)
-		}
-		rd = bytes.NewReader(b)
-	}
-	req, err := http.NewRequest(method, url, rd)
-	if err != nil {
-		c.t.Fatal(err)
-	}
-	req.Header.Set("Content-Type", "application/json")
-	if withKey && c.key != "" {
-		req.Header.Set("X-API-Key", c.key)
-	}
-	resp, err := c.http.Do(req)
-	if err != nil {
-		c.t.Fatalf("%s %s: %v", method, url, err)
-	}
-	defer resp.Body.Close()
-	out, _ := io.ReadAll(resp.Body)
-	return resp.StatusCode, out
+	return c.DoKey(method, path, body, withKey)
 }
 
 func (c *ctl) list(k kind) []map[string]any {
@@ -207,157 +182,26 @@ func (c *ctl) withPrefix(k kind, prefix string) []map[string]any {
 	return out
 }
 
-// field reads a dotted path out of a decoded JSON object.
-func field(o map[string]any, path string) (any, bool) {
-	var cur any = o
-	for _, p := range strings.Split(path, ".") {
-		m, ok := cur.(map[string]any)
-		if !ok {
-			return nil, false
-		}
-		if cur, ok = m[p]; !ok {
-			return nil, false
-		}
-	}
-	return cur, true
-}
-
-// expect checks dotted wire paths. A nil want means absent or null.
-func expect(t *testing.T, what string, o map[string]any, want map[string]any) {
-	t.Helper()
-	paths := make([]string, 0, len(want))
-	for p := range want {
-		paths = append(paths, p)
-	}
-	sort.Strings(paths)
-	for _, p := range paths {
-		got, ok := field(o, p)
-		w := want[p]
-		if w == nil {
-			if ok && got != nil {
-				t.Errorf("%s: %s = %v, want absent or null", what, p, got)
-			}
-			continue
-		}
-		wj, _ := json.Marshal(w)
-		gj, _ := json.Marshal(got)
-		if !ok || string(wj) != string(gj) {
-			t.Errorf("%s: %s = %s (present %v), want %s", what, p, gj, ok, wj)
-		}
-	}
-}
-
 // --- Pulumi CLI ----------------------------------------------------------------
 
-type cli struct {
-	t    *testing.T
-	bin  string
-	dir  string // the program copy
-	env  []string
-	logs string
-}
-
-func (p *cli) run(args ...string) (string, error) {
-	p.t.Helper()
-	args = append(args, "--non-interactive")
-	cmd := exec.Command(p.bin, args...)
-	cmd.Dir = p.dir
-	cmd.Env = p.env
-	var out, errb bytes.Buffer
-	cmd.Stdout = &out
-	cmd.Stderr = &errb
-	start := time.Now()
-	err := cmd.Run()
-	p.t.Logf("$ pulumi %s (%s)", strings.Join(args, " "), time.Since(start).Round(time.Second))
-	// Keep every transcript for diagnosis. In edge mode the minted key sits in
-	// the child environment (never in config or on the command line), so a
-	// transcript should never hold it; scrubKey removes it all the same, in
-	// case a later change dumps the environment or the provider config.
-	f, ferr := os.OpenFile(p.logs, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
-	if ferr == nil {
-		fmt.Fprint(f, scrubKey(fmt.Sprintf("\n$ pulumi %s\n%s%s", strings.Join(args, " "), out.String(), errb.String()), os.Getenv("UNIFI_APIKEY")))
-		f.Close()
-	}
-	if err != nil {
-		return out.String() + errb.String(), fmt.Errorf("pulumi %s: %v\n%s%s", strings.Join(args, " "), err, tail(out.String(), 60), tail(errb.String(), 30))
-	}
-	return out.String(), nil
-}
-
-func (p *cli) must(args ...string) string {
-	p.t.Helper()
-	out, err := p.run(args...)
-	if err != nil {
-		p.t.Fatal(err)
-	}
-	return out
-}
-
-func tail(s string, n int) string {
-	lines := strings.Split(strings.TrimRight(s, "\n"), "\n")
-	if len(lines) > n {
-		lines = lines[len(lines)-n:]
-	}
-	return strings.Join(lines, "\n") + "\n"
-}
-
-func copyDir(t *testing.T, src, dst string) {
-	t.Helper()
-	ents, err := os.ReadDir(src)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(dst, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	for _, e := range ents {
-		if e.IsDir() {
-			continue
-		}
-		b, err := os.ReadFile(filepath.Join(src, e.Name()))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(dst, e.Name()), b, 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-}
+type cli = harness.CLI
 
 func env(t *testing.T, name string) string {
-	v := os.Getenv(name)
-	if v == "" {
-		t.Fatalf("%s is not set; run this through `make test-e2e-private` (test/e2e-private/run.sh)", name)
-	}
-	return v
-}
-
-// previewStep is one step of `pulumi preview --json`.
-type previewStep struct {
-	Op           string                     `json:"op"`
-	URN          string                     `json:"urn"`
-	DiffReasons  []string                   `json:"diffReasons"`
-	DetailedDiff map[string]json.RawMessage `json:"detailedDiff"`
-}
-
-func changes(t *testing.T, out string) []previewStep {
 	t.Helper()
-	var doc struct {
-		Steps []previewStep `json:"steps"`
-	}
-	if err := json.Unmarshal([]byte(out), &doc); err != nil {
-		t.Fatalf("preview --json: %v\n%s", err, tail(out, 40))
-	}
-	var ch []previewStep
-	for _, s := range doc.Steps {
-		switch s.Op {
-		case "same", "read", "refresh":
-		default:
-			ch = append(ch, s)
-		}
-	}
-	return ch
+	return harness.Env(t, name, "`make test-e2e-edge` (test/e2e/run.sh)")
 }
+
+// changes decodes `pulumi preview --json` and keeps the steps that change
+// something.
+func changes(t *testing.T, out string) []harness.Step {
+	t.Helper()
+	return harness.Changes(harness.Steps(t, out))
+}
+
+var (
+	expect = harness.Expect
+	tail   = harness.Tail
+)
 
 // --- the test ------------------------------------------------------------------
 
@@ -368,41 +212,21 @@ func TestPrivateE2E(t *testing.T) {
 
 	// provider is the stack config that points the provider at the
 	// console; base is the Network root the raw checks use.
-	c := &ctl{t: t, http: &http.Client{Timeout: 30 * time.Second}}
 	host := env(t, "E2E_API_HOST")
-	c.key = env(t, "UNIFI_APIKEY")
-	// The console's edge has a self-signed certificate, as the provider's
-	// allowInsecure accepts.
-	c.http.Transport = &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}} // #nosec G402 -- throwaway test controller
-	base := "https://" + host + "/proxy/network"
+	c := &ctl{t: t, Controller: harness.NewController(t, host, env(t, "UNIFI_APIKEY")), base: harness.NetworkRoot}
+	base := c.base
 	provider := map[string]string{"unifi:apiHost": host, "unifi:allowInsecure": "true", "unifi:siteId": "default"}
-	c.base = base
 	prefix := fmt.Sprintf("e2e-%d", time.Now().Unix())
 
-	prog := filepath.Join(work, "program")
-	copyDir(t, "program", prog)
-	home := filepath.Join(work, "pulumi-home")
-	state := filepath.Join(work, "state")
-	for _, d := range []string{home, state} {
-		if err := os.MkdirAll(d, 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
-	p := &cli{t: t, bin: bin, dir: prog, logs: filepath.Join(work, "pulumi.log"), env: append(childEnv(mode == "edge"),
-		"PULUMI_HOME="+home,
-		"PULUMI_BACKEND_URL=file://"+state,
-		"PULUMI_SKIP_UPDATE_CHECK=1",
-		"PULUMI_CONFIG_PASSPHRASE=e2e-private-throwaway",
-		"PULUMI_DIY_BACKEND_NO_LEGACY_WARNING=1",
-	)}
-	t.Logf("mode %s, work dir %s, object prefix %s, controller %s", mode, work, prefix, base)
+	p := harness.NewCLI(t, bin, work, "program", "program")
+	t.Logf("mode %s, work dir %s, object prefix %s, controller https://%s%s", mode, work, prefix, host, base)
 
 	// Teardown: destroy whatever the stacks still hold, then sweep any object
 	// this run created that a failed step left behind.
 	destroyed := false
 	t.Cleanup(func() {
 		if !destroyed {
-			_, _ = p.run("destroy", "--yes", "--skip-preview", "-s", "main")
+			_, _ = p.Run("destroy", "--yes", "--skip-preview", "-s", "main")
 		}
 		for _, k := range kinds {
 			for _, o := range c.withPrefix(k, prefix) {
@@ -420,21 +244,13 @@ func TestPrivateE2E(t *testing.T) {
 		for k, v := range provider {
 			cfg[k] = v
 		}
-		p.must("stack", "init", name)
-		keys := make([]string, 0, len(cfg))
-		for k := range cfg {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		for _, k := range keys {
-			p.must("config", "set", "-s", name, k, cfg[k])
-		}
+		p.StackInit(name, cfg)
 	}
 	outputs := func(stack string) map[string]string {
 		var o struct {
 			IDs map[string]string `json:"ids"`
 		}
-		if err := json.Unmarshal([]byte(p.must("stack", "output", "--json", "-s", stack)), &o); err != nil {
+		if err := json.Unmarshal([]byte(p.Must("stack", "output", "--json", "-s", stack)), &o); err != nil {
 			t.Fatal(err)
 		}
 		return o.IDs
@@ -476,7 +292,7 @@ func TestPrivateE2E(t *testing.T) {
 
 	var ids map[string]string // program key -> controller id
 	step(t, "1-create", func(t *testing.T) {
-		p.must("up", "--yes", "--skip-preview", "-s", "main")
+		p.Must("up", "--yes", "--skip-preview", "-s", "main")
 		ids = map[string]string{}
 		for key, id := range outputs("main") {
 			ids[key] = stripID(key, id)
@@ -504,9 +320,9 @@ func TestPrivateE2E(t *testing.T) {
 	step(t, "2-read-noop", func(t *testing.T) {
 		// Rule 1: what was declared reads back unchanged, so a refresh then a
 		// preview and a second up are no-ops.
-		p.must("refresh", "--yes", "--skip-preview", "-s", "main")
-		p.must("preview", "--expect-no-changes", "-s", "main")
-		p.must("up", "--yes", "--expect-no-changes", "-s", "main")
+		p.Must("refresh", "--yes", "--skip-preview", "-s", "main")
+		p.Must("preview", "--expect-no-changes", "-s", "main")
+		p.Must("up", "--yes", "--expect-no-changes", "-s", "main")
 	})
 
 	step(t, "3-update-keeps-unmanaged", func(t *testing.T) {
@@ -520,8 +336,8 @@ func TestPrivateE2E(t *testing.T) {
 		})
 		// Step 2 changes managed fields and drops destination.port_matching_type
 		// and destination.port (G-Q1: back to ANY and cleared).
-		p.must("config", "set", "-s", "main", "unifi-e2e-private:step", "2")
-		p.must("up", "--yes", "--skip-preview", "-s", "main")
+		p.Must("config", "set", "-s", "main", "unifi-e2e-private:step", "2")
+		p.Must("up", "--yes", "--skip-preview", "-s", "main")
 		got := outputs("main")
 		for key, id := range got {
 			if stripID(key, id) != ids[key] {
@@ -547,12 +363,12 @@ func TestPrivateE2E(t *testing.T) {
 			"app_ids": []int{5, 6}, "schedule.mode": "EVERY_DAY", "schedule.time_all_day": true,
 			"client_macs": []string{"02:00:5e:00:00:20"}, // unmanaged, kept
 		})
-		p.must("preview", "--refresh", "--expect-no-changes", "-s", "main")
+		p.Must("preview", "--refresh", "--expect-no-changes", "-s", "main")
 	})
 
 	step(t, "4-managed-drift-shows", func(t *testing.T) {
 		c.put(kindOf("qos"), ids["qos"], func(o map[string]any) { o["download_limit_kbps"] = 777 })
-		ch := changes(t, p.must("preview", "--refresh", "--json", "-s", "main"))
+		ch := changes(t, p.Must("preview", "--refresh", "--json", "-s", "main"))
 		if len(ch) != 1 {
 			t.Fatalf("preview after a managed drift: %d changes, want 1: %+v", len(ch), ch)
 		}
@@ -566,11 +382,11 @@ func TestPrivateE2E(t *testing.T) {
 			t.Fatalf("preview after a managed drift: op %s urn %s detailedDiff %v diffReasons %v; want an update of qos on downloadLimitKbps only",
 				s.Op, s.URN, dd, s.DiffReasons)
 		}
-		p.must("up", "--yes", "--skip-preview", "--refresh", "-s", "main")
+		p.Must("up", "--yes", "--skip-preview", "--refresh", "-s", "main")
 		expect(t, "qos", c.get(kindOf("qos"), ids["qos"]), map[string]any{
 			"download_limit_kbps": 3000, "enabled": true, "download_burst": "SHORT",
 		})
-		p.must("preview", "--expect-no-changes", "-s", "main")
+		p.Must("preview", "--expect-no-changes", "-s", "main")
 	})
 
 	step(t, "5-import-by-natural-key", func(t *testing.T) {
@@ -581,10 +397,10 @@ func TestPrivateE2E(t *testing.T) {
 			"unifi-e2e-private:step":   "2",
 			"unifi-e2e-private:mode":   "import",
 		})
-		defer p.run("stack", "rm", "imp", "--force", "--yes") // leaves the objects to "main"
+		defer p.Run("stack", "rm", "imp", "--force", "--yes") // leaves the objects to "main"
 
 		// Zero matches is an error that names the candidates.
-		if out, err := p.run("import", "unifi:wifi:ApGroup", "missing", prefix+"-no-such-group",
+		if out, err := p.Run("import", "unifi:wifi:ApGroup", "missing", prefix+"-no-such-group",
 			"--yes", "--protect=false", "--generate-code=false", "--skip-preview", "-s", "imp"); err == nil ||
 			!strings.Contains(out, "no unifi:wifi:ApGroup has") {
 			t.Fatalf("import of a missing natural key: err %v; want the zero-match error\n%s", err, tail(out, 20))
@@ -602,7 +418,7 @@ func TestPrivateE2E(t *testing.T) {
 		if err := os.WriteFile(f, b, 0o644); err != nil {
 			t.Fatal(err)
 		}
-		p.must("import", "-f", f, "--yes", "--protect=false", "--generate-code=false", "--skip-preview", "-s", "imp")
+		p.Must("import", "-f", f, "--yes", "--protect=false", "--generate-code=false", "--skip-preview", "-s", "imp")
 
 		var st struct {
 			Deployment struct {
@@ -612,7 +428,7 @@ func TestPrivateE2E(t *testing.T) {
 				} `json:"resources"`
 			} `json:"deployment"`
 		}
-		if err := json.Unmarshal([]byte(p.must("stack", "export", "-s", "imp")), &st); err != nil {
+		if err := json.Unmarshal([]byte(p.Must("stack", "export", "-s", "imp")), &st); err != nil {
 			t.Fatal(err)
 		}
 		found := map[string]string{}
@@ -628,18 +444,18 @@ func TestPrivateE2E(t *testing.T) {
 				t.Errorf("imported %s id %q, want %s", key, found[key], ids[key])
 			}
 		}
-		p.must("preview", "--expect-no-changes", "-s", "imp")
+		p.Must("preview", "--expect-no-changes", "-s", "imp")
 	})
 
 	step(t, "6-destroy", func(t *testing.T) {
-		p.must("destroy", "--yes", "--skip-preview", "-s", "main")
+		p.Must("destroy", "--yes", "--skip-preview", "-s", "main")
 		destroyed = true
 		for _, k := range kinds {
 			if left := c.withPrefix(k, prefix); len(left) != 0 {
 				t.Errorf("after destroy, %s still holds %d e2e objects: %v", k.collection, len(left), left)
 			}
 		}
-		p.must("stack", "rm", "main", "--yes")
+		p.Must("stack", "rm", "main", "--yes")
 	})
 
 	if mode == "edge" {
@@ -677,7 +493,7 @@ func classicSteps(t *testing.T, c *ctl, p *cli, prefix string, stackInit func(st
 	}
 	t.Cleanup(func() {
 		if !destroyed {
-			_, _ = p.run("destroy", "--yes", "--skip-preview", "-s", "classic")
+			_, _ = p.Run("destroy", "--yes", "--skip-preview", "-s", "classic")
 		}
 		_, groups := c.classic("GET", ug, nil)
 		for _, o := range groups {
@@ -707,7 +523,7 @@ func classicSteps(t *testing.T, c *ctl, p *cli, prefix string, stackInit func(st
 		var o struct {
 			IDs map[string]string `json:"ids"`
 		}
-		if err := json.Unmarshal([]byte(p.must("stack", "output", "--json", "-s", stack)), &o); err != nil {
+		if err := json.Unmarshal([]byte(p.Must("stack", "output", "--json", "-s", stack)), &o); err != nil {
 			t.Fatal(err)
 		}
 		return o.IDs
@@ -719,7 +535,7 @@ func classicSteps(t *testing.T, c *ctl, p *cli, prefix string, stackInit func(st
 	})
 	var ugID string
 	step(t, "7-classic-create-and-adopt", func(t *testing.T) {
-		p.must("up", "--yes", "--skip-preview", "-s", "classic")
+		p.Must("up", "--yes", "--skip-preview", "-s", "classic")
 		ids := stackOut("classic")
 		if ids["ntp"] != ntpID {
 			t.Fatalf("NtpSettings id %q, want %s (adopted, not created)", ids["ntp"], ntpID)
@@ -739,16 +555,16 @@ func classicSteps(t *testing.T, c *ctl, p *cli, prefix string, stackInit func(st
 	})
 
 	step(t, "8-classic-read-noop", func(t *testing.T) {
-		p.must("refresh", "--yes", "--skip-preview", "-s", "classic")
-		p.must("preview", "--expect-no-changes", "-s", "classic")
-		p.must("up", "--yes", "--expect-no-changes", "-s", "classic")
+		p.Must("refresh", "--yes", "--skip-preview", "-s", "classic")
+		p.Must("preview", "--expect-no-changes", "-s", "classic")
+		p.Must("up", "--yes", "--expect-no-changes", "-s", "classic")
 	})
 
 	step(t, "9-classic-update-keeps-unmanaged", func(t *testing.T) {
 		c.classicPut(ug, ugID, map[string]any{"qos_rate_max_up": 250})
 		c.classicPut(ntp, ntpID, map[string]any{"ntp_server_2": "time-e2e-unmanaged.example.invalid"})
-		p.must("config", "set", "-s", "classic", "unifi-e2e-private:step", "2")
-		p.must("up", "--yes", "--skip-preview", "-s", "classic")
+		p.Must("config", "set", "-s", "classic", "unifi-e2e-private:step", "2")
+		p.Must("up", "--yes", "--skip-preview", "-s", "classic")
 		if got := stackOut("classic")["ug"]; got != ugID {
 			t.Errorf("usergroup replaced (%s -> %s); want an in-place update", ugID, got)
 		}
@@ -759,13 +575,13 @@ func classicSteps(t *testing.T, c *ctl, p *cli, prefix string, stackInit func(st
 			"ntp_server_1": "time-e2e-2.example.invalid", "ntp_server_2": "time-e2e-unmanaged.example.invalid",
 			"setting_preference": "manual",
 		})
-		p.must("preview", "--refresh", "--expect-no-changes", "-s", "classic")
+		p.Must("preview", "--refresh", "--expect-no-changes", "-s", "classic")
 	})
 
 	step(t, "10-classic-managed-drift-shows", func(t *testing.T) {
 		c.classicPut(ug, ugID, map[string]any{"qos_rate_max_down": 999})
 		c.classicPut(ntp, ntpID, map[string]any{"ntp_server_1": "time-e2e-drift.example.invalid"})
-		ch := changes(t, p.must("preview", "--refresh", "--json", "-s", "classic"))
+		ch := changes(t, p.Must("preview", "--refresh", "--json", "-s", "classic"))
 		got := map[string][]string{}
 		for _, s := range ch {
 			if s.Op != "update" {
@@ -781,10 +597,10 @@ func classicSteps(t *testing.T, c *ctl, p *cli, prefix string, stackInit func(st
 		if !reflect.DeepEqual(got, map[string][]string{"ug": {"qosRateMaxDown"}, "ntp": {"ntpServer1"}}) {
 			t.Fatalf("drift: %v; want ug qosRateMaxDown and ntp ntpServer1", got)
 		}
-		p.must("up", "--yes", "--skip-preview", "--refresh", "-s", "classic")
+		p.Must("up", "--yes", "--skip-preview", "--refresh", "-s", "classic")
 		expect(t, "usergroup", c.classicGet(ug, ugID), map[string]any{"qos_rate_max_down": 800, "qos_rate_max_up": 250})
 		expect(t, "ntp", c.classicGet(ntp, ntpID), map[string]any{"ntp_server_1": "time-e2e-2.example.invalid"})
-		p.must("preview", "--expect-no-changes", "-s", "classic")
+		p.Must("preview", "--expect-no-changes", "-s", "classic")
 	})
 
 	step(t, "11-classic-duplicate-name-refused", func(t *testing.T) {
@@ -795,8 +611,8 @@ func classicSteps(t *testing.T, c *ctl, p *cli, prefix string, stackInit func(st
 			"unifi-e2e-private:step":   "2",
 			"unifi-e2e-private:mode":   "classic-dup",
 		})
-		defer p.run("stack", "rm", "cdup", "--force", "--yes")
-		out, err := p.run("up", "--yes", "--skip-preview", "-s", "cdup")
+		defer p.Run("stack", "rm", "cdup", "--force", "--yes")
+		out, err := p.Run("up", "--yes", "--skip-preview", "-s", "cdup")
 		if err == nil || !strings.Contains(out, "already exists (id "+ugID+")") {
 			t.Fatalf("up of a taken name: err %v; want the already-exists refusal\n%s", err, tail(out, 20))
 		}
@@ -811,10 +627,10 @@ func classicSteps(t *testing.T, c *ctl, p *cli, prefix string, stackInit func(st
 			"unifi-e2e-private:step":   "2",
 			"unifi-e2e-private:mode":   "classic-import",
 		})
-		defer p.run("stack", "rm", "cimp", "--force", "--yes") // leaves both to "classic"
-		p.must("import", "unifi:qos:BandwidthProfile", "ug-imported", prefix+"-ug",
+		defer p.Run("stack", "rm", "cimp", "--force", "--yes") // leaves both to "classic"
+		p.Must("import", "unifi:qos:BandwidthProfile", "ug-imported", prefix+"-ug",
 			"--yes", "--protect=false", "--generate-code=false", "--skip-preview", "-s", "cimp")
-		p.must("import", "unifi:system:NtpSettings", "ntp-imported", "ntp",
+		p.Must("import", "unifi:system:NtpSettings", "ntp-imported", "ntp",
 			"--yes", "--protect=false", "--generate-code=false", "--skip-preview", "-s", "cimp")
 		var st struct {
 			Deployment struct {
@@ -824,7 +640,7 @@ func classicSteps(t *testing.T, c *ctl, p *cli, prefix string, stackInit func(st
 				} `json:"resources"`
 			} `json:"deployment"`
 		}
-		if err := json.Unmarshal([]byte(p.must("stack", "export", "-s", "cimp")), &st); err != nil {
+		if err := json.Unmarshal([]byte(p.Must("stack", "export", "-s", "cimp")), &st); err != nil {
 			t.Fatal(err)
 		}
 		found := map[string]string{}
@@ -838,25 +654,25 @@ func classicSteps(t *testing.T, c *ctl, p *cli, prefix string, stackInit func(st
 		if found["ug"] != ugID || found["ntp"] != ntpID {
 			t.Fatalf("imported ids %v; want %s and %s", found, ugID, ntpID)
 		}
-		p.must("preview", "--expect-no-changes", "-s", "cimp")
+		p.Must("preview", "--expect-no-changes", "-s", "cimp")
 	})
 
 	step(t, "13-classic-drop-resets", func(t *testing.T) {
 		// G-Q1: a managed field the program drops resets to its default.
-		p.must("config", "set", "-s", "classic", "unifi-e2e-private:step", "3")
-		p.must("up", "--yes", "--skip-preview", "-s", "classic")
+		p.Must("config", "set", "-s", "classic", "unifi-e2e-private:step", "3")
+		p.Must("up", "--yes", "--skip-preview", "-s", "classic")
 		expect(t, "usergroup", c.classicGet(ug, ugID), map[string]any{"qos_rate_max_down": -1, "qos_rate_max_up": 250})
 		// Both ntp fields are dropped: back to "auto", and the first server to
 		// the value the controller itself restores in auto mode (the controller's own).
 		expect(t, "ntp", c.classicGet(ntp, ntpID), map[string]any{
 			"setting_preference": "auto", "ntp_server_1": original["ntp_server_1"],
 		})
-		p.must("preview", "--refresh", "--expect-no-changes", "-s", "classic")
+		p.Must("preview", "--refresh", "--expect-no-changes", "-s", "classic")
 	})
 
 	step(t, "14-classic-destroy-releases", func(t *testing.T) {
 		before := c.classicGet(ntp, ntpID)
-		p.must("destroy", "--yes", "--skip-preview", "-s", "classic")
+		p.Must("destroy", "--yes", "--skip-preview", "-s", "classic")
 		destroyed = true
 		if n := len(groupsNamed(prefix + "-ug")); n != 0 {
 			t.Errorf("after destroy, %d usergroups named %s-ug remain", n, prefix)
@@ -871,35 +687,7 @@ func classicSteps(t *testing.T, c *ctl, p *cli, prefix string, stackInit func(st
 				t.Errorf("destroy changed ntp %s: %v -> %v; want it released as is", k, v, after[k])
 			}
 		}
-		p.must("stack", "rm", "classic", "--yes")
+		p.Must("stack", "rm", "classic", "--yes")
 		restore(t)
 	})
-}
-
-// childEnv is os.Environ() without the provider's UNIFI_* variables (apiKey,
-// apiHost, siteId, networkBaseUrl, allowInsecure), so none of a developer's
-// real controller settings leak into this tier. keepKey passes UNIFI_APIKEY on
-// (edge mode: the throwaway key run.sh minted at boot).
-func childEnv(keepKey bool) []string {
-	drop := map[string]bool{
-		"UNIFI_APIKEY": !keepKey, "UNIFI_API_HOST": true, "UNIFI_SITEID": true,
-		"UNIFI_ALLOW_INSECURE": true,
-	}
-	var out []string
-	for _, kv := range os.Environ() {
-		name, _, _ := strings.Cut(kv, "=")
-		if !drop[name] {
-			out = append(out, kv)
-		}
-	}
-	return out
-}
-
-// scrubKey replaces every occurrence of key in s; an empty key (pre-wizard
-// mode) leaves s as it is.
-func scrubKey(s, key string) string {
-	if key == "" {
-		return s
-	}
-	return strings.ReplaceAll(s, key, "[redacted]")
 }

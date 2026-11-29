@@ -19,58 +19,28 @@ package cli
 
 import (
 	"bytes"
-	"crypto/tls"
 	"encoding/json"
 	"fmt"
-	"io"
-	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
-	"sort"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/mcurcio/pulumi-unifi/test/live/harness"
 )
 
 // --- raw official API ----------------------------------------------------------
 
 type api struct {
-	t    *testing.T
-	host string
-	key  string
+	t testing.TB
+	*harness.Controller
 	site string // UUID
-	http *http.Client
-}
-
-func (a *api) do(method, path string, body any) (int, []byte) {
-	a.t.Helper()
-	var rd io.Reader
-	if body != nil {
-		b, _ := json.Marshal(body)
-		rd = bytes.NewReader(b)
-	}
-	req, err := http.NewRequest(method, "https://"+a.host+path, rd)
-	if err != nil {
-		a.t.Fatal(err)
-	}
-	req.Header.Set("X-API-Key", a.key)
-	req.Header.Set("Accept", "application/json")
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	resp, err := a.http.Do(req)
-	if err != nil {
-		a.t.Fatalf("%s %s: %v", method, path, err)
-	}
-	defer resp.Body.Close()
-	out, _ := io.ReadAll(resp.Body)
-	return resp.StatusCode, out
 }
 
 func (a *api) official(method, rel string, body any) (int, []byte) {
-	return a.do(method, "/proxy/network/integration/v1/sites/"+a.site+rel, body)
+	return a.Do(method, harness.OfficialRoot+"/v1/sites/"+a.site+rel, body)
 }
 
 func (a *api) json(method, rel string, body any, want int) map[string]any {
@@ -126,150 +96,18 @@ func (a *api) rulesWithPrefix(prefix string) []map[string]any {
 	return out
 }
 
-func expect(t *testing.T, what string, o map[string]any, want map[string]any) {
-	t.Helper()
-	keys := make([]string, 0, len(want))
-	for k := range want {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	for _, k := range keys {
-		got, ok := o[k]
-		if want[k] == nil {
-			if ok && got != nil {
-				t.Errorf("%s: %s = %v, want absent or null", what, k, got)
-			}
-			continue
-		}
-		wj, _ := json.Marshal(want[k])
-		gj, _ := json.Marshal(got)
-		if !ok || string(wj) != string(gj) {
-			t.Errorf("%s: %s = %s, want %s", what, k, gj, wj)
-		}
-	}
-}
+var (
+	expect  = harness.Expect
+	tail    = harness.Tail
+	steps   = harness.Steps
+	changes = harness.Changes
+)
 
-// --- Pulumi CLI ----------------------------------------------------------------
-
-type cli struct {
-	t    *testing.T
-	bin  string
-	dir  string
-	env  []string
-	logs string
-}
-
-func (p *cli) run(args ...string) (string, error) {
-	p.t.Helper()
-	args = append(args, "--non-interactive")
-	cmd := exec.Command(p.bin, args...)
-	cmd.Dir = p.dir
-	cmd.Env = p.env
-	var out, errb bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &out, &errb
-	start := time.Now()
-	err := cmd.Run()
-	p.t.Logf("$ pulumi %s (%s)", strings.Join(args, " "), time.Since(start).Round(time.Second))
-	if f, ferr := os.OpenFile(p.logs, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); ferr == nil {
-		fmt.Fprintf(f, "\n$ pulumi %s\n%s%s", strings.Join(args, " "), out.String(), errb.String())
-		f.Close()
-	}
-	if err != nil {
-		return out.String() + errb.String(), fmt.Errorf("pulumi %s: %v\n%s%s", strings.Join(args, " "), err, tail(out.String(), 60), tail(errb.String(), 30))
-	}
-	return out.String(), nil
-}
-
-func (p *cli) must(args ...string) string {
-	p.t.Helper()
-	out, err := p.run(args...)
-	if err != nil {
-		p.t.Fatal(err)
-	}
-	return out
-}
-
-func tail(s string, n int) string {
-	lines := strings.Split(strings.TrimRight(s, "\n"), "\n")
-	if len(lines) > n {
-		lines = lines[len(lines)-n:]
-	}
-	return strings.Join(lines, "\n") + "\n"
-}
-
-type step struct {
-	Op           string                     `json:"op"`
-	URN          string                     `json:"urn"`
-	DetailedDiff map[string]json.RawMessage `json:"detailedDiff"`
-}
-
-// steps decodes `pulumi preview --json` and returns every step.
-func steps(t *testing.T, out string) []step {
-	t.Helper()
-	var doc struct {
-		Steps []step `json:"steps"`
-	}
-	if err := json.Unmarshal([]byte(out), &doc); err != nil {
-		t.Fatalf("preview --json: %v\n%s", err, tail(out, 40))
-	}
-	return doc.Steps
-}
-
-func changes(ss []step) []step {
-	var ch []step
-	for _, s := range ss {
-		switch s.Op {
-		case "same", "read", "refresh":
-		default:
-			ch = append(ch, s)
-		}
-	}
-	return ch
-}
+type cli = harness.CLI
 
 func env(t *testing.T, name string) string {
-	v := os.Getenv(name)
-	if v == "" {
-		t.Fatalf("%s is not set; run this through `make test-e2e` (test/e2e/run.sh)", name)
-	}
-	return v
-}
-
-// childEnv is os.Environ() without the provider variables other than the key,
-// so a developer's own apiHost or site never reaches the throwaway controller.
-func childEnv() []string {
-	drop := map[string]bool{"UNIFI_API_HOST": true, "UNIFI_SITEID": true, "UNIFI_ALLOW_INSECURE": true}
-	var out []string
-	for _, kv := range os.Environ() {
-		name, _, _ := strings.Cut(kv, "=")
-		if !drop[name] {
-			out = append(out, kv)
-		}
-	}
-	return out
-}
-
-func copyDir(t *testing.T, src, dst string) {
 	t.Helper()
-	ents, err := os.ReadDir(src)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(dst, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	for _, e := range ents {
-		if e.IsDir() {
-			continue
-		}
-		b, err := os.ReadFile(filepath.Join(src, e.Name()))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(dst, e.Name()), b, 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
+	return harness.Env(t, name, "`make test-e2e` (test/e2e/run.sh)")
 }
 
 // --- the test ------------------------------------------------------------------
@@ -280,36 +118,16 @@ func TestCLIE2E(t *testing.T) {
 	work := env(t, "E2E_WORK")
 	key := env(t, "UNIFI_APIKEY")
 
-	a := &api{t: t, host: host, key: key, http: &http.Client{Timeout: 60 * time.Second,
-		Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}}} // #nosec G402 -- throwaway local controller
-	code, b := a.do("GET", "/proxy/network/integration/v1/sites", nil)
-	var sites struct {
-		Data []struct {
-			ID                string `json:"id"`
-			InternalReference string `json:"internalReference"`
-		} `json:"data"`
-	}
-	if code != 200 || json.Unmarshal(b, &sites) != nil || len(sites.Data) == 0 {
-		t.Fatalf("GET sites: %d %s", code, b)
-	}
-	a.site = sites.Data[0].ID
-	siteName := sites.Data[0].InternalReference
+	a := &api{t: t, Controller: harness.NewController(t, host, key)}
+	s := a.FirstSite()
+	a.site = s.ID
+	siteName := s.Name
 	nets := a.json("GET", "/networks?limit=200", nil, 200)
 	netID := nets["data"].([]any)[0].(map[string]any)["id"].(string)
 	prefix := fmt.Sprintf("e2e-%d", time.Now().Unix())
 	t.Logf("site %s (%s), network %s, prefix %s", a.site, siteName, netID, prefix)
 
-	prog := filepath.Join(work, "program")
-	copyDir(t, "program", prog)
-	home, state := filepath.Join(work, "pulumi-home"), filepath.Join(work, "state")
-	for _, d := range []string{home, state} {
-		if err := os.MkdirAll(d, 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
-	p := &cli{t: t, bin: bin, dir: prog, logs: filepath.Join(work, "pulumi.log"), env: append(childEnv(),
-		"PULUMI_HOME="+home, "PULUMI_BACKEND_URL=file://"+state, "PULUMI_SKIP_UPDATE_CHECK=1",
-		"PULUMI_CONFIG_PASSPHRASE=e2e-throwaway", "PULUMI_DIY_BACKEND_NO_LEGACY_WARNING=1")}
+	p := harness.NewCLI(t, bin, work, "program", "program")
 
 	// Raw objects this run creates outside Pulumi, swept at the end.
 	var unmanaged []string
@@ -317,7 +135,7 @@ func TestCLIE2E(t *testing.T) {
 	t.Cleanup(func() {
 		for _, s := range []string{"main", "alias", "migrate"} {
 			if !destroyed[s] {
-				_, _ = p.run("destroy", "--yes", "--skip-preview", "-s", s)
+				_, _ = p.Run("destroy", "--yes", "--skip-preview", "-s", s)
 			}
 		}
 		for _, id := range unmanaged {
@@ -330,22 +148,12 @@ func TestCLIE2E(t *testing.T) {
 		}
 	})
 
-	stackInit := func(name string, cfg map[string]string) {
-		p.must("stack", "init", name)
-		keys := make([]string, 0, len(cfg))
-		for k := range cfg {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		for _, k := range keys {
-			p.must("config", "set", "-s", name, k, cfg[k])
-		}
-	}
+	stackInit := p.StackInit
 	outputs := func(stack string) map[string]string {
 		var o struct {
 			IDs map[string]string `json:"ids"`
 		}
-		if err := json.Unmarshal([]byte(p.must("stack", "output", "--json", "-s", stack)), &o); err != nil {
+		if err := json.Unmarshal([]byte(p.Must("stack", "output", "--json", "-s", stack)), &o); err != nil {
 			t.Fatal(err)
 		}
 		return o.IDs
@@ -375,7 +183,7 @@ func TestCLIE2E(t *testing.T) {
 
 	var ids map[string]string
 	run("1-create", func(t *testing.T) {
-		p.must("up", "--yes", "--skip-preview", "-s", "main")
+		p.Must("up", "--yes", "--skip-preview", "-s", "main")
 		ids = outputs("main")
 		if ids["order"] != a.site {
 			t.Errorf("ordering id %q, want the site id %s (one per site, no prefix)", ids["order"], a.site)
@@ -393,14 +201,14 @@ func TestCLIE2E(t *testing.T) {
 	})
 
 	run("2-read-noop", func(t *testing.T) {
-		p.must("refresh", "--yes", "--skip-preview", "-s", "main")
-		p.must("preview", "--expect-no-changes", "-s", "main")
-		p.must("up", "--yes", "--expect-no-changes", "-s", "main")
+		p.Must("refresh", "--yes", "--skip-preview", "-s", "main")
+		p.Must("preview", "--expect-no-changes", "-s", "main")
+		p.Must("up", "--yes", "--expect-no-changes", "-s", "main")
 	})
 
 	run("3-update", func(t *testing.T) {
-		p.must("config", "set", "-s", "main", "unifi-e2e-cli:step", "2")
-		p.must("up", "--yes", "--skip-preview", "-s", "main")
+		p.Must("config", "set", "-s", "main", "unifi-e2e-cli:step", "2")
+		p.Must("up", "--yes", "--skip-preview", "-s", "main")
 		got := outputs("main")
 		for _, k := range []string{"r1", "r2", "order"} {
 			if got[k] != ids[k] {
@@ -414,7 +222,7 @@ func TestCLIE2E(t *testing.T) {
 		expect(t, "r2", r2, map[string]any{"name": prefix + "-r2-renamed", "networkIdFilter": netID})
 		leading(t, ids["r1"], ids["r2"])
 		// The ordering PUT renumbered `index`; it is output only, so no drift.
-		p.must("preview", "--refresh", "--expect-no-changes", "-s", "main")
+		p.Must("preview", "--refresh", "--expect-no-changes", "-s", "main")
 	})
 
 	var u1, v2 string
@@ -427,7 +235,7 @@ func TestCLIE2E(t *testing.T) {
 		unmanaged = append(unmanaged, u1)
 		// acl_index = the current rule count puts it at the end (a taken index
 		// would tie with a managed rule and move ahead of it, probe d2).
-		code, b := a.do("POST", "/proxy/network/v2/api/site/"+siteName+"/acl-rules", map[string]any{
+		code, b := a.Do("POST", "/proxy/network/v2/api/site/"+siteName+"/acl-rules", map[string]any{
 			"type": "IPV4", "name": prefix + "-v2", "enabled": false, "action": "ALLOW", "acl_index": len(a.order()),
 			"ip_acl_protocol": "ALL", "specific_enforcers": []any{},
 			"traffic_source":      map[string]any{"type": "NETWORK", "network_ids": []any{}},
@@ -443,10 +251,10 @@ func TestCLIE2E(t *testing.T) {
 			t.Fatalf("v2 create answered no external_id: %s", b)
 		}
 		unmanaged = append(unmanaged, v2)
-		p.must("preview", "--refresh", "--expect-no-changes", "-s", "main")
+		p.Must("preview", "--refresh", "--expect-no-changes", "-s", "main")
 		// A reorder must send every live rule, the unmanaged ones included.
-		p.must("config", "set", "-s", "main", "unifi-e2e-cli:step", "3")
-		p.must("up", "--yes", "--skip-preview", "-s", "main")
+		p.Must("config", "set", "-s", "main", "unifi-e2e-cli:step", "3")
+		p.Must("up", "--yes", "--skip-preview", "-s", "main")
 		got := a.order()
 		leading(t, ids["r2"], ids["r1"])
 		for _, id := range []string{u1, v2} {
@@ -458,7 +266,7 @@ func TestCLIE2E(t *testing.T) {
 				t.Errorf("unmanaged rule %s missing from the order %v", id, got)
 			}
 		}
-		p.must("preview", "--refresh", "--expect-no-changes", "-s", "main")
+		p.Must("preview", "--refresh", "--expect-no-changes", "-s", "main")
 	})
 
 	run("5-drift", func(t *testing.T) {
@@ -471,16 +279,16 @@ func TestCLIE2E(t *testing.T) {
 			}
 		}
 		a.json("PUT", "/acl-rules/ordering", map[string]any{"orderedAclRuleIds": moved}, 200)
-		ch := changes(steps(t, p.must("preview", "--refresh", "--json", "-s", "main")))
+		ch := changes(steps(t, p.Must("preview", "--refresh", "--json", "-s", "main")))
 		if len(ch) != 1 || ch[0].Op != "update" || !strings.HasSuffix(ch[0].URN, "::order") {
 			t.Fatalf("preview after an out-of-band move: %+v; want one update of the ordering", ch)
 		}
 		if _, ok := ch[0].DetailedDiff["orderedAclRuleIds"]; !ok || len(ch[0].DetailedDiff) != 1 {
 			t.Errorf("detailedDiff %v; want orderedAclRuleIds only", ch[0].DetailedDiff)
 		}
-		p.must("up", "--yes", "--skip-preview", "--refresh", "-s", "main")
+		p.Must("up", "--yes", "--skip-preview", "--refresh", "-s", "main")
 		leading(t, ids["r2"], ids["r1"])
-		p.must("preview", "--refresh", "--expect-no-changes", "-s", "main")
+		p.Must("preview", "--refresh", "--expect-no-changes", "-s", "main")
 	})
 
 	run("6-import-ordering-by-site-name", func(t *testing.T) {
@@ -489,8 +297,8 @@ func TestCLIE2E(t *testing.T) {
 			impCfg[k] = v
 		}
 		stackInit("imp", impCfg)
-		defer p.run("stack", "rm", "imp", "--force", "--yes") // release only
-		p.must("import", "unifi:acl:RuleOrdering", "order", siteName,
+		defer p.Run("stack", "rm", "imp", "--force", "--yes") // release only
+		p.Must("import", "unifi:acl:RuleOrdering", "order", siteName,
 			"--yes", "--protect=false", "--generate-code=false", "--skip-preview", "-s", "imp")
 		var st struct {
 			Deployment struct {
@@ -499,7 +307,7 @@ func TestCLIE2E(t *testing.T) {
 				} `json:"resources"`
 			} `json:"deployment"`
 		}
-		if err := json.Unmarshal([]byte(p.must("stack", "export", "-s", "imp")), &st); err != nil {
+		if err := json.Unmarshal([]byte(p.Must("stack", "export", "-s", "imp")), &st); err != nil {
 			t.Fatal(err)
 		}
 		found := ""
@@ -515,7 +323,7 @@ func TestCLIE2E(t *testing.T) {
 
 	run("7-destroy", func(t *testing.T) {
 		before := a.order()
-		p.must("destroy", "--yes", "--skip-preview", "-s", "main")
+		p.Must("destroy", "--yes", "--skip-preview", "-s", "main")
 		destroyed["main"] = true
 		for _, k := range []string{"r1", "r2"} {
 			if _, ok := a.rule(ids[k]); ok {
@@ -533,7 +341,7 @@ func TestCLIE2E(t *testing.T) {
 		if got := a.order(); !reflect.DeepEqual(got, want) {
 			t.Errorf("order after destroy %v, want %v (released, left as is)", got, want)
 		}
-		p.must("stack", "rm", "main", "--yes")
+		p.Must("stack", "rm", "main", "--yes")
 	})
 
 	run("8-alias-migration", func(t *testing.T) {
@@ -546,9 +354,9 @@ func TestCLIE2E(t *testing.T) {
 			aliasCfg[k] = v
 		}
 		stackInit("alias", aliasCfg)
-		p.must("up", "--yes", "--skip-preview", "-s", "alias")
+		p.Must("up", "--yes", "--skip-preview", "-s", "alias")
 		id := outputs("alias")["legacy"]
-		raw := p.must("stack", "export", "-s", "alias")
+		raw := p.Must("stack", "export", "-s", "alias")
 		// The oldest former token: the alias chain carries it to acl:Ipv4Rule.
 		const newTok, oldTok = "unifi:acl:Ipv4Rule", "unifi:sites/v1:TrafficMatchIpv4"
 		if strings.Count(raw, newTok) == 0 {
@@ -558,24 +366,24 @@ func TestCLIE2E(t *testing.T) {
 		if err := os.WriteFile(f, []byte(strings.ReplaceAll(raw, newTok, oldTok)), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		p.must("stack", "import", "--file", f, "-s", "alias")
-		if !strings.Contains(p.must("stack", "export", "-s", "alias"), "::"+oldTok+"::legacy") {
+		p.Must("stack", "import", "--file", f, "-s", "alias")
+		if !strings.Contains(p.Must("stack", "export", "-s", "alias"), "::"+oldTok+"::legacy") {
 			t.Fatalf("the rewritten state does not hold the old URN")
 		}
-		ss := steps(t, p.must("preview", "--json", "-s", "alias"))
+		ss := steps(t, p.Must("preview", "--json", "-s", "alias"))
 		for _, s := range ss {
 			if strings.Contains(s.URN, "::legacy") && s.Op != "same" {
 				t.Errorf("preview over the old-token state: %s %s; want same (an alias rename)", s.Op, s.URN)
 			}
 		}
-		if out, err := p.run("preview", "--expect-no-changes", "-s", "alias"); err != nil {
+		if out, err := p.Run("preview", "--expect-no-changes", "-s", "alias"); err != nil {
 			t.Errorf("preview --expect-no-changes over the old-token state failed:\n%s", tail(out, 20))
 		}
-		out := p.must("up", "--yes", "--skip-preview", "-s", "alias")
+		out := p.Must("up", "--yes", "--skip-preview", "-s", "alias")
 		if strings.Contains(out, "created") && !strings.Contains(out, "0 created") || strings.Contains(out, "deleted") {
 			t.Errorf("up over the old-token state created or deleted something:\n%s", tail(out, 20))
 		}
-		after := p.must("stack", "export", "-s", "alias")
+		after := p.Must("stack", "export", "-s", "alias")
 		if strings.Contains(after, oldTok) || !strings.Contains(after, "::"+newTok+"::legacy") {
 			t.Errorf("after up the state still holds %s, or not %s", oldTok, newTok)
 		}
@@ -585,12 +393,12 @@ func TestCLIE2E(t *testing.T) {
 		if _, ok := a.rule(id); !ok {
 			t.Errorf("rule %s is gone after the migration", id)
 		}
-		p.must("destroy", "--yes", "--skip-preview", "-s", "alias")
+		p.Must("destroy", "--yes", "--skip-preview", "-s", "alias")
 		destroyed["alias"] = true
 		if _, ok := a.rule(id); ok {
 			t.Errorf("rule %s still on the controller after destroy", id)
 		}
-		p.must("stack", "rm", "alias", "--yes")
+		p.Must("stack", "rm", "alias", "--yes")
 	})
 
 	run("9-migration-from-the-pre-change-provider", func(t *testing.T) {
