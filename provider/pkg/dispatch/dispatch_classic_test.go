@@ -37,7 +37,7 @@ func TestDispatcherClassicKinds(t *testing.T) {
 	tickURN := "urn:pulumi:dev::proj::" + fakectl.TickToken + "::tick"
 	tin := mustStruct(t, map[string]any{"mode": "manual"})
 	tc, err := d.Create(ctx, &pulumirpc.CreateRequest{Urn: tickURN, Properties: tin})
-	if err != nil || tc.Id != fakectl.TickID {
+	if err != nil || tc.Id != fakectl.EdgeSiteUUID { // named by its site, through the one resolver
 		t.Fatalf("singleton adopt: %v %v", tc, err)
 	}
 	srv.Requests()

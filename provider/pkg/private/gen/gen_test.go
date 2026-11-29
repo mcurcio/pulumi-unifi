@@ -242,3 +242,68 @@ func TestLowerCamel(t *testing.T) {
 		}
 	}
 }
+
+// TestFieldShape is docs/design/public-surface.md §6.2 as gen output: a
+// hidden field is no property (but stays in the kind, so a PUT body still
+// treats it as modelled), an outputOnly field is an output only, a closed
+// value set is an enum type, and a renamed field keeps its default name
+// readable from state.
+func TestFieldShape(t *testing.T) {
+	g := golden(t)
+	o := synthOverrides(t, `hidden:
+  - {kind: widgets, fields: [created_at, origin], source: "test"}
+outputOnly:
+  - {kind: widgets, fields: [wifi_psk], source: "test"}
+`)
+	o.Rename = append(o.Rename, private.Rename{Ref: private.Ref{Kind: "widgets"}, Field: "rate_kbps", Property: "downloadLimitKbps", Source: "test"})
+	out, err := Generate(synthModel(), o, g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var spec pschema.PackageSpec
+	if err := json.Unmarshal(out.Schema, &spec); err != nil {
+		t.Fatal(err)
+	}
+	w := spec.Resources["unifi:network:Widget"]
+	for _, p := range []string{"createdAt", "origin"} {
+		if _, ok := w.Properties[p]; ok {
+			t.Errorf("hidden %s is an output", p)
+		}
+		if _, ok := w.InputProperties[p]; ok {
+			t.Errorf("hidden %s is an input", p)
+		}
+	}
+	if _, ok := w.InputProperties["wifiPsk"]; ok {
+		t.Error("outputOnly wifiPsk is an input")
+	}
+	if _, ok := w.Properties["wifiPsk"]; !ok {
+		t.Error("outputOnly wifiPsk is not an output")
+	}
+	if ref := w.InputProperties["mode"].Ref; ref != "#/types/unifi:network:WidgetMode" {
+		t.Errorf("mode is %q, want the enum type", ref)
+	} else if et := spec.Types["unifi:network:WidgetMode"]; len(et.Enum) != 2 || et.Type != "string" {
+		t.Errorf("enum type %+v", et)
+	}
+	if strings.Contains(w.InputProperties["mode"].Description, "One of") {
+		t.Errorf("an enum type restates its values: %q", w.InputProperties["mode"].Description)
+	}
+	if _, ok := w.InputProperties["downloadLimitKbps"]; !ok {
+		t.Error("rename not applied")
+	}
+	s, err := engine.ParseSurface(out.Surface)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wk := s.Find("unifi:network:Widget")
+	if f := wk.Fields["created_at"]; f == nil || !f.Hidden || !f.ReadOnly {
+		t.Errorf("hidden created_at in the kind: %+v", f)
+	}
+	if f := wk.Fields["rate_kbps"]; strings.Join(f.Legacy, ",") != "rateKbps" {
+		t.Errorf("rate_kbps legacy names %v, want [rateKbps]", f.Legacy)
+	}
+	// A hidden field cannot be required: it is never an input.
+	bad := synthOverrides(t, "hidden:\n  - {kind: widgets, fields: [label], source: \"test\"}\n")
+	if _, err := Generate(synthModel(), bad, g); err == nil || !strings.Contains(err.Error(), "hidden but required") {
+		t.Errorf("hidden natural key: %v", err)
+	}
+}

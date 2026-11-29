@@ -10,7 +10,7 @@ import (
 	pschema "github.com/pulumi/pulumi/pkg/v3/codegen/schema"
 )
 
-// Leak-lint rules (docs/design/public-surface.md §9.1). The first four are
+// Leak-lint rules (docs/design/public-surface.md §9.1). The first six are
 // backend leaks and are never allowlisted; the last three are known shape
 // defects that the ratchet allowlist (testdata/leak-allowlist.txt) may carry
 // until each is fixed.
@@ -18,6 +18,8 @@ const (
 	RuleGrammar        = "grammar"                   // token outside TokenGrammar or the closed module list
 	RuleVersion        = "version"                   // a URL version in a token
 	RuleBackendWord    = "backend-word"              // a backend or codegen word in a name
+	RuleWireName       = "wire-name"                 // a property or config key spelled as the wire spells it
+	RuleRemovedConfig  = "removed-config"            // a config key the one connection model removed
 	RuleDescription    = "description"               // a backend word or wire detail in a description
 	RuleDiscOnly       = "discriminator-only"        // an object type holding only its discriminator
 	RulePageEnvelope   = "page-envelope"             // a list function returning a page envelope
@@ -40,15 +42,25 @@ func (v Violation) Line() string { return v.Rule + " " + v.Subject }
 func (v Violation) String() string { return v.Line() + ": " + v.Detail }
 
 var (
-	reVersion   = regexp.MustCompile(`/v\d|v\d+:`)
-	reWirePath  = regexp.MustCompile("`[a-z-]+/[a-z]")
+	reVersion  = regexp.MustCompile(`/v\d|v\d+:`)
+	reWirePath = regexp.MustCompile("`[a-z-]+/[a-z]")
+	// reHTTPPath is an unquoted request line or API path ("POST /v2/...",
+	// "/api/s/default/...").
+	reHTTPPath  = regexp.MustCompile(`\b(GET|POST|PUT|PATCH|DELETE) /|(^|[\s(])/api/`)
 	reVerbStart = regexp.MustCompile(`^(Create|Get|List|Update|Delete) `)
 	// descWords are matched as whole words (case-sensitive, so "Private" in
 	// a vendor sentence about private networks is not "private" the API).
-	descWords   = []string{"private", "official", "PRIVATE", "binding", "Dto", "classic"}
-	descStrings = []string{"Integration API", "/proxy/", "/v1/", "rest/", "private:", "official:"}
-	nameWords   = map[string]bool{"private": true, "official": true, "classic": true, "integration": true,
+	descWords   = []string{"private", "official", "PRIVATE", "binding", "Dto", "classic", "v2", "V2"}
+	descStrings = []string{"Integration API", "/proxy/", "/v1/", "/v2/", "/api/s/", "/integration", "rest/",
+		"requestPath", "private:", "official:"}
+	nameWords = map[string]bool{"private": true, "official": true, "classic": true, "integration": true,
 		"dto": true, "rest": true, "uos": true, "v2": true}
+	// wirePrefixes are camel-case first words that mark a controller-internal
+	// field carried over from the wire (attr_hidden_id -> attrHiddenId).
+	wirePrefixes = map[string]bool{"attr": true}
+	// RemovedConfigKeys are config keys the one connection model removed
+	// (docs/design/public-surface.md §4); none may come back.
+	RemovedConfigKeys = []string{"networkBaseUrl"}
 )
 
 // LintPublicSurface runs every leak rule over the schema: tokens, modules,
@@ -101,13 +113,32 @@ func LintPublicSurface(pkg pschema.PackageSpec) []Violation {
 		if reWirePath.MatchString(d) {
 			add(RuleDescription, subject, "the description quotes a wire path")
 		}
+		if reHTTPPath.MatchString(d) {
+			add(RuleDescription, subject, "the description names a request path")
+		}
+	}
+	wireName := func(subject, name string) {
+		switch {
+		case strings.ContainsAny(name, "_-"):
+			add(RuleWireName, subject, "%q is a wire name (snake case), not a Pulumi property name", name)
+		case wirePrefixes[strings.ToLower(camelWords(name)[0])]:
+			add(RuleWireName, subject, "%q is a controller-internal wire field", name)
+		}
 	}
 	props := func(owner string, ps map[string]pschema.PropertySpec) {
 		for _, p := range sortedKeys(ps) {
 			for _, w := range nameWordsOf(p) {
 				add(RuleBackendWord, owner+"."+p, "the property names %q", w)
 			}
+			wireName(owner+"."+p, p)
 			desc(owner+"."+p, ps[p].Description)
+		}
+	}
+	removed := func(subject, key string) {
+		for _, r := range RemovedConfigKeys {
+			if key == r {
+				add(RuleRemovedConfig, subject, "%q was removed (one connection model)", key)
+			}
 		}
 	}
 
@@ -116,7 +147,12 @@ func LintPublicSurface(pkg pschema.PackageSpec) []Violation {
 		for _, w := range nameWordsOf(k) {
 			add(RuleBackendWord, "config."+k, "the config key names %q", w)
 		}
+		wireName("config."+k, k)
+		removed("config."+k, k)
 		desc("config."+k, pkg.Config.Variables[k].Description)
+	}
+	for _, k := range sortedKeys(pkg.Provider.InputProperties) {
+		removed("provider."+k, k)
 	}
 	props("provider", pkg.Provider.InputProperties)
 	for _, tok := range sortedKeys(pkg.Resources) {

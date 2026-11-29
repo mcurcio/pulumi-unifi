@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"strconv"
@@ -12,6 +11,8 @@ import (
 
 	"github.com/pulumi/pulumi/sdk/v3/go/common/util/logging"
 	pulumirpc "github.com/pulumi/pulumi/sdk/v3/proto/go"
+
+	"github.com/mcurcio/pulumi-unifi/provider/pkg/controller"
 )
 
 // OnConfigure reads the API key and site ID from Pulumi config, falling back to
@@ -29,7 +30,7 @@ func (p *unifiProvider) OnConfigure(_ context.Context, req *pulumirpc.ConfigureR
 
 	apiKey := p.configValue(vars, inputs, "apiKey")
 	if apiKey == "" {
-		return nil, errors.New("a UniFi API key is required (set unifi:apiKey or the UNIFI_APIKEY env var)")
+		return nil, controller.ErrNoAPIKey
 	}
 	p.apiKey = apiKey
 

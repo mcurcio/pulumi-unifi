@@ -148,8 +148,8 @@ func TestGenerateSlice2Kinds(t *testing.T) {
 func TestServedFromGatesTheVariantKind(t *testing.T) {
 	g := golden(t)
 	for name, c := range map[string]struct{ servedFrom, want string }{
-		"unset": {"", "NOT SERVED (servedFrom unset)"},
-		"newer": {"99.0.0", "NOT SERVED (Network 0.0.0-test is older than servedFrom 99.0.0)"},
+		"unset": {"", "servedFrom unset"},
+		"newer": {"99.0.0", "Network 0.0.0-test is older than servedFrom 99.0.0"},
 	} {
 		y := strings.Replace(slice2YAML, `servedFrom: "0.0.0", `, "", 1)
 		if c.servedFrom != "" {
@@ -162,7 +162,7 @@ func TestServedFromGatesTheVariantKind(t *testing.T) {
 		if strings.Contains(strings.Join(out.Tokens, ","), "AclRuleIpv6") {
 			t.Errorf("%s: served: %v", name, out.Tokens)
 		}
-		if len(out.NotServed) != 1 || !strings.HasSuffix(out.NotServed[0], c.want) {
+		if len(out.NotServed) != 1 || out.NotServed[0].Why != c.want || out.NotServed[0].Stage != StageToken("AclRuleIpv6") {
 			t.Errorf("%s: NotServed %v, want %q", name, out.NotServed, c.want)
 		}
 	}

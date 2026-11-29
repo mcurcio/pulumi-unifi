@@ -61,14 +61,16 @@ func TestLayerBoundaries(t *testing.T) {
 	}
 }
 
-// TestNoBackendInMessages (docs/design/public-surface.md §5, §9.2): no
+// TestNoBackendInMessages (docs/design/public-surface.md §5, §9.2, I2): no
 // message the runtime layers hand back (an fmt.Errorf, errors.New or
-// diagnostic string literal) names a backend, a build flag or a removed
-// config key. logging.V(...) detail is exempt.
+// diagnostic string literal) names a backend, a build flag, a removed config
+// key, an API path or a request line (a method and its URL). logging.V(...)
+// detail is exempt. dispatch's TestNoWirePathInErrors checks the values.
 func TestNoBackendInMessages(t *testing.T) {
-	words := regexp.MustCompile(`\b(private|official|PRIVATE|classic|binding|Dto|networkBaseUrl)\b|Integration API|private:|official:`)
+	words := regexp.MustCompile(`\b(private|official|PRIVATE|classic|binding|Dto|networkBaseUrl)\b|Integration API|private:|official:` +
+		`|/proxy/|/v2/|/api/s/|/integration/|\b(GET|POST|PUT|PATCH|DELETE) %|%s %s: HTTP`)
 	calls := map[string]bool{"Errorf": true, "New": true, "Warnf": true, "warn": true}
-	for _, dir := range []string{".", "../dispatch", "../binding/official", "../binding/v2", "../binding/classic", "../binding/internal/netapp", "../controller"} {
+	for _, dir := range []string{".", "../dispatch", "../binding/official", "../binding/v2", "../binding/classic", "../binding/internal/netapp", "../controller", "../provider"} {
 		files, err := filepath.Glob(filepath.Join(dir, "*.go"))
 		if err != nil {
 			t.Fatal(err)

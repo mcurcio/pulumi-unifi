@@ -67,7 +67,7 @@ func TestOrderingLifecycleThroughTheDispatcher(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(chk.Failures) != 1 || !strings.Contains(chk.Failures[0].Reason, "aclRuleId") {
+	if len(chk.Failures) != 1 || !strings.Contains(chk.Failures[0].Reason, "legacy stored id") {
 		t.Fatalf("check failures %v", chk.Failures)
 	}
 	chk, _ = d.Check(ctx, &pulumirpc.CheckRequest{Urn: orderingURN,

@@ -40,7 +40,7 @@ func (b *Binding) API() string { return API }
 // UUID.
 func (b *Binding) SiteID(ctx context.Context, site string) (string, error) {
 	if !b.C.HasKey() {
-		return "", errors.New("unifi:apiKey (or UNIFI_APIKEY) is required")
+		return "", controller.ErrNoAPIKey
 	}
 	return b.Sites.UUID(ctx, site)
 }

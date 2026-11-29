@@ -46,6 +46,6 @@ else:
         source=q.RuleSourceArgs(matching_target="ANY"),
         destination=q.RuleDestinationArgs(matching_target="ANY"),
         download_limit_kbps=1000)
-    profile = q.BandwidthProfile("profile", name=f"{prefix}-mig-bw", qos_rate_max_down=500)
+    profile = q.BandwidthProfile("profile", name=f"{prefix}-mig-bw", download_limit_kbps=500)
 
 pulumi.export("ids", {"rule": rule.id, "order": order.id, "rec": rec.id, "qos": qos.id, "profile": profile.id})

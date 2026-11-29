@@ -10,10 +10,12 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
+	neturl "net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -104,8 +106,16 @@ func (c *Client) NetworkRoot() (string, error) {
 	return "https://" + c.Host + NetworkBasePath, nil
 }
 
+// ErrNoAPIKey is the one missing-key error, for every resource and function
+// (docs/design/public-surface.md §5.1).
+var ErrNoAPIKey = errors.New("unifi:apiKey (or UNIFI_APIKEY) is required")
+
+// A request's method and URL are wire detail (docs/design/public-surface.md
+// I2): no error message the user sees names them. Every error type here keeps
+// them for the plugin log (Request).
+
 // Error is a non-2xx answer: the status and a short server message (never an
-// HTML page, never the request headers).
+// HTML page, never the request headers, never the request path).
 type Error struct {
 	Method, URL string
 	Status      int
@@ -120,7 +130,45 @@ func (e *Error) Error() string {
 	if e.Code != "" && !strings.Contains(msg, e.Code) {
 		msg = e.Code + ": " + msg
 	}
-	return fmt.Sprintf("%s %s: HTTP %d: %s", e.Method, e.URL, e.Status, msg)
+	return fmt.Sprintf("HTTP %d: %s", e.Status, msg)
+}
+
+// Request is the request that was refused, for the plugin log only.
+func (e *Error) Request() string { return e.Method + " " + e.URL }
+
+// TransportError is a request that got no answer (the console could not be
+// reached, or TLS failed). Err never carries the URL.
+type TransportError struct {
+	Method, URL string
+	Err         error
+}
+
+func (e *TransportError) Error() string { return "the console did not answer: " + e.Err.Error() }
+
+func (e *TransportError) Unwrap() error { return e.Err }
+
+// Request is the request that failed, for the plugin log only.
+func (e *TransportError) Request() string { return e.Method + " " + e.URL }
+
+// NewTransportError builds the error for a request that got no answer; the
+// URL of a *url.Error is dropped from the message (kept for the log).
+func NewTransportError(method, u string, err error) *TransportError {
+	var ue *neturl.Error
+	if errors.As(err, &ue) {
+		if method == "" {
+			method = ue.Op
+		}
+		if u == "" {
+			u = ue.URL
+		}
+		err = ue.Err
+	}
+	return &TransportError{Method: strings.ToUpper(method), URL: u, Err: err}
+}
+
+// NewError is the error of a non-2xx answer (status and body).
+func NewError(method, url string, status int, raw []byte) *Error {
+	return newError(method, url, status, raw)
 }
 
 // Send sends one request and returns the status and body of the answer,
@@ -155,12 +203,12 @@ func (c *Client) Send(ctx context.Context, method, url string, body any) (int, [
 		}
 		resp, err := c.http.Do(req)
 		if err != nil {
-			return 0, nil, fmt.Errorf("%s %s: %w", method, url, err)
+			return 0, nil, NewTransportError(method, url, err)
 		}
 		raw, rerr := io.ReadAll(io.LimitReader(resp.Body, 64<<20))
 		resp.Body.Close()
 		if rerr != nil {
-			return resp.StatusCode, nil, fmt.Errorf("%s %s: reading the response: %w", method, url, rerr)
+			return resp.StatusCode, nil, NewTransportError(method, url, fmt.Errorf("reading the response: %w", rerr))
 		}
 		if resp.StatusCode == http.StatusTooManyRequests && attempt < c.MaxRetries {
 			c.Sleep(retryAfter(resp.Header.Get("Retry-After"), attempt))
@@ -185,7 +233,7 @@ func (c *Client) Do(ctx context.Context, method, url string, body, out any) erro
 		return nil
 	}
 	if err := json.Unmarshal(raw, out); err != nil {
-		return fmt.Errorf("%s %s: decoding the response: %w", method, url, err)
+		return fmt.Errorf("decoding the console's answer: %w", err)
 	}
 	return nil
 }

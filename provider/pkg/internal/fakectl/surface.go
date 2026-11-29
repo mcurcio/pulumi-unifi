@@ -25,6 +25,9 @@ const (
 	Rule6Token = "unifi:fake:" + "Rule6"
 	CrewToken  = "unifi:fake:" + "Crew"
 	TickToken  = "unifi:fake:" + "SettingTick"
+	// TickSiteUUID is the site id a Tick is stored by (a singleton is named by
+	// its site; the engine's SiteUUID resolves "default" to it in tests).
+	TickSiteUUID = "8c7d8f04-0000-4000-8000-0000000000f1"
 	// TickID is the id of the one Tick document Start seeds.
 	TickID = "0000000000000000000000ff"
 )
@@ -97,7 +100,7 @@ func Surface() *engine.Surface {
 				Token: TickToken, Kind: "Setting.tick", API: "classic",
 				Collection: "rest/setting/tick", ListPath: "rest/setting/tick", ItemPath: "rest/setting/tick/{id}",
 				CreatePath: "rest/setting/tick", ItemGet: false, ListGet: true, IDField: "_id", Envelope: "meta-data",
-				Shape: engine.ShapeSingleton, SingletonKey: "tick",
+				Shape: engine.ShapeSingleton, KeyedBySite: true, SingletonKey: "tick",
 				Fields: map[string]*engine.Field{
 					"mode":   {Wire: "mode", Property: "mode", Type: "enum", Enum: []string{"auto", "manual"}, Default: json.RawMessage(`"auto"`)},
 					"server": {Wire: "server", Property: "server", Type: "string"},

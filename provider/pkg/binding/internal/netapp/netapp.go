@@ -53,9 +53,15 @@ func (c Conn) SiteName(ctx context.Context, site string) (string, error) {
 	return c.Sites.Name(ctx, site)
 }
 
-// URL is BaseURL + siteBase(the escaped site name) + rel, with {id} filled.
+// URL is BaseURL + siteBase(the escaped site name) + rel, with {id} filled,
+// for the configured site.
 func (c Conn) URL(ctx context.Context, siteBase func(site string) string, rel, id string) (string, error) {
-	site, err := c.SiteName(ctx, c.Site)
+	return c.URLAt(ctx, c.Site, siteBase, rel, id)
+}
+
+// URLAt is URL for a given site (a name or the official UUID).
+func (c Conn) URLAt(ctx context.Context, at string, siteBase func(site string) string, rel, id string) (string, error) {
+	site, err := c.SiteName(ctx, at)
 	if err != nil {
 		return "", err
 	}
@@ -84,7 +90,7 @@ func Decode(method, u string, raw []byte) (any, error) {
 	dec.UseNumber()
 	var v any
 	if err := dec.Decode(&v); err != nil {
-		return nil, fmt.Errorf("%s %s: decoding the response: %w", method, u, err)
+		return nil, fmt.Errorf("decoding the console's answer: %w", err)
 	}
 	return v, nil
 }
@@ -103,12 +109,15 @@ func NewHTTPError(method, u string, status int, raw []byte) *HTTPError {
 }
 
 func (e *HTTPError) Error() string {
-	msg := fmt.Sprintf("%s %s: HTTP %d: %s", e.Method, e.URL, e.Status, e.Body)
+	msg := fmt.Sprintf("HTTP %d: %s", e.Status, e.Body)
 	if e.Status == http.StatusUnauthorized || e.Status == http.StatusForbidden {
 		msg += " (the console refused the request: check unifi:apiKey, a key minted on this console)"
 	}
 	return msg
 }
+
+// Request is the request that was refused, for the plugin log only.
+func (e *HTTPError) Request() string { return e.Method + " " + e.URL }
 
 // errBody is the server's answer shortened for an error: an HTML page (the
 // edge's error and login pages) is reduced to its status text.

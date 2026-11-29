@@ -63,7 +63,7 @@ def app_block(name: str) -> unifi.firewall.AppBlock:
 def user_group(name: str) -> unifi.qos.BandwidthProfile:
     # step 1: a download limit; step 2: changed; step 3: dropped (G-Q1: reset
     # to the recorded default -1, no limit).
-    args = {} if step == 3 else {"qos_rate_max_down": 500 if step == 1 else 800}
+    args = {} if step == 3 else {"download_limit_kbps": 500 if step == 1 else 800}
     return unifi.qos.BandwidthProfile(name, name=f"{prefix}-ug", **args)
 
 

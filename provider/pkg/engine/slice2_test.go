@@ -110,7 +110,7 @@ func TestVariantChangedOutOfBandIsLoudNeverGone(t *testing.T) {
 	if _, err := e.Update(ctx, k, id, in, pm(map[string]any{"name": "flip", "action": "ALLOW"})); err == nil {
 		t.Error("update of a changed variant must fail, not overwrite an official rule")
 	}
-	if err := e.Delete(ctx, k, id); err == nil {
+	if err := e.Delete(ctx, k, id, nil); err == nil {
 		t.Error("delete of a changed variant must fail, not delete an official rule")
 	}
 	if srv.Object("rules", raw) == nil {
@@ -144,7 +144,7 @@ func TestVariantUpdateKeepsOutputOnlyAndPin(t *testing.T) {
 	if put["slot"] != float64(7) || put["kind"] != "V6" || put["ext_id"] == nil || put["action"] != "ALLOW" {
 		t.Errorf("PUT body must keep the live output-only fields and the pin: %v", put)
 	}
-	if err := e.Delete(ctx, k, id); err != nil {
+	if err := e.Delete(ctx, k, id, nil); err != nil {
 		t.Fatal(err)
 	}
 	if srv.Count("rules") != 0 {
@@ -223,10 +223,10 @@ func TestClassicCollectionLifecycle(t *testing.T) {
 		t.Errorf("refused value: %v", err)
 	}
 	// Delete, then a second delete (IdInvalid, confirmed absent by a list) is fine.
-	if err := e.Delete(ctx, k, id); err != nil {
+	if err := e.Delete(ctx, k, id, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.Delete(ctx, k, id); err != nil {
+	if err := e.Delete(ctx, k, id, nil); err != nil {
 		t.Errorf("deleting a gone classic object: %v", err)
 	}
 	// A gone object reads as gone (200 with data:[]).
@@ -246,8 +246,8 @@ func TestSingletonAdoptUpdateRelease(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if id != fakectl.TickID {
-		t.Fatalf("adopt id %s", id)
+	if id != fakectl.TickSiteUUID {
+		t.Fatalf("adopt id %s, want the site's id (a singleton is named by its site)", id)
 	}
 	if out["mode"].StringValue() != "manual" || out["server"].StringValue() != "time.example.test" {
 		t.Errorf("adopt outputs: %v", out)
@@ -268,14 +268,19 @@ func TestSingletonAdoptUpdateRelease(t *testing.T) {
 	if err != nil || r.Inputs["mode"].StringValue() != "manual" || len(r.Inputs) != 1 {
 		t.Fatalf("refresh: %v %v", r, err)
 	}
-	// Import by the section name and by stored id.
-	for _, imp := range []string{"tick", id} {
+	// Import by the site's name or id; the legacy forms (the section name,
+	// the document id, a prefixed id) are accepted, and each reads back as
+	// the site's id, so a refresh rewrites a legacy state id.
+	for _, imp := range []string{"default", id, "tick", fakectl.TickID, "private:" + fakectl.TickID} {
 		r, err := e.Read(ctx, k, imp, nil, true)
 		if err != nil || r.ID != id {
 			t.Errorf("import %q: %v %v", imp, r, err)
 		}
 	}
-	if _, err := e.Read(ctx, k, "other", nil, true); err == nil || !strings.Contains(err.Error(), `import it by its id or "tick"`) {
+	if r, err := e.Read(ctx, k, "private:"+fakectl.TickID, in, false); err != nil || r.ID != id {
+		t.Errorf("refresh of a legacy id: %v %v", r, err)
+	}
+	if _, err := e.Read(ctx, k, "other", nil, true); err == nil || !strings.Contains(err.Error(), "the site's name or id") {
 		t.Errorf("import by another name: %v", err)
 	}
 	// Drop the managed field: reset to its default (G-Q1).
@@ -289,7 +294,7 @@ func TestSingletonAdoptUpdateRelease(t *testing.T) {
 	var warned string
 	e.Warn = func(m string) { warned = m }
 	srv.Requests()
-	if err := e.Delete(ctx, k, id); err != nil {
+	if err := e.Delete(ctx, k, id, nil); err != nil {
 		t.Fatal(err)
 	}
 	if len(srv.Requests()) != 0 || !strings.Contains(warned, "released") {

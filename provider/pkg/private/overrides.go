@@ -36,7 +36,10 @@ type Overrides struct {
 	CreateDefaults []CreateDefault `yaml:"createDefaults"`
 	// OutputOnly fields are owned by the server: outputs, never inputs, and
 	// kept at their live value in a PUT body (not stripped like read-only).
-	OutputOnly  []FieldList `yaml:"outputOnly"`
+	OutputOnly []FieldList `yaml:"outputOnly"`
+	// Hidden fields are controller-internal: never a property (not an input,
+	// not an output), kept on the wire as the controller holds them.
+	Hidden      []FieldList `yaml:"hidden"`
 	Rules       []Rule      `yaml:"rules"`
 	Defaults    []Default   `yaml:"defaults"`
 	CreateOnly  []FieldList `yaml:"createOnly"`
@@ -329,7 +332,7 @@ func (o *Overrides) Validate() error {
 		seenList[l.Ref.String()] = true
 	}
 	for sec, ls := range map[string][]FieldList{"implicitRequired": o.ImplicitRequired, "createOnly": o.CreateOnly,
-		"notReturned": o.NotReturned, "notSecret": o.NotSecret, "outputOnly": o.OutputOnly} {
+		"notReturned": o.NotReturned, "notSecret": o.NotSecret, "outputOnly": o.OutputOnly, "hidden": o.Hidden} {
 		for i, l := range ls {
 			checkRef(sec, i, l.Ref, l.Source)
 			checkPaths(sec, i, l.Ref, l.Fields...)
@@ -450,7 +453,7 @@ func (o *Overrides) Resolve(m *kind.Model) error {
 		find("listPath", l.Ref)
 	}
 	for sec, ls := range map[string][]FieldList{"implicitRequired": o.ImplicitRequired, "createOnly": o.CreateOnly,
-		"notReturned": o.NotReturned, "notSecret": o.NotSecret, "outputOnly": o.OutputOnly} {
+		"notReturned": o.NotReturned, "notSecret": o.NotSecret, "outputOnly": o.OutputOnly, "hidden": o.Hidden} {
 		for _, l := range ls {
 			paths(sec, l.Ref, l.Fields...)
 		}

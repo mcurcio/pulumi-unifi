@@ -3,7 +3,7 @@
 // The Tier-2 CLI driver (docs/design/private-binding.md §S2.11, `make test-e2e`).
 //
 // It drives the pinned Pulumi CLI over the Python program in ./program and the
-// PRIVATE=0 plugin + SDK against the freshly set up live controller that
+// one plugin + SDK against the freshly set up live controller that
 // test/e2e/run.sh boots, and checks every result with raw HTTP against the
 // official API. It needs:
 //

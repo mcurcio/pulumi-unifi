@@ -77,6 +77,10 @@ type Engine struct {
 	// their site when the resource does not set its own; nil or empty is
 	// "default".
 	Site func() string
+	// SiteUUID is the one site resolver (a site name or id to the site's
+	// id): the identity of a kind keyed by its site, whatever its backend.
+	// Nil falls back to the kind's binding.
+	SiteUUID func(ctx context.Context, site string) (string, error)
 	// Warn reports something the user should see (a singleton's release on
 	// Delete); nil drops it.
 	Warn func(msg string)
@@ -144,7 +148,7 @@ type Failure struct {
 // required fields, and G-Q1: a managed path dropped since the old inputs must
 // have a default to reset to.
 func (e *Engine) Check(k *Kind, olds, news resource.PropertyMap) []Failure {
-	if k.KeyedBySite {
+	if k.IsOrdering() {
 		return checkSiteKeyed(k, news)
 	}
 	var fails []Failure
@@ -386,7 +390,7 @@ func (e *Engine) Diff(k *Kind, oldInputs, newInputs resource.PropertyMap) (DiffR
 // nothing). This is what makes a program that declares more than an import
 // adopted (natural key + required fields) preview with no changes.
 func (e *Engine) DiffLive(k *Kind, oldInputs, newInputs, oldOutputs resource.PropertyMap) (DiffResult, error) {
-	if k.KeyedBySite {
+	if k.IsOrdering() {
 		return diffSiteKeyed(k, oldInputs, newInputs), nil
 	}
 	ow, err := ToWire(k, oldInputs)
@@ -435,6 +439,12 @@ func (e *Engine) DiffLive(k *Kind, oldInputs, newInputs, oldOutputs resource.Pro
 	for _, p := range Dropped(k, ow, nw) {
 		mark(p, "delete")
 	}
+	if siteInput(oldInputs) != siteInput(newInputs) {
+		// The resource moves to another site: a replacement.
+		res.Changed = append(res.Changed, PropSiteID)
+		res.Replaces = append(res.Replaces, PropSiteID)
+		res.Detailed[PropSiteID] = "update"
+	}
 	sort.Strings(res.Changed)
 	sort.Strings(res.Replaces)
 	return res, nil
@@ -445,7 +455,8 @@ func (e *Engine) DiffLive(k *Kind, oldInputs, newInputs, oldOutputs resource.Pro
 // Create posts a body built only from the inputs and returns the stored id
 // and the outputs.
 func (e *Engine) Create(ctx context.Context, k *Kind, inputs resource.PropertyMap) (string, resource.PropertyMap, error) {
-	if k.KeyedBySite {
+	ctx = e.scoped(ctx, inputs)
+	if k.IsOrdering() {
 		return e.adoptSite(ctx, k, inputs)
 	}
 	body, err := ToWire(k, inputs)
@@ -456,7 +467,7 @@ func (e *Engine) Create(ctx context.Context, k *Kind, inputs resource.PropertyMa
 		return "", nil, errors.New("create: inputs hold unknown values")
 	}
 	if k.IsSingleton() {
-		return e.adopt(ctx, k, body)
+		return e.adopt(ctx, k, inputs, body)
 	}
 	declared := DeepCopy(body).(map[string]any)
 	// Rule 3: a natural key names one object. The controller does not
@@ -513,17 +524,24 @@ func (e *Engine) Create(ctx context.Context, k *Kind, inputs resource.PropertyMa
 			obj = live
 		}
 	}
-	return e.StoredID(k, id), e.outputs(k, obj, declared), nil
+	return e.StoredID(k, id), withSiteInput(e.outputs(k, obj, declared), inputs), nil
 }
 
 // adopt is a singleton's Create: nothing can be created, so it reads the one
 // live document, merges the managed fields onto it and PUTs it (§S2.8).
-func (e *Engine) adopt(ctx context.Context, k *Kind, body map[string]any) (string, resource.PropertyMap, error) {
+func (e *Engine) adopt(ctx context.Context, k *Kind, inputs resource.PropertyMap, body map[string]any) (string, resource.PropertyMap, error) {
+	stored, err := e.singletonID(ctx, k, inputs)
+	if err != nil {
+		return "", nil, err
+	}
 	live, err := e.single(ctx, k)
 	if err != nil {
 		return "", nil, err
 	}
 	id := idOf(k, live)
+	if stored == "" {
+		stored = e.StoredID(k, id)
+	}
 	merged, err := MergeBody(k, live, map[string]any{}, body)
 	if err != nil {
 		return "", nil, err
@@ -538,7 +556,58 @@ func (e *Engine) adopt(ctx context.Context, k *Kind, body map[string]any) (strin
 			obj = merged
 		}
 	}
-	return e.StoredID(k, id), e.outputs(k, obj, body), nil
+	return stored, withSiteInput(e.outputs(k, obj, body), inputs), nil
+}
+
+// singletonID is the stored id of a document singleton keyed by its site:
+// the site's id (docs/design/public-surface.md §3.1), the same whatever
+// backend serves it. "" for a singleton named by its document id.
+func (e *Engine) singletonID(ctx context.Context, k *Kind, in resource.PropertyMap) (string, error) {
+	if !k.KeyedBySite {
+		return "", nil
+	}
+	return e.siteUUID(ctx, k, e.siteOf(in))
+}
+
+// siteUUID resolves a site name or id to the site's id.
+func (e *Engine) siteUUID(ctx context.Context, k *Kind, site string) (string, error) {
+	if e.SiteUUID != nil {
+		return e.SiteUUID(ctx, site)
+	}
+	return e.bind(k).SiteID(ctx, site)
+}
+
+// readSingleton reads a document singleton for Read. A singleton keyed by its
+// site is stored by the site's id; an import names the site (its name or
+// id), and the legacy forms (the document's own id, a legacy prefixed id, the
+// singleton key) are accepted, so a refresh rewrites them to the site's id.
+func (e *Engine) readSingleton(ctx context.Context, k *Kind, id string, in resource.PropertyMap, importing bool) (map[string]any, string, error) {
+	live, err := e.single(ctx, k)
+	if err != nil {
+		return nil, "", err
+	}
+	raw, legacy := stripLegacy(id)
+	docID := idOf(k, live)
+	if !k.KeyedBySite {
+		if raw != docID && !(importing && !legacy && raw == k.SingletonKey) {
+			return nil, "", fmt.Errorf("%q is not the id of the %s of this site (import it by its id or %s)", id, k.Token, strconv.Quote(k.SingletonKey))
+		}
+		return live, e.StoredID(k, docID), nil
+	}
+	site, err := e.siteUUID(ctx, k, e.siteOf(in))
+	if err != nil {
+		return nil, "", err
+	}
+	ok := strings.EqualFold(raw, site) || raw == docID || k.SingletonKey != "" && raw == k.SingletonKey
+	if !ok && importing && !legacy {
+		if u, err := e.siteUUID(ctx, k, raw); err == nil && strings.EqualFold(u, site) {
+			ok = true
+		}
+	}
+	if !ok {
+		return nil, "", fmt.Errorf("%q does not name this provider's site (%s): a %s is imported by the site's name or id", id, site, k.Token)
+	}
+	return live, site, nil
 }
 
 // single reads a singleton's one document.
@@ -648,15 +717,17 @@ type ReadResult struct {
 // non-secret field the controller returns (Pulumi narrows them to the
 // import's `properties`). A gone object returns (nil, nil).
 func (e *Engine) Read(ctx context.Context, k *Kind, id string, oldInputs resource.PropertyMap, importing bool) (*ReadResult, error) {
-	if k.KeyedBySite {
+	ctx = e.scoped(ctx, oldInputs)
+	if k.IsOrdering() {
 		return e.readSite(ctx, k, id, oldInputs, importing)
 	}
 	var live map[string]any
+	stored := ""
 	raw, legacy := stripLegacy(id)
 	switch {
-	case importing && k.IsSingleton() && !legacy && id == k.SingletonKey:
+	case k.IsSingleton():
 		var err error
-		if live, err = e.single(ctx, k); err != nil {
+		if live, stored, err = e.readSingleton(ctx, k, id, oldInputs, importing); err != nil {
 			return nil, err
 		}
 	case importing && !legacy:
@@ -682,7 +753,10 @@ func (e *Engine) Read(ctx context.Context, k *Kind, id string, oldInputs resourc
 	if err := e.checkVariant(k, live); err != nil {
 		return nil, err
 	}
-	res := &ReadResult{ID: e.StoredID(k, idOf(k, live))}
+	if stored == "" {
+		stored = e.StoredID(k, idOf(k, live))
+	}
+	res := &ReadResult{ID: stored}
 	if importing || oldInputs == nil {
 		// The adopted managed paths are the natural key plus the required
 		// fields (nested: required within required). Pulumi does not pass an
@@ -729,8 +803,8 @@ func (e *Engine) Read(ctx context.Context, k *Kind, id string, oldInputs resourc
 			}
 		}
 	}
-	res.Inputs = FromWire(k, proj, nil)
-	res.Outputs = e.outputs(k, live, ow)
+	res.Inputs = withSiteInput(FromWire(k, proj, nil), oldInputs)
+	res.Outputs = withSiteInput(e.outputs(k, live, ow), oldInputs)
 	return res, nil
 }
 
@@ -820,12 +894,8 @@ func (e *Engine) importLookup(ctx context.Context, k *Kind, id string) (map[stri
 	} else if obj, err := e.fetch(ctx, k, id); err == nil {
 		return obj, nil
 	}
-	if k.IsSingleton() || len(k.NaturalKey) == 0 {
-		hint := "its id"
-		if k.SingletonKey != "" {
-			hint += " or " + strconv.Quote(k.SingletonKey)
-		}
-		return nil, fmt.Errorf("import id %q is not the id of a %s (import it by %s)", id, k.Token, hint)
+	if len(k.NaturalKey) == 0 {
+		return nil, fmt.Errorf("import id %q is not the id of a %s (import it by its id)", id, k.Token)
 	}
 	key, err := e.parseNaturalKey(k, id)
 	if err != nil {
@@ -925,7 +995,8 @@ func keyString(v any) string {
 // default, deep-merge the new inputs' managed paths onto it, full PUT.
 // Unmanaged fields keep their live values; read-only fields are not sent.
 func (e *Engine) Update(ctx context.Context, k *Kind, id string, oldInputs, newInputs resource.PropertyMap) (resource.PropertyMap, error) {
-	if k.KeyedBySite {
+	ctx = e.scoped(ctx, newInputs)
+	if k.IsOrdering() {
 		return e.updateSite(ctx, k, id, newInputs)
 	}
 	raw, err := e.ParseID(k, id)
@@ -943,7 +1014,14 @@ func (e *Engine) Update(ctx context.Context, k *Kind, id string, oldInputs, newI
 	if hasUnknown(nw) {
 		return nil, errors.New("update: inputs hold unknown values")
 	}
-	live, err := e.fetch(ctx, k, raw)
+	var live map[string]any
+	if k.IsSingleton() && k.KeyedBySite {
+		// Stored by its site: the one document of the site, by its own id.
+		live, err = e.single(ctx, k)
+		raw = idOf(k, live)
+	} else {
+		live, err = e.fetch(ctx, k, raw)
+	}
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
 			return nil, fmt.Errorf("%s %s is gone from the controller; run `pulumi refresh`", k.Token, id)
@@ -972,7 +1050,7 @@ func (e *Engine) Update(ctx context.Context, k *Kind, id string, oldInputs, newI
 			obj = body
 		}
 	}
-	return e.outputs(k, obj, nw), nil
+	return withSiteInput(e.outputs(k, obj, nw), newInputs), nil
 }
 
 // MergeBody builds the PUT body: the live object without read-only fields,
@@ -1027,8 +1105,9 @@ func stripReadOnly(fs map[string]*Field, obj map[string]any) {
 // A singleton is released: no call, the live document stays as it is, and a
 // warning says so (§S2.8). A variant kind is checked first, so a rule whose
 // discriminator changed outside Pulumi is never deleted through this token.
-func (e *Engine) Delete(ctx context.Context, k *Kind, id string) error {
-	if k.KeyedBySite {
+func (e *Engine) Delete(ctx context.Context, k *Kind, id string, inputs resource.PropertyMap) error {
+	ctx = e.scoped(ctx, inputs)
+	if k.IsOrdering() {
 		e.warn("%s %s released: the site's order is left as it is", k.Token, id)
 		return nil
 	}

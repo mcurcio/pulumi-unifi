@@ -112,7 +112,7 @@ func TestCheck(t *testing.T) {
 		"unknown ids": {in(resource.NewArrayProperty([]resource.PropertyValue{resource.MakeComputed(resource.NewStringProperty(""))}), ""), ""},
 		"missing":     {resource.PropertyMap{}, "required"},
 		"duplicate":   {in(ids("a", "a"), ""), "twice"},
-		"legacy id":   {in(ids("private:65f0"), ""), "aclRuleId"},
+		"legacy id":   {in(ids("private:65f0"), ""), "legacy stored id"},
 		"bad policy":  {in(ids("a"), "FIRST"), "LAST or REJECT"},
 	} {
 		fails := eng(&fakeOrder{}).Check(sg, nil, c.in)
@@ -230,7 +230,7 @@ func TestDeleteReleases(t *testing.T) {
 	var warned string
 	o := eng(f)
 	o.Warn = func(m string) { warned = m }
-	if err := o.Delete(context.Background(), sg, "official:s"); err != nil {
+	if err := o.Delete(context.Background(), sg, "official:s", nil); err != nil {
 		t.Fatal(err)
 	}
 	if len(f.puts) != 0 || !strings.Contains(warned, "released") {

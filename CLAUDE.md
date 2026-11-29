@@ -108,7 +108,9 @@ One connection model (public-surface.md §4) for every kind: `apiKey` (env `UNIF
 **required for every resource and function**: one error, `unifi:apiKey (or UNIFI_APIKEY) is
 required`), `apiHost` (env `UNIFI_API_HOST`, host swap only), `siteId` (env `UNIFI_SITEID`, a site
 name or id, default `default`, resolved once at Configure by the one `controller.SiteResolver` and
-handed to the framework as the id), `allowInsecure` (env `UNIFI_ALLOW_INSECURE`). With it off, trust
+handed to the framework as the id; every resource and every site-scoped function also takes the
+same optional `siteId`, canonicalized to the site's id by dispatch through the same resolver),
+`allowInsecure` (env `UNIFI_ALLOW_INSECURE`). With it off, trust
 the console CA at the OS level or via `SSL_CERT_FILE`; with it on, the framework's transport is
 replaced by `controller.RetryTransport(controller.Transport(true))`, so 429 retry is kept on every
 kind. The engine kinds go through the authenticated edge `https://<apiHost>/proxy/network`.
@@ -217,14 +219,15 @@ Server** with a minted `X-API-Key` (Network app → Settings → Integrations).
   policy, `X-API-Key`, 429 retry, the one site resolver). `provider/pkg/unified` is the one generate
   path (gen + the model merge + public naming); `provider/pkg/private` keeps the overrides, the model
   gen and the model checks. `TestLayerBoundaries` checks the imports, `TestNoBackendInMessages` the
-  runtime messages.
+  runtime messages; `TestNoWirePathInErrors` (dispatch) the values: no error names a URL, an API
+  path or a backend (the request goes to `logging.V(3)`).
 - **Polymorphic nested types (open defect):** a discriminated object used anywhere but as a whole
   resource body (a nested property, a list item, a getter shared by the variants) is typed as its
   base alone, so SDK inputs and outputs lack every variant field (e.g. a broadcast's
   `securityConfiguration.passphrase`, a matching list's `items`). `make test-regression` fails
   those reads; see test/regression/README.md "Known defects".
-- **Ids:** the canonical id, no prefix (the site id for `acl:RuleOrdering`, the object id for model
-  kinds). Legacy `private:<id>`/`official:<site>` ids are accepted everywhere and Read returns the
+- **Ids:** the canonical id, no prefix (the site id for the singletons `acl:RuleOrdering` and
+  `system:NtpSettings`, the object id for the other model kinds). Legacy `private:<id>`/`official:<site>` ids are accepted everywhere and Read returns the
   canonical id, so `pulumi refresh` rewrites state. Import takes the id or the natural key.
 - **Determinism:** re-running `make generate` must produce no diff in `schema.json` / `metadata.json` /
   `surface.json` / `sdk/`; keep `ensureSchemaTitles`.

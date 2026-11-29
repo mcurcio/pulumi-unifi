@@ -54,6 +54,11 @@ type descriptionMappings struct {
 	Inputs    map[string]string `yaml:"inputs"`
 	Resources map[string]string `yaml:"resources"`
 	Functions map[string]string `yaml:"functions"`
+	// FunctionInputs describes well-known function inputs (siteId).
+	FunctionInputs map[string]string `yaml:"functionInputs"`
+	// Properties describes the properties of the engine-served model kinds,
+	// keyed "<stage name>.<property>" (the model carries no descriptions).
+	Properties map[string]string `yaml:"properties"`
 }
 
 // enumMappings is the enum-dedup editorial layer. The engine merges
@@ -234,6 +239,18 @@ func resourceDescriptionOverride(short string) (string, bool) {
 // are described outside the spec passes.
 func ResourceDescription(short string) (string, bool) { return resourceDescriptionOverride(short) }
 
+// InputDescription is the pinned description of a well-known resource input
+// (siteId), shared by the spec kinds and the model kinds.
+func InputDescription(prop string) (string, bool) { return inputDescription(prop) }
+
+// PropertyDescription is the domain-terms description of a model kind's
+// property, keyed by the kind's stage name (mappings.yaml
+// descriptions.properties).
+func PropertyDescription(short, prop string) (string, bool) {
+	v, ok := loadMappings().Descriptions.Properties[short+"."+prop]
+	return v, ok
+}
+
 // functionDescriptionOverride returns the pinned description for a function token
 // short name, and whether one exists.
 func functionDescriptionOverride(short string) (string, bool) {
@@ -295,6 +312,12 @@ func singletonTokens() map[string]bool {
 
 // publicSurface returns the public naming layer (pass_public_surface.go).
 func publicSurface() *publicSurfaceMappings { return &loadMappings().PublicSurface }
+
+// PublicName is the public token publicSurface.names gives a stage token.
+func PublicName(stage string) (string, bool) {
+	nt, ok := publicSurface().Names[stage]
+	return nt, ok
+}
 
 // ModelKindTokens lists the tokens of the model-sourced kinds, public and
 // legacy (the publicSurface.names entries whose stage token is in the model

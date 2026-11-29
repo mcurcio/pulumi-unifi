@@ -18,11 +18,12 @@ func init() {
 		return docs[0]
 	}
 	register(singletonSuite("system-ntp-settings", SingletonFixture{
-		Token:      "unifi:system:NtpSettings",
-		Create:     Fixed(map[string]any{"settingPreference": "manual", "ntpServer1": "time-reg-1.example.invalid"}),
-		Update:     Fixed(map[string]any{"settingPreference": "manual", "ntpServer1": "time-reg-2.example.invalid"}),
-		Get:        doc,
-		ID:         func(_ *Live, o map[string]any) string { return fmt.Sprint(o["_id"]) },
+		Token:  "unifi:system:NtpSettings",
+		Create: Fixed(map[string]any{"settingPreference": "manual", "ntpServer1": "time-reg-1.example.invalid"}),
+		Update: Fixed(map[string]any{"settingPreference": "manual", "ntpServer1": "time-reg-2.example.invalid"}),
+		Get:    doc,
+		// One per site: the id is the site's (whatever backend serves it).
+		ID:         func(l *Live, _ map[string]any) string { return l.Site.ID },
 		WantCreate: Fixed(map[string]any{"setting_preference": "manual", "ntp_server_1": "time-reg-1.example.invalid"}),
 		WantUpdate: Fixed(map[string]any{"setting_preference": "manual", "ntp_server_1": "time-reg-2.example.invalid"}),
 		Drift: func(l *Live, t testing.TB) {

@@ -3,8 +3,8 @@ name: Docs
 # Publishes the versioned documentation site (MkDocs Material + mike) to the
 # gh-pages branch. Triggers on release tags, and on manual dispatch so docs can
 # be published before the first real release (dispatch deploys under a `dev`
-# label). The narrative pages are hand-written; the API reference page is
-# regenerated from the provider schema on every run (a disposable stopgap).
+# label). The narrative pages are hand-written; the API reference page is a
+# placeholder until owner decision D1 (see the step below).
 on:
   push:
     tags: ["v*"]
@@ -42,11 +42,21 @@ jobs:
         with:
           python-version: "3.x"
 
-      # The published reference is rendered from the committed, model-free
-      # spec-stage golden: the unified schema carries model-derived names, and
-      # publishing them is owner decision D1 (docs/design/public-surface.md §12).
-      - name: generate the disposable API reference
-        run: python3 docs/gen_reference.py --schema provider/pkg/gen/testdata/spec-stage.golden.json --out docs/site/reference.md
+      # One public surface (docs/design/public-surface.md I1): the only API
+      # reference is the one schema's, and publishing its model-derived names is
+      # owner decision D1 (§12). Until D1 is decided no reference is published at
+      # all (never a second, model-free variant); `make docs` renders the one
+      # schema's reference locally.
+      - name: the API reference is not published (owner decision D1)
+        run: |
+          cat > docs/site/reference.md <<'MD'
+          # Reference
+
+          The API reference is not published yet. It is generated from the
+          provider's one schema, and publishing it waits on an owner decision.
+          Build it locally with `make docs`, or read the schema the plugin
+          serves (`pulumi package get-schema unifi`).
+          MD
 
       - name: install docs tooling
         run: pip install mkdocs-material mike

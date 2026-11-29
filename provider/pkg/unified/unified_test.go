@@ -322,3 +322,26 @@ func lineDiff(want, got string) string {
 	sort.Strings(out)
 	return strings.Join(out, "\n")
 }
+
+// TestNotServedNamesThePublicToken: the generator's NOT SERVED line names the
+// kind by its public token, never by its stage (legacy) token.
+func TestNotServedNamesThePublicToken(t *testing.T) {
+	got := strings.Join(generate(t).NotServed, "|")
+	if got != "unifi:acl:Ipv6Rule: NOT SERVED (servedFrom unset)" {
+		t.Errorf("NotServed %q", got)
+	}
+}
+
+// TestOnePublishedReference (docs/design/public-surface.md I1): the docs
+// workflow never renders an API reference from anything but the one schema;
+// in particular never from the model-free spec-stage golden, which would
+// publish a second, smaller surface. Until owner decision D1 it publishes none.
+func TestOnePublishedReference(t *testing.T) {
+	b, err := os.ReadFile(repoFile(t, ".github/workflows/docs.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := string(b); strings.Contains(s, "gen_reference.py") || strings.Contains(s, "spec-stage.golden.json") {
+		t.Error("docs.yml renders an API reference from a second schema (publish none until D1, then the one schema)")
+	}
+}

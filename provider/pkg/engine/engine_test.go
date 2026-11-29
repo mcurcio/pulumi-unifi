@@ -2,6 +2,7 @@ package engine_test
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -21,6 +22,11 @@ func setup(t *testing.T) (*engine.Engine, *fakectl.Server) {
 	return &engine.Engine{Surface: s, Bindings: map[string]engine.Binding{
 		engine.APIV2:      &v2.Binding{BaseURL: srv.URL, Site: "default"},
 		engine.APIClassic: &classic.Binding{BaseURL: srv.URL, Site: "default"},
+	}, SiteUUID: func(_ context.Context, site string) (string, error) {
+		if site == "default" || strings.EqualFold(site, fakectl.TickSiteUUID) {
+			return fakectl.TickSiteUUID, nil
+		}
+		return "", fmt.Errorf("no site %q", site)
 	}}, srv
 }
 
@@ -74,7 +80,7 @@ func TestLegacyStoredIDs(t *testing.T) {
 	if _, err := e.Update(ctx, k, old, in, pm(map[string]any{"name": "legacy2"})); err != nil {
 		t.Fatalf("update: %v", err)
 	}
-	if err := e.Delete(ctx, k, old); err != nil {
+	if err := e.Delete(ctx, k, old, nil); err != nil {
 		t.Fatalf("delete: %v", err)
 	}
 	if srv.Count("things") != 0 {
@@ -290,17 +296,17 @@ func TestCreateReadUpdateDelete(t *testing.T) {
 	}
 
 	// Delete, then delete again (404 = success); a read of a gone object is nil.
-	if err := e.Delete(ctx, k, id); err != nil {
+	if err := e.Delete(ctx, k, id, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.Delete(ctx, k, id); err != nil {
+	if err := e.Delete(ctx, k, id, nil); err != nil {
 		t.Errorf("second delete: %v", err)
 	}
 	if r, err := e.Read(ctx, k, id, in, false); err != nil || r != nil {
 		t.Errorf("read after delete: %v %v", r, err)
 	}
 	// A legacy id of the gone object is gone too.
-	if err := e.Delete(ctx, k, "private:"+raw); err != nil {
+	if err := e.Delete(ctx, k, "private:"+raw, nil); err != nil {
 		t.Errorf("delete of a gone legacy id: %v", err)
 	}
 }
@@ -480,5 +486,35 @@ func TestEmptyObjectIsAContainer(t *testing.T) {
 	// Going from managed subfields to {} drops them (G-Q1 applies).
 	if got := engine.Dropped(k, map[string]any{"window": map[string]any{"start": "1"}}, map[string]any{"window": map[string]any{}}); len(got) != 1 || got[0].String() != "window.start" {
 		t.Errorf("dropped under a declared {}: %v", got)
+	}
+}
+
+// A resource's own siteId scopes every call to that site (one site concept,
+// docs/design/public-surface.md §4); it is not a wire field, and it is echoed
+// as an output.
+func TestSiteInputScopesTheCalls(t *testing.T) {
+	ctx := context.Background()
+	e, srv := setup(t)
+	k := e.Surface.Find(fakectl.ThingToken)
+	srv.Requests()
+	_, _, _ = e.Create(ctx, k, pm(map[string]any{"name": "t1", "siteId": "other"}))
+	reqs := srv.Requests()
+	if len(reqs) == 0 {
+		t.Fatal("no request")
+	}
+	for _, r := range reqs {
+		if !strings.Contains(r.Path, "/site/other/") {
+			t.Errorf("%s %s: not scoped to the resource's site", r.Method, r.Path)
+		}
+		if strings.Contains(fmt.Sprint(r.Body), "siteId") {
+			t.Errorf("siteId sent as a field: %s", r.Body)
+		}
+	}
+	_, out, err := e.Create(ctx, k, pm(map[string]any{"name": "t2", "siteId": "default"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out["siteId"].StringValue() != "default" {
+		t.Errorf("outputs %v: want the siteId input echoed", out)
 	}
 }

@@ -24,14 +24,12 @@ const (
 )
 
 // Surface is surface.json: every kind the engine serves, each tagged with the
-// API that serves it. At PRIVATE=0 it holds only the official engine-served
-// kinds (from the public spec and mappings.yaml `singletons:`); at PRIVATE=1
-// the private kinds (the extracted model merged with the overrides) are
-// added. The generator writes it; the engine reads only this (design §3). It
-// is a gitignored build artifact.
+// API that serves it: the engine-served spec kinds (mappings.yaml
+// `singletons:`) and the model kinds (the extracted model merged with
+// kinds.yaml). The one generate path writes it; the engine reads only this
+// (design §3). It is a gitignored build artifact.
 type Surface struct {
-	// Source records the pins the private kinds were built from (empty when
-	// built without a model).
+	// Source records the pins the model kinds were built from.
 	Source SurfaceSource `json:"source"`
 	Kinds  []*Kind       `json:"kinds"`
 }
@@ -65,15 +63,17 @@ type Kind struct {
 	// that Create adopts and Delete releases (private-binding.md §S2.5,
 	// §S2.8).
 	Shape string `json:"shape,omitempty"`
-	// KeyedBySite marks a singleton whose document is named by its site, not
-	// by an id field (AclRuleOrdering): read and written on ItemPath with the
-	// site's id, stored as <api>:<site id>, imported by the site's name or
-	// id, and given a siteId input (replace on change). Without it a
-	// singleton is the one document ListPath answers, named by IDField (a
-	// classic settings section).
+	// KeyedBySite marks a singleton named by its site (docs/design/public-
+	// surface.md §3.1): stored as the site's id, imported by the site's name
+	// or id, whatever backend serves it. With a leadingBlock field it is an
+	// ordering (AclRuleOrdering): read and written on ItemPath with the
+	// site's id, with a siteId input (replace on change). Without one it is
+	// the site's one document of a settings section, which ListPath answers
+	// and IDField names on the wire. A singleton not keyed by its site is
+	// stored by its document id (IDField).
 	KeyedBySite bool `json:"keyedBySite,omitempty"`
-	// SingletonKey is a singleton's import id besides its stored id (the
-	// settings section name, "ntp").
+	// SingletonKey is the settings section name ("ntp"): accepted as a
+	// legacy import id of a document singleton, never documented.
 	SingletonKey string `json:"singletonKey,omitempty"`
 	// Variant pins one discriminator value (the G-Q4 variant exception,
 	// §S2.7): sent on create and update, kept in lists and natural-key
@@ -134,6 +134,13 @@ type Field struct {
 	// OutputOnly: owned by the server; an output, never an input, and kept at
 	// its live value in a PUT body (unlike ReadOnly, which is not sent).
 	OutputOnly bool `json:"outputOnly,omitempty"`
+	// Hidden: a controller-internal field (kinds.yaml hidden:). Never a
+	// property, an input or an output; it stays in the kind so a PUT body
+	// treats it as modelled (read-only stripped, else the live value kept).
+	Hidden bool `json:"hidden,omitempty"`
+	// Legacy lists former property names of the field (a kinds.yaml
+	// rename), still read from existing state so it migrates in place.
+	Legacy []string `json:"legacy,omitempty"`
 	// Merge is how the declared value meets the live one on write: empty
 	// (MergeReplace, the declared value replaces the live one) or
 	// MergeLeadingBlock (a list of ids that forms the leading block of the
@@ -220,8 +227,8 @@ func checkKind(k *Kind) error {
 		if len(k.NaturalKey) != 0 || k.Variant != nil {
 			return fmt.Errorf("singleton %s has a natural key or a variant", k.Token)
 		}
-		if k.KeyedBySite {
-			// The one shape built so far: one leadingBlock list of ids.
+		if k.IsOrdering() {
+			// One leadingBlock list of ids.
 			lb := k.LeadingBlock()
 			if !k.ItemGet || !strings.Contains(k.ItemPath, "{siteId}") || k.IDField != "" || len(k.Fields) != 1 || lb == nil ||
 				lb.Type != "array" || lb.Items == nil || lb.Items.Type != "string" {
@@ -244,6 +251,10 @@ func checkKind(k *Kind) error {
 	}
 	return nil
 }
+
+// IsOrdering says whether the kind is a site's ordering: a singleton keyed by
+// its site whose one field is a leadingBlock list of ids.
+func (k *Kind) IsOrdering() bool { return k.KeyedBySite && k.LeadingBlock() != nil }
 
 // LeadingBlock returns the kind's leadingBlock field, or nil.
 func (k *Kind) LeadingBlock() *Field {
@@ -309,6 +320,11 @@ func (s *Surface) VersionCoupled() []string {
 // byProperty indexes fields by Pulumi property name.
 func byProperty(fs map[string]*Field) map[string]*Field {
 	out := make(map[string]*Field, len(fs))
+	for _, f := range fs {
+		for _, l := range f.Legacy {
+			out[l] = f
+		}
+	}
 	for _, f := range fs {
 		out[f.Property] = f
 	}

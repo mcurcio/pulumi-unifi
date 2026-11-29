@@ -22,6 +22,7 @@ import (
 	"github.com/pulumi/pulumi/sdk/v3/go/common/resource/plugin"
 	"github.com/pulumi/pulumi/sdk/v3/go/common/util/logging"
 	pulumirpc "github.com/pulumi/pulumi/sdk/v3/proto/go"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/structpb"
 
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/binding/classic"
@@ -66,7 +67,7 @@ type Dispatcher struct {
 }
 
 // errNoKey is the one missing-key error, for every kind.
-var errNoKey = errors.New("unifi:apiKey (or UNIFI_APIKEY) is required")
+var errNoKey = controller.ErrNoAPIKey
 
 // NewDispatcher wraps fw. schema is the one schema GetSchema returns (the
 // framework was built from the same bytes); surface is surface.json.
@@ -101,6 +102,7 @@ func (d *Dispatcher) configureBindings(cfg controller.Config, site string) {
 	d.site = site
 	d.v2 = &v2.Binding{BaseURL: root, Site: site, Ctl: ctl, Sites: sites}
 	d.classic = &classic.Binding{BaseURL: root, Site: site, Ctl: ctl, Sites: sites}
+	d.engine.SiteUUID = sites.UUID
 	d.guard = &versionGuard{want: d.surface.Source.NetworkVersion, read: d.classic.NetworkVersion, tokens: d.surface.VersionCoupled()}
 	d.engine.Bindings = map[string]engine.Binding{
 		engine.APIOfficial: d.guard.wrap(&official.Binding{C: ctl, Sites: sites}),
@@ -235,8 +237,18 @@ func (d *Dispatcher) Check(ctx context.Context, req *pulumirpc.CheckRequest) (*p
 	if err != nil {
 		return nil, err
 	}
+	newsS, siteErr := d.canonicalSite(ctx, req.GetNews())
+	if siteErr != nil {
+		return &pulumirpc.CheckResponse{Inputs: req.GetNews(),
+			Failures: []*pulumirpc.CheckFailure{{Property: siteKey, Reason: siteErr.Error()}}}, nil
+	}
+	if newsS != req.GetNews() {
+		req = proto.Clone(req).(*pulumirpc.CheckRequest)
+		req.News = newsS
+	}
 	if k == nil {
-		return d.ResourceProviderServer.Check(ctx, req)
+		resp, err := d.ResourceProviderServer.Check(ctx, req)
+		return resp, failedURN("check", req.GetUrn(), err)
 	}
 	olds, err := unmarshal(req.GetOlds())
 	if err != nil {
@@ -267,8 +279,17 @@ func (d *Dispatcher) Diff(ctx context.Context, req *pulumirpc.DiffRequest) (*pul
 	if err != nil {
 		return nil, err
 	}
+	// A state written before siteId was canonicalized may hold the site's
+	// name: compare ids, so the name and the id of one site are no change.
+	oldIn, _ := d.canonicalSite(ctx, req.GetOldInputs())
+	newsS, _ := d.canonicalSite(ctx, req.GetNews())
+	if oldIn != req.GetOldInputs() || newsS != req.GetNews() {
+		req = proto.Clone(req).(*pulumirpc.DiffRequest)
+		req.OldInputs, req.News = oldIn, newsS
+	}
 	if k == nil {
-		return d.ResourceProviderServer.Diff(ctx, req)
+		resp, err := d.ResourceProviderServer.Diff(ctx, req)
+		return resp, failedURN("diff", req.GetUrn(), err)
 	}
 	oldS := req.GetOldInputs()
 	var outs resource.PropertyMap
@@ -291,7 +312,7 @@ func (d *Dispatcher) Diff(ctx context.Context, req *pulumirpc.DiffRequest) (*pul
 	}
 	r, err := d.engine.DiffLive(k, olds, news, outs)
 	if err != nil {
-		return nil, err
+		return nil, failed("diff", k.Token, err)
 	}
 	resp := &pulumirpc.DiffResponse{Changes: pulumirpc.DiffResponse_DIFF_NONE, HasDetailedDiff: true,
 		DetailedDiff: map[string]*pulumirpc.PropertyDiff{}, Replaces: r.Replaces, Diffs: r.Changed}
@@ -319,7 +340,8 @@ func (d *Dispatcher) Create(ctx context.Context, req *pulumirpc.CreateRequest) (
 		return nil, err
 	}
 	if k == nil {
-		return d.ResourceProviderServer.Create(ctx, req)
+		resp, err := d.ResourceProviderServer.Create(ctx, req)
+		return resp, failedURN("create", req.GetUrn(), err)
 	}
 	if req.GetPreview() {
 		return &pulumirpc.CreateResponse{Properties: req.GetProperties()}, nil
@@ -330,7 +352,7 @@ func (d *Dispatcher) Create(ctx context.Context, req *pulumirpc.CreateRequest) (
 	}
 	id, out, err := d.engine.Create(ctx, k, in)
 	if err != nil {
-		return nil, err
+		return nil, failed("create", k.Token, err)
 	}
 	props, err := marshal(out)
 	if err != nil {
@@ -346,7 +368,8 @@ func (d *Dispatcher) Read(ctx context.Context, req *pulumirpc.ReadRequest) (*pul
 		return nil, err
 	}
 	if k == nil {
-		return d.ResourceProviderServer.Read(ctx, req)
+		resp, err := d.ResourceProviderServer.Read(ctx, req)
+		return resp, failedURN("read", req.GetUrn(), err)
 	}
 	in, err := unmarshal(req.GetInputs())
 	if err != nil {
@@ -355,7 +378,11 @@ func (d *Dispatcher) Read(ctx context.Context, req *pulumirpc.ReadRequest) (*pul
 	importing := len(req.GetInputs().GetFields()) == 0 && len(req.GetProperties().GetFields()) == 0
 	r, err := d.engine.Read(ctx, k, req.GetId(), in, importing)
 	if err != nil {
-		return nil, err
+		verb := "read"
+		if importing {
+			verb = "import"
+		}
+		return nil, failed(verb, k.Token, err)
 	}
 	if r == nil {
 		return &pulumirpc.ReadResponse{}, nil // gone
@@ -378,7 +405,8 @@ func (d *Dispatcher) Update(ctx context.Context, req *pulumirpc.UpdateRequest) (
 		return nil, err
 	}
 	if k == nil {
-		return d.ResourceProviderServer.Update(ctx, req)
+		resp, err := d.ResourceProviderServer.Update(ctx, req)
+		return resp, failedURN("update", req.GetUrn(), err)
 	}
 	if req.GetPreview() {
 		return &pulumirpc.UpdateResponse{Properties: req.GetNews()}, nil
@@ -397,7 +425,7 @@ func (d *Dispatcher) Update(ctx context.Context, req *pulumirpc.UpdateRequest) (
 	}
 	out, err := d.engine.Update(ctx, k, req.GetId(), olds, news)
 	if err != nil {
-		return nil, err
+		return nil, failed("update", k.Token, err)
 	}
 	props, err := marshal(out)
 	if err != nil {
@@ -413,19 +441,38 @@ func (d *Dispatcher) Delete(ctx context.Context, req *pulumirpc.DeleteRequest) (
 		return nil, err
 	}
 	if k == nil {
-		return d.ResourceProviderServer.Delete(ctx, req)
+		resp, err := d.ResourceProviderServer.Delete(ctx, req)
+		return resp, failedURN("delete", req.GetUrn(), err)
 	}
-	if err := d.engine.Delete(ctx, k, req.GetId()); err != nil {
+	inS := req.GetOldInputs()
+	if inS == nil {
+		inS = req.GetProperties()
+	}
+	in, err := unmarshal(inS)
+	if err != nil {
 		return nil, err
+	}
+	if err := d.engine.Delete(ctx, k, req.GetId(), in); err != nil {
+		return nil, failed("delete", k.Token, err)
 	}
 	return &pbempty.Empty{}, nil
 }
 
 // Invoke serves the functions (the framework's today; engine getters are a
-// follow-up, docs/design/public-surface.md §6.3).
+// follow-up, docs/design/public-surface.md §6.3). A function's siteId is
+// optional (the provider's site) and goes through the one resolver.
 func (d *Dispatcher) Invoke(ctx context.Context, req *pulumirpc.InvokeRequest) (*pulumirpc.InvokeResponse, error) {
 	if d.keyErr != nil {
 		return nil, d.keyErr
 	}
-	return d.ResourceProviderServer.Invoke(ctx, req)
+	args, err := d.canonicalSite(ctx, req.GetArgs())
+	if err != nil {
+		return nil, failed("invoke", req.GetTok(), err)
+	}
+	if args != req.GetArgs() {
+		req = proto.Clone(req).(*pulumirpc.InvokeRequest)
+		req.Args = args
+	}
+	resp, err := d.ResourceProviderServer.Invoke(ctx, req)
+	return resp, failed("invoke", req.GetTok(), err)
 }

@@ -71,7 +71,7 @@ func TestPrivateSurfaceGolden(t *testing.T) {
 	// The IPv6 ACL rule variant is built and checked against the model but not
 	// served on this pin: Network 10.4.57 refuses IPv6 ACL rules (slice 2
 	// probe c1; private-binding.md §S2.7).
-	if strings.Join(out.NotServed, "|") != "unifi:network:AclRuleIpv6: NOT SERVED (servedFrom unset)" {
+	if len(out.NotServed) != 1 || out.NotServed[0] != (NotServed{Stage: "unifi:network:AclRuleIpv6", Why: "servedFrom unset"}) {
 		t.Errorf("not served: %v", out.NotServed)
 	}
 	// The token inventory and the digests of the one build's artifacts are

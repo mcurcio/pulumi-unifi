@@ -12,6 +12,8 @@ import (
 	"github.com/pulumi/pulumi/sdk/v3/go/common/resource/plugin"
 	pulumirpc "github.com/pulumi/pulumi/sdk/v3/proto/go"
 
+	"github.com/mcurcio/pulumi-unifi/provider/pkg/controller"
+
 	fwRest "github.com/cloudy-sky-software/pulumi-provider-framework/rest"
 )
 
@@ -100,19 +102,19 @@ func (p *unifiProvider) getLive(ctx context.Context, put *http.Request) (map[str
 	get.Header = put.Header.Clone()
 	resp, err := p.handler.GetHTTPClient().Do(get)
 	if err != nil {
-		return nil, err
+		return nil, controller.NewTransportError(http.MethodGet, get.URL.String(), err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	b, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, err
+		return nil, controller.NewTransportError(http.MethodGet, get.URL.String(), err)
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("GET %s: %s: %s", put.URL.Path, resp.Status, b)
+		return nil, fmt.Errorf("reading the object before the update: %w", controller.NewError(http.MethodGet, get.URL.String(), resp.StatusCode, b))
 	}
 	var obj map[string]any
 	if err := json.Unmarshal(b, &obj); err != nil {
-		return nil, fmt.Errorf("GET %s: %w", put.URL.Path, err)
+		return nil, fmt.Errorf("reading the object before the update: decoding the console's answer: %w", err)
 	}
 	return obj, nil
 }

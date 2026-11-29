@@ -27,7 +27,19 @@ func root(k *Kind) *Field { return &Field{Type: "object", Fields: k.Fields} }
 
 // ToWire converts Pulumi inputs (property names) into a wire object (wire
 // names). Unknown values become Unknown{}. Secrets are unwrapped.
+//
+// The resource's site (siteId) is not a field: it scopes the calls, never the
+// body.
 func ToWire(k *Kind, pm resource.PropertyMap) (map[string]any, error) {
+	if _, ok := pm[PropSiteID]; ok {
+		c := resource.PropertyMap{}
+		for key, v := range pm {
+			if key != PropSiteID {
+				c[key] = v
+			}
+		}
+		pm = c
+	}
 	v, err := toWire(root(k), resource.NewObjectProperty(pm), "")
 	if err != nil {
 		return nil, err
@@ -198,7 +210,7 @@ func fromWireObject(fs map[string]*Field, obj map[string]any, at Path, keep func
 	out := resource.PropertyMap{}
 	for _, w := range sortedKeys(obj) {
 		f, ok := fs[w]
-		if !ok {
+		if !ok || f.Hidden {
 			continue
 		}
 		p := append(append(Path{}, at...), w)

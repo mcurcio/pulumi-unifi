@@ -51,12 +51,14 @@ func init() {
 	}))
 
 	bpUpdate := func(l *Live) map[string]any {
-		return map[string]any{"name": name(l, "bwp", "-renamed"), "qosRateMaxDown": 800}
+		return map[string]any{"name": name(l, "bwp", "-renamed"), "downloadLimitKbps": 800}
 	}
 	register(modelSuite("qos-bandwidth-profile", ModelKind{
-		Token:  "unifi:qos:BandwidthProfile",
-		Store:  ClassicStore{Path: "rest/usergroup"},
-		Create: func(l *Live) map[string]any { return map[string]any{"name": name(l, "bwp", ""), "qosRateMaxDown": 500} },
+		Token: "unifi:qos:BandwidthProfile",
+		Store: ClassicStore{Path: "rest/usergroup"},
+		Create: func(l *Live) map[string]any {
+			return map[string]any{"name": name(l, "bwp", ""), "downloadLimitKbps": 500}
+		},
 		Update: bpUpdate,
 		WantCreate: func(l *Live) map[string]any {
 			return map[string]any{"name": name(l, "bwp", ""), "qos_rate_max_down": 500}
@@ -65,7 +67,7 @@ func init() {
 			return map[string]any{"name": name(l, "bwp", "-renamed"), "qos_rate_max_down": 800}
 		},
 		Drift:      Fixed(map[string]any{"qos_rate_max_down": 999}),
-		DriftField: "qosRateMaxDown",
+		DriftField: "downloadLimitKbps",
 		Unmanaged:  map[string]any{"qos_rate_max_up": 250},
 		ImportID:   byName(bpUpdate),
 	}))

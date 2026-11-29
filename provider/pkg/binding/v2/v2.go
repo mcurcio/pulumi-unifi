@@ -44,7 +44,8 @@ func (b *Binding) conn() netapp.Conn { return netapp.Conn(*b) }
 func siteBase(site string) string { return "/v2/api/site/" + site + "/" }
 
 func (b *Binding) url(ctx context.Context, rel, id string) (string, error) {
-	return b.conn().URL(ctx, siteBase, rel, id)
+	// The resource's own site when the engine scoped the call to one.
+	return b.conn().URLAt(ctx, engine.SiteFrom(ctx, b.Site), siteBase, rel, id)
 }
 
 func (b *Binding) do(ctx context.Context, method, u string, body any) (any, int, error) {

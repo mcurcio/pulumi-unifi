@@ -1,12 +1,10 @@
-// Package gen generates the private surface (docs/design/private-binding.md
-// §5, §S2.7, §S2.8): the extracted model + kinds.yaml + the official golden schema →
-// schema.merged.json (the golden plus the private resources, types and the
-// networkBaseUrl config key) and surface.json (the engine's kind table: every
-// engine-served kind, tagged with its api).
-//
-// Without a model (PRIVATE=0, the default and CI) the merged schema is the
-// golden byte for byte and surface.json holds only the official engine-served
-// kinds. Both outputs are gitignored build artifacts.
+// Package gen merges the model kinds into the spec stage (docs/design/
+// private-binding.md §5, §S2.7, §S2.8; docs/design/public-surface.md §7): the
+// extracted model + kinds.yaml + the spec stage schema → the stage schema with
+// the model kinds' resources and types, and surface.json (the engine's kind
+// table: every engine-served kind, tagged with the backend that serves it).
+// provider/pkg/unified then names the whole schema publicly. The model is
+// required (there is one build); both outputs are gitignored build artifacts.
 package gen
 
 import (
@@ -27,17 +25,23 @@ import (
 )
 
 // reserved property names (Pulumi) that a field may not take unrenamed.
-var reserved = map[string]bool{"id": true, "urn": true}
+var reserved = map[string]bool{"id": true, "urn": true, "siteId": true}
 
 // Output is the generator's result.
 type Output struct {
-	Schema  []byte // schema.merged.json
+	Schema  []byte // the stage schema with the model kinds merged in
 	Surface []byte // surface.json
-	// Tokens lists the private tokens ("resource:unifi:network:QosRule").
+	// Tokens lists the model kinds' stage tokens ("resource:unifi:network:QosRule").
 	Tokens []string
 	// NotServed lists the exposed kinds that were built and checked but not
-	// served, each with why ("unifi:network:X: NOT SERVED (servedFrom unset)").
-	NotServed []string
+	// served, by stage token, with why.
+	NotServed []NotServed
+}
+
+// NotServed is an exposed kind built and checked but not served.
+type NotServed struct {
+	Stage string // the stage token (unifi:network:<kinds.yaml token>)
+	Why   string // "servedFrom unset"
 }
 
 // StageTokenPrefix is the stage module of the model kinds: their legacy
@@ -93,7 +97,8 @@ func Generate(m *kind.Model, o *private.Overrides, golden []byte) (*Output, erro
 	surf := &engine.Surface{Source: engine.SurfaceSource{UOSVersion: m.Source.UOSVersion, NetworkVersion: m.Source.NetworkVersion}}
 	exp := append([]private.Expose(nil), o.Expose...)
 	sort.Slice(exp, func(i, j int) bool { return exp[i].Token < exp[j].Token })
-	var errs, notServed []string
+	var errs []string
+	var notServed []NotServed
 	for _, e := range exp {
 		if why := notServedReason(e, m.Source.NetworkVersion); why != "" {
 			// Built and checked against a scratch schema, then left out.
@@ -103,7 +108,7 @@ func Generate(m *kind.Model, o *private.Overrides, golden []byte) (*Output, erro
 				errs = append(errs, err.Error())
 				continue
 			}
-			notServed = append(notServed, StageToken(e.Token)+": NOT SERVED ("+why+")")
+			notServed = append(notServed, NotServed{Stage: StageToken(e.Token), Why: why})
 			continue
 		}
 		k, err := g.kind(e)
@@ -252,16 +257,17 @@ type generator struct {
 }
 
 type facts struct {
-	createOnly, notReturned, notSecret, implicitRequired, outputOnly map[string]bool
-	defaults                                                         map[string]json.RawMessage
-	rename                                                           map[string]string
+	createOnly, notReturned, notSecret, implicitRequired, outputOnly, hidden map[string]bool
+	defaults                                                                 map[string]json.RawMessage
+	rename                                                                   map[string]string
 }
 
 func (g *generator) facts(r private.Ref) (*facts, error) {
 	f := &facts{createOnly: map[string]bool{}, notReturned: map[string]bool{}, notSecret: map[string]bool{},
-		implicitRequired: map[string]bool{}, outputOnly: map[string]bool{}, defaults: map[string]json.RawMessage{}, rename: map[string]string{}}
+		implicitRequired: map[string]bool{}, outputOnly: map[string]bool{}, hidden: map[string]bool{}, defaults: map[string]json.RawMessage{}, rename: map[string]string{}}
 	for dst, ls := range map[*map[string]bool][]private.FieldList{&f.createOnly: g.o.CreateOnly, &f.notReturned: g.o.NotReturned,
-		&f.notSecret: g.o.NotSecret, &f.implicitRequired: g.o.ImplicitRequired, &f.outputOnly: g.o.OutputOnly} {
+		&f.notSecret: g.o.NotSecret, &f.implicitRequired: g.o.ImplicitRequired, &f.outputOnly: g.o.OutputOnly,
+		&f.hidden: g.o.Hidden} {
 		for _, l := range ls {
 			if l.Ref.String() == r.String() {
 				for _, p := range l.Fields {
@@ -369,7 +375,9 @@ func (g *generator) kind(e private.Expose) (*engine.Kind, error) {
 		k.CreatePath = k.Collection
 	}
 	if e.ShapeName() == private.ShapeSingleton {
-		k.Shape = engine.ShapeSingleton
+		// A singleton is named by its site (docs/design/public-surface.md
+		// §3.1); the section name stays a legacy import id.
+		k.Shape, k.KeyedBySite = engine.ShapeSingleton, true
 		k.SingletonKey = mk.Name[strings.LastIndex(mk.Name, ".")+1:]
 	}
 	if e.Variant != nil {
@@ -480,7 +488,11 @@ var reProp = regexp.MustCompile(`^[a-z][A-Za-z0-9]*$`)
 
 func (g *generator) field(tok string, mf *kind.Field, wire, path string, ff *facts, nk map[string]bool) (*engine.Field, error) {
 	prop := lowerCamel(wire)
-	if r, ok := ff.rename[path]; ok {
+	var legacy []string
+	if r, ok := ff.rename[path]; ok && r != prop {
+		// The default name stays readable from existing state (a renamed
+		// property migrates in place, like a renamed token).
+		legacy = []string{prop}
 		prop = r
 	}
 	if reserved[prop] {
@@ -493,7 +505,7 @@ func (g *generator) field(tok string, mf *kind.Field, wire, path string, ff *fac
 		Wire: wire, Property: prop, Type: mf.Type, Enum: mf.Enum, Pattern: mf.Pattern,
 		ReadOnly: mf.ReadOnly, Secret: (mf.Secret || mf.WriteOnly) && !ff.notSecret[path],
 		CreateOnly: ff.createOnly[path], NotReturned: ff.notReturned[path] || mf.WriteOnly,
-		Nullable: mf.Optional,
+		Nullable: mf.Optional, Legacy: legacy, Hidden: ff.hidden[path],
 	}
 	f.Default = mf.Default
 	if d, ok := ff.defaults[path]; ok {
@@ -501,6 +513,9 @@ func (g *generator) field(tok string, mf *kind.Field, wire, path string, ff *fac
 	}
 	f.OutputOnly = ff.outputOnly[path]
 	f.Required = (mf.Required && len(f.Default) == 0 || ff.implicitRequired[path] || nk[path]) && !mf.ReadOnly && !f.OutputOnly
+	if f.Hidden && (f.Required || nk[path]) {
+		return nil, fmt.Errorf("field %s is hidden but required or a natural key (a hidden field is never an input)", path)
+	}
 	f.Constraints = constraints(mf)
 	switch mf.Type {
 	case kind.TypeObject:

@@ -48,7 +48,8 @@ func (b *Binding) conn() netapp.Conn { return netapp.Conn(*b) }
 func siteBase(site string) string { return "/api/s/" + site + "/" }
 
 func (b *Binding) url(ctx context.Context, rel, id string) (string, error) {
-	return b.conn().URL(ctx, siteBase, rel, id)
+	// The resource's own site when the engine scoped the call to one.
+	return b.conn().URLAt(ctx, engine.SiteFrom(ctx, b.Site), siteBase, rel, id)
 }
 
 // ClassicError is a classic API refusal: an {"meta":{"rc":"error","msg":…}}
@@ -63,7 +64,7 @@ type ClassicError struct {
 }
 
 func (e *ClassicError) Error() string {
-	msg := fmt.Sprintf("%s %s: HTTP %d: the controller refused it: %s", e.Method, e.URL, e.Status, e.Msg)
+	msg := fmt.Sprintf("HTTP %d: the controller refused it: %s", e.Status, e.Msg)
 	if e.Detail != "" && e.Detail != e.Msg {
 		msg += " (" + e.Detail + ")"
 	}
@@ -72,6 +73,9 @@ func (e *ClassicError) Error() string {
 	}
 	return msg
 }
+
+// Request is the request that was refused, for the plugin log only.
+func (e *ClassicError) Request() string { return e.Method + " " + e.URL }
 
 // classicError parses a classic error body; nil when it is not one.
 func classicError(method, u string, status int, raw []byte) *ClassicError {
@@ -288,5 +292,5 @@ func (b *Binding) NetworkVersion(ctx context.Context) (string, error) {
 			return s, nil
 		}
 	}
-	return "", fmt.Errorf("GET %s: the answer holds no Network version", u)
+	return "", errors.New("the console's system information holds no Network version")
 }

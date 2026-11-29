@@ -88,6 +88,25 @@ func descriptionsPass(s *GenState) error {
 		}
 		f := s.Pkg.Functions[tok]
 		f.Description = desc
+		// A function's siteId is optional, like every resource's: the
+		// provider's site when it is not given (one site concept, docs/design/
+		// public-surface.md §4, I6; the framework falls back to the global
+		// {siteId} path parameter, dispatch resolves a given name).
+		if f.Inputs != nil {
+			if ps, ok := f.Inputs.Properties[siteIDInput]; ok {
+				if d, ok := loadMappings().Descriptions.FunctionInputs[siteIDInput]; ok {
+					ps.Description = d
+				}
+				f.Inputs.Properties[siteIDInput] = ps
+				var req []string
+				for _, r := range f.Inputs.Required {
+					if r != siteIDInput {
+						req = append(req, r)
+					}
+				}
+				f.Inputs.Required = req
+			}
+		}
 		s.Pkg.Functions[tok] = f
 	}
 

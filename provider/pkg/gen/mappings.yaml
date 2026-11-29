@@ -118,7 +118,11 @@ descriptions:
   # (D-M3.2), so setting it on a resource moves that resource to another site. It
   # is marked immutableFields below, so changing it forces a replacement.
   inputs:
-    siteId: Overrides the provider-level site for this resource. Changing it moves the resource to another site (a replacement).
+    siteId: The site (its name or id) this resource belongs to; defaults to the provider's site. Changing it moves the resource to another site (a replacement).
+  # functionInputs pins the description of a well-known function input: siteId is
+  # optional for every function, as for every resource (one site concept).
+  functionInputs:
+    siteId: The site (its name or id) to read from; defaults to the provider's site.
   resources:
     # DNS record variants (collection summary "Create DNS Policy" is ambiguous).
     DnsARecord: An A DNS record (maps a domain to an IPv4 address).
@@ -156,6 +160,42 @@ descriptions:
     TrafficMatchIpv4Addresses: A matching list of IPv4 addresses, for firewall policies.
     TrafficMatchIpv6Addresses: A matching list of IPv6 addresses, for firewall policies.
     TrafficMatchPorts: A matching list of ports, for firewall policies.
+  # properties describes the model kinds' properties, keyed "<stage name>.<property>"
+  # (the model carries no descriptions); gen appends its own sentences (default, enum).
+  properties:
+    ApGroup.name: The group's name (its natural key).
+    ApGroup.deviceMacs: The MAC addresses of the access points in the group.
+    ApGroup.externalId: An id the controller assigns to the group for cross-references.
+    QosRule.name: The rule's name (its natural key).
+    QosRule.enabled: Whether the rule is applied.
+    QosRule.index: The rule's position among the site's QoS rules.
+    QosRule.objective: What the rule does to matching traffic.
+    QosRule.downloadLimitKbps: The download rate limit, in kbit/s.
+    QosRule.uploadLimitKbps: The upload rate limit, in kbit/s.
+    QosRule.downloadBurst: How much the download rate may burst above the limit.
+    QosRule.uploadBurst: How much the upload rate may burst above the limit.
+    QosRule.predefined: Whether the controller ships the rule.
+    QosRule.originId: The id of the object the controller derived the rule from.
+    QosRule.originType: The kind of object the controller derived the rule from.
+    QosRule.wanOrVpnNetwork: The WAN or VPN network the rule applies on.
+    UserGroup.name: The profile's name (its natural key).
+    UserGroup.downloadLimitKbps: The download rate limit, in kbit/s; -1 is no limit.
+    UserGroup.uploadLimitKbps: The upload rate limit, in kbit/s; -1 is no limit.
+    NetworkMembersGroup.name: The group's name (its natural key).
+    NetworkMembersGroup.members: The group's members.
+    NetworkMembersGroup.type: What the members are.
+    FirewallAppBlock.name: The block's name (its natural key).
+    FirewallAppBlock.targetType: Whether the block lists applications or application categories.
+    FirewallAppBlock.type: Whether the block applies to networks or to clients.
+    FirewallAppBlock.appIds: The DPI applications to block.
+    FirewallAppBlock.appCategoryIds: The DPI application categories to block.
+    FirewallAppBlock.clientMacs: The MAC addresses of the clients the block applies to.
+    FirewallAppBlock.networkIds: The ids of the networks the block applies to.
+    SettingNtp.settingPreference: Whether the devices use the default time servers (auto) or the listed ones (manual).
+    SettingNtp.ntpServer1: The first time server.
+    SettingNtp.ntpServer2: The second time server.
+    SettingNtp.ntpServer3: The third time server.
+    SettingNtp.ntpServer4: The fourth time server.
 
 # enums pins the canonical NAME for a merged enum family (pass_enum.go, D-M2.7).
 # pulschema emits one enum type per operation/variant the spec duplicates, so the
@@ -181,6 +221,9 @@ enums:
     # GetIntegrationIpAclRuleDtoPropertiesProtocolFilterItem). Pin to the neutral
     # entity-free name.
     Ipv4PropertiesProtocolFilterItem: ProtocolFilterItem
+    # A QoS rule's download and upload burst share one value set; the shorter
+    # member names one direction only.
+    RuleUploadBurst: RuleBurst
 
 # immutableFields pins the by-exception immutable resource inputs that the engine
 # (pass_replace_on_changes.go, D-M3.1) cannot derive from the spec, so changing one

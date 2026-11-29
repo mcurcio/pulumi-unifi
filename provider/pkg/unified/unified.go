@@ -37,7 +37,8 @@ type Artifacts struct {
 	OpenAPI  []byte // openapi_generated.yml: the framework's fixed spec
 	Surface  []byte // surface.json: the engine's kinds and their backend
 	Renames  *gen.PublicRenames
-	// NotServed lists the model kinds built and checked but not served.
+	// NotServed lists the model kinds built and checked but not served, by
+	// public token ("unifi:acl:Ipv6Rule: NOT SERVED (servedFrom unset)").
 	NotServed []string
 }
 
@@ -75,7 +76,14 @@ func Generate(specBytes []byte, m *kind.Model, o *private.Overrides) (*Artifacts
 	if err != nil {
 		return nil, err
 	}
-	a := &Artifacts{Surface: surf, Renames: renames, NotServed: merged.NotServed}
+	a := &Artifacts{Surface: surf, Renames: renames}
+	for _, n := range merged.NotServed {
+		tok, ok := gen.PublicName(n.Stage)
+		if !ok {
+			return nil, fmt.Errorf("%s is not served and has no publicSurface.names entry", n.Stage)
+		}
+		a.NotServed = append(a.NotServed, tok+": NOT SERVED ("+n.Why+")")
+	}
 	if a.Schema, err = gen.MarshalSchemaJSON(pkg); err != nil {
 		return nil, err
 	}

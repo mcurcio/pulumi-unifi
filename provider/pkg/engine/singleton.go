@@ -38,7 +38,7 @@ const (
 // resources. It reports whether it changed anything; the inputs of every
 // other kind are returned as they are.
 func (e *Engine) Defaults(k *Kind, news resource.PropertyMap) (resource.PropertyMap, bool) {
-	if !k.KeyedBySite {
+	if !k.IsOrdering() {
 		return news, false
 	}
 	out := resource.PropertyMap{}
@@ -79,7 +79,7 @@ func checkSiteKeyed(k *Kind, news resource.PropertyMap) []Failure {
 			}
 			id := el.StringValue()
 			if _, legacy := stripLegacy(id); legacy {
-				add(prop, "%s[%d] %q is a legacy stored id, not a rule id; pass the rule's id (for acl.Ipv6Rule, its aclRuleId output)", prop, i, id)
+				add(prop, "%s[%d] %q is a legacy stored id, not a rule id; pass the rule's id", prop, i, id)
 			}
 			if seen[id] {
 				add(prop, "%s lists %q twice", prop, id)
@@ -127,6 +127,41 @@ func Project(live []string, n int) []string {
 		n = len(live)
 	}
 	return append([]string{}, live[:n]...)
+}
+
+type siteKey struct{}
+
+// WithSite scopes ctx to the site a resource names (its siteId input, else
+// the provider's): the bindings send to that site.
+func WithSite(ctx context.Context, site string) context.Context {
+	return context.WithValue(ctx, siteKey{}, site)
+}
+
+// SiteFrom is the site ctx is scoped to, else def.
+func SiteFrom(ctx context.Context, def string) string {
+	if s, ok := ctx.Value(siteKey{}).(string); ok && s != "" {
+		return s
+	}
+	return def
+}
+
+// scoped is ctx scoped to the site the inputs name.
+func (e *Engine) scoped(ctx context.Context, in resource.PropertyMap) context.Context {
+	return WithSite(ctx, e.siteOf(in))
+}
+
+// withSiteInput adds the siteId input, when the inputs set one, to a
+// property map (the resource's own site is an input, echoed as an output).
+func withSiteInput(pm, in resource.PropertyMap) resource.PropertyMap {
+	v, ok := in[PropSiteID]
+	if !ok || v.IsNull() {
+		return pm
+	}
+	if pm == nil {
+		pm = resource.PropertyMap{}
+	}
+	pm[PropSiteID] = v
+	return pm
 }
 
 // siteOf is the site a resource names: its siteId input, else the provider's.

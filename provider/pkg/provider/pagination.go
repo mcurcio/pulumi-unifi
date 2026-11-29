@@ -12,6 +12,8 @@ import (
 	"github.com/pulumi/pulumi/sdk/v3/go/common/resource/plugin"
 	pulumirpc "github.com/pulumi/pulumi/sdk/v3/proto/go"
 
+	"github.com/mcurcio/pulumi-unifi/provider/pkg/controller"
+
 	"github.com/cloudy-sky-software/pulumi-provider-framework/state"
 )
 
@@ -81,7 +83,7 @@ func (p *unifiProvider) getPage(ctx context.Context, path string, args resource.
 
 	resp, err := p.handler.GetHTTPClient().Do(httpReq)
 	if err != nil {
-		return nil, fmt.Errorf("executing paginated get request: %w", err)
+		return nil, fmt.Errorf("listing: %w", controller.NewTransportError(http.MethodGet, httpReq.URL.String(), err))
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
@@ -89,7 +91,7 @@ func (p *unifiProvider) getPage(ctx context.Context, path string, args resource.
 		// MITM on the insecure path) could return a multi-MB body, so cap the
 		// read at 4 KiB. The discarded ReadAll error is intentional.
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
-		return nil, fmt.Errorf("paginated get %s returned %s: %s", path, resp.Status, string(body))
+		return nil, fmt.Errorf("listing (offset %d): %w", offset, controller.NewError(http.MethodGet, httpReq.URL.String(), resp.StatusCode, body))
 	}
 	var page map[string]any
 	if err := json.NewDecoder(resp.Body).Decode(&page); err != nil {

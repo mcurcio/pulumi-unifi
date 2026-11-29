@@ -44,7 +44,7 @@ func (f *framework) Read(ctx context.Context, req *pulumirpc.ReadRequest) (*pulu
 		// An import: the id may be the object's name (importID).
 		id, err := f.p.importID(ctx, fwRest.GetResourceTypeToken(req.GetUrn()), req.GetId())
 		if err != nil {
-			return nil, err
+			return nil, publicError(err)
 		}
 		req = proto.Clone(req).(*pulumirpc.ReadRequest)
 		req.Id = id
@@ -55,7 +55,7 @@ func (f *framework) Read(ctx context.Context, req *pulumirpc.ReadRequest) (*pulu
 		if gone.seen() {
 			return &pulumirpc.ReadResponse{}, nil
 		}
-		return nil, err
+		return nil, publicError(err)
 	}
 	return f.p.readInputs(req, resp)
 }
@@ -66,7 +66,7 @@ func (f *framework) Delete(ctx context.Context, req *pulumirpc.DeleteRequest) (*
 	if err != nil && gone.seen() {
 		return &pbempty.Empty{}, nil
 	}
-	return resp, err
+	return resp, publicError(err)
 }
 
 // readInputs recomputes the inputs of a framework read from the object read

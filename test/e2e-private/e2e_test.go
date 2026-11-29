@@ -477,6 +477,9 @@ func classicSteps(t *testing.T, c *ctl, p *cli, prefix string, stackInit func(st
 	}
 	original := docs[0]
 	ntpID := fmt.Sprint(original["_id"])
+	// A singleton is named by its site (docs/design/public-surface.md §3.1):
+	// the NtpSettings id is the site's id, whatever backend serves it.
+	siteID := c.Controller.With(t).FirstSite().ID
 	restored, destroyed := false, false
 	restore := func(t *testing.T) {
 		if code, _ := c.classic("PUT", ntp+"/"+ntpID, original); code != 200 {
@@ -537,8 +540,8 @@ func classicSteps(t *testing.T, c *ctl, p *cli, prefix string, stackInit func(st
 	step(t, "7-classic-create-and-adopt", func(t *testing.T) {
 		p.Must("up", "--yes", "--skip-preview", "-s", "classic")
 		ids := stackOut("classic")
-		if ids["ntp"] != ntpID {
-			t.Fatalf("NtpSettings id %q, want %s (adopted, not created)", ids["ntp"], ntpID)
+		if ids["ntp"] != siteID {
+			t.Fatalf("NtpSettings id %q, want the site's id %s (adopted, not created)", ids["ntp"], siteID)
 		}
 		ugID = ids["ug"]
 		g := c.classicGet(ug, ugID)
@@ -594,8 +597,8 @@ func classicSteps(t *testing.T, c *ctl, p *cli, prefix string, stackInit func(st
 			sort.Strings(dd)
 			got[s.URN[strings.LastIndex(s.URN, "::")+2:]] = dd
 		}
-		if !reflect.DeepEqual(got, map[string][]string{"ug": {"qosRateMaxDown"}, "ntp": {"ntpServer1"}}) {
-			t.Fatalf("drift: %v; want ug qosRateMaxDown and ntp ntpServer1", got)
+		if !reflect.DeepEqual(got, map[string][]string{"ug": {"downloadLimitKbps"}, "ntp": {"ntpServer1"}}) {
+			t.Fatalf("drift: %v; want ug downloadLimitKbps and ntp ntpServer1", got)
 		}
 		p.Must("up", "--yes", "--skip-preview", "--refresh", "-s", "classic")
 		expect(t, "usergroup", c.classicGet(ug, ugID), map[string]any{"qos_rate_max_down": 800, "qos_rate_max_up": 250})
@@ -630,7 +633,7 @@ func classicSteps(t *testing.T, c *ctl, p *cli, prefix string, stackInit func(st
 		defer p.Run("stack", "rm", "cimp", "--force", "--yes") // leaves both to "classic"
 		p.Must("import", "unifi:qos:BandwidthProfile", "ug-imported", prefix+"-ug",
 			"--yes", "--protect=false", "--generate-code=false", "--skip-preview", "-s", "cimp")
-		p.Must("import", "unifi:system:NtpSettings", "ntp-imported", "ntp",
+		p.Must("import", "unifi:system:NtpSettings", "ntp-imported", site, // by the site's name
 			"--yes", "--protect=false", "--generate-code=false", "--skip-preview", "-s", "cimp")
 		var st struct {
 			Deployment struct {
@@ -651,8 +654,8 @@ func classicSteps(t *testing.T, c *ctl, p *cli, prefix string, stackInit func(st
 				}
 			}
 		}
-		if found["ug"] != ugID || found["ntp"] != ntpID {
-			t.Fatalf("imported ids %v; want %s and %s", found, ugID, ntpID)
+		if found["ug"] != ugID || found["ntp"] != siteID {
+			t.Fatalf("imported ids %v; want %s and the site's id %s", found, ugID, siteID)
 		}
 		p.Must("preview", "--expect-no-changes", "-s", "cimp")
 	})

@@ -25,8 +25,10 @@
 # Field paths are dotted wire names; list items add "[]" ("monitors[].name").
 version: 1
 
-# Allowlist: the private kinds the provider serves, with their Pulumi token
-# (unifi:network:<Token>) and natural key (rule 3: import by natural key).
+# Allowlist: the model kinds the provider serves, with their stage token
+# (unifi:network:<Token>, kept as the public resource's alias; the public token
+# is mappings.yaml publicSurface.names) and natural key (rule 3: import by
+# natural key).
 expose:
   - kind: qos-rules
     token: QosRule
@@ -157,6 +159,22 @@ outputOnly:
   - kind: acl-rules
     fields: [acl_index, external_id]
     source: "slice 2 probe a5/d2: acl_index is renumbered by the official ordering PUT; probe e: external_id is the server-minted official rule id (design §S2.7)"
+  - kind: qos-rules
+    fields: [predefined, origin_id, origin_type]
+    source: "docs/design/public-surface.md §6.2: predefined marks a controller-shipped rule and origin_id/origin_type name the object a rule was derived from; the controller sets them, a program never does"
+  - kind: apgroups
+    fields: [external_id]
+    source: "docs/design/public-surface.md §6.2: external_id is a server-minted cross-reference id, not a value a program chooses"
+
+# Controller-internal: never a property (not an input, not an output); a PUT
+# body keeps them as the controller holds them.
+hidden:
+  - kind: apgroups
+    fields: [attr_hidden_id, attr_no_delete]
+    source: "docs/design/public-surface.md §6.2: attr_* are the controller's internal object flags (hidden objects, undeletable objects); read-only in the model"
+  - kind: apgroups
+    fields: [for_wlanconf]
+    source: "docs/design/public-surface.md §6.2: hidden until a probe shows what a user would set it for (then named in domain terms through rename:)"
 
 # Cross-field checks run in Check. None in slice 1.
 rules: []
@@ -209,6 +227,16 @@ notSecret:
     fields: [name]
     source: "the support-dump redaction list marks usergroup.name; it is the group's display name and natural key (live 10.4.57: GET returns it in plain text)"
 rename:
+  - kind: UserGroup
+    api: classic
+    field: qos_rate_max_down
+    property: downloadLimitKbps
+    source: "docs/design/public-surface.md §6.2: the limit in kbit/s (the pattern allows -1 for no limit, up to 100000), named like qos:Rule's downloadLimitKbps; the former qosRateMaxDown stays readable from state"
+  - kind: UserGroup
+    api: classic
+    field: qos_rate_max_up
+    property: uploadLimitKbps
+    source: "docs/design/public-surface.md §6.2: as qos_rate_max_down, for the upload direction"
   - kind: acl-rules
     field: external_id
     property: aclRuleId

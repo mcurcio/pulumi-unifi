@@ -319,7 +319,11 @@ live probe in the build step.
 
 Per-resource `siteId`: every site-scoped resource and function gets the same optional `siteId` input
 (replaceOnChanges on resources, from `mappings.yaml descriptions.inputs.siteId`). Engine kinds gain it
-through gen from the kind's site scope; on functions it stops being required.
+through gen from the kind's site scope; on functions it stops being required. As built, dispatch is
+where it meets the one resolver for every kind: Check canonicalizes a resource's `siteId` to the site's
+id (an unknown site is a check failure), Diff compares the ids (a state holding the name is no change),
+and Invoke resolves a function's; the engine scopes every binding call of a resource to its site, and
+the framework falls back to the provider's resolved site when the input is absent.
 
 `dispatch.officialErr` is deleted; a missing key has one error for every kind (§5).
 
@@ -676,8 +680,22 @@ build, one schema, one plugin, one SDK and one token scheme.
 - **Ids: identity data not added.** No kind claims `identity: uuid` yet, so every model kind keeps
   its object id (`_id`, or `id` for `client:MemberGroup`), which is the `objectId` default of §3.1,
   and no wire lookup is needed for legacy ids (stripping the prefix gives the canonical id).
-  `system:NtpSettings` stays keyed by its document id (`objectId`), **not** by its site (§3.2): it is
-  still imported by its id or by `ntp`. `acl:RuleOrdering` is keyed by its site as designed.
+  `system:NtpSettings` is keyed by its site as designed (§3.2): its id is the site's id, it is
+  imported by the site's name or id, and the legacy forms (`ntp`, the document's `_id`, `private:<_id>`)
+  are accepted and rewritten by a refresh. `acl:RuleOrdering` is keyed by its site as designed.
+- **Model-kind field shape (§6.2).** Built as data in `kinds.yaml`: `hidden:` (the ApGroup `attr*`
+  flags and `forWlanconf`: never a property, kept on the wire as the controller holds them),
+  `outputOnly:` (`predefined`, `originId`, `originType`, ApGroup `externalId`), closed value sets as
+  enum types (deduped like the spec's: `qos:RuleBurst`), and the domain names through `kinds.yaml
+  rename:` rather than `mappings.yaml names:` (`qos:BandwidthProfile.downloadLimitKbps`/`uploadLimitKbps`,
+  as `qos:Rule` names the same limits). A renamed property's former name stays readable from state
+  (`Field.Legacy`), so a stack written before the rename diffs as no change. The leak lint's
+  `wire-name` rule (a snake-case or `attr*` property) keeps them from coming back.
+- **Messages carry no wire detail.** The controller client's and the bindings' errors hold the status
+  and the console's message only (the request is kept for `logging.V(3)`); the framework glue turns the
+  framework's refusal and transport errors into the same form; dispatch names the operation and the
+  public token (`create dns:ARecord: HTTP 400: ...`) and scrubs any URL or API path a console message
+  still quotes. `TestNoWirePathInErrors` and the regression suite's `leaks` check hold it.
 - **The model cache.** The model is still extracted into `build/uos/model.json` from the cached
   installer (`~/.cache/pulumi-unifi/uos/<sha>/installer`) and verified by the generator against
   `digests.txt`; there is no separate cache keyed by the model digest (§7.3). `UOS_MODEL=<path>` uses
@@ -686,21 +704,21 @@ build, one schema, one plugin, one SDK and one token scheme.
 - **Package names.** `provider/pkg/private` is not yet renamed `uosmodel` (§6.1), and the digests stay
   in `provider/pkg/private/testdata/digests.txt`. The one generate path lives in a new package,
   `provider/pkg/unified`.
-- **Published docs.** `docs.yml` renders the API reference from the model-free spec-stage golden, not
-  from the unified schema, until D1 settles publishing model-derived names.
+- **Published docs.** Until D1 settles publishing model-derived names, `docs.yml` publishes **no** API
+  reference (a placeholder page says so), never one rendered from the model-free spec-stage golden,
+  which would be a second, smaller surface (`TestOnePublishedReference`). `make docs` renders the one
+  schema's reference locally.
 
 ### 14.2 Not done in this step (follow-ups)
 
 - Getter `id` inputs (§2.4): getters still take the spec's parameter names (`dnsPolicyId`, ...).
 - Engine-kind getters (§6.3): the schema has 50 functions, not 57; `TestEveryResourceHasGetter` is
   not added.
-- Model-kind field shape (§6.2): enum types, `hidden:` for `attr*`, `outputOnly:` for `predefined`,
-  `origin*`, `externalId`, `forWlanconf`; the per-kind `siteId` input on engine kinds.
-- Natural-key import for framework kinds (§3.4); `idRefs`/`opaque` and `TestReferenceFieldsClassified`
-  (§3.5); `TestIdentityClaimsMeasured`; `TestBackendMoveKeepsSurface` (§9.2).
-- Per-resource and per-function `siteId` through the one resolver (§4): the provider-level `siteId`
-  is resolved once at Configure for every kind (`TestOneSiteResolver`); a resource's own `siteId`
-  still reaches the framework as given, and function `siteId` is still required.
+- `idRefs`/`opaque` and `TestReferenceFieldsClassified` (§3.5); `TestIdentityClaimsMeasured`;
+  `TestBackendMoveKeepsSurface` (§9.2).
+- Model-kind property descriptions beyond the kinds' own fields (`mappings.yaml
+  descriptions.properties` covers each kind's top-level properties; nested types' fields are not yet
+  described), and `qos:Rule.index` as output-only with a `qos:RuleOrdering` (§6.2, §10).
 - The warning diagnostic for kinds without `versionPolicy: exact`, the per-resource "Supported on"
   sentence for framework kinds and the `docs/site/compatibility.md` line (§5.2): the model kinds carry
   the sentence; the error message is the §5.2 text.
