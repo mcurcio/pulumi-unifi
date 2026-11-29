@@ -20,6 +20,7 @@ package main
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
@@ -118,8 +119,14 @@ func generate(specPath, modelPath, digestsPath, outDir string) error {
 			return err
 		}
 	}
+	var counts struct {
+		Resources, Functions, Types map[string]json.RawMessage
+	}
+	if err := json.Unmarshal(a.Schema, &counts); err != nil {
+		return err
+	}
 	fmt.Fprintf(os.Stderr, "schema: Network %s: %d resources, %d functions, %d types\n", m.Source.NetworkVersion,
-		len(a.Renames.Resources), len(a.Renames.Functions), len(a.Renames.Types))
+		len(counts.Resources), len(counts.Functions), len(counts.Types))
 	for _, n := range a.NotServed {
 		fmt.Fprintln(os.Stderr, "schema: "+n)
 	}

@@ -328,6 +328,7 @@ publicSurface:
   acronyms:
     AAAA: Aaaa
     ACL: Acl
+    AP: Ap
     CNAME: Cname
     DHCP: Dhcp
     DNS: Dns
@@ -344,6 +345,7 @@ publicSurface:
     MDNS: Mdns
     MX: Mx
     NAT: Nat
+    NTP: Ntp
     PXE: Pxe
     PoE: Poe
     RADIUS: Radius

@@ -253,17 +253,17 @@ uos-model:: $(UOS_MODEL)
 
 # HARD model gate (needs the model): the one build's surface (tokens.txt, the
 # schema.json and surface.json digests, the leak lint over the unified
-# schema, aliases), the model digest, canonical form, the pin ties (Network
-# version == SPEC_VERSION; the installer's integration.json SHA-256 ==
-# SPEC_SHA256), kinds.yaml resolving against the model, the slice kinds'
-# facts, and determinism (extract twice -> identical bytes; only when the
+# schema, aliases, a getter for every resource), the model digest, canonical
+# form, the pin ties (Network version == SPEC_VERSION; the installer's
+# integration.json SHA-256 == SPEC_SHA256), kinds.yaml resolving against the
+# model, the slice kinds' facts, and determinism (extract twice -> identical bytes; only when the
 # installer is present, since a cached model has nothing to re-extract from).
 # A skipped model test is a failure here (UNIFI_REQUIRE_UOS_MODEL=1). After a reviewed change:
 # UPDATE_GOLDEN=1 make model-check. (`make test` runs the same model-backed
 # tests when build/uos/model.json is present, and skips them otherwise.)
 model-check:: $(UOS_MODEL)
 	cd provider && UNIFI_REQUIRE_UOS_MODEL=1 UNIFI_UOS_MODEL=$(abspath $(UOS_MODEL)) \
-		UNIFI_UOS_INSTALLER=$(wildcard $(UOS_INSTALLER_FILE)) go test -count=1 -v -run 'TestPrivate|TestUnified|TestPublicSurfaceNoLeak|TestAliasesNeverShadow|TestGenerateRequiresModel|TestOneBuildOutput' ./pkg/private/ ./pkg/private/gen/ ./pkg/unified/
+		UNIFI_UOS_INSTALLER=$(wildcard $(UOS_INSTALLER_FILE)) go test -count=1 -v -run 'TestPrivate|TestUnified|TestPublicSurfaceNoLeak|TestAliasesNeverShadow|TestGenerateRequiresModel|TestOneBuildOutput|TestEveryResourceHasGetter' ./pkg/private/ ./pkg/private/gen/ ./pkg/unified/
 
 # The former name of model-check (one release).
 private-check:: model-check

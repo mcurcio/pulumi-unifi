@@ -410,3 +410,138 @@ func TestNoFreeFormMaps(t *testing.T) {
 		t.Errorf("%s is a free-form map", w)
 	}
 }
+
+// TestEveryResourceHasGetter is R5 for every resource of the one schema
+// (docs/design/public-surface.md §2.4, §6.3): get<Name> in its module, keyed
+// by id (required) plus the optional siteId, returning <Name>Result, whose
+// properties are the resource's outputs (the same names, types and secret
+// marks) and its id. An engine-served kind's result is its outputs exactly
+// (descriptions and required list included), and the surface routes the
+// getter to the engine. A future kind without a getter fails here.
+func TestEveryResourceHasGetter(t *testing.T) {
+	a := generate(t)
+	pkg := schemaOf(t, a.Schema)
+	s, err := engine.ParseSurface(a.Surface)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tok := range sortedTokens(pkg.Resources) {
+		r := pkg.Resources[tok]
+		parts := strings.Split(tok, ":")
+		fn := parts[0] + ":" + parts[1] + ":get" + parts[2]
+		f, ok := pkg.Functions[fn]
+		if !ok {
+			t.Errorf("%s has no getter %s", tok, fn)
+			continue
+		}
+		if f.Inputs == nil || len(f.Inputs.Properties) != 2 || f.Inputs.Properties["id"].Type != "string" ||
+			f.Inputs.Properties["siteId"].Type != "string" || strings.Join(f.Inputs.Required, ",") != "id" {
+			t.Errorf("%s: inputs %+v, want id (required) and the optional siteId", fn, f.Inputs)
+		}
+		want := parts[0] + ":" + parts[1] + ":" + parts[2] + "Result"
+		if f.ReturnType == nil || f.ReturnType.TypeSpec == nil || f.ReturnType.TypeSpec.Ref != "#/types/"+want {
+			t.Errorf("%s does not return %s", fn, want)
+			continue
+		}
+		res, ok := pkg.Types[want]
+		if !ok {
+			t.Errorf("%s: no type %s", fn, want)
+			continue
+		}
+		if res.Properties["id"].Type != "string" || !contains(res.Required, "id") {
+			t.Errorf("%s: %s has no required string id", fn, want)
+		}
+		for _, p := range sortedTokens(res.Properties) {
+			if _, out := r.Properties[p]; !out && p != "id" {
+				t.Errorf("%s.%s is not an output of %s", want, p, tok)
+			}
+		}
+		k := s.Find(tok)
+		for _, p := range sortedTokens(r.Properties) {
+			got, ok := res.Properties[p]
+			out := r.Properties[p]
+			switch {
+			case !ok:
+				t.Errorf("%s lacks the output %s.%s", want, tok, p)
+			case got.Secret != out.Secret:
+				t.Errorf("%s.%s: secret %v, the output's %v", want, p, got.Secret, out.Secret)
+			case k != nil && !jsonEqual(t, got, out):
+				t.Errorf("%s.%s differs from the output %s.%s", want, p, tok, p)
+			case !sameShape(&got.TypeSpec, &out.TypeSpec):
+				t.Errorf("%s.%s has another type than the output %s.%s", want, p, tok, p)
+			}
+		}
+		if k == nil {
+			continue
+		}
+		// An engine-served kind: its getter is routed to the engine.
+		if k.Getter != fn || s.FindGetter(fn) != k {
+			t.Errorf("surface kind %s: getter %q, want %s", tok, k.Getter, fn)
+		}
+		if wantReq := append([]string{"id"}, r.Required...); !sameSet(res.Required, wantReq) {
+			t.Errorf("%s required %v, want %v", want, res.Required, wantReq)
+		}
+	}
+	for _, k := range s.Kinds {
+		if _, ok := pkg.Functions[k.Getter]; !ok {
+			t.Errorf("surface kind %s routes getter %q, which is not a function", k.Token, k.Getter)
+		}
+	}
+}
+
+func sortedTokens[V any](m map[string]V) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func contains(ss []string, s string) bool {
+	for _, x := range ss {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
+func sameSet(a, b []string) bool {
+	x, y := append([]string(nil), a...), append([]string(nil), b...)
+	sort.Strings(x)
+	sort.Strings(y)
+	return strings.Join(x, ",") == strings.Join(y, ",")
+}
+
+func jsonEqual(t *testing.T, a, b any) bool {
+	t.Helper()
+	x, err := json.Marshal(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	y, err := json.Marshal(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return bytes.Equal(x, y)
+}
+
+// sameShape compares two types by what an SDK types: the type, the
+// reference, the items, the map values and the union members (a getter's
+// discriminator may carry its const where the output does not).
+func sameShape(a, b *pschema.TypeSpec) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	if a.Type != b.Type || a.Ref != b.Ref || len(a.OneOf) != len(b.OneOf) ||
+		!sameShape(a.Items, b.Items) || !sameShape(a.AdditionalProperties, b.AdditionalProperties) {
+		return false
+	}
+	for i := range a.OneOf {
+		if !sameShape(&a.OneOf[i], &b.OneOf[i]) {
+			return false
+		}
+	}
+	return true
+}

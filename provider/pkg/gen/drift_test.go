@@ -50,9 +50,10 @@ func publicTokens(t *testing.T) map[string]bool {
 
 // TestTokenSetMatchesGolden is the model-free half of the inventory gate:
 // every token of the public spec stage is in tokens.txt, no function is
-// missing from it, and every resource tokens.txt adds is a model kind's public
-// name (mappings.yaml publicSurface.names). The model kinds' own types are
-// checked with the model (TestUnifiedSurface).
+// missing from it, every resource tokens.txt adds is a model kind's public
+// name (mappings.yaml publicSurface.names), and every function it adds is an
+// engine-served kind's getter. The model kinds' own types and the getters
+// are checked with the model (TestUnifiedSurface, TestEveryResourceHasGetter).
 func TestTokenSetMatchesGolden(t *testing.T) {
 	got := publicTokens(t)
 	wantBytes, err := os.ReadFile(goldenTokensPath)
@@ -63,10 +64,19 @@ func TestTokenSetMatchesGolden(t *testing.T) {
 	if !sort.StringsAreSorted(strings.Split(strings.TrimRight(string(wantBytes), "\n"), "\n")) {
 		t.Errorf("%s is not sorted", goldenTokensPath)
 	}
+	// The model kinds are checked with the model; so is every engine-served
+	// kind's getter (unified.Generate adds them from surface.json): the model
+	// kinds' and the spec singletons'.
 	modelNames := map[string]bool{}
 	for old, nt := range publicSurface().Names {
 		if _, short := splitToken(old); strings.HasPrefix(old, "unifi:network:") && short != "" {
 			modelNames["resource:"+nt] = true
+			modelNames["function:"+GetterToken(nt)] = true
+		}
+	}
+	for _, sg := range Singletons() {
+		if nt, ok := publicSurface().Names[sg.Token]; ok {
+			modelNames["function:"+GetterToken(nt)] = true
 		}
 	}
 	var missing, extra []string

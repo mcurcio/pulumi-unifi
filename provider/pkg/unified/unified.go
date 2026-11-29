@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	pschema "github.com/pulumi/pulumi/pkg/v3/codegen/schema"
 	"gopkg.in/yaml.v3"
@@ -72,7 +73,14 @@ func Generate(specBytes []byte, m *kind.Model, o *private.Overrides) (*Artifacts
 	if err != nil {
 		return nil, err
 	}
-	surf, err := renameSurface(merged.Surface, renames.Resources)
+	surface, err := renameSurface(merged.Surface, renames.Resources)
+	if err != nil {
+		return nil, err
+	}
+	if err := addGetters(&pkg, surface); err != nil {
+		return nil, err
+	}
+	surf, err := privategen.MarshalSurface(surface)
 	if err != nil {
 		return nil, err
 	}
@@ -96,8 +104,35 @@ func Generate(specBytes []byte, m *kind.Model, o *private.Overrides) (*Artifacts
 	return a, nil
 }
 
+// addGetters gives every engine-served kind its getter (docs/design/
+// public-surface.md §6.3): the function and its result type in the schema,
+// from the kind's data, and the function's token in the kind, which dispatch
+// routes to the engine.
+func addGetters(pkg *pschema.PackageSpec, s *engine.Surface) error {
+	var gs []gen.EngineGetter
+	for _, k := range s.Kinds {
+		g := gen.EngineGetter{Resource: k.Token, KeyedBySite: k.KeyedBySite}
+		for _, w := range k.NaturalKey {
+			f := engine.FieldAt(k, strings.Split(w, "."))
+			if f == nil || strings.Contains(w, ".") {
+				return fmt.Errorf("surface.json: %s: natural key %q is not a top-level field", k.Token, w)
+			}
+			g.NaturalKey = append(g.NaturalKey, f.Property)
+		}
+		gs = append(gs, g)
+	}
+	fns, err := gen.AddEngineGetters(pkg, gs)
+	if err != nil {
+		return err
+	}
+	for _, k := range s.Kinds {
+		k.Getter = fns[k.Token]
+	}
+	return nil
+}
+
 // renameSurface gives every engine kind its public token.
-func renameSurface(b []byte, renames map[string]string) ([]byte, error) {
+func renameSurface(b []byte, renames map[string]string) (*engine.Surface, error) {
 	s, err := engine.ParseSurface(b)
 	if err != nil {
 		return nil, err
@@ -118,5 +153,5 @@ func renameSurface(b []byte, renames map[string]string) ([]byte, error) {
 			}
 		}
 	}
-	return privategen.MarshalSurface(s)
+	return s, nil
 }

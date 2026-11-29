@@ -1,6 +1,8 @@
 function:unifi:acl:getIpv4Rule
 function:unifi:acl:getMacRule
+function:unifi:acl:getRuleOrdering
 function:unifi:acl:listRules
+function:unifi:client:getMemberGroup
 function:unifi:client:getTeleportClient
 function:unifi:client:getVoucher
 function:unifi:client:getVpnClient
@@ -29,6 +31,7 @@ function:unifi:dns:getTxtRecord
 function:unifi:dns:listRecords
 function:unifi:dpi:listApplicationCategories
 function:unifi:dpi:listApplications
+function:unifi:firewall:getAppBlock
 function:unifi:firewall:getIpv4MatchingList
 function:unifi:firewall:getIpv6MatchingList
 function:unifi:firewall:getPolicy
@@ -44,9 +47,13 @@ function:unifi:network:getSwitchNetwork
 function:unifi:network:getUnmanagedNetwork
 function:unifi:network:listNetworks
 function:unifi:network:listWans
+function:unifi:qos:getBandwidthProfile
+function:unifi:qos:getRule
+function:unifi:system:getNtpSettings
 function:unifi:system:listRadiusProfiles
 function:unifi:vpn:listServers
 function:unifi:vpn:listSiteToSiteTunnels
+function:unifi:wifi:getApGroup
 function:unifi:wifi:getIotOptimizedBroadcast
 function:unifi:wifi:getStandardBroadcast
 function:unifi:wifi:listBroadcasts
@@ -84,6 +91,7 @@ type:unifi:acl:MacRuleMacAddressEndpointFilter
 type:unifi:acl:MacRuleResult
 type:unifi:acl:Protocol
 type:unifi:acl:RuleDevicesFilter
+type:unifi:acl:RuleOrderingResult
 type:unifi:acl:RuleOrderingUnlisted
 type:unifi:acl:RulePage
 type:unifi:client:ClientPage
@@ -94,6 +102,7 @@ type:unifi:client:GuestAccessSummary
 type:unifi:client:GuestAuthorization
 type:unifi:client:GuestAuthorizationMethod
 type:unifi:client:GuestAuthorizationUsage
+type:unifi:client:MemberGroupResult
 type:unifi:client:MemberGroupType
 type:unifi:client:TeleportClient
 type:unifi:client:TeleportClientSummary
@@ -157,6 +166,7 @@ type:unifi:dpi:ApplicationPage
 type:unifi:firewall:AddressIpv4Matching
 type:unifi:firewall:AddressIpv6Matching
 type:unifi:firewall:AddressRangeIpv4Matching
+type:unifi:firewall:AppBlockResult
 type:unifi:firewall:AppBlockSchedule
 type:unifi:firewall:AppBlockScheduleMode
 type:unifi:firewall:AppBlockTargetType
@@ -284,6 +294,7 @@ type:unifi:network:UnmanagedNetworkResult
 type:unifi:network:UnmanagedNetworkSummary
 type:unifi:network:Wan
 type:unifi:network:WanPage
+type:unifi:qos:BandwidthProfileResult
 type:unifi:qos:RuleBurst
 type:unifi:qos:RuleDestination
 type:unifi:qos:RuleDestinationMatchingTarget
@@ -292,12 +303,14 @@ type:unifi:qos:RuleDestinationPortMatchingType
 type:unifi:qos:RuleDestinationWebMatchingType
 type:unifi:qos:RuleObjective
 type:unifi:qos:RuleOriginType
+type:unifi:qos:RuleResult
 type:unifi:qos:RuleSchedule
 type:unifi:qos:RuleScheduleMode
 type:unifi:qos:RuleSource
 type:unifi:qos:RuleSourceMatchingTarget
 type:unifi:qos:Weekday
 type:unifi:system:NtpSettingsMode
+type:unifi:system:NtpSettingsResult
 type:unifi:system:RadiusProfile
 type:unifi:system:RadiusProfilePage
 type:unifi:vpn:DerivedSiteToSiteTunnelMetadata
@@ -312,6 +325,7 @@ type:unifi:vpn:SiteToSiteTunnelPage
 type:unifi:vpn:SiteToSiteWireguardTunnel
 type:unifi:vpn:UidVpnServer
 type:unifi:vpn:WireguardServer
+type:unifi:wifi:ApGroupResult
 type:unifi:wifi:BasicDataRateConfiguration
 type:unifi:wifi:BlackoutScheduleConfiguration
 type:unifi:wifi:BlackoutScheduleConfigurationPerAllDay
