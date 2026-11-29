@@ -63,6 +63,15 @@ type Binding interface {
 // ErrNotFound reports an object that is gone.
 var ErrNotFound = errors.New("not found")
 
+// notFound is an error that Is ErrNotFound with its own message.
+type notFound string
+
+func (e notFound) Error() string        { return string(e) }
+func (e notFound) Is(target error) bool { return target == ErrNotFound }
+
+// missingf is a not-found error with its own message.
+func missingf(format string, a ...any) error { return notFound(fmt.Sprintf(format, a...)) }
+
 // ErrIncomplete is a binding's outcome for a write the server refuses because
 // it does not list every live entry (a leadingBlock PUT that misses an entry
 // created elsewhere between the GET and the PUT).
@@ -881,7 +890,8 @@ func (e *Engine) keyHint(k *Kind) string {
 }
 
 // importLookup finds the object an import id names: the object with that id,
-// else (a collection) the one whose natural key it is.
+// else (a collection) the one whose natural key it is. An id that names no
+// object is an error that Is ErrNotFound (a getter's not found).
 func (e *Engine) importLookup(ctx context.Context, k *Kind, id string) (map[string]any, error) {
 	if k.ListGet {
 		all, err := e.bind(k).List(ctx, k)
@@ -897,11 +907,11 @@ func (e *Engine) importLookup(ctx context.Context, k *Kind, id string) (map[stri
 		return obj, nil
 	}
 	if len(k.NaturalKey) == 0 {
-		return nil, fmt.Errorf("import id %q is not the id of a %s (import it by its id)", id, k.Token)
+		return nil, missingf("import id %q is not the id of a %s (import it by its id)", id, k.Token)
 	}
 	key, err := e.parseNaturalKey(k, id)
 	if err != nil {
-		return nil, fmt.Errorf("import id %q is not the id or name of a %s (%v)", id, k.Token, err)
+		return nil, missingf("import id %q is not the id or name of a %s (%v)", id, k.Token, err)
 	}
 	return e.lookupByKey(ctx, k, key)
 }
@@ -919,14 +929,14 @@ func (e *Engine) lookupByKey(ctx context.Context, k *Kind, src map[string]any) (
 		return hits[0], nil
 	case 0:
 		sort.Strings(cands)
-		return nil, fmt.Errorf("no %s has %s (candidates: %s)", k.Token, desc, listOrNone(cands))
+		return nil, missingf("no %s has %s (candidates: %s)", k.Token, desc, listOrNone(cands))
 	default:
 		var ids []string
 		for _, h := range hits {
 			ids = append(ids, e.StoredID(k, idOf(k, h)))
 		}
 		sort.Strings(ids)
-		return nil, fmt.Errorf("%d %s objects have %s: %s; import one by its id", len(hits), k.Token, desc, strings.Join(ids, ", "))
+		return nil, fmt.Errorf("%d %s objects have %s: %s; name one by its id", len(hits), k.Token, desc, strings.Join(ids, ", "))
 	}
 }
 

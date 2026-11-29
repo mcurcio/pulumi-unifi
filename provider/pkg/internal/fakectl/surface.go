@@ -3,6 +3,7 @@ package fakectl
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/engine"
 )
@@ -31,6 +32,12 @@ const (
 	// TickID is the id of the one Tick document Start seeds.
 	TickID = "0000000000000000000000ff"
 )
+
+// GetterToken is a synthetic kind's getter token ("unifi:fake:getThing").
+func GetterToken(token string) string {
+	i := strings.LastIndex(token, ":")
+	return token[:i+1] + "get" + token[i+1:]
+}
 
 // Surface is the synthetic surface the tests run on. Every kind is
 // version-coupled (versionPolicy exact), as gen makes every model kind.
@@ -110,6 +117,8 @@ func Surface() *engine.Surface {
 	}
 	for _, k := range s.Kinds {
 		k.VersionPolicy = engine.VersionExact
+		// Every kind has its getter (gen gives each get<Name>).
+		k.Getter = GetterToken(k.Token)
 	}
 	return s
 }

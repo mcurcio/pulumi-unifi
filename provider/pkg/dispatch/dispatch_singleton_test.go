@@ -20,7 +20,7 @@ const orderingSurface = `{"kinds":[{"api":"official","collection":"","createPath
 	`{"orderedAclRuleIds":{"items":{"type":"string"},"merge":"leadingBlock","property":"orderedAclRuleIds",` +
 	`"required":true,"type":"array","wire":"orderedAclRuleIds"}},"idField":"","itemGet":true,` +
 	`"itemPath":"/v1/sites/{siteId}/acl-rules/ordering","keyedBySite":true,"kind":"","listGet":false,` +
-	`"listPath":"","naturalKey":null,"shape":"singleton","token":"unifi:acl:RuleOrdering"}],"source":{}}`
+	`"listPath":"","naturalKey":null,"shape":"singleton","token":"unifi:acl:RuleOrdering","getter":"unifi:acl:getRuleOrdering"}],"source":{}}`
 
 const (
 	orderingURN = "urn:pulumi:dev::proj::unifi:acl:RuleOrdering::order"

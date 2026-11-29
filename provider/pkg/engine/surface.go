@@ -43,8 +43,12 @@ type SurfaceSource struct {
 // Kind is one engine-served kind, as the engine and its binding need it.
 type Kind struct {
 	Token string `json:"token"` // unifi:network:<Name>, or an official token
-	Kind  string `json:"kind"`  // the model's kind name ("qos-rules"); empty for an official kind
-	API   string `json:"api"`   // APIOfficial, APIV2 or APIClassic: the binding that serves it
+	// Getter is the token of the kind's getter function (get<Name>; docs/
+	// design/public-surface.md §6.3), which dispatch routes to Engine.Get
+	// as it routes Token to the lifecycle. Set by the one generate path.
+	Getter string `json:"getter,omitempty"`
+	Kind   string `json:"kind"` // the model's kind name ("qos-rules"); empty for an official kind
+	API    string `json:"api"`  // APIOfficial, APIV2 or APIClassic: the binding that serves it
 	// Paths are relative to the API's site base (v2: /v2/api/site/{site}/;
 	// official: the Integration API root, with {siteId}). ItemPath holds
 	// "{id}" ("{siteId}" for a kind keyed by its site).
@@ -288,6 +292,19 @@ func fillWire(fs map[string]*Field) {
 func (s *Surface) Find(token string) *Kind {
 	for _, k := range s.Kinds {
 		if k.Token == token {
+			return k
+		}
+	}
+	return nil
+}
+
+// FindGetter returns the kind whose getter function has this token, or nil.
+func (s *Surface) FindGetter(token string) *Kind {
+	if token == "" {
+		return nil
+	}
+	for _, k := range s.Kinds {
+		if k.Getter == token {
 			return k
 		}
 	}

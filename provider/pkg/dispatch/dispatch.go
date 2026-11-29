@@ -458,21 +458,58 @@ func (d *Dispatcher) Delete(ctx context.Context, req *pulumirpc.DeleteRequest) (
 	return &pbempty.Empty{}, nil
 }
 
-// Invoke serves the functions (the framework's today; engine getters are a
-// follow-up, docs/design/public-surface.md §6.3). A function's siteId is
-// optional (the provider's site) and goes through the one resolver.
+// Invoke serves the functions: a getter the surface lists (an engine-served
+// kind's get<Name>, docs/design/public-surface.md §6.3) goes to the engine,
+// exactly as its resource does; every other function to the framework. A
+// function's siteId is optional (the provider's site) and goes through the
+// one resolver.
 func (d *Dispatcher) Invoke(ctx context.Context, req *pulumirpc.InvokeRequest) (*pulumirpc.InvokeResponse, error) {
 	if d.keyErr != nil {
 		return nil, d.keyErr
 	}
+	k := d.surface.FindGetter(req.GetTok())
+	verb, token := "invoke", req.GetTok()
+	if k != nil {
+		verb, token = "get", k.Token
+	}
 	args, err := d.canonicalSite(ctx, req.GetArgs())
 	if err != nil {
-		return nil, failed("invoke", req.GetTok(), err)
+		return nil, failed(verb, token, err)
 	}
 	if args != req.GetArgs() {
 		req = proto.Clone(req).(*pulumirpc.InvokeRequest)
 		req.Args = args
 	}
+	if k != nil {
+		resp, err := d.get(ctx, k, req.GetArgs())
+		return resp, failed(verb, token, err)
+	}
 	resp, err := d.ResourceProviderServer.Invoke(ctx, req)
-	return resp, failed("invoke", req.GetTok(), err)
+	return resp, failed(verb, token, err)
+}
+
+// get serves an engine-served kind's getter: a pure read (Engine.Get), by
+// the same bindings, site resolver and version guard as the resource.
+func (d *Dispatcher) get(ctx context.Context, k *engine.Kind, argsS *structpb.Struct) (*pulumirpc.InvokeResponse, error) {
+	args, err := unmarshal(argsS)
+	if err != nil {
+		return nil, err
+	}
+	id := ""
+	v := args[engine.PropID]
+	for v.IsSecret() {
+		v = v.SecretValue().Element
+	}
+	if v.IsString() {
+		id = v.StringValue()
+	}
+	out, err := d.engine.Get(ctx, k, id, args)
+	if err != nil {
+		return nil, err
+	}
+	props, err := marshal(out)
+	if err != nil {
+		return nil, err
+	}
+	return &pulumirpc.InvokeResponse{Return: props}, nil
 }

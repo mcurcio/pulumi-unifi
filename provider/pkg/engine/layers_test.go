@@ -69,7 +69,7 @@ func TestLayerBoundaries(t *testing.T) {
 func TestNoBackendInMessages(t *testing.T) {
 	words := regexp.MustCompile(`\b(private|official|PRIVATE|classic|binding|Dto|networkBaseUrl)\b|Integration API|private:|official:` +
 		`|/proxy/|/v2/|/api/s/|/integration/|\b(GET|POST|PUT|PATCH|DELETE) %|%s %s: HTTP`)
-	calls := map[string]bool{"Errorf": true, "New": true, "Warnf": true, "warn": true}
+	calls := map[string]bool{"Errorf": true, "New": true, "Warnf": true, "warn": true, "missingf": true}
 	for _, dir := range []string{".", "../dispatch", "../binding/official", "../binding/v2", "../binding/classic", "../binding/internal/netapp", "../controller", "../provider"} {
 		files, err := filepath.Glob(filepath.Join(dir, "*.go"))
 		if err != nil {

@@ -368,3 +368,24 @@ func TestCurrentNamesAtEveryDepth(t *testing.T) {
 		t.Errorf("a map with no former name changed: %v", got)
 	}
 }
+
+// TestGetOrdering: the ordering's getter reads the site's whole live order
+// (what an import adopts), with the site's id, and never writes.
+func TestGetOrdering(t *testing.T) {
+	f := &fakeOrder{live: []string{"r1", "r2", "r3"}, sites: map[string]string{"default": "site-uuid"}}
+	e := eng(f)
+	for _, id := range []string{"default", "site-uuid", "official:site-uuid"} {
+		out, err := e.Get(context.Background(), sg, id, nil)
+		if err != nil {
+			t.Fatalf("get %q: %v", id, err)
+		}
+		want := resource.PropertyMap{"id": resource.NewStringProperty("site-uuid"),
+			"orderedRuleIds": ids("r1", "r2", "r3"), "effectiveOrder": ids("r1", "r2", "r3"), "unlisted": resource.NewStringProperty(UnlistedLast)}
+		if !reflect.DeepEqual(out, want) {
+			t.Errorf("get %q: %v, want %v", id, out, want)
+		}
+	}
+	if len(f.puts) != 0 {
+		t.Errorf("a getter wrote the order: %v", f.puts)
+	}
+}
