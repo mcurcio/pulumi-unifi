@@ -8,8 +8,8 @@ import (
 	"github.com/mcurcio/pulumi-unifi/test/live/harness"
 )
 
-// siteArgs is a function's arguments plus siteId, the run's site id (the
-// SDK requires it of every site-scoped function).
+// siteArgs is a function's arguments plus siteId, the run's site id (optional
+// since every function defaults to the provider's site; given explicitly here).
 func siteArgs(args map[string]any) Values {
 	return func(l *Live) map[string]any {
 		out := map[string]any{"siteId": l.Site.ID}

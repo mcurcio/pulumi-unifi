@@ -20,7 +20,7 @@ func (l *Live) official(rel string) string {
 // officialGet reads one official object; found=false on 404.
 func officialGet(l *Live, t testing.TB, rel string) (map[string]any, bool) {
 	t.Helper()
-	code, b := l.Ctl.Do("GET", l.official(rel), nil)
+	code, b := l.Ctl.With(t).Do("GET", l.official(rel), nil)
 	if code == 404 {
 		return nil, false
 	}
@@ -36,7 +36,7 @@ func officialGet(l *Live, t testing.TB, rel string) (map[string]any, bool) {
 // 200 is the most the suites create).
 func officialList(l *Live, t testing.TB, rel string) []map[string]any {
 	t.Helper()
-	page, _ := l.Ctl.JSON("GET", l.official(rel)+"?limit=200", nil, 200).(map[string]any)
+	page, _ := l.Ctl.With(t).JSON("GET", l.official(rel)+"?limit=200", nil, 200).(map[string]any)
 	var out []map[string]any
 	for _, v := range page["data"].([]any) {
 		out = append(out, v.(map[string]any))
@@ -58,7 +58,7 @@ func officialPut(l *Live, t testing.TB, rel string, edit func(map[string]any)) {
 		delete(o, f)
 	}
 	edit(o)
-	if code, b := l.Ctl.Do("PUT", l.official(rel), o); code/100 != 2 {
+	if code, b := l.Ctl.With(t).Do("PUT", l.official(rel), o); code/100 != 2 {
 		t.Fatalf("raw PUT %s: %d %.300s", rel, code, b)
 	}
 }
@@ -71,7 +71,7 @@ func (l *Live) classic(rel string) string {
 // classicDocs reads a classic collection's data.
 func classicDocs(l *Live, t testing.TB, rel string) []map[string]any {
 	t.Helper()
-	code, b := l.Ctl.Do("GET", l.classic(rel), nil)
+	code, b := l.Ctl.With(t).Do("GET", l.classic(rel), nil)
 	var env struct {
 		Data []map[string]any `json:"data"`
 	}
@@ -84,7 +84,7 @@ func classicDocs(l *Live, t testing.TB, rel string) []map[string]any {
 // classicPut writes one classic document whole.
 func classicPut(l *Live, t testing.TB, rel string, doc map[string]any) {
 	t.Helper()
-	if code, b := l.Ctl.Do("PUT", l.classic(rel+"/"+fmt.Sprint(doc["_id"])), doc); code != 200 {
+	if code, b := l.Ctl.With(t).Do("PUT", l.classic(rel+"/"+fmt.Sprint(doc["_id"])), doc); code != 200 {
 		t.Fatalf("raw classic PUT %s: %d %.300s", rel, code, b)
 	}
 }
@@ -109,7 +109,7 @@ func v2Get(l *Live, t testing.TB, list, idField, id string) (map[string]any, boo
 // v2List reads a v2 collection (a bare array).
 func v2List(l *Live, t testing.TB, list string) []map[string]any {
 	t.Helper()
-	code, b := l.Ctl.Do("GET", l.v2(list), nil)
+	code, b := l.Ctl.With(t).Do("GET", l.v2(list), nil)
 	var out []map[string]any
 	if code != 200 || json.Unmarshal(b, &out) != nil {
 		t.Fatalf("GET v2 %s: %d %.300s", list, code, b)
@@ -125,14 +125,18 @@ func v2Put(l *Live, t testing.TB, list, item, idField, id string, edit func(map[
 		t.Fatalf("PUT v2 %s/%s: no such object", item, id)
 	}
 	edit(o)
-	if code, b := l.Ctl.Do("PUT", l.v2(item+"/"+id), o); code/100 != 2 {
+	if code, b := l.Ctl.With(t).Do("PUT", l.v2(item+"/"+id), o); code/100 != 2 {
 		t.Fatalf("raw PUT v2 %s/%s: %d %.300s", item, id, code, b)
 	}
 }
 
-// defaultNetworkID is the id of the site's system-defined Default network
+// DefaultNetwork is the Default network's id, read once when the run starts
+// (LoadDefaultNetwork), so the inputs that name it need no test to report to.
+func (l *Live) DefaultNetwork() string { return l.defaultNet }
+
+// LoadDefaultNetwork reads the id of the site's system-defined Default network
 // (every fresh site has it).
-func (l *Live) defaultNetworkID(t testing.TB) string {
+func (l *Live) LoadDefaultNetwork(t testing.TB) string {
 	t.Helper()
 	if l.defaultNet != "" {
 		return l.defaultNet
@@ -179,7 +183,7 @@ func (s V2Store) Put(l *Live, t testing.TB, id string, edit func(map[string]any)
 }
 func (s V2Store) Delete(l *Live, t testing.TB, id string) int {
 	t.Helper()
-	code, _ := l.Ctl.Do("DELETE", l.v2(s.Coll+"/"+id), nil)
+	code, _ := l.Ctl.With(t).Do("DELETE", l.v2(s.Coll+"/"+id), nil)
 	return code
 }
 func (s V2Store) ID(o map[string]any) string { return fmt.Sprint(o[s.IDField]) }
@@ -211,7 +215,7 @@ func (s ClassicStore) Put(l *Live, t testing.TB, id string, edit func(map[string
 }
 func (s ClassicStore) Delete(l *Live, t testing.TB, id string) int {
 	t.Helper()
-	code, _ := l.Ctl.Do("DELETE", l.classic(s.Path+"/"+id), nil)
+	code, _ := l.Ctl.With(t).Do("DELETE", l.classic(s.Path+"/"+id), nil)
 	return code
 }
 func (s ClassicStore) ID(o map[string]any) string { return fmt.Sprint(o["_id"]) }
@@ -227,7 +231,7 @@ func officialListAll(l *Live, t testing.TB, path string) ([]map[string]any, int)
 		if strings.Contains(path, "?") {
 			sep = "&"
 		}
-		page, _ := l.Ctl.JSON("GET", fmt.Sprintf("%s%soffset=%d&limit=200", path, sep, offset), nil, 200).(map[string]any)
+		page, _ := l.Ctl.With(t).JSON("GET", fmt.Sprintf("%s%soffset=%d&limit=200", path, sep, offset), nil, 200).(map[string]any)
 		data, _ := page["data"].([]any)
 		for _, v := range data {
 			out = append(out, v.(map[string]any))

@@ -82,6 +82,27 @@ func works(t *testing.T, l *Live, s *Stack, tag string) {
 // crash is what a failure must never look like: a plugin panic.
 var crash = regexp.MustCompile(`panic:|goroutine \d+ \[|SIGSEGV`)
 
+// wireLeak is what no error the provider reports may name (docs/design/
+// public-surface.md I2): a wire path, a URL version, the framework's request
+// path or a backend.
+var wireLeak = regexp.MustCompile(`/integration/|/v1/|/v2/|/api/s/|/proxy/network|requestPath|\b(classic|private|official)\b`)
+
+// errorLines are the diagnostic lines of a Pulumi run's output (the
+// provider's messages), not the program's or the CLI's own.
+func errorLines(out string) string {
+	var b strings.Builder
+	for _, line := range strings.Split(out, "\n") {
+		if strings.Contains(line, "error") {
+			b.WriteString(line + "\n")
+		}
+	}
+	return b.String()
+}
+
+// leaks reports the wire detail the provider's errors in out name ("" when
+// none).
+func leaks(out string) string { return wireLeak.FindString(errorLines(out)) }
+
 // fails: with the stack's config each named probe fails, alone, with an
 // error matching want (never a crash), and creates nothing.
 func fails(t *testing.T, l *Live, s *Stack, tag string, want *regexp.Regexp, which ...string) {
@@ -96,6 +117,8 @@ func fails(t *testing.T, l *Live, s *Stack, tag string, want *regexp.Regexp, whi
 			t.Errorf("%s: the provider crashed:\n%s", name, harness.Tail(out, 30))
 		case !want.MatchString(out):
 			t.Errorf("%s: up failed without %q:\n%s", name, want, harness.Tail(out, 20))
+		case leaks(out) != "":
+			t.Errorf("%s: the error names wire detail (%q):\n%s", name, leaks(out), harness.Tail(out, 20))
 		}
 	}
 	sweepConfig(l, t, tag)
@@ -106,7 +129,7 @@ func sweepConfig(l *Live, t testing.TB, tag string) {
 	t.Helper()
 	for _, o := range officialList(l, t, "/dns/policies") {
 		if o["domain"] == l.Prefix+"-cfg-"+tag+".regression.test" {
-			code, _ := l.Ctl.Do("DELETE", l.official("/dns/policies/"+fmt.Sprint(o["id"])), nil)
+			code, _ := l.Ctl.With(t).Do("DELETE", l.official("/dns/policies/"+fmt.Sprint(o["id"])), nil)
 			t.Errorf("a TXT record of %s was left on the controller (swept: %d)", tag, code)
 		}
 	}
@@ -216,7 +239,9 @@ func init() {
 		}},
 		{"apiHost", "version-guard", func(r *Run, t *testing.T, tag string) {
 			// The same console, answering another Network version.
-			proxy := versionProxy(t, r.Live.Host, "10.0.0")
+			// The proxy lives as long as the suite: the stack's destroy (a
+			// suite cleanup) still goes through it after a failed step.
+			proxy := versionProxy(r.T, r.Live.Host, "10.0.0")
 			s := r.StackWith("cfg-"+tag, with(r.Live.Provider(), "unifi:apiHost", proxy), nil)
 			fails(t, r.Live, s, tag, regexp.MustCompile(regexp.QuoteMeta("supports UniFi Network "+pin+"; the console runs 10.0.0")), "engine resource")
 			// The official kinds are not version-coupled: they keep working.

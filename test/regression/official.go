@@ -91,7 +91,7 @@ func officialSuite(name string, k OfficialKind) *Suite {
 		DriftField: field,
 		Undo:       set(func(l *Live) map[string]any { return map[string]any{field: k.Update(l)[field]} }),
 		Remove: func(l *Live, t testing.TB, id string) {
-			if code, b := l.Ctl.Do("DELETE", l.official(item(id)), nil); code/100 != 2 {
+			if code, b := l.Ctl.With(t).Do("DELETE", l.official(item(id)), nil); code/100 != 2 {
 				t.Fatalf("raw DELETE %s: %d %.300s", item(id), code, b)
 			}
 		},
@@ -101,7 +101,7 @@ func officialSuite(name string, k OfficialKind) *Suite {
 				if !variantOf(o, k.Variant) || !k.Owned(l, o) {
 					continue
 				}
-				code, _ := l.Ctl.Do("DELETE", l.official(item(fmt.Sprint(o["id"]))), nil)
+				code, _ := l.Ctl.With(t).Do("DELETE", l.official(item(fmt.Sprint(o["id"]))), nil)
 				t.Errorf("swept leftover %s %s: %d", k.Token, o["id"], code)
 			}
 		},

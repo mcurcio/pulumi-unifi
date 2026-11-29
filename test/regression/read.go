@@ -15,7 +15,7 @@ import (
 // rawGet reads one object from a path from the edge root; found=false on 404.
 func rawGet(l *Live, t testing.TB, path string) (map[string]any, bool) {
 	t.Helper()
-	code, b := l.Ctl.Do("GET", path, nil)
+	code, b := l.Ctl.With(t).Do("GET", path, nil)
 	if code == 404 {
 		return nil, false
 	}

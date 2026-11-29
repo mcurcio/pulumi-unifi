@@ -31,8 +31,8 @@ func init() {
 			return []Resource{{Name: "un", Token: "unifi:network:UnmanagedNetwork", Inputs: map[string]any{
 				"name": l.Prefix + "-read-net", "enabled": true, "vlanId": 3010}}}
 		},
-		Raw: func(l *Live, t testing.TB) (map[string]string, func()) {
-			return map[string]string{"default": l.defaultNetworkID(t)}, func() {}
+		Raw: func(l *Live, t testing.TB) map[string]string {
+			return map[string]string{"default": l.DefaultNetwork()}
 		},
 		Checks: []ReadCheck{
 			{Token: "unifi:network:getGatewayNetwork", Check: "get", Args: siteArgs(nil),

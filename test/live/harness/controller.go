@@ -27,6 +27,16 @@ func NewController(t testing.TB, host, key string) *Controller {
 		Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}}} // #nosec G402 -- throwaway local controller
 }
 
+// With is the controller reporting to t: a raw call made from a subtest (a
+// step, a suite, a cleanup) must fail that subtest, never the test that
+// built the controller (FailNow on a parent from a child goroutine panics
+// the whole binary and loses the report).
+func (c *Controller) With(t testing.TB) *Controller {
+	cc := *c
+	cc.T = t
+	return &cc
+}
+
 // The wire roots behind the edge.
 const (
 	OfficialRoot = "/proxy/network/integration"

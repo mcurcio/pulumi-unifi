@@ -81,6 +81,16 @@ func runCRUD(r *Run, name string, fx CRUDFixture) {
 		return o
 	}
 
+	// What a typed program can declare: the create inputs with every nested
+	// object built from the SDK's typed Args (the lifecycle below passes them
+	// as plain dicts, which reach the provider whatever the SDK types say).
+	// A preview is enough: the program fails while it builds the inputs.
+	r.Soft(item, "typed-inputs", func(t *testing.T) {
+		for _, in := range []Values{fx.Create, fx.Update} {
+			s.Declare(Spec{Resources: []Resource{{Name: "res", Token: fx.Token, Inputs: in(l), Typed: true}}})
+			s.Preview()
+		}
+	})
 	ok := r.Step(item, "create", func(t *testing.T) {
 		decl(fx.Create, "")
 		s.Up()
@@ -195,7 +205,9 @@ type SingletonFixture struct {
 	Token          string
 	Create, Update Values
 	// Setup makes what the object refers to (raw wire; nil: nothing), before
-	// the original is read; Restore undoes it.
+	// the original is read. It registers the cleanup of what it makes with
+	// t.Cleanup BEFORE it makes anything, recording each object as it is
+	// made, so a setup that fails halfway leaves nothing behind.
 	Setup func(l *Live, t testing.TB)
 	// Get reads the one object independently (raw wire).
 	Get func(l *Live, t testing.TB) map[string]any
@@ -204,7 +216,8 @@ type SingletonFixture struct {
 	WantCreate, WantUpdate Values
 	Drift                  func(l *Live, t testing.TB)
 	DriftField             string
-	// Restore puts the object as it was before the run back (raw wire).
+	// Restore puts the object as it was before the run back (raw wire; nil:
+	// the setup's cleanup does).
 	Restore func(l *Live, t testing.TB, original map[string]any)
 }
 
@@ -219,7 +232,9 @@ func runSingleton(r *Run, name string, fx SingletonFixture) {
 		fx.Setup(l, r.T)
 	}
 	original := fx.Get(l, r.T)
-	r.T.Cleanup(func() { fx.Restore(l, r.T, original) }) // after the destroy
+	if fx.Restore != nil {
+		r.T.Cleanup(func() { fx.Restore(l, r.T, original) }) // after the destroy
+	}
 	s := r.Stack(name)
 	decl := func(in Values) {
 		s.Declare(Spec{Resources: []Resource{{Name: "res", Token: fx.Token, Inputs: in(l)}}})
@@ -291,9 +306,10 @@ func expectDrift(t *testing.T, ch []harness.Step, field string) {
 type ReadFixture struct {
 	Setup func(l *Live) []Resource // nil: none
 	// Raw makes fixtures no resource can (raw wire; nil: none): their ids
-	// by name, for RawRefs and the wire paths. Its cleanup runs on failure
-	// too.
-	Raw    func(l *Live, t testing.TB) (ids map[string]string, cleanup func())
+	// by name, for RawRefs and the wire paths. It registers their cleanup
+	// with t.Cleanup before it makes them (so it runs on failure too, and
+	// after the stacks' destroy).
+	Raw    func(l *Live, t testing.TB) (ids map[string]string)
 	Checks []ReadCheck
 }
 
@@ -341,9 +357,7 @@ func runRead(r *Run, name string, fx ReadFixture) {
 	l := r.Live
 	raw := map[string]string{}
 	if fx.Raw != nil {
-		ids, cleanup := fx.Raw(l, r.T)
-		r.T.Cleanup(cleanup) // after the stacks' destroy
-		raw = ids
+		raw = fx.Raw(l, r.T)
 	}
 	invoke := func(i int, c ReadCheck) Invoke {
 		inv := Invoke{Name: fmt.Sprintf("c%d", i), Token: c.Token, Refs: c.Refs, Args: map[string]any{}}
@@ -407,6 +421,9 @@ func runRead(r *Run, name string, fx ReadFixture) {
 				}
 				if !notFound.MatchString(out) {
 					t.Fatalf("%s of a missing object failed without saying it is not found:\n%s", c.Token, harness.Tail(out, 15))
+				}
+				if w := leaks(out); w != "" {
+					t.Fatalf("%s of a missing object: the error names wire detail (%q):\n%s", c.Token, w, harness.Tail(out, 15))
 				}
 			})
 		}

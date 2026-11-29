@@ -29,10 +29,10 @@ func init() {
 	register(officialSuite("acl-mac-rule", OfficialKind{
 		Token: "unifi:acl:MacRule", Coll: "/acl-rules", Variant: map[string]any{"type": "MAC"},
 		Create: func(l *Live) map[string]any {
-			return map[string]any{"name": name(l, "mac"), "enabled": true, "action": "BLOCK", "networkIdFilter": l.defaultNetworkID(l.Ctl.T)}
+			return map[string]any{"name": name(l, "mac"), "enabled": true, "action": "BLOCK", "networkIdFilter": l.DefaultNetwork()}
 		},
 		Update: func(l *Live) map[string]any {
-			return map[string]any{"name": name(l, "mac-renamed"), "enabled": true, "action": "ALLOW", "networkIdFilter": l.defaultNetworkID(l.Ctl.T)}
+			return map[string]any{"name": name(l, "mac-renamed"), "enabled": true, "action": "ALLOW", "networkIdFilter": l.DefaultNetwork()}
 		},
 		Drift:     map[string]any{"action": "BLOCK"},
 		Unmanaged: map[string]any{"description": "set out of band"},
@@ -61,7 +61,7 @@ func init() {
 	}
 	put := func(l *Live, t testing.TB, ids []string) {
 		t.Helper()
-		if code, b := l.Ctl.Do("PUT", l.official(ordering), map[string]any{"orderedAclRuleIds": ids}); code != 200 {
+		if code, b := l.Ctl.With(t).Do("PUT", l.official(ordering), map[string]any{"orderedAclRuleIds": ids}); code != 200 {
 			t.Fatalf("raw PUT %s: %d %.300s", ordering, code, b)
 		}
 	}
@@ -69,8 +69,30 @@ func init() {
 		Token: "unifi:acl:RuleOrdering",
 		Setup: func(l *Live, t testing.TB) {
 			r = nil
+			// The order before the fixtures; once they are deleted the site's
+			// order must be this again. Registered before any rule is made,
+			// and each rule recorded as it is made, so a setup that fails
+			// halfway still deletes what it made.
+			before := order(l, t)
+			t.Cleanup(func() {
+				for _, id := range r {
+					if code, b := l.Ctl.With(t).Do("DELETE", l.official("/acl-rules/"+id), nil); code != 200 && code != 404 {
+						t.Errorf("deleting the ordering fixture rule %s: %d %.300s", id, code, b)
+					}
+				}
+				var want, got []string
+				for _, v := range before["orderedAclRuleIds"].([]any) {
+					want = append(want, fmt.Sprint(v))
+				}
+				for _, v := range order(l, t)["orderedAclRuleIds"].([]any) {
+					got = append(got, fmt.Sprint(v))
+				}
+				if !slices.Equal(got, want) {
+					t.Errorf("the rule order after the fixtures are deleted: %v, want %v", got, want)
+				}
+			})
 			for i := 0; i < 3; i++ {
-				o := l.Ctl.JSON("POST", l.official("/acl-rules"), map[string]any{
+				o := l.Ctl.With(t).JSON("POST", l.official("/acl-rules"), map[string]any{
 					"type": "IPV4", "name": fmt.Sprintf("%s-ord%d", l.Prefix, i), "enabled": true, "action": "BLOCK"}, 201).(map[string]any)
 				r = append(r, fmt.Sprint(o["id"]))
 			}
@@ -85,27 +107,8 @@ func init() {
 		// The unmanaged rule moved ahead of the managed ones.
 		Drift:      func(l *Live, t testing.TB) { put(l, t, ids(2, 0, 1)) },
 		DriftField: "orderedAclRuleIds",
-		Restore: func(l *Live, t testing.TB, original map[string]any) {
-			for _, id := range r {
-				if code, b := l.Ctl.Do("DELETE", l.official("/acl-rules/"+id), nil); code != 200 && code != 404 {
-					t.Errorf("deleting the ordering fixture rule %s: %d %.300s", id, code, b)
-				}
-			}
-			// The original order is the fixtures' tail, gone now.
-			var want []string
-			for _, v := range original["orderedAclRuleIds"].([]any) {
-				if id := fmt.Sprint(v); !slices.Contains(r, id) {
-					want = append(want, id)
-				}
-			}
-			var got []string
-			for _, v := range order(l, t)["orderedAclRuleIds"].([]any) {
-				got = append(got, fmt.Sprint(v))
-			}
-			if !slices.Equal(got, want) {
-				t.Errorf("the rule order after the restore: %v, want %v", got, want)
-			}
-		},
+		// No Restore: the setup's cleanup deletes the fixture rules and checks
+		// the order is the one before them (it runs after the destroy).
 	}))
 }
 
@@ -118,7 +121,7 @@ func init() {
 				{Name: "r4", Token: "unifi:acl:Ipv4Rule", Inputs: map[string]any{
 					"name": l.Prefix + "-read-acl4", "enabled": true, "action": "BLOCK", "protocolFilter": []string{"TCP"}}},
 				{Name: "rmac", Token: "unifi:acl:MacRule", Inputs: map[string]any{
-					"name": l.Prefix + "-read-aclmac", "enabled": true, "action": "BLOCK", "networkIdFilter": l.defaultNetworkID(l.Ctl.T)}},
+					"name": l.Prefix + "-read-aclmac", "enabled": true, "action": "BLOCK", "networkIdFilter": l.DefaultNetwork()}},
 			}
 		},
 		Checks: []ReadCheck{

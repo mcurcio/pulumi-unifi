@@ -48,6 +48,7 @@ func TestRegression(t *testing.T) {
 		}
 		t.FailNow()
 	}
+	l.LoadDefaultNetwork(t) // on the top-level test, before any suite runs
 	t.Logf("site %s (%s), prefix %s, work %s", l.Site.ID, l.Site.Name, l.Prefix, work)
 
 	only := map[string]bool{}

@@ -42,19 +42,27 @@ func init() {
 // /hotspot/vouchers answers 201 with the vouchers made).
 func init() {
 	register(readSuite("client-read", ReadFixture{
-		Raw: func(l *Live, t testing.TB) (map[string]string, func()) {
-			res := l.Ctl.JSON("POST", l.official("/hotspot/vouchers"), map[string]any{
+		Raw: func(l *Live, t testing.TB) map[string]string {
+			var made []string // every voucher the POST made, deleted even if the check below fails
+			t.Cleanup(func() {
+				for _, id := range made {
+					if code, b := l.Ctl.With(t).Do("DELETE", l.official("/hotspot/vouchers/"+id), nil); code/100 != 2 {
+						t.Errorf("deleting the voucher fixture %s: %d %.300s", id, code, b)
+					}
+				}
+			})
+			res := l.Ctl.With(t).JSON("POST", l.official("/hotspot/vouchers"), map[string]any{
 				"count": 1, "name": l.Prefix + "-voucher", "timeLimitMinutes": 60}, 201).(map[string]any)
 			vs, _ := res["vouchers"].([]any)
-			if len(vs) != 1 {
-				t.Fatalf("POST /hotspot/vouchers: %d vouchers, want 1: %.300v", len(vs), res)
-			}
-			id := fmt.Sprint(vs[0].(map[string]any)["id"])
-			return map[string]string{"voucher": id}, func() {
-				if code, b := l.Ctl.Do("DELETE", l.official("/hotspot/vouchers/"+id), nil); code/100 != 2 {
-					t.Errorf("deleting the voucher fixture %s: %d %.300s", id, code, b)
+			for _, v := range vs {
+				if m, ok := v.(map[string]any); ok {
+					made = append(made, fmt.Sprint(m["id"]))
 				}
 			}
+			if len(made) != 1 {
+				t.Fatalf("POST /hotspot/vouchers: %d vouchers, want 1: %.300v", len(made), res)
+			}
+			return map[string]string{"voucher": made[0]}
 		},
 		Checks: []ReadCheck{
 			{Token: "unifi:client:getVoucher", Check: "get", Args: siteArgs(nil),

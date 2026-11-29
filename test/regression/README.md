@@ -28,7 +28,10 @@ provider config variable, has an entry. `make test` runs
 - an entry names a suite that is not registered or does not cover it, or a
   registered suite covers an entry that does not name it.
 
-The crud steps: `create` (a raw GET shows the declared values), `read`
+The crud steps: `typed-inputs` (the create and update inputs, every nested
+object built with the SDK's typed `Args` class, preview: what a typed program
+can declare; the other steps pass nested objects as plain dicts, which reach
+the provider whatever the SDK types say), `create` (a raw GET shows the declared values), `read`
 (refresh keeps the id, then no changes), `no-op`, `update` (in place, the
 unmanaged field kept, a dropped field reset), `drift` (an out-of-band change of
 a managed field shows as exactly that property, and `up --refresh` puts it
@@ -42,7 +45,7 @@ promised step passed):
 
 | class | steps |
 |---|---|
-| `crud` | create, read, no-op, update, drift, import, destroy, gone |
+| `crud` | typed-inputs, create, read, no-op, update, drift, import, destroy, gone |
 | `singleton` | adopt, update, drift, release |
 | `read` | its own `checks`: get, list, empty, not-found |
 | `config` | the behaviour itself |
@@ -130,5 +133,6 @@ pending.
   details of `ipv4Configuration`, and every `metadata` loses `configurable`
   (`listNetworks`, `listRadiusProfiles`). The same types are the inputs'
   nested types (`securityConfiguration`, matching list `items`), so a typed
-  SDK program cannot set them either (the suites pass them as plain dicts).
-  Those read items fail until the schema represents the variants.
+  SDK program cannot set them either: the `typed-inputs` step of those crud
+  entries fails (the other steps pass them as plain dicts). Those read and
+  crud items fail until the schema represents the variants.

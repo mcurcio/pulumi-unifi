@@ -21,6 +21,9 @@ type Resource struct {
 	Token  string
 	Inputs map[string]any // schema (camelCase) property names, top level
 	Import string         // adopt this existing id (ResourceOptions.import_)
+	// Typed builds every nested object with the SDK's typed Args class
+	// (nested keys in schema names) instead of a plain dict.
+	Typed bool
 }
 
 // Invoke is one declared function call.
@@ -38,6 +41,7 @@ func (s Spec) JSON() string {
 		Token  string         `json:"token"`
 		Inputs map[string]any `json:"inputs,omitempty"`
 		Import string         `json:"import,omitempty"`
+		Typed  bool           `json:"typed,omitempty"`
 	}
 	type inv struct {
 		Name  string            `json:"name"`
@@ -51,7 +55,7 @@ func (s Spec) JSON() string {
 		Invokes   []inv `json:"invokes"`
 	}{Resources: []res{}, Invokes: []inv{}}
 	for _, r := range s.Resources {
-		doc.Resources = append(doc.Resources, res{Name: r.Name, Token: r.Token, Inputs: pyKeys(r.Inputs), Import: r.Import})
+		doc.Resources = append(doc.Resources, res{Name: r.Name, Token: r.Token, Inputs: pyKeys(r.Inputs), Import: r.Import, Typed: r.Typed})
 	}
 	for _, i := range s.Invokes {
 		refs := map[string]string{}
