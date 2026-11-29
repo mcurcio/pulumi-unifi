@@ -96,7 +96,7 @@ func Run(p *contract.Package, in Inputs) *Report {
 		}
 		for _, fn := range sortedKeys(b.Functions) {
 			fb := b.Functions[fn]
-			if fb.Runtime == contract.RuntimeFramework {
+			if fb.Path != "" {
 				c.operation(p.Token(mn, fn), "GET", fb.Path)
 			}
 		}

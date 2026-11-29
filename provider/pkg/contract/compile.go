@@ -113,7 +113,8 @@ func (p *Package) Metadata() (*Metadata, error) {
 // framework's own form).
 func MarshalMetadata(m *Metadata) ([]byte, error) { return json.MarshalIndent(m, "", "    ") }
 
-// Surface compiles the engine's surface: every kind the engine serves,
+// Surface compiles the engine's surface: every kind the engine serves and
+// every engine-served function that is not a kind's getter (functions), each kind
 // from its contract facts (token, getter, shape, natural key, and each
 // field's public name, requiredness, secrecy, ownership and ordering) and its
 // binding's wire facts.
@@ -178,6 +179,11 @@ func (p *Package) Surface() (*engine.Surface, error) {
 		return nil, fmt.Errorf("surface: %s", strings.Join(errs, "; "))
 	}
 	sort.SliceStable(s.Kinds, func(i, j int) bool { return s.Kinds[i].Token < s.Kinds[j].Token })
+	fns, err := p.functions()
+	if err != nil {
+		return nil, fmt.Errorf("surface: %w", err)
+	}
+	s.Functions = fns
 	return s, nil
 }
 
@@ -344,4 +350,200 @@ func (p *Package) ModelKindTokens() []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// functions compiles the engine-served functions that are not an engine
+// kind's getter (a function binding with runtime engine and a path): each
+// with its path, whether it lists, its site scope, a getter's pinned variant
+// and natural key, and its result shape, typed by the contract (every field
+// by its wire name, public name and secrecy; a union by its discriminator).
+func (p *Package) functions() ([]*engine.Function, error) {
+	names := p.wireNames()
+	var out []*engine.Function
+	for _, mn := range sortedKeys(p.Bindings) {
+		b, m := p.Bindings[mn], p.Modules[mn]
+		for _, fname := range sortedKeys(b.Functions) {
+			fb := b.Functions[fname]
+			if fb.Runtime != RuntimeEngine || fb.Path == "" {
+				continue
+			}
+			f := m.Functions[fname]
+			tok := p.Token(mn, fname)
+			sh := &shaper{p: p, names: names, open: map[string]bool{}}
+			tm, _, t := p.typeRef(mn, f.Returns)
+			if t == nil || t.Enum != "" {
+				return nil, fmt.Errorf("%s: its result %s is not an object type", tok, f.Returns)
+			}
+			res, err := sh.object(tm, f.Returns, t)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", tok, err)
+			}
+			fn := &engine.Function{Token: tok, API: fb.API, Path: fb.Path, List: strings.HasPrefix(fname, "list"),
+				SiteScoped: f.SiteScoped, Result: res}
+			if !fn.List {
+				fn.Variant = resultVariant(t, names)
+				if nk, coll := p.getterKey(mn, fname, names); len(nk) > 0 && fn.HasID() {
+					fn.NaturalKey, fn.ListPath = nk, coll
+				}
+			}
+			out = append(out, fn)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Token < out[j].Token })
+	return out, nil
+}
+
+// wireNames is the property name map of the official wire: a public name
+// whose wire name differs (bindings/<module>.yaml propertyNames:), across
+// the modules, as the framework applies it.
+func (p *Package) wireNames() map[string]string {
+	out := map[string]string{}
+	for _, mn := range sortedKeys(p.Bindings) {
+		for pn, n := range p.Bindings[mn].PropertyNames {
+			out[pn] = n.Wire
+		}
+	}
+	return out
+}
+
+func wireName(names map[string]string, pub string) string {
+	if w, ok := names[pub]; ok {
+		return w
+	}
+	return pub
+}
+
+// resultVariant is the discriminator a getter's result type pins: its one
+// field with a constant value, if it has exactly one.
+func resultVariant(t *Type, names map[string]string) *engine.Variant {
+	var v *engine.Variant
+	for _, fn := range t.Fields.Names() {
+		if c := t.Fields.Get(fn).Const; c != nil {
+			if v != nil {
+				return nil
+			}
+			v = &engine.Variant{Field: wireName(names, fn), Value: fmt.Sprint(c)}
+		}
+	}
+	return v
+}
+
+// getterKey is the natural key of the resource whose getter fname is (its
+// naturalKey, else a required name input: docs/design/public-surface.md
+// §3.4), as wire paths, and the collection it is matched in.
+func (p *Package) getterKey(mn, fname string, names map[string]string) ([]string, string) {
+	m, b := p.Modules[mn], p.Bindings[mn]
+	for _, rn := range sortedKeys(m.Resources) {
+		r, kb := m.Resources[rn], b.Resources[rn]
+		if r.Getter != fname || kb == nil || kb.Collection == "" {
+			continue
+		}
+		key := r.NaturalKey
+		if len(key) == 0 {
+			if nf := r.Fields.Get("name"); nf != nil && nf.Required && !nf.OutputOnly {
+				key = []string{"name"}
+			}
+		}
+		var out []string
+		for _, k := range key {
+			out = append(out, wireName(names, k))
+		}
+		return out, kb.Collection
+	}
+	return nil, ""
+}
+
+// shaper compiles contract types into result shapes.
+type shaper struct {
+	p     *Package
+	names map[string]string
+	open  map[string]bool // the types being compiled: a cycle is an error
+}
+
+// object is a named object type's shape.
+func (s *shaper) object(mod, name string, t *Type) (*engine.Field, error) {
+	key := mod + ":" + name
+	if s.open[key] {
+		return nil, fmt.Errorf("type %s holds itself", key)
+	}
+	s.open[key] = true
+	defer delete(s.open, key)
+	out := &engine.Field{Type: "object", Fields: map[string]*engine.Field{}}
+	for _, fn := range t.Fields.Names() {
+		f, err := s.field(mod, t.Fields.Get(fn))
+		if err != nil {
+			return nil, fmt.Errorf("%s.%s: %w", name, fn, err)
+		}
+		f.Wire, f.Property = wireName(s.names, fn), fn
+		if _, dup := out.Fields[f.Wire]; dup {
+			return nil, fmt.Errorf("%s: wire field %q is bound twice", name, f.Wire)
+		}
+		out.Fields[f.Wire] = f
+	}
+	return out, nil
+}
+
+// shapeTypes are the result shape's leaf types, by contract primitive.
+var shapeTypes = map[string]string{"string": "string", "integer": "int", "number": "number", "boolean": "bool", "any": "any"}
+
+func (s *shaper) field(mod string, f *Field) (*engine.Field, error) {
+	out := &engine.Field{Secret: f.Secret}
+	switch {
+	case len(f.OneOf) > 0:
+		out.Type, out.Discriminator, out.Variants = engine.TypeUnion, wireName(s.names, f.Discriminator), map[string]*engine.Field{}
+		for _, o := range f.OneOf {
+			tm, short, t := s.p.typeRef(mod, o)
+			if t == nil {
+				return nil, fmt.Errorf("union member %s does not resolve", o)
+			}
+			v, err := s.object(tm, short, t)
+			if err != nil {
+				return nil, err
+			}
+			// The member's discriminator: a constant, or an enum whose every
+			// value selects it (the schema's mapping, contract emit).
+			d := t.Fields.Get(f.Discriminator)
+			switch {
+			case d == nil:
+				return nil, fmt.Errorf("union member %s has no %s", o, f.Discriminator)
+			case d.Const != nil:
+				out.Variants[fmt.Sprint(d.Const)] = v
+			default:
+				_, _, et := s.p.typeRef(tm, d.Type)
+				if et == nil || et.Enum == "" {
+					return nil, fmt.Errorf("union member %s: discriminator %s is neither a constant nor an enum", o, f.Discriminator)
+				}
+				for _, ev := range et.Values {
+					out.Variants[fmt.Sprint(ev.Value)] = v
+				}
+			}
+		}
+	case f.Type == "list":
+		if f.Items == nil {
+			return nil, fmt.Errorf("a list has no items")
+		}
+		it, err := s.field(mod, f.Items)
+		if err != nil {
+			return nil, err
+		}
+		out.Type, out.Items = "array", it
+	case primitives[f.Type]:
+		out.Type = shapeTypes[f.Type]
+	default:
+		tm, short, t := s.p.typeRef(mod, f.Type)
+		switch {
+		case t == nil:
+			return nil, fmt.Errorf("type %s does not resolve", f.Type)
+		case t.Enum != "":
+			out.Type = shapeTypes[t.Enum]
+		default:
+			o, err := s.object(tm, short, t)
+			if err != nil {
+				return nil, err
+			}
+			o.Secret = f.Secret
+			return o, nil
+		}
+	}
+	return out, nil
 }

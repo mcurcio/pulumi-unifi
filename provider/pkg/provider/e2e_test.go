@@ -9,7 +9,8 @@
 // data, and a TRUE create→read→update→delete round-trip with persisted state.
 //
 // Harness: identical provider construction to the Tier-1 integration tests
-// (makeProvider + readArtifact, Configure with allowInsecure=true). The only
+// (makeProvider + readArtifact behind the dispatcher, as the plugin's main
+// builds it; Configure with allowInsecure=true). The only
 // differences are the env gate (UNIFI_E2E_ADDR), the live apiKey
 // (UNIFI_APIKEY, minted at boot by test/e2e/run.sh), and that the
 // CRUD methods hit a STATEFUL controller — so Read after Create returns the
@@ -73,7 +74,7 @@ func newConfiguredProvider(t *testing.T, siteID string) (pulumirpc.ResourceProvi
 		t.Skip("UNIFI_APIKEY not set; run via `make test-e2e` (mints one at boot)")
 	}
 
-	rp, err := makeProvider(
+	fw, err := makeProvider(
 		nil, "unifi", "0.0.0-test",
 		readArtifact(t, "schema.json"),
 		readArtifact(t, "openapi_generated.yml"),
@@ -82,6 +83,8 @@ func newConfiguredProvider(t *testing.T, siteID string) (pulumirpc.ResourceProvi
 	if err != nil {
 		t.Fatalf("makeProvider: %v", err)
 	}
+	// The plugin's stack: the engine serves the functions.
+	rp := wrapPlugin(t, fw)
 
 	ctx := context.Background()
 	// allowInsecure=true: the controller serves a self-signed cert. The CA-pinned

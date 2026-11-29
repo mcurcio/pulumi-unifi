@@ -196,8 +196,10 @@ func (p *Package) checkBindings() []string {
 				bad("%s.%s: no binding", mn, fn)
 			} else if fb.Runtime == RuntimeFramework && fb.Path == "" {
 				bad("%s.%s: a framework function names its path", mn, fn)
-			} else if fb.Runtime == RuntimeEngine && !engineGetter(m, b, fn) {
-				bad("%s.%s: an engine function is the getter of an engine kind", mn, fn)
+			} else if fb.Runtime == RuntimeEngine && engineGetter(m, b, fn) != (fb.Path == "") {
+				bad("%s.%s: an engine function is the getter of an engine kind (no path) or a read on its path", mn, fn)
+			} else if fb.Runtime == RuntimeEngine && fb.Path != "" && fb.API == "" {
+				bad("%s.%s: an engine read names its api", mn, fn)
 			}
 		}
 		for _, fn := range sortedKeys(b.Functions) {

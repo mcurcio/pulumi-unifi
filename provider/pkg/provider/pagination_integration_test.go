@@ -21,16 +21,17 @@ import (
 // the same token TestWirePath exercises.
 const paginatedDataSource = "unifi:wifi:listBroadcasts"
 
-// newProviderAgainst wires a real provider+framework stack at the httptest TLS
-// server, trusting its self-signed cert via allowInsecure=true. Shared shape
-// with TestWirePath; no Docker, so it runs in the default `make test` gate.
+// newProviderAgainst wires the framework, as it served functions before step
+// 3 (referenceMetadata), at the httptest TLS server, trusting its self-signed
+// cert via allowInsecure=true; no Docker, so it runs in the default `make
+// test` gate. The engine's paging is binding/official's (read.go).
 func newProviderAgainst(t *testing.T, srv *httptest.Server) pulumirpc.ResourceProviderServer {
 	t.Helper()
 	rp, err := makeProvider(
 		nil, "unifi", "0.0.0-test",
 		readArtifact(t, "schema.json"),
 		readArtifact(t, "openapi_generated.yml"),
-		readArtifact(t, "metadata.json"),
+		referenceMetadata(t),
 	)
 	if err != nil {
 		t.Fatalf("makeProvider: %v", err)

@@ -107,7 +107,16 @@ func TestContractCheckCatches(t *testing.T) {
 			p.Bindings["dns"].Docs = map[string]string{"resources.Gone": "/info/description"}
 		}},
 		{"engine function of no engine kind", "the getter of an engine kind", func(p *Package) {
+			fb := p.Bindings["dns"].Functions["getARecord"]
+			fb.Runtime, fb.Path = RuntimeEngine, ""
+		}},
+		{"engine getter with a path", "the getter of an engine kind", func(p *Package) {
+			p.Bindings["dns"].Resources["ARecord"].Runtime = RuntimeEngine
 			p.Bindings["dns"].Functions["getARecord"].Runtime = RuntimeEngine
+		}},
+		{"engine read without its api", "names its api", func(p *Package) {
+			fb := p.Bindings["dns"].Functions["getARecord"]
+			fb.Runtime, fb.API = RuntimeEngine, ""
 		}},
 		{"engine field not public", "is not a contract field", func(p *Package) {
 			kb := p.Bindings["dns"].Resources["ARecord"]

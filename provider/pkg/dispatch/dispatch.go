@@ -507,8 +507,30 @@ func (d *Dispatcher) Invoke(ctx context.Context, req *pulumirpc.InvokeRequest) (
 		resp, err := d.get(ctx, k, req.GetArgs())
 		return resp, failed(verb, token, err)
 	}
+	if fn := d.surface.FindFunction(req.GetTok()); fn != nil {
+		resp, err := d.invoke(ctx, fn, req.GetArgs())
+		return resp, failed(verb, token, err)
+	}
 	resp, err := d.ResourceProviderServer.Invoke(ctx, req)
 	return resp, failed(verb, token, err)
+}
+
+// invoke serves an engine-served function (Engine.Invoke): a pure read by
+// the same bindings and site resolver as every kind.
+func (d *Dispatcher) invoke(ctx context.Context, fn *engine.Function, argsS *structpb.Struct) (*pulumirpc.InvokeResponse, error) {
+	args, err := unmarshal(argsS)
+	if err != nil {
+		return nil, err
+	}
+	out, err := d.engine.Invoke(ctx, fn, args)
+	if err != nil {
+		return nil, err
+	}
+	props, err := marshal(out)
+	if err != nil {
+		return nil, err
+	}
+	return &pulumirpc.InvokeResponse{Return: props}, nil
 }
 
 // get serves an engine-served kind's getter: a pure read (Engine.Get), by

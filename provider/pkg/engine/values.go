@@ -296,6 +296,8 @@ func fromWire(f *Field, v any, at Path, keep func(Path, *Field) bool) resource.P
 		if m, ok := v.(map[string]any); ok {
 			return resource.NewObjectProperty(fromWireObject(f.Fields, m, at, keep))
 		}
+	case TypeUnion:
+		return fromWireUnion(f, v)
 	case "array":
 		if a, ok := v.([]any); ok {
 			it := f.Items

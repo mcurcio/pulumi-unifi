@@ -1,7 +1,9 @@
 // Package official is the official (Integration API) binding of the engine
 // (docs/design/private-binding.md §S2.2, L2): the wire calls for engine-served
 // official kinds, today the site-keyed singletons (AclRuleOrdering, read and
-// replaced on the kind's item path with the site's UUID). It maps wire
+// replaced on the kind's item path with the site's UUID), and the reads of
+// the engine-served functions (read.go: an object by its path, a collection
+// every page). It maps wire
 // outcomes to the engine's domain outcomes (404 is gone, a 400 not-all-*
 // refusal is engine.ErrIncomplete) and never decides what to send. It
 // implements engine.Binding and knows nothing of Pulumi.
@@ -22,7 +24,7 @@ import (
 // API names the official API, for routing and logs (never in an id).
 const API = "official"
 
-// Binding implements engine.Binding over the official API.
+// Binding implements engine.Binding and engine.Reader over the official API.
 type Binding struct {
 	C     *controller.Client
 	Sites *controller.SiteResolver

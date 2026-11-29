@@ -48,11 +48,12 @@ func TestSecureTLSPathTrustsCAviaSSLCertFile(t *testing.T) {
 	// Reset the cached system cert pool so Go re-reads SSL_CERT_FILE.
 	x509.SystemCertPool() //nolint:errcheck // priming/ignoring; SystemCertPool caches per-process
 
+	// The framework's own transport, as it served functions before step 3.
 	rp, err := makeProvider(
 		nil, "unifi", "0.0.0-test",
 		readArtifact(t, "schema.json"),
 		readArtifact(t, "openapi_generated.yml"),
-		readArtifact(t, "metadata.json"),
+		referenceMetadata(t),
 	)
 	if err != nil {
 		t.Fatalf("makeProvider: %v", err)

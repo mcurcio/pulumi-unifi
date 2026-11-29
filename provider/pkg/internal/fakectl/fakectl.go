@@ -48,7 +48,9 @@ type Coll struct {
 // Request is one recorded request.
 type Request struct {
 	Method, Path, APIKey string
-	Body                 any
+	// Query is the raw query string ("" when there is none).
+	Query string
+	Body  any
 }
 
 // Server is the fake controller.
@@ -145,7 +147,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	if len(raw) > 0 {
 		_ = json.Unmarshal(raw, &logged)
 	}
-	s.reqs = append(s.reqs, Request{Method: r.Method, Path: r.URL.Path, APIKey: r.Header.Get("X-API-Key"), Body: logged})
+	s.reqs = append(s.reqs, Request{Method: r.Method, Path: r.URL.Path, APIKey: r.Header.Get("X-API-Key"), Query: r.URL.RawQuery, Body: logged})
 	if s.RequireKey != "" && r.Header.Get("X-API-Key") != s.RequireKey {
 		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "unauthorized"})
 		return

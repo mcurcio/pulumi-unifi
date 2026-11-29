@@ -4,7 +4,8 @@
 // needs a running mock); run with `make test-mock`, which brings up the Prism
 // TLS mock and sets the env gates below.
 //
-// What it proves end-to-end through the real provider + framework code:
+// What it proves end-to-end through the real plugin stack (the dispatcher in
+// front of the framework; the engine serves the functions):
 //   - Configure wires apiKey + apiHost from Pulumi config.
 //   - A data-source Invoke composes the absolute URL
 //     https://<host>/proxy/network/integration/v1/... from the generated server
@@ -35,7 +36,7 @@ const mockReadDataSource = "unifi:index:listCountries"
 // mock proves two things the countries control cannot: the {siteId} path
 // parameter is substituted over the wire (a successful decode means
 // /v1/sites/<mockSiteID>/wifi/broadcasts matched a Prism route — an unsubstituted
-// {siteId} would 404), and the page envelope flows through OnPostInvoke (A4).
+// {siteId} would 404), and the page envelope is read whole (A4).
 const mockSiteScopedDataSource = "unifi:wifi:listBroadcasts"
 
 // mockSiteID is the {siteId} the mock tier configures. The spec types siteId as
@@ -52,7 +53,7 @@ func TestReadPathAgainstMock(t *testing.T) {
 		t.Skip("UNIFI_MOCK_ADDR not set; run via `make test-mock`")
 	}
 
-	rp, err := makeProvider(
+	fw, err := makeProvider(
 		nil, "unifi", "0.0.0-test",
 		readArtifact(t, "schema.json"),
 		readArtifact(t, "openapi_generated.yml"),
@@ -61,6 +62,9 @@ func TestReadPathAgainstMock(t *testing.T) {
 	if err != nil {
 		t.Fatalf("makeProvider: %v", err)
 	}
+	// The plugin's stack: the engine serves every function (contract-first.md
+	// §8 step 3), so the reads below go through it.
+	rp := wrapPlugin(t, fw)
 
 	ctx := context.Background()
 	// allowInsecure=true: the mock serves a self-signed cert via Caddy. The
@@ -108,10 +112,10 @@ func TestReadPathAgainstMock(t *testing.T) {
 		}
 	})
 
-	// Site-scoped read: a successful decode proves the framework substituted the
+	// Site-scoped read: a successful decode proves the engine substituted the
 	// configured siteId into {siteId} (an unsubstituted path would not match a
 	// Prism route, and a non-uuid value would 422 on the spec's format:uuid check)
-	// and that the page envelope passed through OnPostInvoke (A4).
+	// and that the page envelope was read whole (binding/official read.go).
 	t.Run("siteId substitution", func(t *testing.T) {
 		if out := readThroughMock(t, mockSiteScopedDataSource); len(out) == 0 {
 			t.Errorf("expected a non-empty decoded response from %s", mockSiteScopedDataSource)

@@ -163,3 +163,22 @@ func (g *guarded) Delete(ctx context.Context, k *engine.Kind, id string) (bool, 
 	}
 	return g.Binding.Delete(ctx, k, id)
 }
+
+// Read passes a function's read through to a binding that serves reads
+// (engine.Reader). The functions are not version-coupled: no check.
+func (g *guarded) Read(ctx context.Context, fn *engine.Function, path, siteID, id string) (map[string]any, bool, error) {
+	r, ok := g.Binding.(engine.Reader)
+	if !ok {
+		return nil, false, fmt.Errorf("internal error: %s cannot be served (no reader for it)", fn.Token)
+	}
+	return r.Read(ctx, fn, path, siteID, id)
+}
+
+// ReadAll is Read for a collection.
+func (g *guarded) ReadAll(ctx context.Context, fn *engine.Function, path, siteID string) (map[string]any, error) {
+	r, ok := g.Binding.(engine.Reader)
+	if !ok {
+		return nil, fmt.Errorf("internal error: %s cannot be served (no reader for it)", fn.Token)
+	}
+	return r.ReadAll(ctx, fn, path, siteID)
+}

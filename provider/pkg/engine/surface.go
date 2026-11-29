@@ -32,6 +32,9 @@ type Surface struct {
 	// Source records the pins the model kinds were built from.
 	Source SurfaceSource `json:"source"`
 	Kinds  []*Kind       `json:"kinds"`
+	// Functions are the engine-served functions that are not a kind's
+	// getter (function.go).
+	Functions []*Function `json:"functions,omitempty"`
 }
 
 // SurfaceSource is the pin the surface was generated for.
@@ -145,6 +148,11 @@ type Field struct {
 	// Legacy lists former property names of the field (a kinds.yaml
 	// rename), still read from existing state so it migrates in place.
 	Legacy []string `json:"legacy,omitempty"`
+	// Discriminator and Variants make a union (Type TypeUnion, a function
+	// result's): the wire field that tells the variants apart, and each
+	// variant's object shape by that field's value.
+	Discriminator string            `json:"discriminator,omitempty"`
+	Variants      map[string]*Field `json:"variants,omitempty"`
 	// Merge is how the declared value meets the live one on write: empty
 	// (MergeReplace, the declared value replaces the live one) or
 	// MergeLeadingBlock (a list of ids that forms the leading block of the
@@ -198,6 +206,12 @@ func ParseSurface(b []byte) (*Surface, error) {
 			return nil, fmt.Errorf("surface.json: %w", err)
 		}
 		fillWire(k.Fields)
+	}
+	for _, f := range s.Functions {
+		if err := checkFunction(f); err != nil {
+			return nil, fmt.Errorf("surface.json: %w", err)
+		}
+		fillWire(f.Result.Fields)
 	}
 	return s, nil
 }
@@ -281,9 +295,15 @@ func fillWire(fs map[string]*Field) {
 		fillWire(f.Fields)
 		for it := f.Items; it != nil; it = it.Items {
 			fillWire(it.Fields)
+			for _, v := range it.Variants {
+				fillWire(v.Fields)
+			}
 		}
 		if f.Values != nil {
 			fillWire(f.Values.Fields)
+		}
+		for _, v := range f.Variants {
+			fillWire(v.Fields)
 		}
 	}
 }

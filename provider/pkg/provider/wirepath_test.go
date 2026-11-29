@@ -37,41 +37,45 @@ func readArtifact(t *testing.T, name string) []byte {
 
 // TestWirePath asserts what the provider actually puts on the wire, against an
 // in-process httptest TLS server — no Docker, so it runs in the default `make
-// test` gate. It proves two things the Prism mock structurally cannot:
+// test` gate. Through the plugin's stack (the dispatcher in front of the
+// framework; the engine serves every function), it proves two things the Prism
+// mock structurally cannot:
 //   - the bare API key is sent in the X-API-Key header (Prism does not enforce
 //     auth, so a missing/wrong header would pass there);
-//   - siteId=default is substituted into the {siteId} path segment.
+//   - siteId=default is resolved to the site's id (once, at Configure) and
+//     substituted into the {siteId} path segment.
 //
 // allowInsecure=true lets the provider trust httptest's self-signed cert, which
 // also exercises A3's insecure transport against a real TLS handshake.
 func TestWirePath(t *testing.T) {
 	const apiKey = "wire-secret-key"
+	const siteUUID = "6a1b2c3d-0000-4000-8000-0000000000aa"
 
 	var mu sync.Mutex
-	var gotKey, gotPath string
+	var keys, paths []string
 
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
-		gotKey, gotPath = r.Header.Get("X-API-Key"), r.URL.Path
+		keys, paths = append(keys, r.Header.Get("X-API-Key")), append(paths, r.URL.Path)
 		mu.Unlock()
 
 		w.Header().Set("Content-Type", "application/json")
-		// A complete (empty) page envelope: OnPostInvoke sees data+totalCount,
-		// finds the set already complete (0 >= 0) and issues no follow-up GET,
-		// returning a map — so the framework never reaches its non-:list
-		// type-assert to map[string]any. The body is just a stub to keep
-		// Invoke from erroring; this test asserts on the request, not the result.
+		if strings.HasSuffix(r.URL.Path, "/v1/sites") {
+			_, _ = w.Write([]byte(`{"count":1,"data":[{"id":"` + siteUUID + `","internalReference":"default","name":"Default"}],` +
+				`"limit":200,"offset":0,"totalCount":1}`))
+			return
+		}
+		// A complete (empty) page envelope: no follow-up page. This test
+		// asserts on the requests, not the result.
 		_, _ = w.Write([]byte(`{"count":0,"data":[],"limit":25,"offset":0,"totalCount":0}`))
 	}))
 	defer srv.Close()
 
-	// The framework swaps only the host of the generated server URL; apiHost is a
-	// bare host:port (no scheme), which is exactly what OnConfigure requires.
+	// apiHost is a bare host:port (no scheme), which is exactly what
+	// OnConfigure requires.
 	apiHost := strings.TrimPrefix(srv.URL, "https://")
 
-	// makeProvider stores the framework handle on the provider struct (no package
-	// globals), so each test's provider is self-contained — nothing to restore.
-	rp, err := makeProvider(
+	fw, err := makeProvider(
 		nil, "unifi", "0.0.0-test",
 		readArtifact(t, "schema.json"),
 		readArtifact(t, "openapi_generated.yml"),
@@ -80,6 +84,7 @@ func TestWirePath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("makeProvider: %v", err)
 	}
+	rp := wrapPlugin(t, fw)
 
 	ctx := context.Background()
 	if _, err := rp.Configure(ctx, &pulumirpc.ConfigureRequest{
@@ -111,8 +116,13 @@ func TestWirePath(t *testing.T) {
 		invoke(t, "unifi:index:listCountries")
 		mu.Lock()
 		defer mu.Unlock()
-		if gotKey != apiKey {
-			t.Errorf("X-API-Key on the wire = %q, want bare key %q", gotKey, apiKey)
+		if len(keys) == 0 {
+			t.Fatal("no request")
+		}
+		for i, k := range keys {
+			if k != apiKey {
+				t.Errorf("X-API-Key on %s = %q, want bare key %q", paths[i], k, apiKey)
+			}
 		}
 	})
 
@@ -120,12 +130,13 @@ func TestWirePath(t *testing.T) {
 		invoke(t, "unifi:wifi:listBroadcasts")
 		mu.Lock()
 		defer mu.Unlock()
-		const wantSuffix = "/v1/sites/default/wifi/broadcasts"
-		if !strings.HasSuffix(gotPath, wantSuffix) {
-			t.Errorf("request path = %q, want suffix %q (siteId=default substituted)", gotPath, wantSuffix)
+		got := paths[len(paths)-1]
+		wantSuffix := "/v1/sites/" + siteUUID + "/wifi/broadcasts"
+		if !strings.HasSuffix(got, wantSuffix) {
+			t.Errorf("request path = %q, want suffix %q (siteId=default resolved and substituted)", got, wantSuffix)
 		}
-		if strings.Contains(gotPath, "{") {
-			t.Errorf("request path %q still contains an unsubstituted {param}", gotPath)
+		if strings.Contains(got, "{") {
+			t.Errorf("request path %q still contains an unsubstituted {param}", got)
 		}
 	})
 }

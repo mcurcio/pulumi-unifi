@@ -25,3 +25,9 @@ func Serve(providerName, version string, pulumiSchema, openapiDocBytes, metadata
 		cmdutil.ExitError(err.Error())
 	}
 }
+
+// New builds the framework's server from the generated files, with no
+// engine host (tests that compare what it sends with the engine's).
+func New(providerName, version string, pulumiSchema, openapiDocBytes, metadataBytes []byte) (rpc.ResourceProviderServer, error) {
+	return makeProvider(nil, providerName, version, pulumiSchema, openapiDocBytes, metadataBytes)
+}
