@@ -21,7 +21,7 @@ import (
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/engine"
 	officialgen "github.com/mcurcio/pulumi-unifi/provider/pkg/gen"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/kind"
-	"github.com/mcurcio/pulumi-unifi/provider/pkg/private"
+	"github.com/mcurcio/pulumi-unifi/provider/pkg/uosmodel"
 )
 
 // reserved property names (Pulumi) that a field may not take unrenamed.
@@ -85,9 +85,9 @@ func MarshalSurface(s *engine.Surface) ([]byte, error) {
 
 // Generate merges the model kinds into the spec stage (golden: the stage
 // schema). The model is required: there is no build without it.
-func Generate(m *kind.Model, o *private.Overrides, golden []byte) (*Output, error) {
+func Generate(m *kind.Model, o *uosmodel.Overrides, golden []byte) (*Output, error) {
 	if m == nil {
-		return nil, errors.New("private gen: no model (the pinned UniFi OS Server model is required)")
+		return nil, errors.New("model gen: no model (the pinned UniFi OS Server model is required)")
 	}
 	if err := o.Resolve(m); err != nil {
 		return nil, err
@@ -101,7 +101,7 @@ func Generate(m *kind.Model, o *private.Overrides, golden []byte) (*Output, erro
 	}
 	g := &generator{m: m, o: o, spec: &spec, types: map[string]pschema.ComplexTypeSpec{}}
 	surf := &engine.Surface{Source: engine.SurfaceSource{UOSVersion: m.Source.UOSVersion, NetworkVersion: m.Source.NetworkVersion}}
-	exp := append([]private.Expose(nil), o.Expose...)
+	exp := append([]uosmodel.Expose(nil), o.Expose...)
 	sort.Slice(exp, func(i, j int) bool { return exp[i].Token < exp[j].Token })
 	var errs []string
 	var notServed []NotServed
@@ -125,11 +125,11 @@ func Generate(m *kind.Model, o *private.Overrides, golden []byte) (*Output, erro
 		surf.Kinds = append(surf.Kinds, k)
 	}
 	if len(errs) > 0 {
-		return nil, errors.New("private gen:\n  " + strings.Join(errs, "\n  "))
+		return nil, errors.New("model gen:\n  " + strings.Join(errs, "\n  "))
 	}
 	for name, t := range g.types {
 		if _, clash := spec.Types[name]; clash {
-			return nil, fmt.Errorf("private gen: type %s already exists in the official schema", name)
+			return nil, fmt.Errorf("model gen: type %s already exists in the official schema", name)
 		}
 		if spec.Types == nil {
 			spec.Types = map[string]pschema.ComplexTypeSpec{}
@@ -155,7 +155,7 @@ func Generate(m *kind.Model, o *private.Overrides, golden []byte) (*Output, erro
 // notServedReason says why an exposed kind is not served on this Network
 // version; "" when it is served. Only a variant-exception kind carries
 // servedFrom, and without it it is not served.
-func notServedReason(e private.Expose, network string) string {
+func notServedReason(e uosmodel.Expose, network string) string {
 	if e.Variant == nil && e.ServedFrom == "" {
 		return ""
 	}
@@ -206,7 +206,7 @@ func leadingInt(s string) int {
 // listed values. So a new official variant (an official IPV6 ACL rule) fails
 // generation, and the variant exception moves to the official API
 // (private-binding.md §S2.7, rule 3 of the exception).
-func CheckTwinVariants(o *private.Overrides, golden []byte) error {
+func CheckTwinVariants(o *uosmodel.Overrides, golden []byte) error {
 	var spec pschema.PackageSpec
 	if err := json.Unmarshal(golden, &spec); err != nil {
 		return fmt.Errorf("parsing the golden schema: %w", err)
@@ -250,14 +250,14 @@ func CheckTwinVariants(o *private.Overrides, golden []byte) error {
 	}
 	if len(errs) > 0 {
 		sort.Strings(errs)
-		return errors.New("private gen:\n  " + strings.Join(errs, "\n  "))
+		return errors.New("model gen:\n  " + strings.Join(errs, "\n  "))
 	}
 	return nil
 }
 
 type generator struct {
 	m     *kind.Model
-	o     *private.Overrides
+	o     *uosmodel.Overrides
 	spec  *pschema.PackageSpec
 	types map[string]pschema.ComplexTypeSpec
 }
@@ -268,10 +268,10 @@ type facts struct {
 	rename                                                                   map[string]string
 }
 
-func (g *generator) facts(r private.Ref) (*facts, error) {
+func (g *generator) facts(r uosmodel.Ref) (*facts, error) {
 	f := &facts{createOnly: map[string]bool{}, notReturned: map[string]bool{}, notSecret: map[string]bool{},
 		implicitRequired: map[string]bool{}, outputOnly: map[string]bool{}, hidden: map[string]bool{}, defaults: map[string]json.RawMessage{}, rename: map[string]string{}}
-	for dst, ls := range map[*map[string]bool][]private.FieldList{&f.createOnly: g.o.CreateOnly, &f.notReturned: g.o.NotReturned,
+	for dst, ls := range map[*map[string]bool][]uosmodel.FieldList{&f.createOnly: g.o.CreateOnly, &f.notReturned: g.o.NotReturned,
 		&f.notSecret: g.o.NotSecret, &f.implicitRequired: g.o.ImplicitRequired, &f.outputOnly: g.o.OutputOnly,
 		&f.hidden: g.o.Hidden} {
 		for _, l := range ls {
@@ -322,7 +322,7 @@ func normalizeYAML(v any) any {
 	}
 }
 
-func (g *generator) kind(e private.Expose) (*engine.Kind, error) {
+func (g *generator) kind(e uosmodel.Expose) (*engine.Kind, error) {
 	mk := g.m.Find(e.APIName(), e.Kind)
 	if mk == nil {
 		return nil, fmt.Errorf("%s: not in the model", e.Ref)
@@ -340,7 +340,7 @@ func (g *generator) kind(e private.Expose) (*engine.Kind, error) {
 		return nil, fmt.Errorf("%s: verbs: %s contradicts the model's %s", e.Ref, e.Verbs, verbs)
 	}
 	need := "CUD" // a collection resource creates, updates and deletes
-	if e.ShapeName() == private.ShapeSingleton {
+	if e.ShapeName() == uosmodel.ShapeSingleton {
 		need = "RU" // a singleton is read and updated; create adopts, delete releases
 	}
 	for _, v := range need {
@@ -380,7 +380,7 @@ func (g *generator) kind(e private.Expose) (*engine.Kind, error) {
 	if k.CreatePath == "" {
 		k.CreatePath = k.Collection
 	}
-	if e.ShapeName() == private.ShapeSingleton {
+	if e.ShapeName() == uosmodel.ShapeSingleton {
 		// A singleton is named by its site (docs/design/public-surface.md
 		// §3.1); the section name stays a legacy import id.
 		k.Shape, k.KeyedBySite = engine.ShapeSingleton, true

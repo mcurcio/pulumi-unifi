@@ -20,7 +20,7 @@ SPEC         := openapi/unifi-network-$(SPEC_VERSION).json
 # the second codegen input next to the spec (docs/design/public-surface.md
 # §7.3). It is fetched into a cache OUTSIDE the repo, never committed; the
 # model extracted from it is the gitignored build/uos/model.json (digest-
-# verified against provider/pkg/private/testdata/digests.txt by the generator).
+# verified against provider/pkg/uosmodel/testdata/digests.txt by the generator).
 # UOS_MODEL=<path> uses an already extracted model instead.
 include uos/pin.env
 UOS_CACHE    ?= $(if $(UNIFI_UOS_CACHE),$(UNIFI_UOS_CACHE),$(HOME)/.cache/pulumi-unifi/uos)
@@ -263,7 +263,7 @@ uos-model:: $(UOS_MODEL)
 # tests when build/uos/model.json is present, and skips them otherwise.)
 model-check:: $(UOS_MODEL)
 	cd provider && UNIFI_REQUIRE_UOS_MODEL=1 UNIFI_UOS_MODEL=$(abspath $(UOS_MODEL)) \
-		UNIFI_UOS_INSTALLER=$(wildcard $(UOS_INSTALLER_FILE)) go test -count=1 -v -run 'TestPrivate|TestUnified|TestPublicSurfaceNoLeak|TestAliasesNeverShadow|TestGenerateRequiresModel|TestOneBuildOutput|TestEveryResourceHasGetter' ./pkg/private/ ./pkg/private/gen/ ./pkg/unified/
+		UNIFI_UOS_INSTALLER=$(wildcard $(UOS_INSTALLER_FILE)) go test -count=1 -v -run 'TestPrivate|TestUnified|TestPublicSurfaceNoLeak|TestAliasesNeverShadow|TestGenerateRequiresModel|TestOneBuildOutput|TestEveryResourceHasGetter' ./pkg/uosmodel/ ./pkg/uosmodel/gen/ ./pkg/unified/
 
 # The former name of model-check (one release).
 private-check:: model-check

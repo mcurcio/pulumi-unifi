@@ -328,7 +328,7 @@ func outputOnlyPins() []string {
 }
 
 // Singletons returns the engine-served singleton entries, sorted by token. The
-// gen pass builds their schema; the private generator writes them into the
+// gen pass builds their schema; the model generator (uosmodel/gen) writes them into the
 // plugin's surface so the dispatcher can route them.
 func Singletons() []Singleton {
 	out := append([]Singleton(nil), loadMappings().Singletons...)

@@ -1,7 +1,8 @@
-// Package private holds the private-API binding's committed editorial facts
-// (kinds.yaml) and, in later slices, its generator, engine and HTTP binding
-// (docs/design/private-binding.md).
-package private
+// Package uosmodel holds the committed editorial facts about the kinds taken
+// from the UniFi OS Server model (kinds.yaml) and the model-backed checks; its
+// gen subpackage merges those kinds into the stage schema
+// (docs/design/private-binding.md, docs/design/public-surface.md section 6.1).
+package uosmodel
 
 import (
 	"bytes"

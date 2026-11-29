@@ -13,7 +13,7 @@ import (
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/internal/fakectl"
 )
 
-// orderingSurface is the ordering kind alone, as private/gen's officialKinds
+// orderingSurface is the ordering kind alone, as uosmodel/gen's officialKinds
 // writes it (with its public token): a singleton keyed by its site with one
 // leadingBlock field.
 const orderingSurface = `{"kinds":[{"api":"official","collection":"","createPath":"","envelope":"","fields":` +

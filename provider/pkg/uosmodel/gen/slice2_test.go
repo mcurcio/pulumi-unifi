@@ -14,7 +14,7 @@ import (
 
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/engine"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/kind"
-	"github.com/mcurcio/pulumi-unifi/provider/pkg/private"
+	"github.com/mcurcio/pulumi-unifi/provider/pkg/uosmodel"
 )
 
 // slice2Model is synthModel plus a discriminated twin ("acl-rules", whose
@@ -73,9 +73,9 @@ defaults:
   - {kind: Setting.tick, api: classic, field: mode, value: auto, source: t}
 `
 
-func parse2(t *testing.T, y string) *private.Overrides {
+func parse2(t *testing.T, y string) *uosmodel.Overrides {
 	t.Helper()
-	o, err := private.Parse([]byte(y))
+	o, err := uosmodel.Parse([]byte(y))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +187,7 @@ func TestSlice2GenRejects(t *testing.T) {
 		"variant not in enum":   {"value: IPV6}", "value: IPV7}", "not a value of the model's enum"},
 	} {
 		y := strings.Replace(slice2YAML, c.from, c.to, 1)
-		o, err := private.Parse([]byte(y))
+		o, err := uosmodel.Parse([]byte(y))
 		if err == nil {
 			_, err = Generate(slice2Model(), o, g)
 		}
@@ -203,7 +203,7 @@ func TestSlice2GenRejects(t *testing.T) {
 // the official API (G-Q4 variant exception, rule 3).
 func TestTwinVariantsMatchTheGolden(t *testing.T) {
 	g := golden(t)
-	o, err := private.Load()
+	o, err := uosmodel.Load()
 	if err != nil {
 		t.Fatal(err)
 	}

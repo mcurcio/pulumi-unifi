@@ -10,7 +10,7 @@ import (
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/engine"
 	officialgen "github.com/mcurcio/pulumi-unifi/provider/pkg/gen"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/kind"
-	"github.com/mcurcio/pulumi-unifi/provider/pkg/private"
+	"github.com/mcurcio/pulumi-unifi/provider/pkg/uosmodel"
 )
 
 // describeResource is the domain-terms description of a model kind, by its
@@ -19,7 +19,7 @@ import (
 var describeResource = officialgen.ResourceDescription
 
 // resource builds the Pulumi resource spec of one kind.
-func (g *generator) resource(e private.Expose, k *engine.Kind) (pschema.ResourceSpec, error) {
+func (g *generator) resource(e uosmodel.Expose, k *engine.Kind) (pschema.ResourceSpec, error) {
 	keys := make([]string, 0, len(k.NaturalKey))
 	for _, p := range k.NaturalKey {
 		keys = append(keys, "`"+propPath(k, p)+"`")

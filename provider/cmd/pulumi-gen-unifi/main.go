@@ -31,8 +31,8 @@ import (
 
 	providerSchemaGen "github.com/mcurcio/pulumi-unifi/provider/pkg/gen"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/kind"
-	"github.com/mcurcio/pulumi-unifi/provider/pkg/private"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/unified"
+	"github.com/mcurcio/pulumi-unifi/provider/pkg/uosmodel"
 	providerVersion "github.com/mcurcio/pulumi-unifi/provider/pkg/version"
 )
 
@@ -69,7 +69,7 @@ func main() {
 	flag.StringVar(&version, "version", providerVersion.Version, "provider version (unused: the schema carries none)")
 	flag.StringVar(&specPath, "spec", filepath.Join("openapi", providerSchemaGen.SpecFileName()), "path to the pinned OpenAPI spec (fetched at build by openapi/fetch.sh)")
 	flag.StringVar(&modelPath, "model", "", "path to the pinned UniFi OS Server model (build/uos/model.json; make fetch)")
-	flag.StringVar(&digestsPath, "digests", filepath.Join("provider", "pkg", "private", "testdata", "digests.txt"), "the committed digests; the model must match its model.json line")
+	flag.StringVar(&digestsPath, "digests", filepath.Join("provider", "pkg", "uosmodel", "testdata", "digests.txt"), "the committed digests; the model must match its model.json line")
 	flag.StringVar(&outDir, "out", filepath.Join("provider", "cmd", "pulumi-resource-unifi"), "directory to write generated artifacts into")
 	flag.Parse()
 	_ = version
@@ -105,7 +105,7 @@ func generate(specPath, modelPath, digestsPath, outDir string) error {
 	if err != nil {
 		return err
 	}
-	o, err := private.Load()
+	o, err := uosmodel.Load()
 	if err != nil {
 		return err
 	}

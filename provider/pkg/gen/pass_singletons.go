@@ -15,7 +15,7 @@ import (
 // (docs/design/private-binding.md §S2.5) from the spec's own PUT body for that
 // path. Its path is in excludedPaths, so pulschema never saw it and the framework
 // has no CRUD entry for it: the engine serves it through the official binding,
-// and the private generator copies the entry into the plugin's surface.
+// and the model generator (uosmodel/gen) copies the entry into the plugin's surface.
 //
 // The resource is generated, not hand-written: the managed list is the PUT
 // body's `property` (it must be a required array of strings), and the merge

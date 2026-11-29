@@ -45,7 +45,7 @@ beezly spec (pinned SHA, openapi/fetch.sh)      UniFi OS Server installer (pinne
    └─▶ FixOpenAPIDoc + ExcludedPaths               └─▶ uos-extract ─▶ build/uos/model.json
           └─▶ pulschema + stage passes (gen)                │   (digest-verified, gitignored)
                  └─▶ spec stage ─────────────┬──────────────┘
-                                            ▼  privategen.Generate: merge the model kinds
+                                            ▼  modelgen.Generate: merge the model kinds
                           gen.ApplyPublicSurface: unifi:<module>:<Name>, aliases, type names
                                             ▼  (provider/pkg/unified: the one generate path)
             schema.json + metadata.json + openapi_generated.yml + surface.json
@@ -60,7 +60,7 @@ spec, the model, `schema.json` (the ONE schema, served by GetSchema and handed t
 `metadata.json` (spec-only CRUD map), `provider/pkg/gen/testdata/spec-stage.golden.json` (the
 public naming of the spec kinds, model-free, an internal fixture never served),
 `provider/pkg/gen/testdata/tokens.txt` (every resource, function and type token of the unified
-schema), `leak-allowlist.txt`, and `provider/pkg/private/testdata/digests.txt` (hashes of the model,
+schema), `leak-allowlist.txt`, and `provider/pkg/uosmodel/testdata/digests.txt` (hashes of the model,
 schema.json, surface.json). `make build`/`make test` fetch + regenerate on demand; the first build
 on a machine downloads the 875 MB installer once unless `UOS_INSTALLER=` or `UOS_MODEL=` is given.
 
@@ -230,7 +230,7 @@ Server** with a minted `X-API-Key` (Network app → Settings → Integrations).
   lifecycle for every engine-served kind and knows Kinds, not wire formats; `provider/pkg/binding/
   {official,v2,classic}` know wire formats, not Pulumi; `provider/pkg/controller` is the one client (TLS
   policy, `X-API-Key`, 429 retry, the one site resolver). `provider/pkg/unified` is the one generate
-  path (gen + the model merge + public naming); `provider/pkg/private` keeps the overrides, the model
+  path (gen + the model merge + public naming); `provider/pkg/uosmodel` keeps the overrides, the model
   gen and the model checks. `TestLayerBoundaries` checks the imports, `TestNoBackendInMessages` the
   runtime messages; `TestNoWirePathInErrors` (dispatch) the values: no error names a URL, an API
   path or a backend (the request goes to `logging.V(3)`).

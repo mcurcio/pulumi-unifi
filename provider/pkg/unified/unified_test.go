@@ -25,8 +25,8 @@ import (
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/engine"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/gen"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/kind"
-	"github.com/mcurcio/pulumi-unifi/provider/pkg/private"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/uos"
+	"github.com/mcurcio/pulumi-unifi/provider/pkg/uosmodel"
 )
 
 func repoFile(t *testing.T, rel string) string {
@@ -78,7 +78,7 @@ func model(t *testing.T) *kind.Model {
 func generate(t *testing.T) *Artifacts {
 	t.Helper()
 	m := model(t)
-	o, err := private.Load()
+	o, err := uosmodel.Load()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +100,7 @@ func schemaOf(t *testing.T, b []byte) pschema.PackageSpec {
 
 // TestGenerateRequiresModel: there is no build without the model kinds.
 func TestGenerateRequiresModel(t *testing.T) {
-	o, err := private.Load()
+	o, err := uosmodel.Load()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +138,7 @@ func TestUnifiedSurface(t *testing.T) {
 	pkg := schemaOf(t, a.Schema)
 	tokens := strings.Join(Tokens(pkg), "\n") + "\n"
 	tp := repoFile(t, "provider/pkg/gen/testdata/tokens.txt")
-	dp := repoFile(t, "provider/pkg/private/testdata/digests.txt")
+	dp := repoFile(t, "provider/pkg/uosmodel/testdata/digests.txt")
 	if os.Getenv("UPDATE_GOLDEN") == "1" {
 		if err := os.WriteFile(tp, []byte(tokens), 0o644); err != nil {
 			t.Fatal(err)

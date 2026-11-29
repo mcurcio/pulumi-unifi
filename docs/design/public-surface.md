@@ -825,9 +825,9 @@ build, one schema, one plugin, one SDK and one token scheme.
   `digests.txt`; there is no separate cache keyed by the model digest (§7.3). `UOS_MODEL=<path>` uses
   an extracted model as given. CI restores `build/uos/model.json` with `actions/cache` keyed by the
   pins and the extractor sources.
-- **Package names.** `provider/pkg/private` is not yet renamed `uosmodel` (§6.1), and the digests stay
-  in `provider/pkg/private/testdata/digests.txt`. The one generate path lives in a new package,
-  `provider/pkg/unified`.
+- **Package names, built.** `provider/pkg/private` is renamed `provider/pkg/uosmodel` (§6.1), with
+  its `gen` subpackage; the digests moved with it to `provider/pkg/uosmodel/testdata/digests.txt`
+  (content unchanged). The one generate path lives in a separate package, `provider/pkg/unified`.
 - **Published docs.** Until D1 settles publishing model-derived names, `docs.yml` publishes **no** API
   reference (a placeholder page says so), never one rendered from the model-free spec-stage golden,
   which would be a second, smaller surface (`TestOnePublishedReference`). `make docs` renders the one

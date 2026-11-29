@@ -73,13 +73,13 @@ behaviour) are now goals of Part 2; its own goals and non-goals are in §S2.1.
 | `provider/pkg/uos/` | yes | Extractor library, standard library only: `archive.go` (find the ZIP appended to the ELF via EOCD + `io.SectionReader` → `image.tar` → the Network layer, found **by content** (the layer holding `usr/lib/unifi/lib/ace.jar`) → `ace.jar` → nested `internal-dependencies.jar`, streamed in memory); `classfile.go` (constant pool, `RuntimeVisible{,Parameter}Annotations`, `Signature`, `Code`); `routes.go` (port of `routes.py`); `dto.go` (port of `dto.py --crud`: types, enums following `@JsonValue`, required, `@Value.Default` constant returns, `@Length`/`@Size`, custom validator messages, `@JsonTypeInfo`/`@JsonSubTypes`); `fields.go` (`api/fields/*.json`); `secrets.go` (`sensitive_metadata.json`); `model.go` (assembles `kind.Model`). |
 | `provider/pkg/kind/` | yes | The one Kind/Field model (frame §2) plus a canonical serializer (sorted keys, sorted kinds, no timestamps or paths). Shared by the extractor, the generator and the engine. |
 | `provider/cmd/pulumi-gen-unifi` | yes | New subcommands `uos-extract -installer F -out build/uos/model.json` and `private -model M -overrides O -golden S -out DIR`. |
-| `provider/pkg/private/kinds.yaml` | yes | Overrides and exposure allowlist (§6). Embedded. |
-| `provider/pkg/private/gen/` | yes | Model + overrides + golden → `schema.merged.json` + `surface.json` (named `private.json` until slice 2 step 2); collision checks; reserved names. |
+| `provider/pkg/uosmodel/kinds.yaml` (was `provider/pkg/private/`, renamed before the contract freeze) | yes | Overrides and exposure allowlist (§6). Embedded. |
+| `provider/pkg/uosmodel/gen/` | yes | Model + overrides + golden → `schema.merged.json` + `surface.json` (named `private.json` until slice 2 step 2); collision checks; reserved names. |
 | `provider/pkg/engine/` (was `provider/pkg/private/engine/`, moved in slice 2 step 2) | yes | Rules 1-3, G-Q1, Check, Diff, import by natural key, for every engine-served kind (§S2.2). Knows nothing about HTTP. |
 | `provider/pkg/binding/{v2,classic}/` (was `provider/pkg/private/binding/`, split in slice 2 step 2) | yes | HTTP for the private API: v2 paths, and the classic `{meta,data}` envelope; list+filter when item GET is 405; the wire (TLS, `allowInsecure`, key, 429 retry) is `provider/pkg/controller`'s. |
 | `provider/pkg/dispatch/` (was `provider/pkg/private/dispatch.go`, moved in slice 2 step 2) | yes | Wraps the framework's `ResourceProviderServer`: a token in `surface.json` → engine; another `unifi:network:*` → refused; all else → framework (§4). |
-| `provider/pkg/private/testdata/tokens.txt` | yes | Golden list of our private token names (4 lines). |
-| `provider/pkg/private/testdata/digests.txt` | yes | SHA-256 of canonical `model.json` and of the generated `schema.merged.json` + `surface.json` for the pin. Hashes only, no Ubiquiti text. |
+| `provider/pkg/private/testdata/tokens.txt` | removed | Was the golden list of the model token names; now part of `provider/pkg/gen/testdata/tokens.txt`. |
+| `provider/pkg/uosmodel/testdata/digests.txt` | yes | SHA-256 of canonical `model.json` and of the generated `schema.merged.json` + `surface.json` for the pin. Hashes only, no Ubiquiti text. |
 | `provider/pkg/uos/testdata/*.java` + `*.class` | yes | Self-written synthetic classes that carry the same annotations, for Tier-1 parser tests. No Ubiquiti bytes. |
 | `test/e2e-private/` | yes | `run.sh` (boot, forward, ready, test, teardown), `fwd/main.go` (static TCP forwarder), `program/__main__.py` + `Pulumi.yaml`, Go driver `e2e_test.go` (`//go:build e2e_private`). |
 | `tools/uos-extract/` | yes (as is) | The research prototype stays as the **differential oracle** (`make uos-parity`). Not in the build. |
@@ -130,7 +130,7 @@ Field {wireName, type: string|int|number|bool|uuid|enum|array|object|map, enum[]
 | Merge | Deterministic: golden resources/functions/types/config plus the private ones, sorted, serialized with the existing `serialize.go`. The plugin embeds `schema.merged.json` and returns it from GetSchema. `python_sdk` runs `gen-sdk` on `schema.merged.json`. With `PRIVATE=0` that file equals the golden, so the SDK, determinism and sdk-smoke jobs see no change. |
 | Embeds | `main.go` embeds `schema.merged.json` and `private.json` (both gitignored; written by `generate_schema`, as `openapi_generated.yml` is today). The framework still gets the official `schema.json` + metadata, so its checks are untouched. |
 
-## 6. Overrides file (`provider/pkg/private/kinds.yaml`, committed)
+## 6. Overrides file (`provider/pkg/uosmodel/kinds.yaml`, committed)
 
 The only committed place for private route and field names: a small, hand-written set of facts
 (go-unifi carries about 580 lines of comparable patches). Every entry carries `source:`, the evidence

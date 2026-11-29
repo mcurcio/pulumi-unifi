@@ -1,9 +1,9 @@
 package gen
 
-// Model-backed gates of the generated private surface (make private-check).
+// Model-backed gates of the generated private surface (make model-check).
 // They need the extracted model (UNIFI_UOS_MODEL, from `make uos-model`).
 // Without it each test logs "NOT RUN (no model)" and skips; with
-// UNIFI_REQUIRE_UOS_MODEL=1 (set by private-check) a skip is a failure. The
+// UNIFI_REQUIRE_UOS_MODEL=1 (set by model-check) a skip is a failure. The
 // committed goldens hold hashes and token names only (design §9).
 
 import (
@@ -13,7 +13,7 @@ import (
 	"testing"
 
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/kind"
-	"github.com/mcurcio/pulumi-unifi/provider/pkg/private"
+	"github.com/mcurcio/pulumi-unifi/provider/pkg/uosmodel"
 )
 
 func notRun(t *testing.T, why string) {
@@ -28,7 +28,7 @@ func realModel(t *testing.T) *kind.Model {
 	t.Helper()
 	p := os.Getenv("UNIFI_UOS_MODEL")
 	if p == "" {
-		notRun(t, "no model: UNIFI_UOS_MODEL unset; run make private-check")
+		notRun(t, "no model: UNIFI_UOS_MODEL unset; run make model-check")
 	}
 	b, err := os.ReadFile(p)
 	if err != nil {
@@ -44,7 +44,7 @@ func realModel(t *testing.T) *kind.Model {
 func generateReal(t *testing.T) *Output {
 	t.Helper()
 	m := realModel(t)
-	o, err := private.Load()
+	o, err := uosmodel.Load()
 	if err != nil {
 		t.Fatal(err)
 	}

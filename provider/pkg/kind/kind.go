@@ -1,6 +1,6 @@
 // Package kind is the one Kind/Field model of the UniFi Network app's private
 // API (docs/design/private-binding.md §3; frame §2). The extractor
-// (provider/pkg/uos) writes it, the private generator and engine read it.
+// (provider/pkg/uos) writes it, the model generator (uosmodel/gen) and engine read it.
 //
 // The serialized model (build/uos/model.json) is a build artifact made from
 // Ubiquiti's installer: it is gitignored and never committed (design §9).

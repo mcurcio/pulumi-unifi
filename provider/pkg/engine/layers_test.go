@@ -21,15 +21,15 @@ func TestLayerBoundaries(t *testing.T) {
 		dir       string
 		forbidden []string
 	}{
-		{".", []string{"net/http", mod + "binding", mod + "controller", mod + "dispatch", mod + "gen", mod + "private", "github.com/pulumi/pulumi/sdk/v3/proto"}},
-		{"../binding/official", []string{"github.com/pulumi/", mod + "dispatch", mod + "private"}},
-		{"../binding/v2", []string{"github.com/pulumi/", mod + "dispatch", mod + "private", mod + "binding/classic"}},
-		{"../binding/classic", []string{"github.com/pulumi/", mod + "dispatch", mod + "private", mod + "binding/v2"}},
+		{".", []string{"net/http", mod + "binding", mod + "controller", mod + "dispatch", mod + "gen", mod + "uosmodel", "github.com/pulumi/pulumi/sdk/v3/proto"}},
+		{"../binding/official", []string{"github.com/pulumi/", mod + "dispatch", mod + "uosmodel"}},
+		{"../binding/v2", []string{"github.com/pulumi/", mod + "dispatch", mod + "uosmodel", mod + "binding/classic"}},
+		{"../binding/classic", []string{"github.com/pulumi/", mod + "dispatch", mod + "uosmodel", mod + "binding/v2"}},
 		{"../binding/internal/netapp", []string{"github.com/pulumi/", mod + "engine", mod + "dispatch"}},
 		{"../controller", []string{"github.com/pulumi/", mod + "engine", mod + "binding", mod + "dispatch"}},
-		{"../dispatch", []string{"net/http", mod + "gen", mod + "private"}},
+		{"../dispatch", []string{"net/http", mod + "gen", mod + "uosmodel"}},
 		{"../gen", []string{mod + "engine", mod + "binding", mod + "controller", mod + "dispatch"}},
-		{"../private/gen", []string{mod + "binding", mod + "controller", mod + "dispatch"}},
+		{"../uosmodel/gen", []string{mod + "binding", mod + "controller", mod + "dispatch"}},
 		{"../unified", []string{mod + "binding", mod + "controller", mod + "dispatch", mod + "provider"}},
 	}
 	for _, r := range rules {

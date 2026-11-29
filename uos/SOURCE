@@ -38,7 +38,7 @@ License
 -------
 Ubiquiti publishes these files under no license that permits redistribution.
 The repo commits only editorial facts (this pin, token names, and the few route
-and field names in provider/pkg/private/kinds.yaml, each with its evidence); see
+and field names in provider/pkg/uosmodel/kinds.yaml, each with its evidence); see
 docs/design/private-binding.md §9. TestNoUbiquitiArtifacts guards it.
 
 Refresh with ./fetch.sh (re-verifies the checksum above).

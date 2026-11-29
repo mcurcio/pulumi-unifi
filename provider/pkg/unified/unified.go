@@ -3,7 +3,7 @@
 // become ONE schema, one CRUD map, one fixed OpenAPI doc and one engine surface.
 //
 //	spec ─▶ gen.PulumiSchema (the spec stage, legacy names)
-//	model ─▶ privategen.Generate (the model kinds merged into the stage)
+//	model ─▶ modelgen.Generate (the model kinds merged into the stage)
 //	        ─▶ gen.ApplyPublicSurface (every kind named unifi:<module>:<Name>)
 //
 // Which backend serves a kind is kept only in surface.json (Kind.API), for
@@ -23,8 +23,8 @@ import (
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/engine"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/gen"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/kind"
-	"github.com/mcurcio/pulumi-unifi/provider/pkg/private"
-	privategen "github.com/mcurcio/pulumi-unifi/provider/pkg/private/gen"
+	"github.com/mcurcio/pulumi-unifi/provider/pkg/uosmodel"
+	modelgen "github.com/mcurcio/pulumi-unifi/provider/pkg/uosmodel/gen"
 )
 
 // ErrNoModel is Generate's error without a model: there is no build without
@@ -46,7 +46,7 @@ type Artifacts struct {
 
 // Generate builds the artifacts from the raw spec bytes, the model and the
 // overrides (kinds.yaml).
-func Generate(specBytes []byte, m *kind.Model, o *private.Overrides) (*Artifacts, error) {
+func Generate(specBytes []byte, m *kind.Model, o *uosmodel.Overrides) (*Artifacts, error) {
 	if m == nil {
 		return nil, ErrNoModel
 	}
@@ -58,7 +58,7 @@ func Generate(specBytes []byte, m *kind.Model, o *private.Overrides) (*Artifacts
 	if err != nil {
 		return nil, err
 	}
-	merged, err := privategen.Generate(m, o, stageBytes)
+	merged, err := modelgen.Generate(m, o, stageBytes)
 	if err != nil {
 		return nil, err
 	}
@@ -68,7 +68,7 @@ func Generate(specBytes []byte, m *kind.Model, o *private.Overrides) (*Artifacts
 	}
 	known := map[string]bool{}
 	for _, e := range o.Expose {
-		known[privategen.StageToken(e.Token)] = true
+		known[modelgen.StageToken(e.Token)] = true
 	}
 	renames, err := gen.ApplyPublicSurface(&gen.GenState{Pkg: &pkg, Meta: &meta, Doc: &fixed}, func(t string) bool { return known[t] })
 	if err != nil {
@@ -84,7 +84,7 @@ func Generate(specBytes []byte, m *kind.Model, o *private.Overrides) (*Artifacts
 	if err := addSupportedOn(&pkg, surface.Source.NetworkVersion); err != nil {
 		return nil, err
 	}
-	surf, err := privategen.MarshalSurface(surface)
+	surf, err := modelgen.MarshalSurface(surface)
 	if err != nil {
 		return nil, err
 	}

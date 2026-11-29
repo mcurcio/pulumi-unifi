@@ -1,10 +1,10 @@
-package private
+package uosmodel
 
-// Model-backed gates (make private-check). They need the extracted model
+// Model-backed gates (make model-check). They need the extracted model
 // (UNIFI_UOS_MODEL, written by `make uos-model`) and, for the determinism
 // check, the pinned installer (UNIFI_UOS_INSTALLER). Without them each test
 // logs "NOT RUN (no model)" and skips; with UNIFI_REQUIRE_UOS_MODEL=1 (set by
-// private-check) a skip is a failure instead.
+// model-check) a skip is a failure instead.
 
 import (
 	"bytes"
@@ -30,7 +30,7 @@ func modelBytes(t *testing.T) []byte {
 	t.Helper()
 	p := os.Getenv("UNIFI_UOS_MODEL")
 	if p == "" {
-		notRun(t, "no model: UNIFI_UOS_MODEL unset; run make private-check")
+		notRun(t, "no model: UNIFI_UOS_MODEL unset; run make model-check")
 	}
 	b, err := os.ReadFile(p)
 	if err != nil {
@@ -112,7 +112,7 @@ func TestPrivateModelPinnedAndCanonical(t *testing.T) {
 		return
 	}
 	if want := digests(t)["model.json"]; got != want {
-		t.Errorf("model.json sha256 %s, digests.txt says %s: review the model change, then UPDATE_GOLDEN=1 make private-check", got, want)
+		t.Errorf("model.json sha256 %s, digests.txt says %s: review the model change, then UPDATE_GOLDEN=1 make model-check", got, want)
 	}
 }
 

@@ -12,8 +12,8 @@ import (
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/engine"
 	officialgen "github.com/mcurcio/pulumi-unifi/provider/pkg/gen"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/kind"
-	"github.com/mcurcio/pulumi-unifi/provider/pkg/private"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/uos"
+	"github.com/mcurcio/pulumi-unifi/provider/pkg/uosmodel"
 )
 
 // golden is the spec stage (the legacy names the model kinds are merged
@@ -117,9 +117,9 @@ rename:
   - {kind: urnish, field: urn, property: urnName, source: "test"}
 `
 
-func synthOverrides(t *testing.T, extra string) *private.Overrides {
+func synthOverrides(t *testing.T, extra string) *uosmodel.Overrides {
 	t.Helper()
-	o, err := private.Parse([]byte(synthYAML + extra))
+	o, err := uosmodel.Parse([]byte(synthYAML + extra))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +128,7 @@ func synthOverrides(t *testing.T, extra string) *private.Overrides {
 
 // There is no build without the model (docs/design/public-surface.md §7.5).
 func TestGenerateRequiresModel(t *testing.T) {
-	o, err := private.Load()
+	o, err := uosmodel.Load()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,7 +213,7 @@ func TestGenerateRejects(t *testing.T) {
 	wants := map[string]string{"twin": "official", "verbs": "verbs", "official": "nope"}
 	for name, entry := range cases {
 		y := strings.Replace(synthYAML, "officialTwins:", entry+"officialTwins:", 1)
-		o, err := private.Parse([]byte(y))
+		o, err := uosmodel.Parse([]byte(y))
 		if err == nil {
 			_, err = Generate(synthModel(), o, g)
 		}
@@ -255,7 +255,7 @@ func TestFieldShape(t *testing.T) {
 outputOnly:
   - {kind: widgets, fields: [wifi_psk], source: "test"}
 `)
-	o.Rename = append(o.Rename, private.Rename{Ref: private.Ref{Kind: "widgets"}, Field: "rate_kbps", Property: "downloadLimitKbps", Source: "test"})
+	o.Rename = append(o.Rename, uosmodel.Rename{Ref: uosmodel.Ref{Kind: "widgets"}, Field: "rate_kbps", Property: "downloadLimitKbps", Source: "test"})
 	out, err := Generate(synthModel(), o, g)
 	if err != nil {
 		t.Fatal(err)

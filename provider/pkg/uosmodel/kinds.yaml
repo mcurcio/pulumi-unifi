@@ -5,7 +5,7 @@
 # comes from the extracted model (build/uos/model.json, gitignored), which is
 # built from the pinned UniFi OS Server installer (uos/pin.env).
 #
-# Rules (checked by provider/pkg/private, `make test` and `make private-check`):
+# Rules (checked by provider/pkg/uosmodel, `make test` and `make model-check`):
 #   - every entry carries `source:`, the evidence that justifies it;
 #   - `kind:` is the model's kind name: the collection for v2 kinds
 #     ("qos-rules"), the field-file name for classic kinds ("NetworkConf");
