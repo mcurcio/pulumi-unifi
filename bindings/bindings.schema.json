@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "bindings.schema.json",
+  "title": "UniFi provider bindings",
+  "description": "The format of bindings/<module>.yaml: the wire facts of one contract module, keyed by its public names. No public fact but the name it binds (docs/design/contract-first.md §3 C2, §4.2).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["module"],
+  "properties": {
+    "module": {"type": "string", "pattern": "^[a-z]+$"},
+    "resources": {
+      "type": "object",
+      "propertyNames": {"pattern": "^[A-Z][A-Za-z0-9]*$"},
+      "additionalProperties": {"$ref": "#/$defs/kind"}
+    },
+    "functions": {
+      "type": "object",
+      "propertyNames": {"pattern": "^(get|list)[A-Z][A-Za-z0-9]*$"},
+      "additionalProperties": {"$ref": "#/$defs/function"}
+    },
+    "docs": {
+      "type": "object",
+      "description": "Descriptions borrowed from the pinned spec, by JSON pointer, until the contract says them in its own words.",
+      "propertyNames": {"pattern": "^(resources|functions|types)\\.[A-Za-z0-9]+(\\.[A-Za-z0-9]+)*$"},
+      "additionalProperties": {"type": "string", "pattern": "^/"}
+    }
+  },
+  "$defs": {
+    "runtime": {"enum": ["framework", "engine"], "description": "Which lifecycle serves the kind (until the engine serves every kind)."},
+    "api": {"enum": ["official", "v2", "classic"], "description": "Which backend serves the kind: routing only, never public (I3)."},
+    "kind": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["runtime", "api"],
+      "properties": {
+        "runtime": {"$ref": "#/$defs/runtime"},
+        "api": {"$ref": "#/$defs/api"},
+        "kind": {"type": "string"},
+        "collection": {"type": "string"},
+        "listPath": {"type": "string"},
+        "itemPath": {"type": "string"},
+        "createPath": {"type": "string"},
+        "verbs": {"type": "array", "items": {"enum": ["create", "read", "update", "patch", "delete"]}},
+        "itemGet": {"type": "boolean"},
+        "listGet": {"type": "boolean"},
+        "createList": {"type": "boolean"},
+        "idField": {"type": "string"},
+        "envelope": {"enum": ["bare", "meta-data"]},
+        "singletonKey": {"type": "string"},
+        "variant": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["field", "value"],
+          "properties": {"field": {"type": "string"}, "value": {"type": "string"}}
+        },
+        "createDefaults": {"type": "object"},
+        "officialTokens": {"type": "array", "items": {"type": "string"}},
+        "versionPolicy": {"enum": ["exact"]},
+        "fields": {"type": "object", "additionalProperties": {"$ref": "#/$defs/field"}}
+      }
+    },
+    "function": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["runtime"],
+      "properties": {
+        "runtime": {"$ref": "#/$defs/runtime"},
+        "api": {"$ref": "#/$defs/api"},
+        "path": {"type": "string"}
+      }
+    },
+    "field": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "wire": {"type": "string"},
+        "type": {"enum": ["string", "int", "number", "bool", "uuid", "enum", "array", "object", "map", "date", "datetime", "any"]},
+        "enum": {"type": "array", "items": {"type": "string"}},
+        "items": {"$ref": "#/$defs/field"},
+        "values": {"$ref": "#/$defs/field"},
+        "fields": {"type": "object", "additionalProperties": {"$ref": "#/$defs/field"}},
+        "pattern": {"type": "string"},
+        "constraints": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "minLen": {"type": "integer"}, "maxLen": {"type": "integer"},
+            "minItems": {"type": "integer"}, "maxItems": {"type": "integer"},
+            "min": {"type": "number"}, "max": {"type": "number"},
+            "nonEmpty": {"type": "boolean"}
+          }
+        },
+        "default": {},
+        "nullable": {"type": "boolean"},
+        "readOnly": {"type": "boolean"},
+        "createOnly": {"type": "boolean"},
+        "notReturned": {"type": "boolean"},
+        "hidden": {"type": "boolean"},
+        "legacy": {"type": "array", "items": {"type": "string"}}
+      }
+    }
+  }
+}

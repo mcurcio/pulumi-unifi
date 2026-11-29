@@ -1,0 +1,164 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contract.schema.json",
+  "title": "UniFi provider contract",
+  "description": "The format of contract/: provider.yaml ($defs/provider) and one file per domain module ($defs/module). Public meaning only: no path, wire field name, backend, envelope or discriminator wire field (docs/design/contract-first.md §3 C2, §4.1).",
+  "$defs": {
+    "provider": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "description", "versions", "siteInput", "config"],
+      "properties": {
+        "name": {"type": "string", "pattern": "^[a-z]+$"},
+        "displayName": {"type": "string"},
+        "description": {"type": "string"},
+        "keywords": {"type": "array", "items": {"type": "string"}},
+        "homepage": {"type": "string"},
+        "license": {"type": "string"},
+        "repository": {"type": "string"},
+        "pluginDownloadURL": {"type": "string"},
+        "publisher": {"type": "string"},
+        "language": {"type": "object", "description": "Per-language SDK settings, emitted in the order written."},
+        "versions": {
+          "type": "object",
+          "description": "The Network and UniFi OS Server versions this release is built and tested for (an exact pin; contract-first.md §6.2).",
+          "additionalProperties": false,
+          "required": ["network", "uos"],
+          "properties": {"network": {"type": "string"}, "uos": {"type": "string"}}
+        },
+        "providerDescription": {"type": "string"},
+        "siteInput": {
+          "type": "object",
+          "description": "The text of the common optional siteId input of every siteScoped resource and function.",
+          "additionalProperties": false,
+          "required": ["resource", "function"],
+          "properties": {"resource": {"type": "string"}, "function": {"type": "string"}}
+        },
+        "config": {
+          "type": "object",
+          "propertyNames": {"pattern": "^[a-z][A-Za-z0-9]*$"},
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "description"],
+            "properties": {
+              "type": {"enum": ["string", "boolean", "integer"]},
+              "description": {"type": "string"},
+              "secret": {"type": "boolean"},
+              "env": {"type": "array", "items": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]*$"}}
+            }
+          }
+        }
+      }
+    },
+    "module": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["module"],
+      "properties": {
+        "module": {"enum": ["index", "network", "wifi", "firewall", "acl", "dns", "qos", "dpi", "vpn", "client", "device", "system"]},
+        "resources": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/typeName"},
+          "additionalProperties": {"$ref": "#/$defs/resource"}
+        },
+        "functions": {
+          "type": "object",
+          "propertyNames": {"pattern": "^(get|list)[A-Z][A-Za-z0-9]*$"},
+          "additionalProperties": {"$ref": "#/$defs/function"}
+        },
+        "types": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/typeName"},
+          "additionalProperties": {"$ref": "#/$defs/type"}
+        }
+      }
+    },
+    "typeName": {"type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$"},
+    "typeRef": {
+      "type": "string",
+      "description": "A named type: Name in this module, module:Name in another.",
+      "pattern": "^([a-z]+:)?[A-Z][A-Za-z0-9]*$"
+    },
+    "fields": {
+      "type": "object",
+      "propertyNames": {"pattern": "^[a-z][A-Za-z0-9]*$"},
+      "additionalProperties": {"$ref": "#/$defs/field"}
+    },
+    "resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fields"],
+      "properties": {
+        "description": {"type": "string"},
+        "aliases": {"type": "array", "items": {"type": "string"}, "description": "Former tokens; state under them migrates in place."},
+        "siteScoped": {"type": "boolean", "description": "Takes the common optional siteId input (a replacement on change)."},
+        "shape": {"enum": ["singleton"], "description": "One object per site, adopted on create and released on delete."},
+        "keyedBySite": {"type": "boolean", "description": "A singleton whose id is its site's."},
+        "naturalKey": {"type": "array", "items": {"type": "string"}, "description": "The fields an import by name matches."},
+        "getter": {"type": "string", "pattern": "^get[A-Z][A-Za-z0-9]*$"},
+        "fields": {"$ref": "#/$defs/fields", "description": "In declaration order: the required inputs are listed in it."}
+      }
+    },
+    "function": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["returns"],
+      "properties": {
+        "description": {"type": "string"},
+        "siteScoped": {"type": "boolean"},
+        "typedInputs": {"type": "boolean"},
+        "inputs": {"$ref": "#/$defs/fields"},
+        "returns": {"$ref": "#/$defs/typeRef"}
+      }
+    },
+    "type": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "description": {"type": "string"},
+        "enum": {"enum": ["string", "integer", "number"]},
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["value"],
+            "properties": {
+              "name": {"type": "string"},
+              "value": {"type": ["string", "integer", "number"]},
+              "description": {"type": "string"}
+            }
+          }
+        },
+        "fields": {"$ref": "#/$defs/fields"}
+      },
+      "dependentRequired": {"enum": ["values"], "values": ["enum"]}
+    },
+    "field": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "description": "A primitive, list (with items) or a named type.",
+          "anyOf": [{"enum": ["string", "integer", "number", "boolean", "any", "list"]}, {"$ref": "#/$defs/typeRef"}]
+        },
+        "items": {"$ref": "#/$defs/field"},
+        "oneOf": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/typeRef"}, "description": "A union of these object types."},
+        "discriminator": {"type": "string", "description": "The member field that tells a union's members apart."},
+        "description": {"type": "string"},
+        "required": {"type": "boolean"},
+        "outputRequired": {"type": "boolean"},
+        "outputOnly": {"type": "boolean"},
+        "const": {},
+        "default": {},
+        "replaceOnChange": {"type": "boolean"},
+        "secret": {"type": "boolean"},
+        "ordering": {"enum": ["leadingBlock"]},
+        "output": {"$ref": "#/$defs/field", "description": "The output side, where it differs from the input."}
+      },
+      "oneOf": [{"required": ["type"]}, {"required": ["oneOf", "discriminator"]}],
+      "dependentRequired": {"items": ["type"], "discriminator": ["oneOf"]}
+    }
+  }
+}
