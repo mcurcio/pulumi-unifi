@@ -19,12 +19,12 @@ is therefore an **offline/local tier, not stock CI** (see `test/e2e/README.md`).
 **one build, one schema, one plugin, one SDK, one token scheme** (docs/design/public-surface.md, built;
 its §14 records the deviations and what is left). Step 6c (serving IPv6 ACL rules) waits for a Network
 version that accepts them. The public API is a committed **contract** (docs/design/contract-first.md,
-steps 1-2 built, §12-§13): `contract/` (public meaning, one YAML per module) + `bindings/` (wire
+steps 1-3 built, §12-§14): `contract/` (public meaning, one YAML per module) + `bindings/` (wire
 facts) are the **only author** of `schema.json`, `surface.json` and `metadata.json`
 (`provider/pkg/contract`, `provider/pkg/unified`); the pinned spec and model feed conformance
 (`make conform`, blocking; `make propose`, advisory), the borrowed descriptions and the framework's
 runtime doc. To change the API, edit the contract; `make contract-delta` classifies the change.
-Remaining: contract-first steps 3-6, Phase 5 (release; publishing the model-derived kinds
+Every function is served by the engine (`Engine.Invoke`, step 3). Remaining: contract-first steps 4-6, Phase 5 (release; publishing the model-derived kinds
 is owner decision D1, decided: OK) and CI for Tier-1 only. Read [docs/DESIGN.md](docs/DESIGN.md) for architecture,
 [docs/BUILD-PLAN.md](docs/BUILD-PLAN.md) for the sequence. All work happens in this repo; **do not
 modify the separate `iac` repo** — consuming the SDK there is a later, separate effort.
@@ -73,7 +73,7 @@ on a machine downloads the 875 MB installer once unless `UOS_INSTALLER=` or `UOS
 
 Toolchain roles:
 - [pulschema](https://github.com/cloudy-sky-software/pulschema) — OpenAPI → Pulumi schema + CRUD endpoint map. Translates types/`$ref`, and **auto-derives resource grouping** from the path shape + verbs. A `oneOf`+`discriminator` body is split into **one resource per variant**, not a Pulumi tagged union.
-- [pulumi-provider-framework](https://github.com/cloudy-sky-software/pulumi-provider-framework) — generic Go HTTP CRUD runtime executing `metadata.json`. This is the plugin binary. It derives the **auth header name from the spec's security scheme** and swaps **only the server host** (`apiHost`) at runtime. The framework issues a single GET per list read; the provider's `OnPostInvoke` glue auto-aggregates `offset`/`limit` pages (limit 200) into one result.
+- [pulumi-provider-framework](https://github.com/cloudy-sky-software/pulumi-provider-framework) — generic Go HTTP CRUD runtime executing `metadata.json`. This is the plugin binary. It derives the **auth header name from the spec's security scheme** and swaps **only the server host** (`apiHost`) at runtime. It serves the official resources only (until contract-first step 4); no function reaches it. Its `OnPostInvoke` page aggregation stays as the reference the wire transcript test compares the engine with (until step 5).
 - `pulumi package gen-sdk` — emits language SDKs (Python first).
 
 The pipeline is **deterministic**: same contract + same pinned inputs → identical `schema.json`,
@@ -166,7 +166,9 @@ Server** with a minted `X-API-Key` (Network app → Settings → Integrations).
 ## Tests
 
 - **Tier 1 — `make test`** (no Docker): codegen determinism, spec sanitization, `FixOpenAPIDoc`, provider
-  callbacks. Default gate. **`make test-mock`** (Docker): reads a data source and dispatches
+  callbacks, and the wire transcript gate (`TestFunctionWireTranscripts`: every function's requests
+  under the engine equal the framework's, on `provider/pkg/internal/fakectl`). Default gate.
+  **`make test-mock`** (Docker): reads a data source (through the plugin's stack) and dispatches
   create/update/delete through the real provider over TLS against a Prism mock of
   `openapi_generated.yml` behind a Caddy TLS front (cert trusted via `allowInsecure`).
 - **Tier 2 — `make test-e2e`** (Docker + caps + the pinned installer; OFFLINE/local, not stock CI):
@@ -218,8 +220,9 @@ Server** with a minted `X-API-Key` (Network app → Settings → Integrations).
   stubs that die on the next `pulumi up` (read endpoint unknown). `coalesceDiscriminatedCRUD`
   (`provider/pkg/gen/schema.go`, deterministic, analogous to `FixOpenAPIDoc`) fills the missing
   R/U/D/P from the shared item path (`P_coll + "/{param}"`; the discriminator rides in the request
-  body) and prunes orphan keys → all 19 framework resources round-trip full CRUD; `crudMap` keys =
-  exactly the live resource + function tokens, minus the engine-served singletons (which have none).
+  body) and prunes orphan keys → all 19 framework resources round-trip full CRUD; the committed
+  `crudMap` (compiled from `bindings/`) holds exactly the framework-served resources (no function:
+  every function is the engine's).
   Long-term fix is upstream.
 - **Framework lifecycle corrections:** the framework reads the discriminated body's base only and PUTs
   the inputs alone, and an official PUT replaces the object. `provider/pkg/provider` (body.go, read.go,
@@ -247,13 +250,15 @@ Server** with a minted `X-API-Key` (Network app → Settings → Integrations).
   backend or envelope (C2, `LintSeparation`); a resource's fields are declared with its required
   inputs first, in their order; a union names its members and the discriminator field, and its
   mapping is the members' own constants. `bindings/<module>.yaml` carries `runtime` (framework |
-  engine, until step 4), `api`, paths/verbs, the variant, and an engine kind's wire fields;
+  engine, until step 4; every function is `engine`: a read on its `path`, or an engine kind's
+  getter with none), `api`, paths/verbs, the variant, and an engine kind's wire fields;
   `docs:` borrows spec text by pointer; `propertyNames:` binds a framework property's wire name.
   `provider/pkg/contract` imports no generator or runtime layer (TestLayerBoundaries);
   `provider/pkg/conform` checks the bindings against the pinned inputs and imports only the
   contract and the model types.
-- **Layers (private-binding.md §S2.2):** `provider/pkg/dispatch` routes (a token in `surface.json` →
-  the engine; else → the framework; no token prefix means anything); `provider/pkg/engine` is the one
+- **Layers (private-binding.md §S2.2):** `provider/pkg/dispatch` routes (a resource token in
+  `surface.json` → the engine; else → the framework; every function → the engine; no token prefix
+  means anything); `provider/pkg/engine` is the one
   lifecycle for every engine-served kind and knows Kinds, not wire formats; `provider/pkg/binding/
   {official,v2,classic}` know wire formats, not Pulumi; `provider/pkg/controller` is the one client (TLS
   policy, `X-API-Key`, 429 retry, the one site resolver). `provider/pkg/unified` is the one generate

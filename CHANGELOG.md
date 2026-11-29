@@ -302,6 +302,16 @@ always fails. Leave this subsection empty when there is no breaking change.
 
 ### Changed
 
+- **Every function is served by the engine** (docs/design/contract-first.md
+  §8 step 3), with the requests the framework sent (a list still reads every
+  page). A function's result now holds exactly the fields its type declares
+  (undeclared wire fields, such as a page's `offset` and `limit`, which the SDK
+  already dropped, are gone), and the secrets the controller sends are marked
+  secret, as the schema declares: the Wi-Fi broadcast getters' passphrases and
+  `client:getVoucher`'s code. A getter of a resource with a required name
+  (`dns:getARecord`, `firewall:getPolicy`, ...) also takes the name as its
+  `id`, as that resource's import does.
+
 - Every function's description names its domain ("Reads one QoS rule.",
   "Lists the DNS records.", "Reads one Wi-Fi AP group."), where it read
   "Reads one rule." for `qos:getRule`.
@@ -314,6 +324,10 @@ always fails. Leave this subsection empty when there is no breaking change.
   supported version.
 
 ### Fixed
+
+- A variant getter given the id of another variant's object answers not found
+  (`dns:getARecord` with a CNAME record's id returned that record, which the
+  SDK could not type), as the engine kinds' getters do.
 
 - Setting `siteId` to the provider's own site (its name or id) on a resource
   that had none, or removing such a `siteId`, is no change: it previewed as a

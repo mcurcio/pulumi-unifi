@@ -69,9 +69,11 @@ official API, released with a `PluginDownloadURL` and a published Python SDK. Wh
   per-variant tokens (only `create` binds); `coalesceDiscriminatedCRUD` — a deterministic gen
   post-process — fills the missing read/update/delete from the shared item path, so every resource
   round-trips instead of dying on the second `pulumi up`.
-- **List reads auto-aggregate pages** (`OnPostInvoke` follows `offset`/`limit` to completion, since
-  the framework issues only one GET) and **`allowInsecure`** swaps in a verification-skipping
-  transport for self-signed controllers.
+- **Every function is served by the engine** (`Engine.Invoke`; docs/design/contract-first.md §8
+  step 3): a getter reads by id (or a resource's natural key), a list reads every page
+  (`offset`/`limit`, 200 a page), and each result holds the fields the schema declares, secrets
+  marked secret. **`allowInsecure`** swaps in a verification-skipping transport for self-signed
+  controllers.
 - Test harness: a no-Docker unit gate (`make test`), a Prism-TLS-mock read + write-dispatch
   test (`make test-mock`), and the live tiers (`make test-e2e`, `make test-e2e-edge`,
   `make test-live`).

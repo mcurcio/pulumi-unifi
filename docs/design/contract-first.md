@@ -1,6 +1,6 @@
 # Design: contract-first, one lifecycle
 
-**Status:** step 1 (import) BUILT (§12 records it as built and its deviations); steps 2-6 PROPOSED, not built. D1 decided 2026-11-29 (§10, Q1).
+**Status:** steps 1-3 BUILT (§12-§14 record each as built and its deviations); steps 4-6 PROPOSED, not built. D1 decided 2026-11-29 (§10, Q1).
 
 **Basis:** branch `research/private-api-model-source` at `f657f86`. At that commit:
 - one build and one public surface ([public-surface.md](public-surface.md), built);
@@ -274,7 +274,7 @@ Lints pass. The importer is reviewed, its output is reviewed, and the output is 
 - **Retired:** `pass_public_surface.go`, the naming tables in `mappings.yaml`, `tokens.txt` and the spec-stage golden. `make contract-delta` replaces `make schema-delta`.
 - **Gate:** the live regression results are unchanged (67/15/7).
 
-**Step 3, `Engine.Invoke`.** Move every function to the engine, read-only kinds first (`device`, `client`, `vpn`, `dpi`, `index`).
+**Step 3, `Engine.Invoke`. BUILT (§14).** Move every function to the engine, read-only kinds first (`device`, `client`, `vpn`, `dpi`, `index`).
 
 Gates:
 - the regression read suites;
@@ -410,4 +410,27 @@ The tests that read the spec-stage golden or a generator run (the convention lin
 6. **Two docs-truth bijections still read gen tables.** `SecretConfigMatchesPipeline` and `ImmutableInputsMatchPipeline` compare `docs/api-standards.yaml` with `mappings.yaml`/gen tables that no longer feed the schema; their `...Realized` twins check the declarations against the contract's schema. Rebinding them to the contract is left for step 5.
 
 **Gates at this step.** `make test`, `make schema-check`, `make model-check`, determinism (two `make generate` runs: the four artifacts and `sdk/` identical, and identical to the step's start), `make test-sdk`, `make test-mock`, `make contract-delta` against step 1's commit (3 compatible binding changes: a patch), `make docs` (strict), `make test-regression` (98 entries: 91 passed, 0 failed, 7 blocked, unchanged) and `make test-live` (gRPC, CLI with the migration proof, edge: passed).
+
+## 14. As built: step 3
+
+Landed on `research/private-api-model-source` as four commits: `Engine.Invoke` and its gates; the read-only modules' functions (`device`, `client`, `vpn`, `dpi`, `index`: 25); the getters and lists of the framework-served resources (`acl`, `dns`, `firewall`, `network`, `system`, `wifi`: 27); the dispatcher's end of function routing to the framework.
+
+**What exists.**
+- **Engine-served functions.** A function binding with `runtime: engine` and a `path` is a read (`bindings/<module>.yaml`; an engine kind's getter keeps no path). `contract.Surface` compiles each into a surface `Function`: its path, whether it lists (`list<Plural>`), its site scope, a getter's pinned variant (its result type's one constant field), a getter's natural key (its resource's `naturalKey`, else a required `name` input, public-surface.md §3.4) with the collection it is matched in, and its **result shape**: the contract's result type compiled to wire names (through the `propertyNames` map), public names, secrecy and unions (by discriminator, the members' constants or enum values, as `Emit` maps them). All 52 framework functions are engine-served; `metadata.json`'s CRUD map holds resources only; the emitted schema did not change.
+- **`Engine.Invoke`** (`provider/pkg/engine/function.go`): a getter reads its object by id (a legacy prefixed id is stripped); not found, or another variant's object, falls back to the natural key in the collection, else is a not-found error naming the id; a document read (`index:getApplicationInfo`) takes no id; a list reads the collection whole. Every result is read through its shape: the declared fields only, each controller-sent secret marked secret, each union item the variant its discriminator selects.
+- **The official binding reads** (`provider/pkg/binding/official/read.go`, `engine.Reader`): an object by its path (404, or a 400 on an id, is no such object); a collection's first page in the console's default window (`offset=0&limit=25`), then `offset`/`limit` pages of 200 until `totalCount` (bounded, as `pagination.go` was).
+- **Dispatch:** every function goes to the engine (`Engine.Get` for an engine kind's getter, `Engine.Invoke` for the rest); one the surface does not list is `unknown function`. None reaches the framework.
+- **Gates:** `TestFunctionWireTranscripts` (dispatch, on `fakectl.Reads`): for each of the 52 functions, the requests (method, path, query, in order) under the engine equal those under the framework as it served functions before the step (`metadata.json` with each read path given back), with a list of 30 rows read in two pages, and the engine's answer equals the framework's on every field the result declares (a secret one marked secret, nothing undeclared). Unit tests of `Engine.Invoke`, the binding's paging and the compile; the `Check` mutations for an engine read without a path or an api.
+
+**Deviations.**
+1. **Read-only kinds are functions, not kinds with `verbs: [read]`** (§5.1). A read-only "kind" (a device, a client, a WAN) has no resource token, and its getter and its list return different types (`Device`, `DeviceSummary`), so the contract keeps them as functions and the binding gives each its path. Making them contract kinds would add public kinds, a contract change for later if it pays.
+2. **The first page asks for 25, not 200.** The framework sent the spec's parameter defaults (`offset=0&limit=25`, the default of every paged read the pin declares) on the first page, and the transcript gate requires the same wire. Asking for 200 first saves one request on a list of 26 to 200 rows; it is a wire change for after step 5.
+3. **Results are typed.** The framework returned the wire answer whole (renamed by the global name map), so undeclared fields (a page's `offset` and `limit`, fields the spec does not describe) reached the SDK, which drops them; the engine answers the declared fields only. The two getters with controller-sent secrets (`wifi:get*Broadcast` passphrases, `client:getVoucher` code) now mark them secret, as the schema declares.
+4. **Variant getters check their variant.** The framework answered `dns:getARecord` with a CNAME record's id with that record; the engine answers not found, as an engine kind's getter does.
+5. **Getters of framework-served resources take the natural key** (the name), as their import does; the framework took the id only.
+6. **A site name is resolved, not sent.** When the configured site's name could not be resolved at Configure, the framework put the name in the path; the engine resolves it on the call (the one resolver), so the console's own refusal of a name becomes the resolver's site-not-found.
+7. **`OnPostInvoke` stays** as the framework's reference that the transcript test compares with (built with `referenceMetadata`), until the framework is removed in step 5. The framework-level tests of paging and TLS run on that reference; `TestWirePath`, the mock read test and the live gRPC driver go through the plugin's stack.
+8. **The regression gate ran per group, not per module:** once with the read-only modules moved, once with every function moved (each a full `make test-regression`).
+
+**Gates at this step.** See the step's commits; the results are recorded below when run.
 
