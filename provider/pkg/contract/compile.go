@@ -651,6 +651,14 @@ func (s *shaper) field(mod string, f *Field) (*engine.Field, error) {
 			return nil, fmt.Errorf("type %s does not resolve", f.Type)
 		case t.Enum != "":
 			out.Type = shapeTypes[t.Enum]
+			if s.inputs && t.Enum == "string" {
+				// A kind's input holds one of the declared values (the
+				// framework validated it against the same closed set).
+				out.Type = "enum"
+				for _, ev := range t.Values {
+					out.Enum = append(out.Enum, fmt.Sprint(ev.Value))
+				}
+			}
 		default:
 			o, err := s.object(tm, short, t)
 			if err != nil {

@@ -2,14 +2,14 @@
 module: acl
 resources:
   Ipv4Rule:
-    runtime: framework
+    runtime: engine
     api: official
     collection: /v1/sites/{siteId}/acl-rules
     itemPath: /v1/sites/{siteId}/acl-rules/{aclRuleId}
     verbs: [create, read, update, delete]
     variant: {field: type, value: IPV4}
   MacRule:
-    runtime: framework
+    runtime: engine
     api: official
     collection: /v1/sites/{siteId}/acl-rules
     itemPath: /v1/sites/{siteId}/acl-rules/{aclRuleId}

@@ -1,17 +1,5 @@
 {
     "crudMap": {
-        "unifi:acl:Ipv4Rule": {
-            "c": "/v1/sites/{siteId}/acl-rules",
-            "r": "/v1/sites/{siteId}/acl-rules/{aclRuleId}",
-            "d": "/v1/sites/{siteId}/acl-rules/{aclRuleId}",
-            "p": "/v1/sites/{siteId}/acl-rules/{aclRuleId}"
-        },
-        "unifi:acl:MacRule": {
-            "c": "/v1/sites/{siteId}/acl-rules",
-            "r": "/v1/sites/{siteId}/acl-rules/{aclRuleId}",
-            "d": "/v1/sites/{siteId}/acl-rules/{aclRuleId}",
-            "p": "/v1/sites/{siteId}/acl-rules/{aclRuleId}"
-        },
         "unifi:firewall:Ipv4MatchingList": {
             "c": "/v1/sites/{siteId}/traffic-matching-lists",
             "r": "/v1/sites/{siteId}/traffic-matching-lists/{trafficMatchingListId}",

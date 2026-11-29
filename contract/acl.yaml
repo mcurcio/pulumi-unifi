@@ -23,7 +23,7 @@ resources:
         discriminator: origin
         required: true
         outputOnly: true
-      protocolFilter: {type: list, items: {type: Protocol}}
+      protocolFilter: {type: list, items: {type: Protocol}, set: true}
       sourceFilter:
         oneOf: [Ipv4RuleNetworkEndpointFilter, Ipv4RulePortEndpointFilter, Ipv4RuleSubnetEndpointFilter]
         discriminator: type
@@ -157,7 +157,7 @@ types:
   Protocol: {enum: string, values: [{name: Tcp, value: TCP}, {name: Udp, value: UDP}]}
   RuleDevicesFilter:
     fields:
-      deviceIds: {type: list, items: {type: string}, required: true}
+      deviceIds: {type: list, items: {type: string}, required: true, set: true}
       type: {type: string, required: true, const: DEVICES, default: DEVICES}
   RuleOrderingResult:
     fields:

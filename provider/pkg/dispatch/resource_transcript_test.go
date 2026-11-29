@@ -287,6 +287,15 @@ func changed(k *engine.Kind, in resource.PropertyMap) resource.PropertyMap {
 			out[key] = resource.NewNumberProperty(in[key].NumberValue() + 1)
 		case "bool":
 			out[key] = resource.NewBoolProperty(!in[key].BoolValue())
+		case "enum":
+			if len(f.Enum) < 2 {
+				continue
+			}
+			next := f.Enum[0]
+			if in[key].StringValue() == next {
+				next = f.Enum[1]
+			}
+			out[key] = resource.NewStringProperty(next)
 		default:
 			continue
 		}
@@ -322,6 +331,8 @@ func sampleWire(f *engine.Field, n int, id string) any {
 		return n%2 == 0
 	case "any":
 		return map[string]any{"free": id}
+	case "enum":
+		return f.Enum[n%len(f.Enum)]
 	default:
 		return "v-" + id
 	}
