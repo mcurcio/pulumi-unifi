@@ -28,13 +28,13 @@ mode = cfg.get("mode") or "main"
 
 def ap_group(name: str) -> unifi.wifi.ApGroup:
     # step 2 renames it (its natural key; an in-place update, not a replace).
-    # device_macs stays empty: the controller rejects MACs of devices it has
+    # device_mac_addresses stays empty: the controller rejects MACs of devices it has
     # not adopted (api.err.InvalidDeviceInApGroup), and a fresh controller has
     # none.
     return unifi.wifi.ApGroup(
         name,
         name=f"{prefix}-apg" if step == 1 else f"{prefix}-apg-renamed",
-        device_macs=[],
+        device_mac_addresses=[],
     )
 
 
@@ -49,14 +49,14 @@ def members_group(name: str) -> unifi.client.MemberGroup:
 
 def app_block(name: str) -> unifi.firewall.AppBlock:
     # step 2 changes the app list and the schedule mode (a nested managed
-    # leaf) and adds schedule.time_all_day.
+    # leaf) and adds schedule.all_day.
     return unifi.firewall.AppBlock(
         name,
         name=f"{prefix}-fab",
-        app_ids=[5] if step == 1 else [5, 6],
+        application_ids=[5] if step == 1 else [5, 6],
         schedule=unifi.firewall.AppBlockScheduleArgs(
             mode="ALWAYS" if step == 1 else "EVERY_DAY",
-            **({} if step == 1 else {"time_all_day": True})),
+            **({} if step == 1 else {"all_day": True})),
     )
 
 
@@ -69,14 +69,14 @@ def user_group(name: str) -> unifi.qos.BandwidthProfile:
 
 def setting_ntp(name: str) -> unifi.system.NtpSettings:
     # One per site: create adopts it, destroy releases it. step 3 drops both
-    # managed fields: setting_preference resets to "auto", and with "auto" the
+    # managed fields: mode resets to "auto", and with "auto" the
     # controller puts its own servers back (measured), so ntp_server1 is
     # dropped with it and resets to that recorded default.
     if step == 3:
         return unifi.system.NtpSettings(name)
     return unifi.system.NtpSettings(
         name,
-        setting_preference="manual",
+        mode="manual",
         ntp_server1="time-e2e-1.example.invalid" if step == 1 else "time-e2e-2.example.invalid")
 
 
@@ -92,8 +92,8 @@ elif mode == "classic-dup":
     ug = user_group("ug-dup")
     pulumi.export("ids", {"ug": ug.id})
 elif mode == "import":
-    # An import adopts the natural key + required fields; app_ids and
-    # schedule.time_all_day are declared beyond that, at their live values,
+    # An import adopts the natural key + required fields; application_ids and
+    # schedule.all_day are declared beyond that, at their live values,
     # so they must preview as no change either.
     apg = ap_group("apg-imported")
     nmg = members_group("nmg-imported")

@@ -408,7 +408,7 @@ func TestPrivateE2E(t *testing.T) {
 
 		imports := map[string]any{"resources": []map[string]any{
 			{"type": "unifi:wifi:ApGroup", "name": "apg-imported", "id": prefix + "-apg-renamed",
-				"properties": []string{"name", "deviceMacs"}},
+				"properties": []string{"name", "deviceMacAddresses"}},
 			{"type": "unifi:client:MemberGroup", "name": "nmg-imported", "id": "name=" + prefix + "-nmg",
 				"properties": []string{"name", "type", "members"}},
 			{"type": "unifi:firewall:AppBlock", "name": "fab-imported", "id": prefix + "-fab"},

@@ -283,8 +283,8 @@ func TestCLIE2E(t *testing.T) {
 		if len(ch) != 1 || ch[0].Op != "update" || !strings.HasSuffix(ch[0].URN, "::order") {
 			t.Fatalf("preview after an out-of-band move: %+v; want one update of the ordering", ch)
 		}
-		if _, ok := ch[0].DetailedDiff["orderedAclRuleIds"]; !ok || len(ch[0].DetailedDiff) != 1 {
-			t.Errorf("detailedDiff %v; want orderedAclRuleIds only", ch[0].DetailedDiff)
+		if _, ok := ch[0].DetailedDiff["orderedRuleIds"]; !ok || len(ch[0].DetailedDiff) != 1 {
+			t.Errorf("detailedDiff %v; want orderedRuleIds only", ch[0].DetailedDiff)
 		}
 		p.Must("up", "--yes", "--skip-preview", "--refresh", "-s", "main")
 		leading(t, ids["r2"], ids["r1"])

@@ -26,7 +26,7 @@ acl = unifi.acl
 
 if mode == "alias":
     legacy = acl.Ipv4Rule(
-        "legacy", name=f"{prefix}-legacy", enabled=True, action=unifi.AclRuleAction.BLOCK)
+        "legacy", name=f"{prefix}-legacy", enabled=True, action=unifi.FilterAction.BLOCK)
     pulumi.export("ids", {"legacy": legacy.id})
 else:
     # step 2 changes the action and drops protocol_filter: the official PUT
@@ -35,19 +35,19 @@ else:
         "r1",
         name=f"{prefix}-r1",
         enabled=True,
-        action=unifi.AclRuleAction.BLOCK if step == 1 else unifi.AclRuleAction.ALLOW,
-        protocol_filter=[acl.ProtocolFilterItem.TCP] if step == 1 else None,
+        action=unifi.FilterAction.BLOCK if step == 1 else unifi.FilterAction.ALLOW,
+        protocol_filter=[acl.Protocol.TCP] if step == 1 else None,
     )
     r2 = acl.MacRule(
         "r2",
         name=f"{prefix}-r2" if step == 1 else f"{prefix}-r2-renamed",
         enabled=True,
-        action=unifi.AclRuleAction.ALLOW,
+        action=unifi.FilterAction.ALLOW,
         network_id_filter=cfg.require("networkId"),
     )
     order = acl.RuleOrdering(
         "order",
-        ordered_acl_rule_ids=[r1.id, r2.id] if step == 2 else [r2.id, r1.id],
+        ordered_rule_ids=[r1.id, r2.id] if step == 2 else [r2.id, r1.id],
     )
     pulumi.export("ids", {"r1": r1.id, "r2": r2.id, "order": order.id})
     pulumi.export("effectiveOrder", order.effective_order)
