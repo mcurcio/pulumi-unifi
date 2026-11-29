@@ -1,7 +1,7 @@
 # Design: one unified public surface
 
 **Status:** BUILT (branch `research/private-api-model-source`, commits 3582bad..), with the
-deviations and the remaining items recorded in §14. This is the design for removing the two-variant build
+deviations and the remaining items recorded in §14. [contract-first.md](contract-first.md) (proposed) would move the authority for this surface from generation to a committed contract. This is the design for removing the two-variant build
 (`PRIVATE=0`/`PRIVATE=1`) and the backend leaks in the public surface. It supersedes the parts of
 [private-binding.md](private-binding.md) that assume an opt-in private build (§4 "Switch", §5 "Token",
 "Config" and "Merge", §7 `networkBaseUrl`, §S2.9 stored-id prefixes) and the module and token-grammar

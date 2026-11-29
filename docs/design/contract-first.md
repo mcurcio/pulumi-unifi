@@ -1,0 +1,343 @@
+# Design: contract-first, one lifecycle
+
+**Status:** PROPOSED, not built. Owner review required before any step lands.
+
+**Basis:** branch `research/private-api-model-source` at `f657f86`. At that commit:
+- one build and one public surface ([public-surface.md](public-surface.md), built);
+- a live regression suite (`make test-regression`: 67 passed, 15 failed, 7 blocked of 89);
+- 26 resources, 50 functions, 169 types.
+
+**Relation to earlier designs:**
+- **[api-contract.md](api-contract.md)** froze the generated `schema.json` as a golden and gated breaking deltas. The unified build had to stop committing that schema, because it carries model-derived names. So today the byte freeze covers only the model-free spec stage (`spec-stage.golden.json`). The model kinds are covered by `tokens.txt` and digests alone. This design restores the guarantee over the **whole** surface and strengthens it: the contract stops being a golden copy of what generation emitted and becomes the **author** of the public surface.
+- **[public-surface.md](public-surface.md):** its invariants I1-I6 and naming rules R1-R7 are unchanged; this design moves where they are held.
+- **[private-binding.md](private-binding.md):** its layering (dispatch, engine, bindings, controller) is unchanged, and it becomes the only runtime.
+
+---
+
+## 0. Decision summary
+
+The public API becomes a **committed, hand-reviewed contract**: one file per domain module. The pinned inputs (the beezly spec and the UniFi OS model) stop authoring the public surface. They are demoted to:
+- a **conformance check**: does the contract still bind to the wire?
+- a **proposal source**: what did Ubiquiti add, change or remove?
+
+The runtime becomes **one lifecycle**: the engine serves every kind, and pulumi-provider-framework and pulschema are removed.
+
+| Option | Public shape authored by | Breaking change visible as | Tracks Ubiquiti | Runtime | Verdict |
+|---|---|---|---|---|---|
+| A. Keep codegen, commit the generated schema as a golden | spec + model, through 42 gen files | a golden diff after a regen | automatically, including unwanted changes | framework + engine | Rejected. The surface is still derived, and a bump can reshape it; review sees the effect, never the intent. |
+| **B. Contract-first, generated conformance and proposals** | **the contract** | **a contract diff, classified by a gate** | **by proposal, accepted by a person** | **engine only** | **Chosen.** |
+| C. Fully hand-written, drop the pinned inputs | the contract | a contract diff | by hand, from live probes | engine only | Rejected. It loses the only machine check that the wire still matches: 77 variant objects and a version-pinned private model are exactly where hand maintenance drifts. |
+
+---
+
+## 1. Problem
+
+1. **Generation authors the public API.** A spec bump can rename an operation, reorder an enum, add a required field, or promote a data source to a resource, and the public surface changes with it. The gates catch the effect after the fact (golden, tokens, delta), but the **intent** is never written down anywhere. The design lives in three editorial files plus 42 pass files:
+   - `mappings.yaml`: 390 lines;
+   - `kinds.yaml`: 243 lines;
+   - `docs/api-standards.yaml`.
+2. **The full surface has no committed form.** Since the unified build, `schema.json` and `surface.json` are gitignored. A reviewer cannot read the public API in the repo. They read `tokens.txt` (names only) and trust the gates.
+3. **Two lifecycles.** The 19 framework-served kinds run on a generic HTTP runtime that needed six corrections to behave like the engine (`provider/pkg/provider`: body, read, update, diff, import, set semantics), so the corrections now carry the semantics. The engine already implements those semantics as rules (G-Q1, 404 = gone, natural-key import, unmanaged fields kept).
+4. **One known shape defect is structural to the pipeline.** Variant objects used anywhere but as a whole resource body collapse to their base type. That causes all 15 live regression failures. It is a pulschema translation limit, repaired in our passes, not something the design chose.
+
+## 2. Goals and non-goals
+
+**Goals**
+- The contract is the only author of the public surface. It is readable in the repo, one module per file.
+- Every public change is a contract diff, classified as additive, compatible or breaking by a required gate.
+- The pinned inputs keep the wire honest:
+  - **conformance** fails loudly when a binding no longer resolves;
+  - **proposals** list what Ubiquiti added.
+- One lifecycle for every kind: Check, Diff, Create, Read, Update, Delete, Import and Invoke.
+- Byte-identical continuity at the switch-over. Users see no change when authority moves.
+
+**Non-goals**
+- No change to the public surface itself in the switch-over step: tokens, types, ids and config stay the same.
+- No new languages, release pipeline or publishing. Those are Phase 5 and owner decision D1.
+- No hand-written SDKs. SDKs are still emitted by `pulumi package gen-sdk`, from the emitted schema.
+
+## 3. Invariants
+
+I1-I6 of public-surface.md hold. Added:
+
+- **C1 Contract authority.** `schema.json` is a pure function of `contract/`. No pinned input, generator pass or binding can change a byte of it.
+- **C2 Separation.** A contract file names no wire fact: no path, wire field name, backend, envelope or discriminator wire value. A binding file names no public fact except the public name it binds. Both are lints.
+- **C3 Every change is classified.** A contract diff is classified by a required gate (§7). A breaking change needs a CHANGELOG `### Breaking` acknowledgement and an alias or migration where one is possible.
+- **C4 Conformance.** Every binding resolves against every supported pinned input (§6). A failure names the kind, the field and the input version. An unbound wire endpoint or field is a proposal, not a failure.
+- **C5 One lifecycle.** Every resource and function is served by `provider/pkg/engine` through a binding. No second runtime.
+- **C6 Deterministic emission.** `contract/` + `bindings/` give byte-identical `schema.json`, the compiled surface and the SDK.
+
+## 4. Layout
+
+```
+contract/                      # the public API: committed, hand-reviewed (C1, C2)
+  contract.schema.json         #   JSON Schema of the contract format itself
+  provider.yaml                #   package name, config (apiKey, apiHost, siteId, allowInsecure), versions
+  dns.yaml  firewall.yaml  acl.yaml  wifi.yaml  network.yaml  qos.yaml
+  client.yaml  device.yaml  system.yaml  vpn.yaml  dpi.yaml  index.yaml
+bindings/                      # the wire mapping: committed, reviewed (C2, C4)
+  dns.yaml  ...                #   one per module, keyed by the contract's public names
+provider/pkg/contract/         # load, validate, lint, emit schema.json, compile + classify deltas
+provider/pkg/conform/          # conformance + proposals against the pinned spec and model
+provider/pkg/engine/           # unchanged role; gains Invoke and variant families (§5)
+provider/pkg/binding/{official,v2,classic}  # unchanged role; official gains pagination
+```
+
+These are removed at the end (§8 step 5):
+- `provider/pkg/gen`'s pulschema passes;
+- `pass_public_surface.go` and `coalesceDiscriminatedCRUD`;
+- `metadata.json`, `openapi_generated.yml`;
+- the framework glue in `provider/pkg/provider`;
+- the pulschema and pulumi-provider-framework dependencies.
+
+`mappings.yaml`, `kinds.yaml` and `api-standards.yaml` fold into `contract/` and `bindings/`. Their rules become lints over the contract (§7.1).
+
+### 4.1 The contract format
+
+One file per module. It holds **public meaning only**, in the vocabulary a network engineer uses. An excerpt:
+
+```yaml
+# contract/dns.yaml
+module: dns
+description: Local DNS records and forward domains of a site.
+resources:
+  ARecord:
+    description: An A record that resolves a domain to an IPv4 address.
+    family: Record                 # one of the variants of the Record family (§5.2)
+    identity: {id: uuid, naturalKey: [domain]}
+    siteScoped: true               # takes the common optional siteId (one site concept)
+    aliases: [unifi:sites/v1:DnsARecord]
+    inputs:
+      domain:      {type: string, required: true, description: The domain the record answers for.}
+      ipv4Address: {type: ipv4,   required: true}
+      ttlSeconds:  {type: integer, default: 14400}
+      enabled:     {type: boolean, default: true}
+    outputs:
+      id: {type: uuid}
+    getter: getARecord              # every resource has one (TestEveryResourceHasGetter)
+functions:
+  listRecords:
+    description: Lists the site's DNS records, every variant.
+    returns: {list: Record}         # a family type: each item is its own variant (§5.2)
+families:
+  Record:
+    variants: [ARecord, AaaaRecord, CnameRecord, MxRecord, SrvRecord, TxtRecord]
+types: {}
+```
+
+Vocabulary:
+- **Types:** `string`, `integer`, `number`, `boolean`, `uuid`, `ipv4`, `ipv6`, `cidr`, `mac`, `duration`, `enum`, `list`, `map`, `object`, a named type, or a family.
+- **Field flags:** `required`, `default` (the value a dropped input resets to), `secret`, `replaceOnChange`, `outputOnly`, `deprecated` with a reason, `set: true` (order-free list).
+- **Kind shapes:**
+  - `shape: collection | singleton`;
+  - `keyedBySite`;
+  - an ordering field (`ordering: leadingBlock` with `unlisted: LAST | REJECT`).
+
+Every fact the engine needs to be correct is a contract fact or a binding fact, never code.
+
+### 4.2 The binding format
+
+One file per module, keyed by public names. It holds **wire facts only**:
+
+```yaml
+# bindings/dns.yaml
+ARecord:
+  api: official                     # official | v2 | classic: routing only (I3)
+  collection: /v1/sites/{siteId}/dns/policies
+  item: /v1/sites/{siteId}/dns/policies/{id}
+  variant: {field: type, value: A_RECORD}
+  fields: {}                        # public name = wire name unless listed
+  versionPolicy: none               # exact for model-sourced kinds (public-surface.md §5.2)
+```
+
+What else a binding carries:
+- **Field mappings:** a wire name that differs from the public name, a `hidden:` internal field (kept at its live value on PUT, never public), and `legacy:` names that state is still read through.
+- **Defaults:** `createDefaults`.
+- **Per-version deltas:** under `since:`/`until:` keys, for wire differences between supported Network versions (§6.2).
+
+A binding moving to another backend (I3) edits only `api`, the paths and the fields here. C1 makes that provable: the emitted schema bytes do not change.
+
+## 5. Runtime: one lifecycle
+
+`dispatch` routes every token to `engine`, and `engine` uses `Binding` (`provider/pkg/engine/engine.go:40`). The compiled form of `contract/` + `bindings/` replaces `surface.json`. It is still a deterministic build output, embedded in the plugin, but generated from committed sources only.
+
+### 5.1 What the engine gains
+
+| Capability | Today | After |
+|---|---|---|
+| Functions (`get*`, `list*`) | the framework's Invoke + `OnPostInvoke` page aggregation | `Engine.Invoke`. A getter is Read by id or natural key; a list is a binding List with the official binding paging `offset`/`limit` (limit 200), as `pagination.go` does now. Read-only kinds (devices, clients, WANs) are contract kinds with `verbs: [read]`. |
+| Variant families | the framework sees the base; `provider/pkg/provider/body.go` resolves the variant | a family is a contract fact: one wire collection, a discriminator in the binding, one kind per variant. The engine already pins a variant (`Kind.Variant`). Family-typed results emit each item as its own variant, which **fixes the 15 regression failures by construction**. |
+| Unmanaged fields kept on PUT, 404 = gone, natural-key import, set diff, detailed diff | six corrections over the framework | engine rules, already implemented for engine kinds (`engine.go`, `values.go`), now applied to every kind |
+| Site handling | framework path parameter + dispatch canonicalization | one rule. `siteScoped` kinds take the optional `siteId`, resolved by `controller.SiteResolver`. |
+
+### 5.2 Variant families in the emitted schema
+
+A family emits as:
+- one resource per variant, as today;
+- a family output type whose items are a Pulumi union of the variant types, with the discriminator as its `discriminator`.
+
+Inputs that hold a family (a matching list's items, a broadcast's security configuration) take the variant types as a `oneOf` union input. Pulumi schema supports both, and pulschema's translation was the limit, not Pulumi.
+
+Two things must be checked before the contract format is frozen:
+- **Union rendering:** the SDK must render these unions with typed `Args` classes. `make test-sdk` and the `typed-inputs` regression step must cover it.
+- **State compatibility:** the union shape is a public type change. It belongs to the precondition in §9, so it lands before the baseline, not after it.
+
+## 6. Conformance and proposals
+
+`make conform` reads the pinned inputs exactly as the build does today: fetched, digest-verified, never committed. It checks every binding:
+
+- **The endpoint exists.** Each path and verb exists in the spec, or in the model for v2 and classic kinds.
+- **Fields resolve.** Each bound field exists on the wire with a type compatible with its contract type, for example `ipv4` against a string with a dotted-quad pattern.
+- **Required wire fields are covered.** Each one is a required input, a binding default, a create default or `hidden`.
+- **Enums agree.** Contract enum values are a subset of the wire's closed set; a new wire value is a proposal.
+- **The variant matches.** The discriminator value exists in the wire's mapping.
+
+A failure blocks the build (C4).
+
+`make propose` writes a report, `build/conform/proposals.md`, plus a machine-readable twin. It lists:
+- new endpoints and verbs: for example "the official API now serves `PUT /firewall/policies`, so `firewall:Policy` could gain writes";
+- new fields, enum values and variants;
+- deprecations.
+
+A person accepts a proposal by editing the contract and binding. The report never edits them.
+
+### 6.1 The spec-bump workflow
+
+1. **Bump the pin:** `openapi/SOURCE`, or `uos/` for the model.
+2. **Run `make conform`.** On green, the bump is wire-compatible and ships with no public change.
+3. **Read `make propose`.** Accept the additions worth having, as contract and binding edits; the §7 gate classifies them.
+4. **Run `make test-regression`.** A live server proves it.
+
+A CI job can do steps 1-3 on a schedule and open a PR. That is the BUILD-PLAN Phase 5 item, now with an intent-level diff to review instead of a regenerated schema.
+
+### 6.2 Supported versions
+
+`provider.yaml` lists the supported Network versions. Conformance runs per listed version, against each version's pinned inputs, and the binding's `since:`/`until:` deltas absorb wire differences.
+
+This is where the open **version policy** decision (§10, Q2) lands. Today every model kind is `versionPolicy: exact`, so a console update breaks them until the pin moves. A supported range would need:
+- conformance over each version in the range;
+- a live regression run per version;
+- a warning, not an error, outside the range.
+
+## 7. Change governance
+
+### 7.1 Lints over the contract (required, in `make test`)
+
+These replace the generator passes that enforce the rules today:
+- **Naming rules R1-R7:** module per file, no repeated module word, `<Variant><Concept>`, `get<Resource>`/`list<Plural>`, acronyms.
+- **Leak lint C2/I2:** the current `TestPublicSurfaceNoLeak` rules, mutation-tested, run on `contract/` and on the emitted schema.
+- **Coverage:**
+  - every resource has a getter;
+  - every `uuid` field that holds another object's id is marked `ref: <Kind>` or `opaque`;
+  - every kind has a description and every field a description.
+- **Binding hygiene:** a binding names only public names that exist; every contract kind has a binding.
+- **Regression coverage:** `test/regression/coverage.yaml` is checked against the contract (`TestCoverageManifest`), not against `tokens.txt`.
+
+### 7.2 The delta gate
+
+`make contract-delta` compares the contract at the PR's base with its head and classifies each change:
+
+| Class | Examples | Gate |
+|---|---|---|
+| Additive | new kind, function, optional input, output, enum value on an output | passes |
+| Compatible | description, new alias, a default made explicit at its current value, an input relaxed from required to optional | passes |
+| Breaking | removed or renamed kind (no alias), removed field, new required input, narrowed type, enum value removed from an input, `replaceOnChange` added, id or identity change | fails unless CHANGELOG `### Breaking` names it; a rename without an alias always fails |
+
+The current `TestNoUnacknowledgedBreakingDelta` logic carries over, applied to the contract, which is now readable in the diff itself. `tokens.txt` and the spec-stage golden are retired: the contract is the census.
+
+### 7.3 Versioning
+
+The baseline (§9) is contract **v1**:
+- a breaking class requires a major version;
+- additive requires a minor;
+- compatible and binding-only changes require a patch.
+
+The release-time check that the chosen version matches the delta classes, deferred in api-contract.md §4.2, becomes cheap: it reads the classifier's output.
+
+## 8. Migration (each step builds, gates and ships on its own)
+
+**Step 0, preconditions (§9).**
+
+**Step 1, import (no behaviour change).** A one-shot `pulumi-gen-unifi contract import` writes `contract/` and `bindings/` from today's unified pipeline. Then it is deleted.
+
+Gates:
+- **C1 continuity:** `emit(contract)` is byte-identical to the generated `schema.json` at the same commit.
+- `compile(contract, bindings)` equals `surface.json` for the engine kinds.
+- For framework kinds, it equals `metadata.json`'s CRUD map: paths, verbs, variant.
+
+Lints pass. The importer is reviewed, its output is reviewed, and the output is committed.
+
+**Step 2, flip authority.**
+- **Emission:** `make generate` emits `schema.json` from `contract/`.
+- **Spec and model:** they feed only `make conform` and `make propose`.
+- **Framework input:** the framework still runs, fed a `metadata.json` compiled from `bindings/`.
+- **Retired:** `pass_public_surface.go`, the naming tables in `mappings.yaml`, `tokens.txt` and the spec-stage golden. `make contract-delta` replaces `make schema-delta`.
+- **Gate:** the live regression results are unchanged (67/15/7).
+
+**Step 3, `Engine.Invoke`.** Move every function to the engine, read-only kinds first (`device`, `client`, `vpn`, `dpi`, `index`).
+
+Gates:
+- the regression read suites;
+- a **wire transcript equivalence** test: each function's requests (method, path, query) recorded under the framework and under the engine are equal on the fake controller (`provider/pkg/internal/fakectl`).
+
+**Step 4, resources to the engine, one module per PR,** in this order: `dns` → `acl` → `firewall` (matching lists) → `wifi` → `network` → `firewall` (zones, policies).
+
+Gates per module:
+- the regression crud suites;
+- wire transcript equivalence;
+- the CLI migration proof, so existing stacks see no change.
+
+The variant-family union types (§5.2) land with the module that owns the family. If §9 adopted them before the baseline, the module only switches its serving path.
+
+**Step 5, remove the second runtime.** Delete:
+- the framework, pulschema, the framework glue in `provider/pkg/provider`;
+- `metadata.json`, `openapi_generated.yml`;
+- `coalesceDiscriminatedCRUD`, `FixOpenAPIDoc` beyond what conformance needs to read the spec, and the 42 gen files they leave unused.
+
+Gates:
+- `TestLayerBoundaries` gains "nothing imports a second runtime";
+- the plugin embeds the emitted schema and the compiled surface only (`TestOneBuildOutput`, updated).
+
+**Step 6, governance in CI.** `contract-delta`, `conform` and the scheduled spec-bump proposal job.
+
+## 9. Preconditions (before step 1)
+
+1. **Owner decision D1 must also cover committing `contract/` and `bindings/`.** They contain names derived from the unlicensed spec and model:
+   - kind and field names, wire paths, enum values;
+   - never Ubiquiti files or text: descriptions are written by us.
+
+   Publishing the SDK exposes the same names, so the two decisions are one. If D1 is "do not publish", a committed contract is not possible in a public repo. This design then waits, or the contract lives in a private repo.
+2. **Fix the variant-family typing before the baseline:**
+   - **Why first:** freezing first would make v1 carry the defect behind the 15 regression failures, and fixing it after is a v2.
+   - **How:** do it once in the generator, as a pass producing §5.2's union types, where it is a data change over 77 objects rather than 77 hand edits.
+   - **Gate:** the 15 failures pass.
+3. **Settle the API-shape items, or schedule them as the first contract edits.** The choice is the owner's (Q4):
+   - getters for the 7 engine-served kinds;
+   - one `id` input on getters;
+   - `<Resource>Result` getter types;
+   - `dns:listPolicies` → `dns:listRecords`;
+   - `qos:RuleOrdering`;
+   - D2 names.
+
+   As contract edits they are the first real use of §7, and a good test of it.
+
+## 10. Open questions for the owner
+
+- **Q1 (= D1):** publish and commit the model-derived surface? This blocks the design (§9.1).
+- **Q2, version policy:** exact pin (today) or a supported range with per-version conformance (§6.2)? It decides how much of `provider.yaml` and the bindings' `since:`/`until:` is built in step 1.
+- **Q3, the contract format:** YAML per module (proposed) or the Pulumi schema JSON committed as is.
+  - **Against JSON as the contract:** it would save the emitter. But it carries what the schema cannot express, in `x-` extensions: identity, ordering, families, refs, version policy. It also mixes public and wire facts.
+  - **Recommended:** YAML, with `contract.schema.json` validating it.
+- **Q4:** the API-shape items of §9.3 before v1 or as the first contract edits.
+- **Q5:** keep pulumi-provider-framework through step 4 (proposed) or move straight to step 5 on one branch.
+
+## 11. Risks
+
+| Risk | Mitigation |
+|---|---|
+| Hand maintenance of about 170 types | Imported once, not written. Afterwards the contract only changes when the API changes, and proposals list what to add. |
+| The engine regresses a framework kind | One module per step; regression crud suites; wire transcript equivalence; CLI migration proof. |
+| Conformance too weak, wire drift reaches users | Conformance covers presence, type, required coverage, enums and variants. The live regression suite is the final check, and is run on every pin bump (§6.1). |
+| Union types render badly in an SDK | Measured before §5.2 is frozen (`make test-sdk`, `typed-inputs`); a precondition, not a surprise. |
+| Licence | §9.1: no step lands before D1 covers it; `TestNoUbiquitiArtifacts` stays. |
+| A second editorial format drifts from the old ones | They are folded, not kept alongside: `mappings.yaml`, `kinds.yaml` and `api-standards.yaml` are deleted in step 2, and their rules become contract lints. |
