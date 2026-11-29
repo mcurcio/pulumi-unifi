@@ -737,9 +737,17 @@ build, one schema, one plugin, one SDK and one token scheme.
     ordering singleton a `name:` (`orderedRuleIds`, R2 for the property). Every former name stays
     readable from state; the engine now normalizes former names in every engine kind's old inputs
     and outputs (`engine.CurrentNames`), as the framework glue does. The migration proof covers
-    each renamed resource property that a stack can set safely (the broadcast, the order, an AP
-    group, an app block, the NTP settings); the QoS rule's renamed nested fields and the
-    schedules' date bounds go through the same code and are unit-tested.
+    every renamed property, each at an input measured on a fresh controller (test/e2e/README.md
+    step 9): the broadcast's per-band settings and both handoff thresholds, the order, an AP
+    group, two app blocks (every schedule bound, `applicationIds`, `applicationCategoryIds`,
+    `clientMacAddresses`), the QoS rules' nested fields and time bounds, the NTP settings. One
+    exception, measured: a QoS rule takes date bounds only with `repeatOnDays`, which the
+    controller answers in lower case; the pre-change provider stored those days, the one SDK
+    refuses them as an output, and a refresh before the first `up` does not apply the aliases, so
+    such a state cannot move in place (the rename is unit-tested, and the one provider's create
+    and refresh of such a rule are proven live). The proof also found and fixed two engine bugs:
+    a closed-set value now reads in its declared case, and an app block create no longer deletes
+    the site's other app blocks (the controller's create replaces the collection).
   - **Enum values** whose wire value starts with a digit are named
     (`publicSurface.enumValueNames`: `802.3af` → `Ieee8023af`), so no SDK falls back to the type
     name as a prefix.
@@ -856,6 +864,9 @@ build, one schema, one plugin, one SDK and one token scheme.
 - `make surface-diff`, `scripts/base-schema.sh` and the new `schema-delta` classes (§7.5): the delta
   gate runs on the spec-stage golden (falling back to the former `schema.json` on the base branch).
 - The drop case on a framework kind in `test-live` (§6.5).
+- A pre-change state of a QoS rule with date bounds cannot move in place (§14.1, API naming
+  review): either dispatch serves a former token on Read so a refresh can run first, or Diff
+  reports the stored lower-case days as a change; neither is built.
 
 ### 14.3 Proven
 

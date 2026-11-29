@@ -107,6 +107,12 @@ No manual steps. `run.sh`:
    local owner (no UI account, no firmware update), `POST /api/auth/login`, then
    `POST /proxy/users/api/v2/user/<owner id>/keys`. The key comes back on
    uosboot's stdout into `UNIFI_APIKEY` in this process only.
+   Right after setup the console has refused the owner's login with a bare 403
+   (seen on two boots, 2026-11-28/29); uosboot retries it with a fresh session
+   and logs the refusal. Measured since: 15 consecutive fresh boots
+   (2026-11-29, this sandbox) with no refusal (setup 22-25 s, bootstrap 28 s,
+   every login accepted first time), so the cause stays unknown and the
+   retry stays.
 4. **Readiness gate on AUTHENTICATED JSON.** It polls the Integration API **with**
    the key and waits for a body that is real JSON (during boot the edge serves
    **`200` with an HTML loading page** before the Network app is ready), then
@@ -183,6 +189,46 @@ step with raw HTTP against the official API (docs/design/private-binding.md
    preview finds nothing, a QoS rule imports from a legacy id, an id and its name,
    and `destroy` removes it all. `make test-live` requires the step
    (`E2E_REQUIRE_MIGRATION=1`).
+   Every renamed property is set in the old state under its former name and
+   must read with no change after `up` and under its new name after `refresh`:
+   the order's, AP group's, app block's and NTP settings' renames; three more
+   QoS rules (`source.clientMacs`, `destination.appIds`, `appCategoryIds`, `ips`,
+   and the schedule's `timeRangeStart`/`timeRangeEnd`/`timeAllDay`); the
+   broadcast's 5 GHz handoff threshold and a second broadcast on 5 and 6 GHz
+   with both thresholds (`band5GHzRssiThreshold`/`band6GHzRssiThreshold` →
+   `band5GhzRssiThreshold`/`band6GhzRssiThreshold`). `cli/migrate2` adds, on
+   its own stack, an app block with `appCategoryIds` and every schedule bound
+   (`dateStart`/`dateEnd`/`timeRangeStart`/`timeRangeEnd`), and a QoS rule with
+   date bounds created by the one provider.
+
+   **Measured inputs** (fresh 5.1.15 / Network 10.4.57, raw requests through
+   the edge, 2026-11-29): QoS rules and app blocks take every schedule mode
+   (`EVERY_DAY`/`EVERY_WEEK` with `time_range_start`/`time_range_end`,
+   `ONE_TIME_ONLY` with `date`, `CUSTOM` with `date_start`/`date_end`); a QoS
+   rule's `CUSTOM` schedule without `repeat_on_days` answers 400
+   `api.err.MissingRepeatOnDays`, an app block's does not; `repeat_on_days`
+   comes back in lower case (`MON` → `mon`); a QoS rule takes `CLIENT` +
+   `client_macs`, `APP` + `app_ids`, `APP_CATEGORY` + `app_category_ids`, and
+   `IP` + `ips` only with `matching_target_type` (else 400
+   `api.err.MissingFirewallDestinationMatchingTargetType`); an app block takes
+   `app_category_ids` with `target_type: APP_CATEGORY`; the app block create
+   replaces the whole collection, keeping the ids it is sent (one block posted
+   alone deletes the others: the pre-change provider did that, so the second
+   app block has its own stack); a broadcast takes `band5GHzRssiThreshold` on
+   2.4/5 GHz, and `band6GHzRssiThreshold` only when it broadcasts on 6 GHz
+   (400 "requires broadcasting on 6GHz"), which needs WPA3 with its
+   `saeConfiguration` (400 without it).
+
+   **Not migrated: a QoS rule's date bounds** (`dateStart`/`dateEnd` →
+   `startDate`/`stopDate`). The controller takes them only with
+   `repeatOnDays` and answers the days in lower case; the pre-change provider
+   stored them so, and the one SDK refuses `mon` as an output, so the first
+   `up` over such a state fails (`ValueError: 'mon' is not a valid Weekday`),
+   and a `refresh` before it fails too (a refresh does not apply aliases:
+   `unknown resource type unifi:network:QosRule`). The rename itself is
+   unit-tested, and `cli/migrate2` proves the one provider creates and
+   refreshes such a rule with no change. An app block's date bounds need no
+   days and are migrated.
 
 The key minted at boot is in the environment (`UNIFI_APIKEY`) only: never on a
 command line, in Pulumi config or in the transcript.

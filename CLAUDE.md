@@ -165,7 +165,9 @@ Server** with a minted `X-API-Key` (Network app → Settings → Integrations).
   via `PULUMI=`) for the ACL rules, their ordering, the alias migration and the **migration proof**: a
   stack created by the provider of `E2E_MIGRATE_FROM` (built in a worktree; old tokens, `official:`/
   `private:` ids) goes through `pulumi up` on the one provider with no change, then refresh normalizes
-  the ids. The boot
+  the ids and every renamed property's name (each set in the old state at a measured input;
+  `cli/migrate2` holds what cannot share that stack; a QoS rule's date bounds cannot move, README
+  step 9). The boot
   recipe is `test/live/lib.sh`, with sandbox workarounds (privileged, a discovery stub, an nginx keeper
   that strips IPv6 listens, removes a stale `uos-internal.sock` and reloads on every config change)
   that `E2E_SANDBOX=auto` turns on only when the kernel has no IPv6. See `test/e2e/README.md`.
@@ -249,6 +251,10 @@ Server** with a minted `X-API-Key` (Network app → Settings → Integrations).
   codegen; the runtime reduces an output to the member its discriminator selects). A Python function
   result must be an object to be typed, so no getter returns a bare union. The `typed-inputs`
   regression step builds the variant Args its discriminator picks.
+- **Collection-replacing create:** `Kind.CreateList` (only `firewall:AppBlock`) means the POST body is
+  the whole collection (measured: a post of one app block deleted the others); the engine posts the
+  live list plus the new object and serializes the kind's writes. The controller answers some enum
+  values in another case (`repeatOnDays`: `MON` in, `mon` back); the engine reads them as declared.
 - **Ids:** the canonical id, no prefix (the site id for the singletons `acl:RuleOrdering` and
   `system:NtpSettings`, the object id for the other model kinds). Legacy `private:<id>`/`official:<site>` ids are accepted everywhere and Read returns the
   canonical id, so `pulumi refresh` rewrites state. Import takes the id or the natural key.

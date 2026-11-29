@@ -24,6 +24,16 @@ stack proves each moves in place: the order's orderedAclRuleIds
 block's appIds, clientMacs and schedule.timeAllDay (applicationIds,
 clientMacAddresses, schedule.allDay) and the NTP settings' settingPreference
 (mode, at auto: the controller's default, so nothing changes on the site).
+
+So are the renamed nested properties of a QoS rule, each at a value the
+controller was measured to accept (test/e2e/README.md step 9): its
+source.clientMacs, destination.appIds, appCategoryIds and ips
+(clientMacAddresses, applicationIds, applicationCategoryIds, ipAddresses) and its schedule's timeRangeStart/timeRangeEnd
+(startTime/stopTime), and a broadcast's handoff thresholds
+band5GHzRssiThreshold/band6GHzRssiThreshold (band5GhzRssiThreshold/
+band6GhzRssiThreshold; the 6 GHz one needs a broadcast on 6 GHz, which needs
+WPA3 with its SAE settings). A second app block, with every schedule bound,
+is in ../migrate2.
 """
 
 import inspect
@@ -54,6 +64,21 @@ if legacy:
     fab = net.FirewallAppBlock("fab", name=f"{prefix}-mig-fab", app_ids=[5], client_macs=["02:00:5e:00:00:21"],
                                schedule={"mode": "EVERY_DAY", "timeAllDay": True})
     ntp = net.SettingNtp("ntp", setting_preference="auto")
+    qos2 = net.QosRule(
+        "qos2", name=f"{prefix}-mig-qos2", objective="LIMIT", download_limit_kbps=1000,
+        schedule={"mode": "EVERY_DAY", "timeAllDay": False, "timeRangeStart": "08:00", "timeRangeEnd": "17:00"},
+        source={"matchingTarget": "CLIENT", "clientMacs": ["02:00:5e:00:00:31"]},
+        destination={"matchingTarget": "APP", "appIds": [5]})
+    qos3 = net.QosRule(
+        "qos3", name=f"{prefix}-mig-qos3", objective="LIMIT", download_limit_kbps=1000,
+        schedule={"mode": "ALWAYS"}, source={"matchingTarget": "ANY"},
+        destination={"matchingTarget": "APP_CATEGORY", "appCategoryIds": [3]})
+    qos4 = net.QosRule(
+        "qos4", name=f"{prefix}-mig-qos4", objective="LIMIT", download_limit_kbps=1000,
+        schedule={"mode": "ALWAYS"}, source={"matchingTarget": "ANY"},
+        destination={"matchingTarget": "IP", "matchingTargetType": "SPECIFIC", "ips": ["192.0.2.50"]})
+    handoff = {"band5GHzRssiThreshold": -65}
+    handoff6 = {"band5GHzRssiThreshold": -70, "band6GHzRssiThreshold": -75}
 else:
     acl, dns, q = unifi.acl, unifi.dns, unifi.qos
     rule = acl.Ipv4Rule("rule", name=f"{prefix}-mig", enabled=True, action=unifi.FilterAction.BLOCK)
@@ -72,6 +97,21 @@ else:
                                   client_mac_addresses=["02:00:5e:00:00:21"],
                                   schedule={"mode": "EVERY_DAY", "allDay": True})
     ntp = unifi.system.NtpSettings("ntp", mode="auto")
+    qos2 = q.Rule(
+        "qos2", name=f"{prefix}-mig-qos2", objective="LIMIT", download_limit_kbps=1000,
+        schedule={"mode": "EVERY_DAY", "allDay": False, "startTime": "08:00", "stopTime": "17:00"},
+        source={"matchingTarget": "CLIENT", "clientMacAddresses": ["02:00:5e:00:00:31"]},
+        destination={"matchingTarget": "APP", "applicationIds": [5]})
+    qos3 = q.Rule(
+        "qos3", name=f"{prefix}-mig-qos3", objective="LIMIT", download_limit_kbps=1000,
+        schedule={"mode": "ALWAYS"}, source={"matchingTarget": "ANY"},
+        destination={"matchingTarget": "APP_CATEGORY", "applicationCategoryIds": [3]})
+    qos4 = q.Rule(
+        "qos4", name=f"{prefix}-mig-qos4", objective="LIMIT", download_limit_kbps=1000,
+        schedule={"mode": "ALWAYS"}, source={"matchingTarget": "ANY"},
+        destination={"matchingTarget": "IP", "matchingTargetType": "SPECIFIC", "ipAddresses": ["192.0.2.50"]})
+    handoff = {"band5GhzRssiThreshold": -65}
+    handoff6 = {"band5GhzRssiThreshold": -70, "band6GhzRssiThreshold": -75}
 
 
 def bands(args_cls, **ghz):
@@ -91,18 +131,31 @@ broadcast = dict(
     security_configuration={"type": "WPA2_PERSONAL", "passphrase": "migration-only-passphrase",
                             "fastRoamingEnabled": False},
 )
+# A 6 GHz broadcast needs WPA3 with its SAE settings (measured: 400 without them).
+broadcast6 = dict(broadcast, security_configuration={
+    "type": "WPA3_PERSONAL", "passphrase": "migration-only-passphrase", "fastRoamingEnabled": False,
+    "saeConfiguration": {"anticloggingThresholdSeconds": 5, "syncTimeSeconds": 5}})
 if legacy:
     rates = bands(unifi.sites.v1.IntegrationWifiBasicDataRateConfigurationDtoArgs, g24=1000, g5=6000)
     dtim = bands(unifi.sites.v1.IntegrationWifiDtimPeriodConfigurationDtoArgs, g24=1, g5=3, g6=3)
     ssid = unifi.sites.v1.WifiBroadcastStandard(
         "ssid", name=f"{prefix}-mig-ssid", basic_data_rate_kbps_by_frequency_g_hz=rates,
-        dtim_period_by_frequency_g_hz_override=dtim, broadcasting_frequencies_g_hz=[2.4, 5], **broadcast)
+        dtim_period_by_frequency_g_hz_override=dtim, broadcasting_frequencies_g_hz=[2.4, 5],
+        handoff_suggestions_configuration=handoff, **broadcast)
+    ssid6 = unifi.sites.v1.WifiBroadcastStandard(
+        "ssid6", name=f"{prefix}-mig-ssid6", broadcasting_frequencies_g_hz=[5, 6],
+        handoff_suggestions_configuration=handoff6, **broadcast6)
 else:
     rates = bands(unifi.wifi.BasicDataRateConfigurationArgs, g24=1000, g5=6000)
     dtim = bands(unifi.wifi.DtimPeriodConfigurationArgs, g24=1, g5=3, g6=3)
     ssid = unifi.wifi.StandardBroadcast(
         "ssid", name=f"{prefix}-mig-ssid", basic_data_rate_kbps_by_frequency_ghz=rates,
-        dtim_period_by_frequency_ghz_override=dtim, broadcasting_frequencies_ghz=[2.4, 5], **broadcast)
+        dtim_period_by_frequency_ghz_override=dtim, broadcasting_frequencies_ghz=[2.4, 5],
+        handoff_suggestions_configuration=handoff, **broadcast)
+    ssid6 = unifi.wifi.StandardBroadcast(
+        "ssid6", name=f"{prefix}-mig-ssid6", broadcasting_frequencies_ghz=[5, 6],
+        handoff_suggestions_configuration=handoff6, **broadcast6)
 
 pulumi.export("ids", {"rule": rule.id, "order": order.id, "rec": rec.id, "qos": qos.id, "profile": profile.id,
-                      "ssid": ssid.id, "apg": apg.id, "fab": fab.id, "ntp": ntp.id})
+                      "ssid": ssid.id, "apg": apg.id, "fab": fab.id, "ntp": ntp.id,
+                      "qos2": qos2.id, "qos3": qos3.id, "qos4": qos4.id, "ssid6": ssid6.id})
