@@ -12,15 +12,6 @@
             "d": "/v1/sites/{siteId}/acl-rules/{aclRuleId}",
             "p": "/v1/sites/{siteId}/acl-rules/{aclRuleId}"
         },
-        "unifi:acl:getIpv4Rule": {
-            "r": "/v1/sites/{siteId}/acl-rules/{aclRuleId}"
-        },
-        "unifi:acl:getMacRule": {
-            "r": "/v1/sites/{siteId}/acl-rules/{aclRuleId}"
-        },
-        "unifi:acl:listRules": {
-            "r": "/v1/sites/{siteId}/acl-rules"
-        },
         "unifi:dns:ARecord": {
             "c": "/v1/sites/{siteId}/dns/policies",
             "r": "/v1/sites/{siteId}/dns/policies/{dnsPolicyId}",
@@ -63,30 +54,6 @@
             "d": "/v1/sites/{siteId}/dns/policies/{dnsPolicyId}",
             "p": "/v1/sites/{siteId}/dns/policies/{dnsPolicyId}"
         },
-        "unifi:dns:getARecord": {
-            "r": "/v1/sites/{siteId}/dns/policies/{dnsPolicyId}"
-        },
-        "unifi:dns:getAaaaRecord": {
-            "r": "/v1/sites/{siteId}/dns/policies/{dnsPolicyId}"
-        },
-        "unifi:dns:getCnameRecord": {
-            "r": "/v1/sites/{siteId}/dns/policies/{dnsPolicyId}"
-        },
-        "unifi:dns:getForwardDomain": {
-            "r": "/v1/sites/{siteId}/dns/policies/{dnsPolicyId}"
-        },
-        "unifi:dns:getMxRecord": {
-            "r": "/v1/sites/{siteId}/dns/policies/{dnsPolicyId}"
-        },
-        "unifi:dns:getSrvRecord": {
-            "r": "/v1/sites/{siteId}/dns/policies/{dnsPolicyId}"
-        },
-        "unifi:dns:getTxtRecord": {
-            "r": "/v1/sites/{siteId}/dns/policies/{dnsPolicyId}"
-        },
-        "unifi:dns:listRecords": {
-            "r": "/v1/sites/{siteId}/dns/policies"
-        },
         "unifi:firewall:Ipv4MatchingList": {
             "c": "/v1/sites/{siteId}/traffic-matching-lists",
             "r": "/v1/sites/{siteId}/traffic-matching-lists/{trafficMatchingListId}",
@@ -118,27 +85,6 @@
             "d": "/v1/sites/{siteId}/firewall/zones/{firewallZoneId}",
             "p": "/v1/sites/{siteId}/firewall/zones/{firewallZoneId}"
         },
-        "unifi:firewall:getIpv4MatchingList": {
-            "r": "/v1/sites/{siteId}/traffic-matching-lists/{trafficMatchingListId}"
-        },
-        "unifi:firewall:getIpv6MatchingList": {
-            "r": "/v1/sites/{siteId}/traffic-matching-lists/{trafficMatchingListId}"
-        },
-        "unifi:firewall:getPolicy": {
-            "r": "/v1/sites/{siteId}/firewall/policies/{firewallPolicyId}"
-        },
-        "unifi:firewall:getPortMatchingList": {
-            "r": "/v1/sites/{siteId}/traffic-matching-lists/{trafficMatchingListId}"
-        },
-        "unifi:firewall:getZone": {
-            "r": "/v1/sites/{siteId}/firewall/zones/{firewallZoneId}"
-        },
-        "unifi:firewall:listMatchingLists": {
-            "r": "/v1/sites/{siteId}/traffic-matching-lists"
-        },
-        "unifi:firewall:listPolicies": {
-            "r": "/v1/sites/{siteId}/firewall/policies"
-        },
         "unifi:network:GatewayNetwork": {
             "c": "/v1/sites/{siteId}/networks",
             "r": "/v1/sites/{siteId}/networks/{networkId}",
@@ -157,24 +103,6 @@
             "d": "/v1/sites/{siteId}/networks/{networkId}",
             "p": "/v1/sites/{siteId}/networks/{networkId}"
         },
-        "unifi:network:getGatewayNetwork": {
-            "r": "/v1/sites/{siteId}/networks/{networkId}"
-        },
-        "unifi:network:getSwitchNetwork": {
-            "r": "/v1/sites/{siteId}/networks/{networkId}"
-        },
-        "unifi:network:getUnmanagedNetwork": {
-            "r": "/v1/sites/{siteId}/networks/{networkId}"
-        },
-        "unifi:network:listNetworks": {
-            "r": "/v1/sites/{siteId}/networks"
-        },
-        "unifi:network:listWans": {
-            "r": "/v1/sites/{siteId}/wans"
-        },
-        "unifi:system:listRadiusProfiles": {
-            "r": "/v1/sites/{siteId}/radius/profiles"
-        },
         "unifi:wifi:IotOptimizedBroadcast": {
             "c": "/v1/sites/{siteId}/wifi/broadcasts",
             "r": "/v1/sites/{siteId}/wifi/broadcasts/{wifiBroadcastId}",
@@ -186,15 +114,6 @@
             "r": "/v1/sites/{siteId}/wifi/broadcasts/{wifiBroadcastId}",
             "d": "/v1/sites/{siteId}/wifi/broadcasts/{wifiBroadcastId}",
             "p": "/v1/sites/{siteId}/wifi/broadcasts/{wifiBroadcastId}"
-        },
-        "unifi:wifi:getIotOptimizedBroadcast": {
-            "r": "/v1/sites/{siteId}/wifi/broadcasts/{wifiBroadcastId}"
-        },
-        "unifi:wifi:getStandardBroadcast": {
-            "r": "/v1/sites/{siteId}/wifi/broadcasts/{wifiBroadcastId}"
-        },
-        "unifi:wifi:listBroadcasts": {
-            "r": "/v1/sites/{siteId}/wifi/broadcasts"
         }
     },
     "autoNameMap": {},

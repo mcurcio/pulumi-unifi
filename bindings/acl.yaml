@@ -23,10 +23,10 @@ resources:
     fields:
       orderedRuleIds: {wire: orderedAclRuleIds, type: array, items: {type: string}, legacy: [orderedAclRuleIds]}
 functions:
-  getIpv4Rule: {runtime: framework, api: official, path: '/v1/sites/{siteId}/acl-rules/{aclRuleId}'}
-  getMacRule: {runtime: framework, api: official, path: '/v1/sites/{siteId}/acl-rules/{aclRuleId}'}
+  getIpv4Rule: {runtime: engine, api: official, path: '/v1/sites/{siteId}/acl-rules/{aclRuleId}'}
+  getMacRule: {runtime: engine, api: official, path: '/v1/sites/{siteId}/acl-rules/{aclRuleId}'}
   getRuleOrdering: {runtime: engine}
-  listRules: {runtime: framework, api: official, path: '/v1/sites/{siteId}/acl-rules'}
+  listRules: {runtime: engine, api: official, path: '/v1/sites/{siteId}/acl-rules'}
 docs:
   resources.Ipv4Rule.action: /components/schemas/ACL rule update/properties/action/description
   resources.Ipv4Rule.description: /components/schemas/ACL rule update/properties/description/description

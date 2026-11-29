@@ -23,11 +23,11 @@ resources:
     verbs: [create, read, update, delete]
     variant: {field: management, value: UNMANAGED}
 functions:
-  getGatewayNetwork: {runtime: framework, api: official, path: '/v1/sites/{siteId}/networks/{networkId}'}
-  getSwitchNetwork: {runtime: framework, api: official, path: '/v1/sites/{siteId}/networks/{networkId}'}
-  getUnmanagedNetwork: {runtime: framework, api: official, path: '/v1/sites/{siteId}/networks/{networkId}'}
-  listNetworks: {runtime: framework, api: official, path: '/v1/sites/{siteId}/networks'}
-  listWans: {runtime: framework, api: official, path: '/v1/sites/{siteId}/wans'}
+  getGatewayNetwork: {runtime: engine, api: official, path: '/v1/sites/{siteId}/networks/{networkId}'}
+  getSwitchNetwork: {runtime: engine, api: official, path: '/v1/sites/{siteId}/networks/{networkId}'}
+  getUnmanagedNetwork: {runtime: engine, api: official, path: '/v1/sites/{siteId}/networks/{networkId}'}
+  listNetworks: {runtime: engine, api: official, path: '/v1/sites/{siteId}/networks'}
+  listWans: {runtime: engine, api: official, path: '/v1/sites/{siteId}/wans'}
 docs:
   resources.GatewayNetwork.cellularBackupEnabled: /components/schemas/Gateway managed network details/allOf/1/properties/cellularBackupEnabled/description
   resources.GatewayNetwork.dhcpGuarding: /components/schemas/Create or update Network/properties/dhcpGuarding/description

@@ -69,24 +69,24 @@ resources:
 functions:
   getAppBlock: {runtime: engine}
   getIpv4MatchingList:
-    runtime: framework
+    runtime: engine
     api: official
     path: /v1/sites/{siteId}/traffic-matching-lists/{trafficMatchingListId}
   getIpv6MatchingList:
-    runtime: framework
+    runtime: engine
     api: official
     path: /v1/sites/{siteId}/traffic-matching-lists/{trafficMatchingListId}
   getPolicy:
-    runtime: framework
+    runtime: engine
     api: official
     path: /v1/sites/{siteId}/firewall/policies/{firewallPolicyId}
   getPortMatchingList:
-    runtime: framework
+    runtime: engine
     api: official
     path: /v1/sites/{siteId}/traffic-matching-lists/{trafficMatchingListId}
-  getZone: {runtime: framework, api: official, path: '/v1/sites/{siteId}/firewall/zones/{firewallZoneId}'}
-  listMatchingLists: {runtime: framework, api: official, path: '/v1/sites/{siteId}/traffic-matching-lists'}
-  listPolicies: {runtime: framework, api: official, path: '/v1/sites/{siteId}/firewall/policies'}
+  getZone: {runtime: engine, api: official, path: '/v1/sites/{siteId}/firewall/zones/{firewallZoneId}'}
+  listMatchingLists: {runtime: engine, api: official, path: '/v1/sites/{siteId}/traffic-matching-lists'}
+  listPolicies: {runtime: engine, api: official, path: '/v1/sites/{siteId}/firewall/policies'}
 docs:
   resources.Policy.action: /components/schemas/Firewall policy action/description
   resources.Policy.connectionStateFilter: /components/schemas/Create or update firewall policy/properties/connectionStateFilter/description

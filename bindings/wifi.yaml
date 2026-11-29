@@ -36,9 +36,9 @@ resources:
     variant: {field: type, value: STANDARD}
 functions:
   getApGroup: {runtime: engine}
-  getIotOptimizedBroadcast: {runtime: framework, api: official, path: '/v1/sites/{siteId}/wifi/broadcasts/{wifiBroadcastId}'}
-  getStandardBroadcast: {runtime: framework, api: official, path: '/v1/sites/{siteId}/wifi/broadcasts/{wifiBroadcastId}'}
-  listBroadcasts: {runtime: framework, api: official, path: '/v1/sites/{siteId}/wifi/broadcasts'}
+  getIotOptimizedBroadcast: {runtime: engine, api: official, path: '/v1/sites/{siteId}/wifi/broadcasts/{wifiBroadcastId}'}
+  getStandardBroadcast: {runtime: engine, api: official, path: '/v1/sites/{siteId}/wifi/broadcasts/{wifiBroadcastId}'}
+  listBroadcasts: {runtime: engine, api: official, path: '/v1/sites/{siteId}/wifi/broadcasts'}
 # The framework's name map: a public property whose wire name differs, and the former names state is still read through.
 propertyNames:
   band2Point4Ghz: {wire: "2.4", legacy: ["24", band2Point4GHz]}

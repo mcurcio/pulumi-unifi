@@ -51,14 +51,14 @@ resources:
     verbs: [create, read, update, delete]
     variant: {field: type, value: TXT_RECORD}
 functions:
-  getARecord: {runtime: framework, api: official, path: '/v1/sites/{siteId}/dns/policies/{dnsPolicyId}'}
-  getAaaaRecord: {runtime: framework, api: official, path: '/v1/sites/{siteId}/dns/policies/{dnsPolicyId}'}
-  getCnameRecord: {runtime: framework, api: official, path: '/v1/sites/{siteId}/dns/policies/{dnsPolicyId}'}
-  getForwardDomain: {runtime: framework, api: official, path: '/v1/sites/{siteId}/dns/policies/{dnsPolicyId}'}
-  getMxRecord: {runtime: framework, api: official, path: '/v1/sites/{siteId}/dns/policies/{dnsPolicyId}'}
-  getSrvRecord: {runtime: framework, api: official, path: '/v1/sites/{siteId}/dns/policies/{dnsPolicyId}'}
-  getTxtRecord: {runtime: framework, api: official, path: '/v1/sites/{siteId}/dns/policies/{dnsPolicyId}'}
-  listRecords: {runtime: framework, api: official, path: '/v1/sites/{siteId}/dns/policies'}
+  getARecord: {runtime: engine, api: official, path: '/v1/sites/{siteId}/dns/policies/{dnsPolicyId}'}
+  getAaaaRecord: {runtime: engine, api: official, path: '/v1/sites/{siteId}/dns/policies/{dnsPolicyId}'}
+  getCnameRecord: {runtime: engine, api: official, path: '/v1/sites/{siteId}/dns/policies/{dnsPolicyId}'}
+  getForwardDomain: {runtime: engine, api: official, path: '/v1/sites/{siteId}/dns/policies/{dnsPolicyId}'}
+  getMxRecord: {runtime: engine, api: official, path: '/v1/sites/{siteId}/dns/policies/{dnsPolicyId}'}
+  getSrvRecord: {runtime: engine, api: official, path: '/v1/sites/{siteId}/dns/policies/{dnsPolicyId}'}
+  getTxtRecord: {runtime: engine, api: official, path: '/v1/sites/{siteId}/dns/policies/{dnsPolicyId}'}
+  listRecords: {runtime: engine, api: official, path: '/v1/sites/{siteId}/dns/policies'}
 docs:
   resources.ARecord.ttlSeconds: /components/schemas/IntegrationDnsARecordCreateUpdateDto/allOf/1/properties/ttlSeconds/description
   resources.AaaaRecord.ttlSeconds: /components/schemas/IntegrationDnsARecordCreateUpdateDto/allOf/1/properties/ttlSeconds/description

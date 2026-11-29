@@ -27,4 +27,4 @@ resources:
       ntpServer4: {wire: ntp_server_4, type: string, default: 3.ubnt.pool.ntp.org}
 functions:
   getNtpSettings: {runtime: engine}
-  listRadiusProfiles: {runtime: framework, api: official, path: '/v1/sites/{siteId}/radius/profiles'}
+  listRadiusProfiles: {runtime: engine, api: official, path: '/v1/sites/{siteId}/radius/profiles'}
