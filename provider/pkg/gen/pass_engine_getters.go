@@ -80,7 +80,7 @@ func AddEngineGetters(pkg *pschema.PackageSpec, getters []EngineGetter) (map[str
 
 		desc := functionDescription(fn, true)
 		if g.KeyedBySite {
-			desc = "Reads a site's " + words + "."
+			desc = "Reads a site's " + inDomain(fn, words) + "."
 		}
 		if pkg.Functions == nil {
 			pkg.Functions = map[string]pschema.FunctionSpec{}

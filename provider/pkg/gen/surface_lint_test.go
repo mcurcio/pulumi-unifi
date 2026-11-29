@@ -71,8 +71,13 @@ func TestLeakLintCatchesMutations(t *testing.T) {
 		},
 		// The naming rules (never allowlisted): each mutation brings back
 		// one name the rules removed.
-		"module word in a type":    objType("unifi:wifi:WifiDevicesFilter"),
-		"module word in a getter":  renameFn("unifi:dns:getARecord", "unifi:dns:getDnsARecord"),
+		"module word in a type":   objType("unifi:wifi:WifiDevicesFilter"),
+		"module word in a getter": renameFn("unifi:dns:getARecord", "unifi:dns:getDnsARecord"),
+		"getter without its domain": func(p *pschema.PackageSpec) {
+			f := p.Functions["unifi:dns:getARecord"]
+			f.Description = "Reads one A record."
+			p.Functions["unifi:dns:getARecord"] = f
+		},
 		"detail noise":             objType("unifi:wifi:Wpa2PersonalSecurityConfigurationDetail"),
 		"overview noise":           objType("unifi:client:WiredClientOverview"),
 		"properties noise":         objType("unifi:wifi:OpenSecurityConfigurationPropertiesEncryption"),

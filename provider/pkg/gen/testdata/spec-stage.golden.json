@@ -12781,7 +12781,7 @@
     },
     "functions": {
         "unifi:acl:getIpv4Rule": {
-            "description": "Reads one IPv4 rule.",
+            "description": "Reads one ACL IPv4 rule.",
             "inputs": {
                 "properties": {
                     "id": {
@@ -12802,7 +12802,7 @@
             }
         },
         "unifi:acl:getMacRule": {
-            "description": "Reads one MAC rule.",
+            "description": "Reads one ACL MAC rule.",
             "inputs": {
                 "properties": {
                     "id": {
@@ -12823,7 +12823,7 @@
             }
         },
         "unifi:acl:listRules": {
-            "description": "Lists the rules.",
+            "description": "Lists the ACL rules.",
             "inputs": {
                 "properties": {
                     "siteId": {
@@ -12858,7 +12858,7 @@
             }
         },
         "unifi:client:getVoucher": {
-            "description": "Reads one voucher.",
+            "description": "Reads one client voucher.",
             "inputs": {
                 "properties": {
                     "id": {
@@ -12977,7 +12977,7 @@
             }
         },
         "unifi:device:getLocalLag": {
-            "description": "Reads one local LAG.",
+            "description": "Reads one device local LAG.",
             "inputs": {
                 "properties": {
                     "id": {
@@ -12998,7 +12998,7 @@
             }
         },
         "unifi:device:getMcLag": {
-            "description": "Reads one MC LAG.",
+            "description": "Reads one device MC LAG.",
             "inputs": {
                 "properties": {
                     "id": {
@@ -13019,7 +13019,7 @@
             }
         },
         "unifi:device:getMcLagDomain": {
-            "description": "Reads one MC LAG domain.",
+            "description": "Reads one device MC LAG domain.",
             "inputs": {
                 "properties": {
                     "id": {
@@ -13040,7 +13040,7 @@
             }
         },
         "unifi:device:getSwitchStack": {
-            "description": "Reads one switch stack.",
+            "description": "Reads one device switch stack.",
             "inputs": {
                 "properties": {
                     "id": {
@@ -13061,7 +13061,7 @@
             }
         },
         "unifi:device:getSwitchStackLag": {
-            "description": "Reads one switch stack LAG.",
+            "description": "Reads one device switch stack LAG.",
             "inputs": {
                 "properties": {
                     "id": {
@@ -13096,7 +13096,7 @@
             }
         },
         "unifi:device:listLags": {
-            "description": "Lists the LAGs.",
+            "description": "Lists the device LAGs.",
             "inputs": {
                 "properties": {
                     "siteId": {
@@ -13110,7 +13110,7 @@
             }
         },
         "unifi:device:listMcLagDomains": {
-            "description": "Lists the MC LAG domains.",
+            "description": "Lists the device MC LAG domains.",
             "inputs": {
                 "properties": {
                     "siteId": {
@@ -13131,7 +13131,7 @@
             }
         },
         "unifi:device:listSwitchStacks": {
-            "description": "Lists the switch stacks.",
+            "description": "Lists the device switch stacks.",
             "inputs": {
                 "properties": {
                     "siteId": {
@@ -13145,7 +13145,7 @@
             }
         },
         "unifi:device:listTags": {
-            "description": "Lists the tags.",
+            "description": "Lists the device tags.",
             "inputs": {
                 "properties": {
                     "siteId": {
@@ -13159,7 +13159,7 @@
             }
         },
         "unifi:dns:getARecord": {
-            "description": "Reads one A record.",
+            "description": "Reads one DNS A record.",
             "inputs": {
                 "properties": {
                     "id": {
@@ -13180,7 +13180,7 @@
             }
         },
         "unifi:dns:getAaaaRecord": {
-            "description": "Reads one AAAA record.",
+            "description": "Reads one DNS AAAA record.",
             "inputs": {
                 "properties": {
                     "id": {
@@ -13201,7 +13201,7 @@
             }
         },
         "unifi:dns:getCnameRecord": {
-            "description": "Reads one CNAME record.",
+            "description": "Reads one DNS CNAME record.",
             "inputs": {
                 "properties": {
                     "id": {
@@ -13222,7 +13222,7 @@
             }
         },
         "unifi:dns:getForwardDomain": {
-            "description": "Reads one forward domain.",
+            "description": "Reads one DNS forward domain.",
             "inputs": {
                 "properties": {
                     "id": {
@@ -13243,7 +13243,7 @@
             }
         },
         "unifi:dns:getMxRecord": {
-            "description": "Reads one MX record.",
+            "description": "Reads one DNS MX record.",
             "inputs": {
                 "properties": {
                     "id": {
@@ -13264,7 +13264,7 @@
             }
         },
         "unifi:dns:getSrvRecord": {
-            "description": "Reads one SRV record.",
+            "description": "Reads one DNS SRV record.",
             "inputs": {
                 "properties": {
                     "id": {
@@ -13285,7 +13285,7 @@
             }
         },
         "unifi:dns:getTxtRecord": {
-            "description": "Reads one TXT record.",
+            "description": "Reads one DNS TXT record.",
             "inputs": {
                 "properties": {
                     "id": {
@@ -13306,7 +13306,7 @@
             }
         },
         "unifi:dns:listRecords": {
-            "description": "Lists the records.",
+            "description": "Lists the DNS records.",
             "inputs": {
                 "properties": {
                     "siteId": {
@@ -13320,21 +13320,21 @@
             }
         },
         "unifi:dpi:listApplicationCategories": {
-            "description": "Lists the application categories.",
+            "description": "Lists the DPI application categories.",
             "inputs": {},
             "outputs": {
                 "$ref": "#/types/unifi:dpi:ApplicationCategoryPage"
             }
         },
         "unifi:dpi:listApplications": {
-            "description": "Lists the applications.",
+            "description": "Lists the DPI applications.",
             "inputs": {},
             "outputs": {
                 "$ref": "#/types/unifi:dpi:ApplicationPage"
             }
         },
         "unifi:firewall:getIpv4MatchingList": {
-            "description": "Reads one IPv4 matching list.",
+            "description": "Reads one firewall IPv4 matching list.",
             "inputs": {
                 "properties": {
                     "id": {
@@ -13355,7 +13355,7 @@
             }
         },
         "unifi:firewall:getIpv6MatchingList": {
-            "description": "Reads one IPv6 matching list.",
+            "description": "Reads one firewall IPv6 matching list.",
             "inputs": {
                 "properties": {
                     "id": {
@@ -13376,7 +13376,7 @@
             }
         },
         "unifi:firewall:getPolicy": {
-            "description": "Reads one policy.",
+            "description": "Reads one firewall policy.",
             "inputs": {
                 "properties": {
                     "id": {
@@ -13397,7 +13397,7 @@
             }
         },
         "unifi:firewall:getPortMatchingList": {
-            "description": "Reads one port matching list.",
+            "description": "Reads one firewall port matching list.",
             "inputs": {
                 "properties": {
                     "id": {
@@ -13418,7 +13418,7 @@
             }
         },
         "unifi:firewall:getZone": {
-            "description": "Reads one zone.",
+            "description": "Reads one firewall zone.",
             "inputs": {
                 "properties": {
                     "id": {
@@ -13439,7 +13439,7 @@
             }
         },
         "unifi:firewall:listMatchingLists": {
-            "description": "Lists the matching lists.",
+            "description": "Lists the firewall matching lists.",
             "inputs": {
                 "properties": {
                     "siteId": {
@@ -13453,7 +13453,7 @@
             }
         },
         "unifi:firewall:listPolicies": {
-            "description": "Lists the policies.",
+            "description": "Lists the firewall policies.",
             "inputs": {
                 "properties": {
                     "siteId": {
@@ -13565,7 +13565,7 @@
             }
         },
         "unifi:network:listWans": {
-            "description": "Lists the WANs.",
+            "description": "Lists the network WANs.",
             "inputs": {
                 "properties": {
                     "siteId": {
@@ -13593,7 +13593,7 @@
             }
         },
         "unifi:vpn:listServers": {
-            "description": "Lists the servers.",
+            "description": "Lists the VPN servers.",
             "inputs": {
                 "properties": {
                     "siteId": {
@@ -13607,7 +13607,7 @@
             }
         },
         "unifi:vpn:listSiteToSiteTunnels": {
-            "description": "Lists the site to site tunnels.",
+            "description": "Lists the VPN site to site tunnels.",
             "inputs": {
                 "properties": {
                     "siteId": {
@@ -13621,7 +13621,7 @@
             }
         },
         "unifi:wifi:getIotOptimizedBroadcast": {
-            "description": "Reads one IoT optimized broadcast.",
+            "description": "Reads one Wi-Fi IoT optimized broadcast.",
             "inputs": {
                 "properties": {
                     "id": {
@@ -13642,7 +13642,7 @@
             }
         },
         "unifi:wifi:getStandardBroadcast": {
-            "description": "Reads one standard broadcast.",
+            "description": "Reads one Wi-Fi standard broadcast.",
             "inputs": {
                 "properties": {
                     "id": {
@@ -13663,7 +13663,7 @@
             }
         },
         "unifi:wifi:listBroadcasts": {
-            "description": "Lists the broadcasts.",
+            "description": "Lists the Wi-Fi broadcasts.",
             "inputs": {
                 "properties": {
                     "siteId": {

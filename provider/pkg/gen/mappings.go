@@ -100,6 +100,9 @@ type publicSurfaceMappings struct {
 	EntityConcepts map[string]string `yaml:"entityConcepts"`
 	VariantNames   map[string]string `yaml:"variantNames"`
 	Acronyms       map[string]string `yaml:"acronyms"`
+	// ModuleWords is each module's word in a function description ("Reads
+	// one QoS rule."); "" for a module whose names say their domain.
+	ModuleWords map[string]string `yaml:"moduleWords"`
 	TypeNoise      []string          `yaml:"typeNoise"`
 	Names          map[string]string `yaml:"names"`
 	// PropertyNames gives a public name to a wire field whose derived name

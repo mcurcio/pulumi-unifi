@@ -271,6 +271,10 @@ change; leave this subsection empty when there is no breaking change.
 
 ### Changed
 
+- Every function's description names its domain ("Reads one QoS rule.",
+  "Lists the DNS records.", "Reads one Wi-Fi AP group."), where it read
+  "Reads one rule." for `qos:getRule`.
+
 - Every resource's description ends with "Supported on UniFi Network 10.4.57."
   (the model kinds had it; now every kind). On a console that runs another
   Network version, the resources and functions that do not depend on the exact

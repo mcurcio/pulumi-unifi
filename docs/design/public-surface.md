@@ -791,8 +791,12 @@ build, one schema, one plugin, one SDK and one token scheme.
     fixture made through the provider by its id and by its name, and must equal the resource's own
     outputs field by field (`Same`; the model's wire names are its own) and the raw object
     (`Raw`); a singleton's reads the run's site by its name and id against the raw document.
-- **Function descriptions** are written from the public name ("Reads one A record.", "Lists the
-  sites."), since every spec summary was an HTTP-verb phrase naming the old entity.
+- **Function descriptions** are written from the public name and its module ("Reads one DNS A
+  record.", "Lists the sites."), since every spec summary was an HTTP-verb phrase naming the old
+  entity. The module's word (`mappings.yaml publicSurface.moduleWords`: QoS, DNS, Wi-Fi, ...; none for
+  `index` and `system`) leads the name unless the name already says it ("Reads one VPN client."), so
+  no two getters read alike ("Reads one QoS rule." against "Reads one ACL IPv4 rule."); the leak
+  lint's `domain` rule (never allowlisted) fails a description that does not name its domain.
 - **Leak lint details.** The `Page`/`PageDto` type-suffix check of §9.1 is carried by the
   `page-envelope` rule (and its allowlist), as §2.6 itself keeps `acl:RulePage` until the envelope
   fix; the HTTP-verb-summary rule applies to resource and function descriptions only (a property

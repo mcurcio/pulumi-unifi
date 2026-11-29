@@ -324,6 +324,23 @@ publicSurface:
     Ipv4Addresses: Ipv4
     Ipv6Addresses: Ipv6
     Ports: Port
+  # Each module's word in a function description, so a getter or a list names
+  # its domain ("Reads one QoS rule.", "Lists the DNS records."); it is left
+  # out where the name already says it ("Lists the VPN clients"). "" for the
+  # modules whose names are unambiguous alone. Every module has an entry.
+  moduleWords:
+    index: ""
+    network: network
+    wifi: Wi-Fi
+    firewall: firewall
+    acl: ACL
+    dns: DNS
+    qos: QoS
+    dpi: DPI
+    vpn: VPN
+    client: client
+    device: device
+    system: ""
   # R6: acronyms are Pascal case in every name (longest match first).
   acronyms:
     AAAA: Aaaa

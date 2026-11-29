@@ -45,6 +45,14 @@ func ApplyPublicSurface(s *GenState, known func(string) bool) (*PublicRenames, e
 	closed := map[string]bool{}
 	for _, m := range ps.Modules {
 		closed[m] = true
+		if _, ok := ps.ModuleWords[m]; !ok {
+			return nil, fmt.Errorf("public-surface: moduleWords has no entry for the module %q", m)
+		}
+	}
+	for m := range ps.ModuleWords {
+		if !closed[m] {
+			return nil, fmt.Errorf("public-surface: moduleWords: %q is not a module", m)
+		}
 	}
 	for old := range ps.Names {
 		_, r := s.Pkg.Resources[old]
@@ -498,7 +506,7 @@ func functionDescription(tok string, byID bool) string {
 	if m == nil {
 		return ""
 	}
-	words := humanize(m[2])
+	words := inDomain(tok, humanize(m[2]))
 	switch {
 	case m[1] == "list":
 		return "Lists the " + words + "."
@@ -506,6 +514,40 @@ func functionDescription(tok string, byID bool) string {
 		return "Reads one " + words + "."
 	}
 	return "Reads the " + words + "."
+}
+
+// inDomain puts the module's word (publicSurface.moduleWords) before the
+// words of a name, unless one of them already is it (singular or plural):
+// "rule" in qos is "QoS rule", "VPN client" in client stays as it is.
+func inDomain(tok, words string) string {
+	if namesDomain(tok, words) {
+		return words
+	}
+	return moduleWordOf(tok) + " " + words
+}
+
+// moduleWordOf is the moduleWords entry of a token's module.
+func moduleWordOf(tok string) string {
+	mod, _ := splitToken(tok)
+	parts := strings.Split(strings.TrimSuffix(mod, ":"), ":")
+	return publicSurface().ModuleWords[parts[len(parts)-1]]
+}
+
+// namesDomain reports whether text names the domain of tok's module: the
+// module has no word, or a word of text (punctuation aside) is it, singular
+// or plural, in any case.
+func namesDomain(tok, text string) bool {
+	mw := strings.ToLower(moduleWordOf(tok))
+	if mw == "" {
+		return true
+	}
+	for _, w := range strings.Fields(text) {
+		l := strings.ToLower(strings.TrimRight(w, ".,;:'"))
+		if l == mw || l == mw+"s" || l == mw+"'s" {
+			return true
+		}
+	}
+	return false
 }
 
 // humanize turns a Pascal name into words: "SiteToSiteTunnels" → "site to

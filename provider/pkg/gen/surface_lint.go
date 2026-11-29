@@ -35,6 +35,7 @@ const (
 	RuleListResult    = "list-result"     // a list not named list<Plural> / its page not <Singular>Page
 	RuleFunctionVerb  = "function-verb"   // a function that is neither get<X> nor list<Plural>
 	RuleEnumValueName = "enum-value-name" // an enum value name no SDK can spell
+	RuleDomain        = "domain"          // a function description that does not name its module's domain
 )
 
 // AllowlistableRules are the shape-defect rules the ratchet allowlist may hold.
@@ -247,6 +248,9 @@ func LintPublicSurface(pkg pschema.PackageSpec) []Violation {
 		f := pkg.Functions[tok]
 		token(tok, true)
 		top(tok, f.Description)
+		if !namesDomain(tok, f.Description) {
+			add(RuleDomain, tok, "the description %q does not say %q", f.Description, moduleWordOf(tok))
+		}
 		functionNaming(pkg, tok, f, add)
 		if f.Inputs != nil {
 			propNames(tok, f.Inputs.Properties)

@@ -42,7 +42,7 @@ func TestAddEngineGetters(t *testing.T) {
 		t.Fatalf("getter tokens %v", fns)
 	}
 	f := pkg.Functions["unifi:qos:getRule"]
-	if f.Description != "Reads one rule." || !strings.Contains(f.Inputs.Properties["id"].Description, "id or name") ||
+	if f.Description != "Reads one QoS rule." || !strings.Contains(f.Inputs.Properties["id"].Description, "id or name") ||
 		strings.Join(f.Inputs.Required, ",") != "id" || f.Inputs.Properties[siteIDInput].Description == "" {
 		t.Errorf("qos:getRule %+v", f)
 	}

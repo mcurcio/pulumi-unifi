@@ -98,3 +98,27 @@ func TestDescriptionsPassUsesSummaryDefault(t *testing.T) {
 		t.Errorf("Widget description = %q; want the spec summary 'Create Widget'", got)
 	}
 }
+
+// TestFunctionDescriptionsNameTheirDomain: a function's description names
+// its module's domain (publicSurface.moduleWords) unless its name already
+// does, so "Reads one rule." cannot be read as any of the rule kinds.
+func TestFunctionDescriptionsNameTheirDomain(t *testing.T) {
+	for tok, want := range map[string]string{
+		"unifi:qos:getRule":               "Reads one QoS rule.",
+		"unifi:dns:listRecords":           "Lists the DNS records.",
+		"unifi:acl:getIpv4Rule":           "Reads one ACL IPv4 rule.",
+		"unifi:wifi:listBroadcasts":       "Lists the Wi-Fi broadcasts.",
+		"unifi:firewall:getZone":          "Reads one firewall zone.",
+		"unifi:client:getVpnClient":       "Reads one VPN client.",
+		"unifi:device:listDevices":        "Lists the devices.",
+		"unifi:network:getSwitchNetwork":  "Reads one switch network.",
+		"unifi:index:listSites":           "Lists the sites.",
+		"unifi:system:listRadiusProfiles": "Lists the RADIUS profiles.",
+		"unifi:index:getApplicationInfo":  "Reads the application info.",
+	} {
+		byID := !strings.HasPrefix(tok, "unifi:index:getApplicationInfo")
+		if got := functionDescription(tok, byID); got != want {
+			t.Errorf("%s: %q, want %q", tok, got, want)
+		}
+	}
+}
