@@ -4,9 +4,11 @@
 // the slice-2 tokens AclRuleIpv4 / AclRuleMac (docs/design/private-binding.md
 // §S2.3). Like TestWritePathAgainstMock this is dispatch-and-parse only: Prism
 // validates each request against the spec and answers from examples, so it
-// proves the framework sends spec-valid POST / PUT / DELETE bodies for both
-// variants (the discriminator const injected, AclRuleMac's networkIdFilter
-// present, no `index`), not a round trip. The live round trip is Tier 2.
+// proves the plugin's stack (the engine, since contract-first.md §8 step 4)
+// sends a spec-valid POST body for both variants (the discriminator const
+// injected, AclRuleMac's networkIdFilter present, no `index`), not a round
+// trip. The update and delete wire is TestResourceWireTranscripts'; the live
+// round trip is Tier 2.
 package provider
 
 import (
@@ -31,6 +33,9 @@ func TestACLRuleWritesAgainstMock(t *testing.T) {
 	if err != nil {
 		t.Fatalf("makeProvider: %v", err)
 	}
+	// The plugin's stack: the engine serves the ACL rules (contract-first.md
+	// §8 step 4).
+	rp = wrapPlugin(t, rp)
 	ctx := context.Background()
 	if _, err := rp.Configure(ctx, &pulumirpc.ConfigureRequest{Variables: map[string]string{
 		"unifi:config:apiKey": "mock-api-key", "unifi:config:apiHost": apiHost,
@@ -70,18 +75,10 @@ func TestACLRuleWritesAgainstMock(t *testing.T) {
 			if id == "" {
 				t.Fatal("Create returned no id")
 			}
-			old := c.props.Copy()
-			old["id"] = resource.NewStringProperty(id)
-			upd := c.props.Copy()
-			upd["enabled"] = resource.NewBoolProperty(false)
-			if _, err := rp.Update(ctx, &pulumirpc.UpdateRequest{Urn: urn, Id: id, Olds: mustMarshal(old),
-				News: mustMarshal(upd), OldInputs: mustMarshal(old)}); err != nil {
-				t.Fatalf("Update: %v", err)
-			}
-			if _, err := rp.Delete(ctx, &pulumirpc.DeleteRequest{Urn: urn, Id: id, Properties: mustMarshal(old),
-				OldInputs: mustMarshal(old)}); err != nil {
-				t.Fatalf("Delete: %v", err)
-			}
+			// An update and a delete read the object first and check its
+			// variant: Prism answers the spec's placeholder example (type
+			// "string"), not the posted rule, so they are proven on the
+			// in-process console (TestResourceWireTranscripts) and live.
 		})
 	}
 }
