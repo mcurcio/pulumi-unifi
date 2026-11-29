@@ -9,7 +9,8 @@
 //   - provider.go    assembly/lifecycle (the struct, makeProvider, GetGlobalPathParams)
 //   - config.go      OnConfigure, apiHost validation, env-var fallback resolution
 //   - auth.go        GetAuthorizationHeader
-//   - pagination.go  OnPostInvoke list-page auto-aggregation
+//   - pagination.go  OnPostInvoke list-page auto-aggregation (the framework's
+//     reference for the wire transcripts; every function is the engine's)
 //   - transport.go   the allowInsecure transport
 //   - body.go        a request body's fields, for a discriminated variant
 //   - diff.go        OnDiff (variant fields update in place; adds at the live value)

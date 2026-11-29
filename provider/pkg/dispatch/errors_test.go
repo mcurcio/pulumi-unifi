@@ -98,7 +98,8 @@ func TestNoWirePathInErrors(t *testing.T) {
 		}
 		_, err = fd.Create(ctx, &pulumirpc.CreateRequest{Urn: officialURN})
 		check("framework "+name, err, `^create firewall:Zone: `)
+		// A function never reaches the framework.
 		_, err = fd.Invoke(ctx, &pulumirpc.InvokeRequest{Tok: "unifi:acl:getIpv4Rule"})
-		check("framework invoke "+name, err, `^invoke acl:getIpv4Rule: `)
+		check("framework invoke "+name, err, `^invoke acl:getIpv4Rule: unknown function$`)
 	}
 }

@@ -348,9 +348,14 @@ func TestUnknownSiteFailsEveryResource(t *testing.T) {
 				t.Errorf("%s: the framework was called (%v); want the site refused first", site, fw.calls)
 			}
 		}
-		// A function goes on to the framework (the fake has no Invoke).
-		if _, err := d.Invoke(ctx, &pulumirpc.InvokeRequest{Tok: "unifi:index:listSites"}); err != nil && strings.Contains(err.Error(), want) {
-			t.Errorf("%s: a function: %v; the configured site does not concern it", site, err)
+		// A function that reads no site is not concerned; a site-scoped one
+		// without a siteId reads the provider's, which the console lacks.
+		if _, err := d.Invoke(ctx, &pulumirpc.InvokeRequest{Tok: fakectl.InfoToken, Args: mustStruct(t, map[string]any{})}); err != nil {
+			t.Errorf("%s: a function of no site: %v; the configured site does not concern it", site, err)
+		}
+		if _, err := d.Invoke(ctx, &pulumirpc.InvokeRequest{Tok: fakectl.SpotsToken, Args: mustStruct(t, map[string]any{})}); err == nil ||
+			!strings.Contains(err.Error(), want) {
+			t.Errorf("%s: a function of the provider's site: %v; want %q", site, err, want)
 		}
 	}
 }

@@ -129,7 +129,7 @@ func TestVersionWarning(t *testing.T) {
 	}
 	check(officialURN)
 	check(officialURN)
-	if _, err := d.Invoke(ctx, &pulumirpc.InvokeRequest{Tok: "unifi:dns:listRecords", Args: mustStruct(t, map[string]any{})}); err != nil {
+	if _, err := d.Invoke(ctx, &pulumirpc.InvokeRequest{Tok: fakectl.InfoToken, Args: mustStruct(t, map[string]any{})}); err != nil {
 		t.Fatal(err)
 	}
 	want := "This provider release supports UniFi Network 0.0.0-test; the console runs 10.9.1."
@@ -141,7 +141,7 @@ func TestVersionWarning(t *testing.T) {
 	if _, err := d.Configure(ctx, cfg); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := d.Invoke(ctx, &pulumirpc.InvokeRequest{Tok: "unifi:dns:listRecords", Args: mustStruct(t, map[string]any{})}); err != nil {
+	if _, err := d.Invoke(ctx, &pulumirpc.InvokeRequest{Tok: fakectl.InfoToken, Args: mustStruct(t, map[string]any{})}); err != nil {
 		t.Fatal(err)
 	}
 	if len(got) != 2 || got[1].urn != "" || got[1].msg != want {

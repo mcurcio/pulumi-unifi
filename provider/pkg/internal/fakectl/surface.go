@@ -26,6 +26,10 @@ const (
 	Rule6Token = "unifi:fake:" + "Rule6"
 	CrewToken  = "unifi:fake:" + "Crew"
 	TickToken  = "unifi:fake:" + "SettingTick"
+	// SpotsToken and InfoToken are engine-served functions (official reads):
+	// a site-scoped list and a read of one document.
+	SpotsToken = "unifi:fake:" + "listSpots"
+	InfoToken  = "unifi:fake:" + "getInfo"
 	// TickSiteUUID is the site id a Tick is stored by (a singleton is named by
 	// its site; the engine's SiteUUID resolves "default" to it in tests).
 	TickSiteUUID = "8c7d8f04-0000-4000-8000-0000000000f1"
@@ -114,6 +118,24 @@ func Surface() *engine.Surface {
 				},
 			},
 		},
+	}
+	// Two functions of the official API (engine-served reads, not a kind's
+	// getter): a site's spots, every page, and the console's info.
+	spot := &engine.Field{Type: "object", Fields: map[string]*engine.Field{
+		"id":   {Wire: "id", Property: "id", Type: "string"},
+		"name": {Wire: "name", Property: "name", Type: "string"},
+		"pin":  {Wire: "pin", Property: "pin", Type: "string", Secret: true},
+	}}
+	s.Functions = []*engine.Function{
+		{Token: SpotsToken, API: engine.APIOfficial, Path: "/v1/sites/{siteId}/spots", List: true, SiteScoped: true,
+			Result: &engine.Field{Type: "object", Fields: map[string]*engine.Field{
+				"data":       {Wire: "data", Property: "data", Type: "array", Items: spot},
+				"totalCount": {Wire: "totalCount", Property: "totalCount", Type: "int"},
+			}}},
+		{Token: InfoToken, API: engine.APIOfficial, Path: "/v1/info",
+			Result: &engine.Field{Type: "object", Fields: map[string]*engine.Field{
+				"version": {Wire: "version", Property: "version", Type: "string"},
+			}}},
 	}
 	for _, k := range s.Kinds {
 		k.VersionPolicy = engine.VersionExact

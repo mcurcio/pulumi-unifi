@@ -417,7 +417,8 @@ const EdgeKey = "fake-edge-key-not-real"
 // StartEdge serves Start's collections the way the one connection path
 // reaches them (docs/design/public-surface.md §4): over TLS, under
 // /proxy/network, every request needing EdgeKey; the site list answers at
-// /proxy/network/integration/v1/sites. Recorded paths drop the /proxy/network
+// /proxy/network/integration/v1/sites, and the official reads of Surface's
+// functions (the site's spots, the info) under it. Recorded paths drop the /proxy/network
 // prefix, as Start's. Dispatch it with apiHost = Host(), apiKey = EdgeKey and
 // allowInsecure.
 func StartEdge(site string) *Server {
@@ -439,6 +440,22 @@ func StartEdge(site string) *Server {
 				return
 			}
 			writeJSON(w, http.StatusOK, map[string]any{"data": []any{map[string]any{"id": EdgeSiteUUID, "internalReference": site, "name": site}},
+				"offset": 0, "limit": 25, "count": 1, "totalCount": 1})
+			return
+		}
+		if rest == "/integration/v1/sites/"+EdgeSiteUUID+"/spots" || rest == "/integration/v1/info" {
+			s.mu.Lock()
+			s.reqs = append(s.reqs, Request{Method: r.Method, Path: rest, APIKey: r.Header.Get("X-API-Key"), Query: r.URL.RawQuery})
+			s.mu.Unlock()
+			if r.Header.Get("X-API-Key") != EdgeKey {
+				writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "unauthorized"})
+				return
+			}
+			if rest == "/integration/v1/info" {
+				writeJSON(w, http.StatusOK, map[string]any{"version": "0.0.0-test", "extra": "x"})
+				return
+			}
+			writeJSON(w, http.StatusOK, map[string]any{"data": []any{map[string]any{"id": "spot-1", "name": "Lobby", "pin": "1234"}},
 				"offset": 0, "limit": 25, "count": 1, "totalCount": 1})
 			return
 		}

@@ -1,7 +1,8 @@
 // Package dispatch is the routing layer (docs/design/private-binding.md §S2.2,
 // L5; docs/design/public-surface.md §1.1): it wraps the framework's
-// ResourceProviderServer, sends every token the surface (surface.json) lists
-// to the one engine and forwards everything else to the framework unchanged.
+// ResourceProviderServer, sends every resource token the surface
+// (surface.json) lists and every function to the one engine, and forwards
+// the other resources to the framework unchanged.
 // It translates gRPC to the engine's lifecycle and back, builds the bindings
 // from the one connection model (apiKey, apiHost, siteId, allowInsecure: one
 // controller client with its TLS policy, X-API-Key and 429 retry), and puts
@@ -13,6 +14,7 @@ package dispatch
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"strconv"
 	"strings"
@@ -42,8 +44,8 @@ var configEnv = map[string]string{
 }
 
 // Dispatcher wraps the framework's ResourceProviderServer (design §2,
-// §S2.2): a token the surface lists goes to the engine, everything else goes
-// to the framework, unchanged.
+// §S2.2): a resource the surface lists and every function go to the engine,
+// the other resources to the framework, unchanged.
 type Dispatcher struct {
 	pulumirpc.ResourceProviderServer // the framework (official resources)
 
@@ -480,11 +482,12 @@ func (d *Dispatcher) Delete(ctx context.Context, req *pulumirpc.DeleteRequest) (
 	return &pbempty.Empty{}, nil
 }
 
-// Invoke serves the functions: a getter the surface lists (an engine-served
-// kind's get<Name>, docs/design/public-surface.md §6.3) goes to the engine,
-// exactly as its resource does; every other function to the framework. A
-// function's siteId is optional (the provider's site) and goes through the
-// one resolver.
+// Invoke serves the functions, every one through the engine (docs/design/
+// contract-first.md §8 step 3): an engine-served kind's getter (get<Name>,
+// docs/design/public-surface.md §6.3) is read exactly as its resource is
+// (Engine.Get); every other function is a surface Function (Engine.Invoke).
+// None reaches the framework. A function's siteId is optional (the
+// provider's site) and goes through the one resolver.
 func (d *Dispatcher) Invoke(ctx context.Context, req *pulumirpc.InvokeRequest) (*pulumirpc.InvokeResponse, error) {
 	if d.keyErr != nil {
 		return nil, d.keyErr
@@ -507,11 +510,12 @@ func (d *Dispatcher) Invoke(ctx context.Context, req *pulumirpc.InvokeRequest) (
 		resp, err := d.get(ctx, k, req.GetArgs())
 		return resp, failed(verb, token, err)
 	}
-	if fn := d.surface.FindFunction(req.GetTok()); fn != nil {
-		resp, err := d.invoke(ctx, fn, req.GetArgs())
-		return resp, failed(verb, token, err)
+	fn := d.surface.FindFunction(req.GetTok())
+	if fn == nil {
+		// Every function is the engine's (contract-first.md §8 step 3).
+		return nil, failed(verb, token, fmt.Errorf("unknown function"))
 	}
-	resp, err := d.ResourceProviderServer.Invoke(ctx, req)
+	resp, err := d.invoke(ctx, fn, req.GetArgs())
 	return resp, failed(verb, token, err)
 }
 

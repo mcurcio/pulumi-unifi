@@ -63,18 +63,24 @@ func TestOneSiteConcept(t *testing.T) {
 			t.Errorf("%s: an unknown site: %v %v", urn, resp, err)
 		}
 	}
-	// A function: the name resolved, and no siteId left for the provider's.
-	if _, err := d.Invoke(ctx, &pulumirpc.InvokeRequest{Tok: "unifi:dns:listRecords", Args: mustStruct(t, map[string]any{"siteId": "default"})}); err != nil {
-		t.Fatal(err)
+	// A function: the site's name resolved to its id, and no siteId the
+	// provider's; an unknown site is an error. It never reaches the
+	// framework.
+	for _, args := range []map[string]any{{"siteId": "default"}, {"siteId": fakectl.EdgeSiteUUID}, {}} {
+		srv.Requests()
+		if _, err := d.Invoke(ctx, &pulumirpc.InvokeRequest{Tok: fakectl.SpotsToken, Args: mustStruct(t, args)}); err != nil {
+			t.Fatalf("%v: %v", args, err)
+		}
+		if reqs := srv.Requests(); len(reqs) != 1 || reqs[0].Path != "/integration/v1/sites/"+fakectl.EdgeSiteUUID+"/spots" {
+			t.Errorf("%v: function requests %+v, want the site's id", args, reqs)
+		}
 	}
-	if got := fw.invoke.GetArgs().GetFields()["siteId"].GetStringValue(); got != fakectl.EdgeSiteUUID {
-		t.Errorf("function siteId %q, want %s", got, fakectl.EdgeSiteUUID)
+	if _, err := d.Invoke(ctx, &pulumirpc.InvokeRequest{Tok: fakectl.SpotsToken, Args: mustStruct(t, map[string]any{"siteId": "nope"})}); err == nil ||
+		!strings.Contains(err.Error(), `"nope" not found`) {
+		t.Errorf("a function of an unknown site: %v", err)
 	}
-	if _, err := d.Invoke(ctx, &pulumirpc.InvokeRequest{Tok: "unifi:dns:listRecords", Args: mustStruct(t, map[string]any{})}); err != nil {
-		t.Fatal(err)
-	}
-	if _, set := fw.invoke.GetArgs().GetFields()["siteId"]; set {
-		t.Error("a function without siteId gets one (the framework uses the provider's)")
+	if fw.invoke != nil {
+		t.Error("a function reached the framework")
 	}
 	// The diff of a state that holds the site's name against its id: no change.
 	resp, err := d.Diff(ctx, &pulumirpc.DiffRequest{Urn: thingURN, Id: "x",

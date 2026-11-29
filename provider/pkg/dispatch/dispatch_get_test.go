@@ -93,10 +93,32 @@ func TestGetterThroughTheDispatcher(t *testing.T) {
 	_, err = invoke(t, d, tick, map[string]any{"id": "nosuch"})
 	expectErr(t, "singleton not found", err, `^get fake:SettingTick: "nosuch" not found: no object has that site name or id$`)
 
-	// A function the surface does not list goes to the framework.
+	// Every function is the engine's: one the surface does not list is
+	// unknown, and never reaches the framework.
 	if _, err := d.Invoke(ctx, &pulumirpc.InvokeRequest{Tok: "unifi:index:listSites"}); err == nil ||
-		!strings.HasPrefix(err.Error(), "invoke index:listSites: ") {
-		t.Errorf("a framework function: %v", err)
+		err.Error() != "invoke index:listSites: unknown function" {
+		t.Errorf("an unknown function: %v", err)
+	}
+	// An engine-served read: every page, declared fields only, a secret
+	// marked secret, the site resolved.
+	srv.Requests()
+	out, err := invoke(t, d, fakectl.SpotsToken, map[string]any{"siteId": "default"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := out["data"].ArrayValue()
+	if len(rows) != 1 || rows[0].ObjectValue()["name"].StringValue() != "Lobby" || !rows[0].ObjectValue()["pin"].IsSecret() {
+		t.Errorf("listSpots: %v", out)
+	}
+	if _, ok := out["offset"]; ok {
+		t.Errorf("an undeclared field is no result: %v", out)
+	}
+	if reqs := srv.Requests(); len(reqs) != 1 || reqs[0].Path != "/integration/v1/sites/"+fakectl.EdgeSiteUUID+"/spots" ||
+		reqs[0].Query != "limit=25&offset=0" {
+		t.Errorf("listSpots requests: %+v", reqs)
+	}
+	if len(fw.calls) != 1 {
+		t.Errorf("a function reached the framework: %v", fw.calls)
 	}
 
 	// Without a key, a getter gets the one missing-key error.

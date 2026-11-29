@@ -27,7 +27,12 @@ const listPageLimit = 200
 // 10000 pages × 200 rows = 2M rows — far beyond any real UniFi collection.
 const maxPagesFallback = 10000
 
-// OnPostInvoke aggregates paginated list responses. The framework issues exactly
+// OnPostInvoke aggregates paginated list responses. Since contract-first.md §8
+// step 3 the plugin serves every function through the engine (whose paging is
+// binding/official's read.go), so no function reaches the framework; this
+// stays as the framework's reference behaviour that dispatch's wire
+// transcript test compares the engine with, until the framework is removed
+// (step 5). The framework issues exactly
 // one GET per data-source read (rest/provider.go Invoke), so a collection larger
 // than the server's default page silently returns only the first page — a
 // correctness bug that decodes cleanly. When the decoded body is a UniFi page
