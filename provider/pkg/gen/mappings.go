@@ -103,8 +103,8 @@ type publicSurfaceMappings struct {
 	// ModuleWords is each module's word in a function description ("Reads
 	// one QoS rule."); "" for a module whose names say their domain.
 	ModuleWords map[string]string `yaml:"moduleWords"`
-	TypeNoise      []string          `yaml:"typeNoise"`
-	Names          map[string]string `yaml:"names"`
+	TypeNoise   []string          `yaml:"typeNoise"`
+	Names       map[string]string `yaml:"names"`
 	// PropertyNames gives a public name to a wire field whose derived name
 	// reads badly (no letter: a band "2.4"; an abbreviation: durationSec),
 	// keyed by the wire name (pass_property_names.go).
