@@ -89,7 +89,7 @@ func AddEngineGetters(pkg *pschema.PackageSpec, getters []EngineGetter) (map[str
 			Description: desc,
 			Inputs: &pschema.ObjectTypeSpec{Type: "object", Required: []string{"id"}, Properties: map[string]pschema.PropertySpec{
 				"id":        {TypeSpec: pschema.TypeSpec{Type: "string"}, Description: getterIDInput(words, g)},
-				siteIDInput: {TypeSpec: pschema.TypeSpec{Type: "string"}, Description: siteDesc},
+				siteIDInput: {TypeSpec: pschema.TypeSpec{Type: "string"}, Description: getterSiteInput(siteDesc, g.KeyedBySite)},
 			}},
 			ReturnType: &pschema.ReturnTypeSpec{TypeSpec: &pschema.TypeSpec{Ref: "#/types/" + result}},
 		}
@@ -121,6 +121,15 @@ func getterIDInput(words string, g EngineGetter) string {
 		return "The id of the " + words + " to read, or its natural key (" + strings.Join(parts, ";") + ")."
 	}
 	return "The id of the " + words + " to read."
+}
+
+// getterSiteInput describes a getter's siteId: for a singleton keyed by its
+// site, id already names the site, so siteId may only repeat it.
+func getterSiteInput(common string, keyedBySite bool) string {
+	if keyedBySite {
+		return "Optional, as for every function: id names the site; a siteId must name the same site."
+	}
+	return common
 }
 
 // getterIDOutput describes a getter result's id.

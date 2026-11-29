@@ -52,7 +52,8 @@ func TestAddEngineGetters(t *testing.T) {
 		t.Errorf("qos:RuleResult %+v", res)
 	}
 	ntp := pkg.Functions["unifi:system:getNtpSettings"]
-	if ntp.Description != "Reads a site's NTP settings." || !strings.Contains(ntp.Inputs.Properties["id"].Description, "The site (its name or id)") {
+	if ntp.Description != "Reads a site's NTP settings." || !strings.Contains(ntp.Inputs.Properties["id"].Description, "The site (its name or id)") ||
+		!strings.Contains(ntp.Inputs.Properties[siteIDInput].Description, "must name the same site") {
 		t.Errorf("system:getNtpSettings %+v", ntp)
 	}
 	for _, v := range LintPublicSurface(pkg) {
