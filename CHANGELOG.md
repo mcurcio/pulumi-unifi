@@ -54,8 +54,24 @@ change; leave this subsection empty when there is no breaking change.
   `unifi:firewall:Ipv4Matching`). The `type:` lines of `tokens.txt` list them all.
 - **Ids lose their backend prefix.** The engine-served kinds store the canonical
   id: `acl:RuleOrdering` its site's id (was `official:<site id>`), the model
-  kinds their object id (was `private:<id>`). Legacy ids are still accepted
-  everywhere; run `pulumi refresh` once to normalize them in state.
+  kinds their object id (was `private:<id>`), and `system:NtpSettings`, a
+  singleton like `acl:RuleOrdering`, its site's id (was the settings
+  document's id); it is imported by the site's name or id (`ntp` and the
+  document id are still accepted). Legacy ids are still accepted everywhere;
+  run `pulumi refresh` once to normalize them in state.
+- **Model kinds' fields in domain terms** (public-surface.md §6.2):
+  `qos:BandwidthProfile.qosRateMaxDown`/`qosRateMaxUp` are
+  `downloadLimitKbps`/`uploadLimitKbps` (as on `qos:Rule`; a stack written
+  with the old names diffs as no change); `wifi:ApGroup` loses the internal
+  `attrHiddenId`/`attrNoDelete` outputs and the `forWlanconf` input, and its
+  `externalId` is an output only; `qos:Rule.predefined`, `originId` and
+  `originType` are outputs only; closed value sets of the model kinds are
+  enum types (`qos:RuleObjective`, `qos:RuleBurst`, ...), not strings.
+- **One site concept** (public-surface.md §4): every resource, the model
+  kinds included, takes the same optional `siteId` (a site name or id; a
+  change replaces the resource), and every site-scoped function's `siteId` is
+  optional (the provider's site by default). Every value goes through the one
+  site resolver, so state holds the site's id.
 - **Config: one connection model.** `networkBaseUrl` (and its env var
   `UNIFI_NETWORK_BASE_URL`) is removed with the keyless pre-wizard path;
   `apiKey` is required for every resource and function (one error:
@@ -66,7 +82,9 @@ change; leave this subsection empty when there is no breaking change.
 - **Messages name the resource, never a backend:** the version guard reads
   "This provider release supports UniFi Network 10.4.57; the console runs X.
   These resources are unavailable on it: ...", and import, id and variant errors
-  name the resource type.
+  name the resource type. Every error of a resource or function names the
+  operation and the type (`create dns:ARecord: HTTP 400: ...`) and never a
+  request URL or API path.
 - **ACL rule resources renamed.** `unifi:sites/v1:TrafficMatchIpv4` and
   `unifi:sites/v1:TrafficMatchMac` are now `unifi:sites/v1:AclRuleIpv4` and
   `unifi:sites/v1:AclRuleMac` (Python: `pulumi_unifi.sites.v1.AclRuleIpv4` /
