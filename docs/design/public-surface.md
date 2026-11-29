@@ -679,6 +679,26 @@ build, one schema, one plugin, one SDK and one token scheme.
   it), through the framework's SDK↔API name map, which also keeps each former SDK name; the
   framework glue reads those as legacy names and rewrites them in the state it is handed (as
   `Field.Legacy` does for model kinds). Any property name with no ASCII letter fails the build.
+- **Variant families as unions** (contract-first.md §5.2, done after this step). Every use of a
+  family that is not a whole resource body is a `oneOf` union of the variant types with a
+  `discriminator` (openapi_variant_unions.go, pass_variant_unions.go). Three choices differ from
+  the plan:
+  - **No shared getter.** R5 keeps one `firewall:getMatchingList` over the variants; a Pulumi
+    function's result must be an object for the SDK to type it (a union result is an untyped
+    `dict` in Python), so the matching list's read is split by variant like the other six family
+    reads: `firewall:getIpv4MatchingList`, `getIpv6MatchingList`, `getPortMatchingList` (its
+    operationId says "list", which is why pulschema had not split it).
+  - **Variant type names are R7 of the spec's variant names, not R3.** The spec names each variant
+    schema (`Wifi WPA2 personal security configuration detail`, `Firewall policy action allow`),
+    and a variant schema can belong to several families (the entity-metadata variants), so
+    `<Variant><Concept>` has no single concept; R7 gives `wifi:WifiWpa2PersonalSecurityConfigurationDetail`,
+    `firewall:FirewallPolicyActionAllow`. A variant shared by many values keeps its spec name
+    (`FirewallPolicyIpv4NamedProtocolDefault`, its `name` a closed enum). `IpV4`/`IpV6` join the R6
+    acronyms.
+  - **Leak lint.** `discriminator-only` flags a type whose one property is a free-string `type` (a
+    family base collapsed to its discriminator); a variant whose fixed `type` is all it says (a
+    const: the ALLOW action) or an object of one closed value (an enum) is complete. Every
+    `discriminator-only` line left the allowlist: those bases are unions now.
 - **Function descriptions** are written from the public name ("Reads one A record.", "Lists the
   sites."), since every spec summary was an HTTP-verb phrase naming the old entity.
 - **Leak lint details.** The `Page`/`PageDto` type-suffix check of §9.1 is carried by the

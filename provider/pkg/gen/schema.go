@@ -98,6 +98,10 @@ var passes = []pass{
 	// Structural/CRUD repair first, so later naming passes see a coalesced,
 	// fully-bound resource set.
 	{name: "coalesce-discriminated-crud", fn: coalesceDiscriminatedCRUDPass},
+	// Complete the variant-family unions (openapi_variant_unions.go): the
+	// mapping from the spec, each member's discriminator a const or a closed
+	// enum, and each variant's own required fields. Touches types only.
+	{name: "variant-unions", fn: variantUnionsPass},
 	// Inject the discriminator const while tokens still carry their pulschema
 	// names (ToPascalCase(discriminatorValue)) — discriminatorInjectPass inverts
 	// that naming to recover each variant's value, so it must run BEFORE the token

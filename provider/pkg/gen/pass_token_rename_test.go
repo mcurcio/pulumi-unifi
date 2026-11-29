@@ -27,7 +27,6 @@ func TestNormalizeFunction(t *testing.T) {
 		"getCountrie":                "getCountry",
 		"getDpiApplicationCategorie": "getDpiApplicationCategory",
 		// explicit get/list settlements
-		"listTrafficMatching":  "getTrafficMatchingList",
 		"listTrafficMatchings": "listTrafficMatchingLists",
 		"getFirewallPolicie":   "listFirewallPolicies",
 		// untouched names (no false positives)

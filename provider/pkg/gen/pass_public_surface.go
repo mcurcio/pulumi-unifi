@@ -491,9 +491,14 @@ func functionDescription(tok string) string {
 // humanize turns a Pascal name into words: "SiteToSiteTunnels" → "site to
 // site tunnels", acronyms in their usual case ("Ipv4Rule" → "IPv4 rule").
 func humanize(name string) string {
+	// Two spellings can share a Pascal form (IPv4, IpV4 → Ipv4): the first
+	// in sorted order is the usual one, so the choice is deterministic.
 	upper := map[string]string{}
-	for k, v := range publicSurface().Acronyms {
-		upper[v] = k
+	acr := publicSurface().Acronyms
+	for _, k := range sortedKeys(acr) {
+		if _, ok := upper[acr[k]]; !ok {
+			upper[acr[k]] = k
+		}
 	}
 	ws := camelWords(name)
 	for i, w := range ws {

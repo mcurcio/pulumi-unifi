@@ -53,3 +53,11 @@ guarantees:
   secretProperties:
     "unifi:client:HotspotVoucherDetails":
       - code
+    "unifi:wifi:WifiPresharedKey":
+      - passphrase
+    "unifi:wifi:WifiWpa2PersonalSecurityConfigurationDetail":
+      - passphrase
+    "unifi:wifi:WifiWpa2Wpa3PersonalSecurityConfigurationDetail":
+      - passphrase
+    "unifi:wifi:WifiWpa3PersonalSecurityConfigurationDetail":
+      - passphrase

@@ -94,7 +94,6 @@ functions:
   # source operationId, and the singular/plural entity differs. Kept explicit
   # because these are genuinely irregular (the spec mislabels a get-one as `list`).
   explicitRenames:
-    listTrafficMatching: getTrafficMatchingList # get-one (R = …/{id})
     listTrafficMatchings: listTrafficMatchingLists # list-all
     getFirewallPolicie: listFirewallPolicies # list-all (counterpart of getFirewallPolicy)
 
@@ -335,6 +334,8 @@ publicSurface:
     IP: Ip
     IPv4: Ipv4
     IPv6: Ipv6
+    IpV4: Ipv4
+    IpV6: Ipv6
     LAG: Lag
     MAC: Mac
     MDNS: Mdns
@@ -374,7 +375,10 @@ publicSurface:
     unifi:dpi/v1:getDpiApplicationCategory: unifi:dpi:listApplicationCategories
     unifi:sites/v1:listSiteOverviews: unifi:index:listSites
     unifi:sites/v1:getDnsForwardDomainPolicy: unifi:dns:getForwardDomain
-    unifi:sites/v1:getTrafficMatchingList: unifi:firewall:getMatchingList
+    # the matching list's read is split by variant (openapi_variant_unions.go)
+    unifi:sites/v1:getIpV4TrafficMatchingList: unifi:firewall:getIpv4MatchingList
+    unifi:sites/v1:getIpV6TrafficMatchingList: unifi:firewall:getIpv6MatchingList
+    unifi:sites/v1:getPortTrafficMatchingList: unifi:firewall:getPortMatchingList
     unifi:sites/v1:listTrafficMatchingLists: unifi:firewall:listMatchingLists
     unifi:sites/v1:getIpAclRule: unifi:acl:getIpv4Rule
     unifi:sites/v1:getMacAclRule: unifi:acl:getMacRule

@@ -262,6 +262,17 @@ func rewriteTypeRefs(s *GenState, renames map[string]string) {
 				t.Ref = prefix + to
 			}
 		})
+		// A union's discriminator mapping names its members' types too.
+		walkTypeSpec(ts, func(t *pschema.TypeSpec) {
+			if t.Discriminator == nil {
+				return
+			}
+			for v, ref := range t.Discriminator.Mapping {
+				if to, ok := renames[refTypeToken(ref)]; ok {
+					t.Discriminator.Mapping[v] = prefix + to
+				}
+			}
+		})
 	}
 	forEachTypeSpec(s, apply)
 }

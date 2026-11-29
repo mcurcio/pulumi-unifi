@@ -311,6 +311,8 @@ Gates:
    - **Why first:** freezing first would make v1 carry the defect behind the 15 regression failures, and fixing it after is a v2.
    - **How:** do it once in the generator, as a pass producing §5.2's union types, where it is a data change over 77 objects rather than 77 hand edits.
    - **Gate:** the 15 failures pass.
+   - **Done:** `openapi_variant_unions.go` + `pass_variant_unions.go`; deviations in
+     public-surface.md §14.1 ("Variant families as unions").
 3. **Settle the API-shape items, or schedule them as the first contract edits.** The choice is the owner's (Q4):
    - getters for the 7 engine-served kinds;
    - one `id` input on getters;

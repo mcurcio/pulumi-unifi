@@ -102,3 +102,41 @@ func TestDiffFormerPropertyNamesIsNoChange(t *testing.T) {
 		}
 	}
 }
+
+// TestVariantUnionNestedValuesRoundTrip: a nested variant value (a
+// broadcast's WPA2 personal security configuration, a union in the schema)
+// passes Check, refreshes its variant fields from the object (projected on
+// the variant, not the family base) and diffs as no change at the live value.
+func TestVariantUnionNestedValuesRoundTrip(t *testing.T) {
+	const id = "44444444-4444-4444-8444-444444444444"
+	sec := func(pass string) map[string]any {
+		return map[string]any{"type": "WPA2_PERSONAL", "passphrase": pass, "fastRoamingEnabled": false}
+	}
+	live := map[string]any{"type": "STANDARD", "id": id, "name": "ssid", "enabled": true, "securityConfiguration": sec("live-passphrase")}
+	rp := lifecycleProvider(t, &officialFake{objs: map[string]map[string]any{"/" + id: live}})
+	tok := urn("unifi:wifi:StandardBroadcast")
+	old := map[string]any{"type": "STANDARD", "name": "ssid", "enabled": true, "securityConfiguration": sec("old-passphrase")}
+	ck, err := rp.Check(context.Background(), &pulumirpc.CheckRequest{Urn: tok, News: props(t, old)})
+	if err != nil || len(ck.GetFailures()) != 0 {
+		t.Fatalf("check: %v %v", err, ck.GetFailures())
+	}
+	state := map[string]any{"type": "STANDARD", "id": id, "name": "ssid", "enabled": true, "securityConfiguration": sec("old-passphrase")}
+	rd, err := rp.Read(context.Background(), &pulumirpc.ReadRequest{Id: id, Urn: tok, Inputs: props(t, old), Properties: props(t, state)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := unprops(t, rd.GetInputs())
+	got, _ := in["securityConfiguration"].(map[string]any)
+	if got["passphrase"] != "live-passphrase" || got["type"] != "WPA2_PERSONAL" || got["fastRoamingEnabled"] != false {
+		t.Errorf("refreshed securityConfiguration %v, want the live WPA2 personal variant", got)
+	}
+	news := map[string]any{"type": "STANDARD", "name": "ssid", "enabled": true, "securityConfiguration": sec("live-passphrase")}
+	resp, err := rp.Diff(context.Background(), &pulumirpc.DiffRequest{Id: id, Urn: tok,
+		Olds: rd.GetProperties(), OldInputs: rd.GetInputs(), News: props(t, news)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.GetChanges() == pulumirpc.DiffResponse_DIFF_SOME {
+		t.Errorf("diff at the live value: %v %v, want no change", resp.GetChanges(), resp.GetDetailedDiff())
+	}
+}

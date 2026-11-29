@@ -57,6 +57,13 @@ func FixOpenAPIDoc(openAPIDoc *openapi3.T) error {
 		return err
 	}
 	ensureSchemaTitles(openAPIDoc)
+	// Variant families (openapi_variant_unions.go): a get-one read of a family
+	// is split by variant, and every other use of a family base becomes the
+	// family's union.
+	splitSharedGetters(openAPIDoc)
+	if _, err := unionFamilyRefs(openAPIDoc); err != nil {
+		return fmt.Errorf("variant families: %w", err)
+	}
 
 	// Validate after the fix layer (C-M1.5). A dangling/circular $ref or other
 	// structural defect surfaces here with a named location, instead of crashing

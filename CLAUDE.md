@@ -185,8 +185,9 @@ Server** with a minted `X-API-Key` (Network app → Settings → Integrations).
   access to GitHub; bump the SHA + checksum to update.
 - **Low-quality capture:** the spec has invalid component keys, type-less schemas, and `null` items that
   crash pulschema; `SanitizeSpecBytes` normalizes them.
-- **`oneOf` + `discriminator`** → pulschema emits **per-variant resources** (e.g. WiFi broadcast →
-  `Standard` / `IotOptimized`), **not** Pulumi tagged unions. Build consumer code on the concrete variants.
+- **`oneOf` + `discriminator`** → a whole request body is split into **per-variant resources** (e.g. WiFi
+  broadcast → `Standard` / `IotOptimized`); every other use of a variant family is a **Pulumi union** of
+  its variant types (next gotcha).
 - **CRUD fragmentation (repaired in gen):** that same split scatters an entity's verbs across per-verb
   tokens — pulschema binds only **create** to each variant, leaving 18 of the spec's resources as create-only
   stubs that die on the next `pulumi up` (read endpoint unknown). `coalesceDiscriminatedCRUD`
@@ -225,11 +226,21 @@ Server** with a minted `X-API-Key` (Network app → Settings → Integrations).
   gen and the model checks. `TestLayerBoundaries` checks the imports, `TestNoBackendInMessages` the
   runtime messages; `TestNoWirePathInErrors` (dispatch) the values: no error names a URL, an API
   path or a backend (the request goes to `logging.V(3)`).
-- **Polymorphic nested types (open defect):** a discriminated object used anywhere but as a whole
-  resource body (a nested property, a list item, a getter shared by the variants) is typed as its
-  base alone, so SDK inputs and outputs lack every variant field (e.g. a broadcast's
-  `securityConfiguration.passphrase`, a matching list's `items`). `make test-regression` fails
-  those reads; see test/regression/README.md "Known defects".
+- **Variant families are unions (contract-first.md §5.2):** the spec's 77 discriminated families
+  (a base whose `discriminator.mapping` names variants that `allOf` it) are, wherever they are not a
+  whole resource body (a nested property, a list item, a read result), a schema `oneOf` of the variant
+  types with a `discriminator` (property → type token). `openapi_variant_unions.go` rewrites the spec
+  before pulschema (every non-root use of a base → its family; a family of one variant → that variant;
+  the matching list's get-one, which pulschema took for a list because its operationId says "list", is
+  split by variant: `firewall:getIpv4MatchingList`/`getIpv6MatchingList`/`getPortMatchingList`; a base
+  whose type name equals a variant's yields: `_family`, `spec_sanitize.go`); `pass_variant_unions.go`
+  rebuilds each mapping from the spec, fixes each variant's discriminator (a `const` with that default,
+  or a closed enum for one variant many values share: the ~48 named protocols minus those with their own
+  variant), requires it, lifts the variant's own `required`, and points a per-variant getter at its
+  member type. So the members are wire-distinguishable and the SDK types both sides (Pulumi ≥ 3.270
+  codegen; the runtime reduces an output to the member its discriminator selects). A Python function
+  result must be an object to be typed, so no getter returns a bare union. The `typed-inputs`
+  regression step builds the variant Args its discriminator picks.
 - **Ids:** the canonical id, no prefix (the site id for the singletons `acl:RuleOrdering` and
   `system:NtpSettings`, the object id for the other model kinds). Legacy `private:<id>`/`official:<site>` ids are accepted everywhere and Read returns the
   canonical id, so `pulumi refresh` rewrites state. Import takes the id or the natural key.

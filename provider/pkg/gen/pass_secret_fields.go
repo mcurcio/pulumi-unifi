@@ -9,10 +9,14 @@ import "fmt"
 // the spec changed out from under the rule.
 //
 // HotspotVoucherDetails.code is a guest-access credential (the voucher's secret
-// code). The WiFi securityConfiguration in this spec exposes no passphrase, so
-// there is nothing to mark there.
+// code). A broadcast's personal security variants carry its passphrase, and
+// each preshared key its own (the variant types: openapi_variant_unions.go).
 var secretTypeProperties = map[string][]string{
-	"unifi:sites/v1:HotspotVoucherDetails": {"code"},
+	"unifi:sites/v1:HotspotVoucherDetails":                                         {"code"},
+	"unifi:sites/v1:IntegrationWifiPresharedKeyDto":                                {"passphrase"},
+	"unifi:sites/v1:IntegrationWifiWpa2PersonalSecurityConfigurationDetailDto":     {"passphrase"},
+	"unifi:sites/v1:IntegrationWifiWpa2Wpa3PersonalSecurityConfigurationDetailDto": {"passphrase"},
+	"unifi:sites/v1:IntegrationWifiWpa3PersonalSecurityConfigurationDetailDto":     {"passphrase"},
 }
 
 // markSecretFieldsPass sets Secret=true on the credential properties named in

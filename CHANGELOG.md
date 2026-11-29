@@ -132,6 +132,33 @@ change; leave this subsection empty when there is no breaking change.
   code that inspects its type annotations sees the new forms. The generator's
   pulschema moves to the first commit that builds against Pulumi 3.278
   (`6804330`); the spec stage and `metadata.json` it produces are byte-identical.
+- **Variant families are unions** ([contract-first.md](docs/design/contract-first.md)
+  §5.2). Wherever the spec's 77 discriminated objects are used other than as a
+  whole resource body (a nested property, a list item, a read result), the
+  schema no longer types them as their base alone (which dropped every variant
+  field: a broadcast's `securityConfiguration.passphrase`, a matching list's
+  `items[].value`, `dns:listPolicies` items' `ipv4Address`/`ttlSeconds`,
+  `acl:listRules` filters, a network's DHCP details, `metadata.configurable`)
+  but as a union of the variant types with a discriminator. In the Python SDK
+  an input takes one of the variants' Args classes (e.g.
+  `wifi.WifiWpa2PersonalSecurityConfigurationDetailArgs(passphrase=...)`,
+  `firewall.AddressIpv4MatchingArgs(value=...)`; each fixes its discriminator,
+  so `type=` may be left out), and an output is the variant's class. Code that
+  used the 44 base types (`wifi.WifiSecurityConfigurationDetailObject`,
+  `firewall.Ipv4Matching`, `firewall.PolicyAction`, `dns.DnsPolicy`, every
+  `*EntityMetadata` union base, ... — the `type:` lines removed from
+  `tokens.txt`) must use the variant types (172 `type:` lines added). A
+  broadcast's and a preshared key's `passphrase` is secret.
+- **`firewall:getMatchingList` is split by variant** into
+  `firewall:getIpv4MatchingList`, `getIpv6MatchingList` and
+  `getPortMatchingList`, each returning its variant (a function result must be
+  an object to be typed; this matches the other variant reads, e.g.
+  `wifi:getStandardBroadcast`). Pulumi has no function aliases: programs must
+  call the getter of their list's variant.
+- The per-variant getters return the variant types (`dns:getARecord` →
+  `dns:DnsARecord`, as before by name), now with every field the variant has.
+  Existing state needs no change: resource tokens, ids and wire bodies are the
+  same (proven by the migration proof).
 
 ### Added
 

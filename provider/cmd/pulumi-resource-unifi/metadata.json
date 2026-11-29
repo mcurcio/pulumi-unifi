@@ -178,11 +178,17 @@
             "d": "/v1/sites/{siteId}/firewall/zones/{firewallZoneId}",
             "p": "/v1/sites/{siteId}/firewall/zones/{firewallZoneId}"
         },
-        "unifi:firewall:getMatchingList": {
+        "unifi:firewall:getIpv4MatchingList": {
+            "r": "/v1/sites/{siteId}/traffic-matching-lists/{trafficMatchingListId}"
+        },
+        "unifi:firewall:getIpv6MatchingList": {
             "r": "/v1/sites/{siteId}/traffic-matching-lists/{trafficMatchingListId}"
         },
         "unifi:firewall:getPolicy": {
             "r": "/v1/sites/{siteId}/firewall/policies/{firewallPolicyId}"
+        },
+        "unifi:firewall:getPortMatchingList": {
+            "r": "/v1/sites/{siteId}/traffic-matching-lists/{trafficMatchingListId}"
         },
         "unifi:firewall:getZone": {
             "r": "/v1/sites/{siteId}/firewall/zones/{firewallZoneId}"

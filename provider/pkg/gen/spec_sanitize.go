@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	openapigen "github.com/cloudy-sky-software/pulschema/pkg"
 )
 
 // invalidIdentChars matches any run of characters not allowed in an OpenAPI 3
@@ -75,6 +77,9 @@ func SanitizeSpecBytes(data []byte) ([]byte, error) {
 			renamedRefs[schemaRefPrefix+old] = schemaRefPrefix + sanitized
 		}
 	}
+	if err := yieldCollidingBases(newSchemas, used, renamedRefs); err != nil {
+		return nil, err
+	}
 	components["schemas"] = newSchemas
 
 	// Replace empty `{}` sub-schemas (JSON-Schema "any") with a free-form object.
@@ -96,6 +101,53 @@ func SanitizeSpecBytes(data []byte) ([]byte, error) {
 	rewriteRefs(doc, renamedRefs)
 
 	return json.Marshal(doc)
+}
+
+// familySuffix is appended to a family base's key when its type name would
+// equal one of its variants' (yieldCollidingBases).
+const familySuffix = "_family"
+
+// yieldCollidingBases renames a family base whose Pulumi type name (pulschema
+// names a type ToPascalCase(key)) equals one of its own variants': the spec
+// has "IP address selector" (the base) and "IP Address selector" (its
+// IP_ADDRESS variant), one type name for two schemas, so pulschema would
+// read the variant as the base. The variant keeps the spec's name; the base,
+// which only its variants extend, becomes "<key>_family". Any other
+// collision of type names is an error. schemas is keyed by sanitized key;
+// used maps a sanitized key to its original; renamedRefs (original ref →
+// final ref) is updated for the rename.
+func yieldCollidingBases(schemas map[string]any, used, renamedRefs map[string]string) error {
+	byName := map[string][]string{}
+	for k := range schemas {
+		n := openapigen.ToPascalCase(k)
+		byName[n] = append(byName[n], k)
+	}
+	for _, n := range sortedKeys(byName) {
+		keys := byName[n]
+		if len(keys) < 2 {
+			continue
+		}
+		sort.Strings(keys)
+		var bases []string
+		for _, k := range keys {
+			m, _ := schemas[k].(map[string]any)
+			if d, ok := m["discriminator"].(map[string]any); ok && d["mapping"] != nil {
+				bases = append(bases, k)
+			}
+		}
+		if len(bases) != 1 || len(keys) != 2 {
+			return fmt.Errorf("schema keys %v all name the type %q", keys, n)
+		}
+		base := bases[0]
+		nk := base + familySuffix
+		if _, clash := schemas[nk]; clash {
+			return fmt.Errorf("schema key %q exists; cannot rename the family base %q", nk, base)
+		}
+		schemas[nk] = schemas[base]
+		delete(schemas, base)
+		renamedRefs[schemaRefPrefix+used[base]] = schemaRefPrefix + nk
+	}
+	return nil
 }
 
 // freeFormObject returns a fresh schema meaning "an object with arbitrary

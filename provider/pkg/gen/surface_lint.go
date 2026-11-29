@@ -206,8 +206,12 @@ func LintPublicSurface(pkg pschema.PackageSpec) []Violation {
 		for _, e := range t.Enum {
 			desc(tok+"."+e.Name, e.Description)
 		}
+		// A family base collapsed to its discriminator (a free string) is the
+		// defect; a variant whose fixed discriminator is all it says (a
+		// policy's ALLOW action, a const) or an object of one closed value (an
+		// enum) is complete.
 		if len(t.Properties) == 1 && len(t.Enum) == 0 {
-			if _, only := t.Properties["type"]; only {
+			if p, only := t.Properties["type"]; only && p.Const == nil && p.Ref == "" {
 				add(RuleDiscOnly, tok, "the type holds only its discriminator")
 			}
 		}

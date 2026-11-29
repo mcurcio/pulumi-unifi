@@ -109,14 +109,14 @@ func TestNoUnreferencedEmptyTypeOnPipeline(t *testing.T) {
 }
 
 // TestReferencedEmptyTypeNotDropped is the never-drop-referenced invariant: the
-// spec's referenced empty object types (AccessPointFeatureOverview,
-// ClientAccessOverview — empty but linked from other types) must remain. A prune
-// that ignores references would break those refs.
+// spec's referenced empty object types (AccessPointFeatureOverview — empty but
+// linked from other types) must remain. A prune that ignores references would
+// break those refs. (ClientAccessOverview, the empty base of a variant family,
+// is now its family's union: openapi_variant_unions.go.)
 func TestReferencedEmptyTypeNotDropped(t *testing.T) {
 	pkg, _ := runPipelineTyped(t)
 	for _, tok := range []string{
 		"unifi:sites/v1:AccessPointFeatureOverview",
-		"unifi:sites/v1:ClientAccessOverview",
 	} {
 		ct, ok := pkg.Types[tok]
 		if !ok {
