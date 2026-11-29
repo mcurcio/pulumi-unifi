@@ -31,9 +31,9 @@ pins regenerate an identical schema and SDK.
   console serves it is an internal detail of the plugin.
 - **Self-scoping to write coverage.** Each spec entity is classified by the
   verbs the pinned spec exposes: create/update/delete entities become managed
-  **resources**, GET-only entities become **data sources**. The pinned
-  `10.4.57` spec currently yields **19 resources** and **50 data sources**,
-  plus seven resources the plugin's engine serves (26 in all).
+  **resources**, GET-only entities become **data sources**. The current counts
+  are at the top of the [Reference](reference.md), which is generated from the
+  same schema the plugin serves.
   Bumping the pinned spec auto-promotes data sources to resources as Ubiquiti
   ships more write endpoints.
 - **Requires a real UniFi OS console/Server.** The Integration API is coupled to
@@ -53,6 +53,6 @@ the Registry once published.
 - [Installation](installation.md) — plugin + SDKs
 - [Authentication](authentication.md) — minting and configuring an API key
 - [Getting Started](getting-started.md) — a worked `dns.ARecord` example
-- [Examples](examples.md) — a data-source read and a managed resource
+- [Examples](examples.md) — data-source reads, managed resources, ACL rule order
 - [Compatibility](compatibility.md) — provider ↔ UniFi ↔ SDK matrix
 - [Reference](reference.md) — auto-generated schema reference

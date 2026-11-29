@@ -1,0 +1,54 @@
+"""Every Python sample in the published docs runs against the one SDK.
+
+Each ```python block of docs/site/*.md (the reference page excepted: it is
+generated) is executed under Pulumi's mock runtime, so a renamed resource,
+function, property or enum in a sample fails here, before the site is
+published. The mocks echo inputs back and answer every function with an empty
+result: the check is that the program resolves and type-checks its calls
+against the generated SDK, not what a controller would answer.
+
+It runs in its own pytest process (`make test-sdk`), because it installs the
+mock runtime globally.
+"""
+
+import pathlib
+import re
+
+import pytest
+
+pulumi = pytest.importorskip("pulumi")
+pytest.importorskip(
+    "pulumi_unifi",
+    reason="pulumi_unifi not importable; run `make test-sdk`",
+)
+
+SITE = pathlib.Path(__file__).resolve().parents[2] / "docs/site"
+BLOCK = re.compile(r"```python\n(.*?)```", re.S)
+
+
+def _samples():
+    for page in sorted(SITE.glob("*.md")):
+        if page.name == "reference.md":
+            continue
+        for i, code in enumerate(BLOCK.findall(page.read_text(encoding="utf-8"))):
+            yield pytest.param(code, id=f"{page.name}#{i}")
+
+
+class _Mocks(pulumi.runtime.Mocks):
+    def new_resource(self, args):
+        return [args.name + "-id", dict(args.inputs)]
+
+    def call(self, args):
+        return {}
+
+
+pulumi.runtime.set_mocks(_Mocks(), preview=False)
+
+
+def test_docs_have_samples():
+    assert list(_samples()), "no ```python samples found under docs/site"
+
+
+@pytest.mark.parametrize("code", _samples())
+def test_sample_runs(code):
+    exec(compile(code, "<docs sample>", "exec"), {"__name__": "__main__"})

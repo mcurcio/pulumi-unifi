@@ -41,14 +41,15 @@ pulumi.export("record_domain", record.domain)
 
 ## Combine them
 
-You can feed a data-source output into a resource. For example, read an existing
-record and export it alongside a newly created one:
+A data source can feed a resource, and a resource's id can feed a data source.
+This creates a record, reads it back by its id, and lists every DNS record of
+the site; each listed item is typed as its own kind (A, AAAA, CNAME, ...):
 
 ```python
 import pulumi
 import pulumi_unifi as unifi
 
-new_record = unifi.dns.ARecord(
+api = unifi.dns.ARecord(
     "api",
     domain="api.example.lan",
     ipv4_address="192.168.1.21",
@@ -56,7 +57,11 @@ new_record = unifi.dns.ARecord(
     ttl_seconds=300,
 )
 
-pulumi.export("new_domain", new_record.domain)
+same = unifi.dns.get_a_record_output(id=api.id)
+records = unifi.dns.list_records()
+
+pulumi.export("read_back", same.ipv4_address)
+pulumi.export("record_count", records.count)
 ```
 
 ## Order ACL rules
@@ -68,10 +73,10 @@ site; the rules it lists lead the order:
 import pulumi_unifi as unifi
 
 block = unifi.acl.Ipv4Rule("block", name="block-iot", enabled=True,
-                           action=unifi.AclRuleAction.BLOCK)
+                           action=unifi.FilterAction.BLOCK)
 allow = unifi.acl.Ipv4Rule("allow", name="allow-dns", enabled=True,
-                           action=unifi.AclRuleAction.ALLOW)
-unifi.acl.RuleOrdering("order", ordered_acl_rule_ids=[allow.id, block.id])
+                           action=unifi.FilterAction.ALLOW)
+unifi.acl.RuleOrdering("order", ordered_rule_ids=[allow.id, block.id])
 ```
 
 Every resource lives in a domain module (`network`, `wifi`, `firewall`, `acl`,

@@ -184,6 +184,7 @@ test-sdk:: python_sdk
 	$(WORKING_DIR)/.sdkvenv/bin/pip install -q --upgrade pip
 	$(WORKING_DIR)/.sdkvenv/bin/pip install -q pytest pulumi ./sdk/python
 	$(WORKING_DIR)/.sdkvenv/bin/python -m pytest test/sdk/test_smoke.py -q
+	$(WORKING_DIR)/.sdkvenv/bin/python -m pytest test/sdk/test_docs_examples.py -q
 
 # Tier-2 REPEATABLE live e2e (OFFLINE / local — needs systemd+caps, NOT stock CI).
 # The whole pipeline lives in ONE executable entrypoint, test/e2e/run.sh (boot a

@@ -1,7 +1,7 @@
 # Getting Started
 
 This walks through a minimal Pulumi program (Python) that creates a single
-`DnsARecord` on your UniFi controller.
+DNS A record (`unifi.dns.ARecord`) on your UniFi controller.
 
 !!! note "Prerequisites"
     Complete [Installation](installation.md) (build/install the plugin and
