@@ -430,7 +430,7 @@ Landed on `research/private-api-model-source` as four commits: `Engine.Invoke` a
 5. **Getters of framework-served resources take the natural key** (the name), as their import does; the framework took the id only.
 6. **A site name is resolved, not sent.** When the configured site's name could not be resolved at Configure, the framework put the name in the path; the engine resolves it on the call (the one resolver), so the console's own refusal of a name becomes the resolver's site-not-found.
 7. **`OnPostInvoke` stays** as the framework's reference that the transcript test compares with (built with `referenceMetadata`), until the framework is removed in step 5. The framework-level tests of paging and TLS run on that reference; `TestWirePath`, the mock read test and the live gRPC driver go through the plugin's stack.
-8. **The regression gate ran per group, not per module:** once with the read-only modules moved, once with every function moved (each a full `make test-regression`).
+8. **The regression gate ran per group, not per module:** a full `make test-regression` with the read-only modules moved, then with every function moved, then once more after the refused-id fix.
 
-**Gates at this step.** See the step's commits; the results are recorded below when run.
+**Gates at this step.** `make test` (the transcript gate: 52 functions), `make schema-check`, `make model-check`, determinism (two `make generate` runs: the four artifacts and `sdk/` identical; `schema.json`'s digest unchanged from the step's start, `surface.json`'s rebased for the functions), `make test-sdk`, `make test-mock`, `make contract-delta` against step 2's last commit (11 compatible binding changes, no public change: a patch), `make docs` (strict), `make test-regression` (98 entries: 91 passed, 0 failed, 7 blocked, unchanged, on each of the three runs) and `make test-live` (gRPC, CLI with the migration proof, edge: passed).
 
