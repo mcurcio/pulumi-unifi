@@ -80,14 +80,20 @@ CRUD bindings (see Gotchas).
 
 **Public naming (one surface)** — `mappings.yaml` `publicSurface:` names every kind, spec or model:
 R1 module by path segment (or `names:` for engine kinds), R2 no repeated module word, R3
-`<Variant><Concept>`, R5 `get<Resource>`/`list<Plural>`, R6 acronyms, R7 type noise stripped and
-types placed by their users (`pass_public_surface.go`); a wire field with no letter in its name
-(a broadcast's per-band `2.4`/`5`/`6`) takes a `propertyNames:` name (`band2Point4GHz`, ...) through
-the SDK↔API name map, its former SDK name stays readable from state (`provider/pkg/provider/legacy.go`),
-and a property name with no letter fails the build. Every resource keeps its stage (legacy)
-token and its aliases, so state migrates in place. `TestPublicSurfaceNoLeak` (in `make test`, over
-the spec stage and, with the model, the unified schema) fails on any backend word, URL version or
-wire detail; only three shape defects may sit in its shrink-only allowlist.
+`<Variant><Concept>`, R5 `get<Resource>`/`list<Plural>` (every getter keyed by `id`), R6 acronyms
+and units (`Ghz`, `Mhz`) in Pascal case, R7 type noise stripped and types placed by their users
+(`pass_public_surface.go`), then the type naming rules (`pass_type_names.go`: R2 for types, no
+`Detail`/`Overview`/`Properties`/`Item`, a getter's result `<X>Result` where a resource `<X>`
+exists else `<X>`, a list item `<X>Summary`, a page `<Singular>Page`, `typeNames:` for the rest).
+A wire field whose derived name reads badly (a broadcast's per-band `2.4`/`5`/`6`, `durationSec`)
+takes a `propertyNames:` name (`band2Point4Ghz`, `durationSeconds`) through the SDK↔API name map;
+every former SDK name of a renamed property stays readable from state
+(`provider/pkg/provider/legacy.go`; `Field.Legacy` via `kinds.yaml rename:` for engine kinds), and
+a property name with no letter fails the build. Every resource keeps its stage (legacy) token and
+its aliases, so state migrates in place. `TestPublicSurfaceNoLeak` (in `make test`, over the spec
+stage and, with the model, the unified schema) fails on any backend word, URL version, wire detail
+or name the naming rules would not give (never allowlisted); only three shape defects may sit in
+its shrink-only allowlist.
 
 **Resource grouping (auto-derived; the editorial layer is exclusions)** — OpenAPI is operation-centric;
 Pulumi is resource-centric. **pulschema auto-derives** the grouping from the
@@ -100,9 +106,9 @@ they are internal and become aliases of the public tokens (`unifi:dns:ARecord`).
 **Self-scoping to write coverage** — the provider does not hardcode a resource list. Each entity is
 classified by the verbs the pinned spec exposes: create/update/delete → managed **resource**; GET-only
 → **data source**. The official API is **partially writable** today (Ubiquiti ships writes through 2026);
-the pinned 10.4.57 spec yields **19 framework resources + 50 functions**; with the engine-served kinds
+the pinned 10.4.57 spec yields **19 framework resources + 52 functions**; with the engine-served kinds
 (`acl:RuleOrdering` from `mappings.yaml` `singletons:`, and six model kinds) the one schema holds
-**26 resources and 50 functions** (`acl:Ipv6Rule` is built but not served). Bumping the pinned spec
+**26 resources and 52 functions** (`acl:Ipv6Rule` is built but not served). Bumping the pinned spec
 auto-promotes data sources to resources as writes land. No per-resource hand-coding.
 
 ## Provider config

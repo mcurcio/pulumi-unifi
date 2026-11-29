@@ -315,11 +315,14 @@ Gates:
      public-surface.md §14.1 ("Variant families as unions").
 3. **Settle the API-shape items, or schedule them as the first contract edits.** The choice is the owner's (Q4):
    - getters for the 7 engine-served kinds;
-   - one `id` input on getters;
-   - `<Resource>Result` getter types;
-   - `dns:listPolicies` → `dns:listRecords`;
+   - one `id` input on getters (**done**);
+   - `<Resource>Result` getter types (**done**);
+   - `dns:listPolicies` → `dns:listRecords` (**done**);
    - `qos:RuleOrdering`;
    - D2 names.
+
+   The three done items landed with the API naming review (public-surface.md §14.1, "API naming
+   review"), which also named every type, enum and property by rule and added the naming lints.
 
    As contract edits they are the first real use of §7, and a good test of it.
 

@@ -180,14 +180,14 @@ from equalling any alias: `unifi:network:ApGroup` can never come back as a live 
 
 | current (`sites/v1:` unless shown) | new |
 |---|---|
-| `info/v1:getInfo` | `index:getInfo` |
+| `info/v1:getInfo` | `index:getApplicationInfo` (as built, §14.1; `index:getInfo` until the naming review) |
 | `listSiteOverviews` | `index:listSites` |
 | `countries/v1:getCountry` | `index:listCountries` |
 | `dpi/v1:getDpiApplication` | `dpi:listApplications` |
 | `dpi/v1:getDpiApplicationCategory` | `dpi:listApplicationCategories` |
 | `getDnsARecord` / `getDnsAaaaRecord` / `getDnsCnameRecord` / `getDnsMxRecord` / `getDnsSrvRecord` / `getDnsTxtRecord` | `dns:getARecord` / `getAaaaRecord` / `getCnameRecord` / `getMxRecord` / `getSrvRecord` / `getTxtRecord` |
 | `getDnsForwardDomainPolicy` | `dns:getForwardDomain` |
-| `listDnsPolicies` | `dns:listPolicies` ("DNS policies" is UniFi's own umbrella term for records and forward domains) |
+| `listDnsPolicies` | `dns:listRecords` (the site's DNS records and forward domains; `dns:listPolicies`, after UniFi's umbrella term "DNS policies", until the naming review, §14.1) |
 | `getFirewallPolicy` / `listFirewallPolicies` | `firewall:getPolicy` / `firewall:listPolicies` |
 | `getFirewallZone` | `firewall:getZone` |
 | `getTrafficMatchingList` / `listTrafficMatchingLists` | `firewall:getMatchingList` / `firewall:listMatchingLists` |
@@ -280,7 +280,7 @@ official twin, and the move of such a kind must carry a measured `uuid` identity
   keep accepting legacy ids until at least 1.0 (Pulumi cannot change an id in an Update response).
 - With the aliases (§2.5), an existing stack moves to the new token and the new id with no replace.
   CHANGELOG: "run `pulumi refresh` once to normalize ids".
-- `acl:RuleOrdering.orderedAclRuleIds` already hold rule UUIDs; nothing changes there.
+- `acl:RuleOrdering.orderedRuleIds` (formerly `orderedAclRuleIds`, still read from state) already hold rule UUIDs; nothing changes there.
 
 ### 3.4 Import, one convention
 
@@ -664,21 +664,18 @@ build, one schema, one plugin, one SDK and one token scheme.
 - **R5 is a table where operationIds are irregular.** Functions are named `verb + R2(rest)` by rule;
   the 27 whose operationId reads badly are listed in `publicSurface.names` (the §2.4 table, as data).
 - **R7 for types.** Types are stripped of `GetIntegration`/`Integration`/`Get` and every `Dto`, take
-  Pascal acronyms, and are placed in the module their users share (else `index`). R2 is **not**
-  applied to type names in general: a type named like a resource of its module would give two SDK
-  classes the same `...Args` name. Instead, a type named after the stage name of the one resource
-  that uses it takes that resource's public name (`QosRuleSource` of `qos:Rule` → `qos:RuleSource`,
-  `FirewallPolicyAction` → `firewall:PolicyAction`). The getter-result rename `<Resource>Result`
-  (§2.6) is not done: getter results keep their stripped names (`dns:DnsARecord`). Because two stage
-  modules can meet in one public module (`pending-devices` and `sites` in `device`), the enum dedup
-  runs again after renaming.
+  Pascal acronyms, and are placed in the module their users share (else `index`). The naming review
+  (below) then names every type by rule, R2 included. Because two stage modules can meet in one
+  public module (`pending-devices` and `sites` in `device`), the enum dedup runs again after
+  renaming.
 - **Property names with no letter.** Not in the plan: the wire keys a broadcast's per-band
   settings by band (`2.4`, `5`, `6`), which pulschema named `24`/`5`/`6` and newer Pulumi schema
-  binding refuses. `mappings.yaml publicSurface.propertyNames` names them `band2Point4GHz`,
-  `band5GHz`, `band6GHz` (the spec's own `band5GHzRssiThreshold` style; `GHz` as the spec spells
-  it), through the framework's SDK↔API name map, which also keeps each former SDK name; the
-  framework glue reads those as legacy names and rewrites them in the state it is handed (as
-  `Field.Legacy` does for model kinds). Any property name with no ASCII letter fails the build.
+  binding refuses. `mappings.yaml publicSurface.propertyNames` names them `band2Point4Ghz`,
+  `band5Ghz`, `band6Ghz` (first `band2Point4GHz`, ... as the spec spells `GHz`; the units rule
+  below made them `Ghz`), through the framework's SDK↔API name map, which also keeps each former
+  SDK name (`24`, and `band2Point4GHz` through `formerPropertyNames`); the framework glue reads
+  those as legacy names and rewrites them in the state it is handed (as `Field.Legacy` does for
+  model kinds). Any property name with no ASCII letter fails the build.
 - **Variant families as unions** (contract-first.md §5.2, done after this step). Every use of a
   family that is not a whole resource body is a `oneOf` union of the variant types with a
   `discriminator` (openapi_variant_unions.go, pass_variant_unions.go). Three choices differ from
@@ -691,14 +688,63 @@ build, one schema, one plugin, one SDK and one token scheme.
   - **Variant type names are R7 of the spec's variant names, not R3.** The spec names each variant
     schema (`Wifi WPA2 personal security configuration detail`, `Firewall policy action allow`),
     and a variant schema can belong to several families (the entity-metadata variants), so
-    `<Variant><Concept>` has no single concept; R7 gives `wifi:WifiWpa2PersonalSecurityConfigurationDetail`,
-    `firewall:FirewallPolicyActionAllow`. A variant shared by many values keeps its spec name
-    (`FirewallPolicyIpv4NamedProtocolDefault`, its `name` a closed enum). `IpV4`/`IpV6` join the R6
-    acronyms.
+    `<Variant><Concept>` has no single concept; R7 and the naming review give
+    `wifi:Wpa2PersonalSecurityConfiguration`, `firewall:PolicyActionAllow`. A variant shared by
+    many values keeps its spec name (`firewall:PolicyIpv4NamedProtocolDefault`, its `name` the
+    closed enum `firewall:Ipv4ProtocolName`). `IpV4`/`IpV6` join the R6 acronyms.
   - **Leak lint.** `discriminator-only` flags a type whose one property is a free-string `type` (a
     family base collapsed to its discriminator); a variant whose fixed `type` is all it says (a
     const: the ALLOW action) or an object of one closed value (an enum) is complete. Every
     `discriminator-only` line left the allowlist: those bases are unions now.
+- **API naming review** (after the variant unions; the owner's "fix any poorly named API
+  interfaces", pre-v1). Every public name is given by a rule, as data and gen passes, and the leak
+  lint holds the rules (`module-word`, `noise-word`, `repeated-word`, `acronym-case`,
+  `getter-result`, `getter-id`, `list-result`, `function-verb`, `enum-value-name`; never
+  allowlisted, mutation-tested in `TestLeakLintCatchesMutations`):
+  - **Types** (`pass_type_names.go`, after R7): `mappings.yaml publicSurface.typeNames` (keyed by
+    the R7 token) names what no rule derives (enums named for their value: `firewall:Weekday`,
+    `firewall:Region`, `index:FilterAction` for the ALLOW/BLOCK an ACL rule and a broadcast's
+    client filter share); a getter's result is `<X>Result` when a resource `<X>` lives in its
+    module (§2.6; the SDK has an `<X>` class and its `<X>Args` already), else `<X>`
+    (`device:Device`, `client:Voucher`); a list's page is `<Singular>Page`; else the noise words
+    (`typeNoiseWords`: `Properties`, `Detail`, `Details`) go, a name that starts with the stem of
+    a getter's result takes the getter's subject (`IpAclRuleNetworkEndpointFilter` →
+    `acl:Ipv4RuleNetworkEndpointFilter`), R2 drops the module word (the collision §14.1 kept the
+    prefix for is now the `Result` suffix), an enum's trailing `Item` goes and a doubled word is
+    said once. One concept has one base name: the spec's `...Detail` (input and get) and
+    `...Overview` (list item) are `<X>` and `<X>Summary`. The module's own entity keeps its word
+    in a role (`client:ClientPage`, `device:DeviceSummary`). Types no resource or function reaches
+    are dropped (`index:FirewallZonesPage`, `index:HotspotVoucherDetailPage`: the spec has no
+    list function for them). Model kinds' types are named by property path, so a renamed field's
+    type follows it (`system:NtpSettingsMode`).
+  - **Functions**: `index:getInfo` → `index:getApplicationInfo`, `dns:listPolicies` →
+    `dns:listRecords`, and every getter's id input is `id` (§2.4). Not by rewriting `{param}`
+    to `{id}` in `openapi_generated.yml` as §2.4 planned: the framework already reads a read path's
+    last parameter from `id` when no input carries its name and the name ends in `Id`, so the
+    wire path and the resources' paths stay as they are; gen fails the build for a getter whose
+    last parameter is not id-like. Function descriptions keep a one-letter name (`Reads one A
+    record.`) and plural acronyms (`Lists the LAGs.`).
+  - **Properties**: R6 extends to units (`publicSurface.units`: `GHz` → `Ghz`, `MHz` → `Mhz`,
+    `MBytes` → `Megabytes`, so `broadcasting_frequencies_ghz` in Python, not `..._g_hz`), and
+    `propertyNames` spells out abbreviations (`durationSeconds`, `portIndexes`). Model kinds
+    take `kinds.yaml rename:` entries (`deviceMacAddresses`, `applicationIds`,
+    `clientMacAddresses`, `ipAddresses`, the schedules' `startDate`/`stopDate`/`startTime`/
+    `stopTime`/`allDay` as `firewall:Policy`'s schedules say, `system:NtpSettings.mode`) and the
+    ordering singleton a `name:` (`orderedRuleIds`, R2 for the property). Every former name stays
+    readable from state; the engine now normalizes former names in every engine kind's old inputs
+    and outputs (`engine.CurrentNames`), as the framework glue does. The migration proof covers
+    each renamed resource property that a stack can set safely (the broadcast, the order, an AP
+    group, an app block, the NTP settings); the QoS rule's renamed nested fields and the
+    schedules' date bounds go through the same code and are unit-tested.
+  - **Enum values** whose wire value starts with a digit are named
+    (`publicSurface.enumValueNames`: `802.3af` → `Ieee8023af`), so no SDK falls back to the type
+    name as a prefix.
+  - **Kept, with reasons**: the resource tokens (no token reads badly; D2 is the owner's);
+    UniFi's own terms (`trafficMatchingListId`, `GatewayManaged...`/`SwitchManaged...` for the
+    network's `management` value, `Ipv6Iid` for the IPv6 interface identifier,
+    `channel2gLockedTo6`); the vouchers' `rxRateLimitKbps`/`txRateLimitKbps` (a direction a
+    rename would have to guess); `idx` (its `index` would collide with the rules' `index` in the
+    framework's global name map); the spec's variant names (`PolicyIpv4NamedProtocolDefault`).
 - **Function descriptions** are written from the public name ("Reads one A record.", "Lists the
   sites."), since every spec summary was an HTTP-verb phrase naming the old entity.
 - **Leak lint details.** The `Page`/`PageDto` type-suffix check of §9.1 is carried by the
@@ -739,9 +785,11 @@ build, one schema, one plugin, one SDK and one token scheme.
 
 ### 14.2 Not done in this step (follow-ups)
 
-- Getter `id` inputs (§2.4): getters still take the spec's parameter names (`dnsPolicyId`, ...).
-- Engine-kind getters (§6.3): the schema has 50 functions, not 57; `TestEveryResourceHasGetter` is
-  not added.
+- Engine-kind getters (§6.3): the schema has 52 functions (the 50 plus the matching list split by
+  variant), not 59; `TestEveryResourceHasGetter` is not added. The `getter-result`/`getter-id`
+  lint rules already hold the shape they must take.
+- List functions for `firewall` zones and `client` vouchers: the spec has their list paths, but
+  no list function is generated (the naming review dropped their orphan page types).
 - `idRefs`/`opaque` and `TestReferenceFieldsClassified` (§3.5); `TestIdentityClaimsMeasured`;
   `TestBackendMoveKeepsSurface` (§9.2).
 - Model-kind property descriptions beyond the kinds' own fields (`mappings.yaml
