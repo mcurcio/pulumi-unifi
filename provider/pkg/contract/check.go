@@ -27,6 +27,28 @@ func (p *Package) typeRef(m, name string) (mod, short string, t *Type) {
 	return mod, short, t
 }
 
+// TypeOf resolves a named type used in module m (Name or module:Name): the
+// module that declares it and the type, nil when it does not resolve.
+func (p *Package) TypeOf(m, name string) (string, *Type) {
+	mod, _, t := p.typeRef(m, name)
+	return mod, t
+}
+
+// IsPrimitive says whether a contract field type is a primitive.
+func IsPrimitive(t string) bool { return primitives[t] }
+
+// WireName is the wire name of a public property of the framework kinds
+// and types: its propertyNames binding (the map is global, bound once across
+// modules), else the public name itself.
+func (p *Package) WireName(public string) string {
+	for _, b := range p.Bindings {
+		if n := b.PropertyNames[public]; n != nil {
+			return n.Wire
+		}
+	}
+	return public
+}
+
 // Token is the public token of a name in a module.
 func (p *Package) Token(mod, short string) string { return p.Provider.Name + ":" + mod + ":" + short }
 

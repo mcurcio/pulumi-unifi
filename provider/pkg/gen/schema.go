@@ -229,3 +229,26 @@ func PublicSpecStage(specBytes []byte) (pschema.PackageSpec, openapigen.Provider
 	r, err := ApplyPublicSurface(&GenState{Pkg: &pkg, Meta: &meta, Doc: &doc}, func(string) bool { return true })
 	return pkg, meta, r, err
 }
+
+// ConformanceSpec is the pinned spec as conformance reads it: sanitized
+// (so it loads) and with its references resolved, but neither fixed nor
+// rewritten, since conformance checks the bindings against the wire itself
+// (docs/design/contract-first.md §6).
+func ConformanceSpec(specBytes []byte) (*openapi3.T, error) {
+	sanitized, err := SanitizeSpecBytes(specBytes)
+	if err != nil {
+		return nil, fmt.Errorf("sanitizing the OpenAPI spec: %w", err)
+	}
+	doc, err := openapi3.NewLoader().LoadFromData(sanitized)
+	if err != nil {
+		return nil, fmt.Errorf("loading the OpenAPI spec: %w", err)
+	}
+	if doc.Info == nil || doc.Info.Version != PinnedSpecVersion {
+		return nil, fmt.Errorf("spec info.version does not match the pinned version %q (bump openapi/pin.env)", PinnedSpecVersion)
+	}
+	return doc, nil
+}
+
+// ExcludedPaths are the spec paths deliberately left unbound (mappings.yaml
+// excludedPaths): conformance never proposes them.
+func ExcludedPaths() []string { return append([]string(nil), mappingExcludedPaths()...) }
