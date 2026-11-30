@@ -323,10 +323,11 @@ func (d *Dispatcher) Diff(ctx context.Context, req *pulumirpc.DiffRequest) (*pul
 	}
 	// A state written before siteId was canonicalized may hold the site's
 	// name: compare ids, so the name and the id of one site are no change;
-	// and a siteId set to the provider's site on one side only is no move.
+	// and a siteId set on one side only to the site the resource is on is
+	// no move.
 	oldIn, _ := d.canonicalSite(ctx, req.GetOldInputs())
 	newsS, _ := d.canonicalSite(ctx, req.GetNews())
-	oldIn, newsS = d.effectiveSites(ctx, oldIn, newsS)
+	oldIn, newsS = d.effectiveSites(ctx, oldIn, newsS, req.GetOlds())
 	if oldIn != req.GetOldInputs() || newsS != req.GetNews() {
 		req = proto.Clone(req).(*pulumirpc.DiffRequest)
 		req.OldInputs, req.News = oldIn, newsS

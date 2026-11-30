@@ -46,24 +46,49 @@ func (d *Dispatcher) canonicalSite(ctx context.Context, s *structpb.Struct) (*st
 }
 
 // effectiveSites makes the inputs of a diff name their effective sites: a
-// resource without a siteId is on the provider's site, so a siteId that one
-// side sets to the provider's site (its name or its id) and the other side
-// leaves out is no move. The side without it is given the other side's
-// value, for the framework and the engine alike; every other pair is
-// returned as given (a real change of site stays a replacement). The
-// provider's site is the one Configure resolved, through the one resolver.
-func (d *Dispatcher) effectiveSites(ctx context.Context, olds, news *structpb.Struct) (*structpb.Struct, *structpb.Struct) {
+// resource without a siteId is on the site its state recorded (the engine
+// writes the effective site into the outputs), so a siteId that the new
+// inputs set to that site, and the old inputs left out, is no move. A state
+// that recorded no site (written before the outputs carried it) is taken
+// to be on the provider's site. A siteId the new inputs leave out is the
+// provider's site now, so dropping one set to the provider's site is no
+// move either. The side without it is given the other side's value; every
+// other pair is returned as given (a real change of site stays a
+// replacement). The provider's site is the one Configure resolved, through
+// the one resolver.
+func (d *Dispatcher) effectiveSites(ctx context.Context, olds, news, oldOuts *structpb.Struct) (*structpb.Struct, *structpb.Struct) {
 	if olds == nil || news == nil {
 		return olds, news // no old inputs to compare (a state that predates them)
 	}
 	o, n := siteValue(olds), siteValue(news)
 	switch {
-	case o == "" && n != "" && d.isProviderSite(ctx, n):
-		return withSiteValue(olds, n), news
+	case o == "" && n != "":
+		if recorded := siteValue(oldOuts); recorded != "" {
+			if d.sameSite(ctx, recorded, n) {
+				return withSiteValue(olds, n), news
+			}
+			return withSiteValue(olds, recorded), news
+		}
+		if d.isProviderSite(ctx, n) {
+			return withSiteValue(olds, n), news
+		}
 	case n == "" && o != "" && d.isProviderSite(ctx, o):
 		return olds, withSiteValue(news, o)
 	}
 	return olds, news
+}
+
+// sameSite reports whether a and b (each a site name or id) are one site.
+func (d *Dispatcher) sameSite(ctx context.Context, a, b string) bool {
+	if a == b {
+		return true
+	}
+	ia, err := d.v2.Sites.UUID(ctx, a)
+	if err != nil {
+		return false
+	}
+	ib, err := d.v2.Sites.UUID(ctx, b)
+	return err == nil && ia == ib
 }
 
 // isProviderSite reports whether site (a name or an id) is the provider's

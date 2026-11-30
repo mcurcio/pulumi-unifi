@@ -323,8 +323,9 @@ Per-resource `siteId`: every site-scoped resource and function gets the same opt
 through gen from the kind's site scope; on functions it stops being required. As built, dispatch is
 where it meets the one resolver for every kind: Check canonicalizes a resource's `siteId` to the site's
 id (an unknown site is a check failure), Diff compares the ids (a state holding the name is no change)
-and the effective sites (a `siteId` set to the provider's site, by name or id, on one side only is no
-move, for framework and engine kinds alike), and Invoke resolves a function's; the engine scopes every binding call of a resource to its site, and
+and the effective sites (a `siteId` set, on one side only, to the site the resource is on is no move:
+the site its outputs recorded, else, for a state written before the outputs carried it, the provider's
+site, by name or id), and Invoke resolves a function's; the engine scopes every binding call of a resource to its site, and
 the framework falls back to the provider's resolved site when the input is absent. (Every function is
 the engine's since contract-first.md step 3: a function without `siteId` reads the provider's site.)
 
@@ -860,6 +861,11 @@ build, one schema, one plugin, one SDK and one token scheme.
   supported-version line, kept on the pin by `TestCompatibilityPageNamesThePin`.
 - **Diff of the effective site (§4), built.** Dispatch compares the effective sites: a `siteId` equal
   to the provider's site (name or id) on one side and absent on the other is no move, for every kind.
+  After review, the engine records the effective site (as the site's id) in every resource's outputs
+  at Create, Read and Update, and a `siteId` added to a resource that had none is compared with that
+  recorded site: had the provider's `siteId` moved since the object was written, adding the new
+  provider site would otherwise have read as no move while the object stayed on the old site. A
+  state that recorded no site keeps the provider-site rule until its next refresh or update.
 
 ### 14.2 Not done in this step (follow-ups)
 

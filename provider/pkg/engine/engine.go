@@ -636,7 +636,7 @@ func (e *Engine) Create(ctx context.Context, k *Kind, inputs resource.PropertyMa
 			obj = live
 		}
 	}
-	return e.StoredID(k, id), withSiteInput(e.outputs(k, obj, declared), inputs), nil
+	return e.StoredID(k, id), e.withSite(ctx, e.outputs(k, obj, declared), inputs), nil
 }
 
 // adopt is a singleton's Create: nothing can be created, so it reads the one
@@ -668,7 +668,7 @@ func (e *Engine) adopt(ctx context.Context, k *Kind, inputs resource.PropertyMap
 			obj = merged
 		}
 	}
-	return stored, withSiteInput(e.outputs(k, obj, body), inputs), nil
+	return stored, e.withSite(ctx, e.outputs(k, obj, body), inputs), nil
 }
 
 // singletonID is the stored id of a document singleton keyed by its site:
@@ -936,7 +936,7 @@ func (e *Engine) Read(ctx context.Context, k *Kind, id string, oldInputs resourc
 		}
 	}
 	res.Inputs = withSiteInput(FromWire(k, proj, nil), oldInputs)
-	res.Outputs = withSiteInput(e.outputs(k, live, ow), oldInputs)
+	res.Outputs = e.withSite(ctx, e.outputs(k, live, ow), oldInputs)
 	return res, nil
 }
 
@@ -1237,7 +1237,7 @@ func (e *Engine) Update(ctx context.Context, k *Kind, id string, oldInputs, newI
 			obj = body
 		}
 	}
-	return withSiteInput(e.outputs(k, obj, nw), newInputs), nil
+	return e.withSite(ctx, e.outputs(k, obj, nw), newInputs), nil
 }
 
 // MergeBody builds the PUT body: the live object without read-only fields,

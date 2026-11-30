@@ -113,9 +113,17 @@ func TestDispatcherConfigAndRouting(t *testing.T) {
 	if cr.Id == "" || strings.Contains(cr.Id, ":") || srv.Count("things") != 1 {
 		t.Fatalf("create: %v (want the canonical id)", cr)
 	}
+	// The outputs record the site the object was written to, as its id,
+	// though the inputs set none (TestDiffEffectiveSite compares with it).
+	if got := cr.Properties.GetFields()["siteId"].GetStringValue(); got != fakectl.EdgeSiteUUID {
+		t.Errorf("create outputs' siteId %q, want the provider's site id %s", got, fakectl.EdgeSiteUUID)
+	}
 	rr, err := d.Read(ctx, &pulumirpc.ReadRequest{Urn: thingURN, Id: cr.Id, Inputs: in, Properties: cr.Properties})
 	if err != nil || rr.Id != cr.Id || len(rr.Inputs.GetFields()) != 2 {
 		t.Fatalf("read: %v %v", rr, err)
+	}
+	if got := rr.Properties.GetFields()["siteId"].GetStringValue(); got != fakectl.EdgeSiteUUID {
+		t.Errorf("read outputs' siteId %q, want %s", got, fakectl.EdgeSiteUUID)
 	}
 	// A declared secret input stays secret through a refresh (the engine
 	// does not re-apply secretness for a provider that accepts secrets).

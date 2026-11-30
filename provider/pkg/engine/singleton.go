@@ -164,6 +164,29 @@ func withSiteInput(pm, in resource.PropertyMap) resource.PropertyMap {
 	return pm
 }
 
+// withSite records the resource's effective site in its outputs: its
+// siteId input, else the provider's site the call went to, as the site's
+// id (as given when the resolver cannot answer). A resource without a
+// siteId of its own thus keeps, in its state, the site it was written to,
+// so a later diff compares a new siteId with that site rather than with
+// whatever the provider's siteId has become (dispatch's effectiveSites).
+func (e *Engine) withSite(ctx context.Context, pm, in resource.PropertyMap) resource.PropertyMap {
+	if v, ok := in[PropSiteID]; ok && !v.IsNull() {
+		return withSiteInput(pm, in)
+	}
+	site := e.siteOf(in)
+	if e.SiteUUID != nil {
+		if id, err := e.SiteUUID(ctx, site); err == nil && id != "" {
+			site = id
+		}
+	}
+	if pm == nil {
+		pm = resource.PropertyMap{}
+	}
+	pm[PropSiteID] = resource.NewStringProperty(site)
+	return pm
+}
+
 // siteOf is the site a resource names: its siteId input, else the provider's.
 func (e *Engine) siteOf(in resource.PropertyMap) string {
 	if v, ok := in[PropSiteID]; ok {

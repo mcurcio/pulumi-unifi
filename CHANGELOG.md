@@ -70,7 +70,9 @@ always fails. Leave this subsection empty when there is no breaking change.
   kinds included, takes the same optional `siteId` (a site name or id; a
   change replaces the resource), and every site-scoped function's `siteId` is
   optional (the provider's site by default). Every value goes through the one
-  site resolver, so state holds the site's id.
+  site resolver, so state holds the site's id. A resource's outputs record the
+  site it was written to, so adding a `siteId` that names another site than
+  that one (the provider's `siteId` having changed since) is a move.
 - **Config: one connection model.** `networkBaseUrl` (and its env var
   `UNIFI_NETWORK_BASE_URL`) is removed with the keyless pre-wizard path;
   `apiKey` is required for every resource and function (one error:

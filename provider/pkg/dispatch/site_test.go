@@ -70,9 +70,10 @@ func TestOneSiteConcept(t *testing.T) {
 	}
 }
 
-// TestDiffEffectiveSite: a siteId equal to the provider's site (its name or
-// its id) on one side of a diff, and absent on the other, is no move;
-// another site is still a replacement.
+// TestDiffEffectiveSite: a siteId equal to the site the resource is on (the
+// one its outputs recorded, else the provider's: its name or its id) on one
+// side of a diff, and absent on the other, is no move; another site is
+// still a replacement.
 func TestDiffEffectiveSite(t *testing.T) {
 	ctx := context.Background()
 	srv := fakectl.StartEdge("default")
@@ -98,6 +99,32 @@ func TestDiffEffectiveSite(t *testing.T) {
 		{"removed, was the provider's site name", site("default"), none, false},
 		{"added as another site", none, site(other), true},
 		{"removed, was another site", site(other), none, true},
+	}
+	// The state recorded the effective site in the outputs: a siteId added
+	// as the provider's site is a move when the resource was written to
+	// another one (the provider's siteId changed since), and no move when
+	// it names the recorded site.
+	recorded := []struct {
+		name       string
+		olds, news map[string]any
+		outs       map[string]any
+		move       bool
+	}{
+		{"added as the provider's site, recorded on another", none, site(fakectl.EdgeSiteUUID), site(other), true},
+		{"added as the provider's site name, recorded on another", none, site("default"), site(other), true},
+		{"added as the recorded site", none, site(other), site(other), false},
+		{"added as the provider's site, recorded there", none, site("default"), site(fakectl.EdgeSiteUUID), false},
+	}
+	for _, c := range recorded {
+		resp, err := d.Diff(ctx, &pulumirpc.DiffRequest{Urn: thingURN, Id: "x",
+			OldInputs: mustStruct(t, c.olds), Olds: mustStruct(t, c.outs), News: mustStruct(t, c.news)})
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		moved := len(resp.GetReplaces()) == 1 && resp.GetReplaces()[0] == "siteId"
+		if moved != c.move || (!c.move && resp.GetChanges() != pulumirpc.DiffResponse_DIFF_NONE) {
+			t.Errorf("%s: changes %v replaces %v, want a move: %v", c.name, resp.GetChanges(), resp.GetReplaces(), c.move)
+		}
 	}
 	for _, urn := range []string{thingURN} {
 		for _, c := range cases {
