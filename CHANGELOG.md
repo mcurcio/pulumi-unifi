@@ -245,6 +245,21 @@ always fails. Leave this subsection empty when there is no breaking change.
 
 ### Added
 
+- **Release pipeline** ([docs/RELEASING.md](docs/RELEASING.md); built and
+  dry-run, nothing released yet). `.github/workflows/release.yml` on a `vX.Y.Z`
+  tag gates the tag (`make release-check`: the step from the previous release
+  covers the contract changes since it, and this file has the version's
+  section), builds the plugin for linux/darwin/windows × amd64/arm64 as
+  `pulumi-resource-unifi-v<V>-<os>-<arch>.tar.gz` (the names the schema's
+  `pluginDownloadURL` resolves) with a checksums file, builds the Python SDK's
+  sdist and wheel, proves a clean offline install through the
+  `pluginDownloadURL` (`make release-verify`), attests the assets and drafts
+  the GitHub release; PyPI (`pulumi-unifi`) by trusted publishing from the
+  protected environment `pypi`, skipped until it exists. `make
+  release-dryrun` runs the build and the install proof locally.
+- The Python package has a README (PyPI's description), from the contract's
+  `language.python.readme`.
+
 - **The public API is committed as a contract**
   ([docs/design/contract-first.md](docs/design/contract-first.md) §8 step 1):
   `contract/` holds the package (`provider.yaml`) and one hand-reviewed YAML
@@ -299,6 +314,12 @@ always fails. Leave this subsection empty when there is no breaking change.
   edge and regression drivers.
 
 ### Changed
+
+- **Versions come from git tags** (`tools/release/version.sh`): a build of a
+  commit tagged `vX.Y.Z` is `X.Y.Z`, plugin and SDK alike; any other build is
+  the unreleased `0.0.0-dev` (was a fixed `0.0.1`). A release's SDK carries its
+  version and names the plugin version to download (the contract's
+  `respectSchemaVersion`); a dev build's SDK still names none.
 
 - **Every function is served by the engine** (docs/design/contract-first.md
   §8 step 3), with the requests the framework sent (a list still reads every

@@ -25,8 +25,10 @@ facts) are the **only author** of `schema.json` and `surface.json` (`provider/pk
 `make contract-delta` classifies the change. There is **one runtime**: the engine serves every
 resource and every function (steps 3-4); pulumi-provider-framework and pulschema are gone (step 5,
 `TestOneRuntime`), and CI governs the contract (step 6: the `contract-delta` and `conform` jobs, the
-scheduled spec-bump report). Remaining: Phase 5 (release; publishing the model-derived kinds is
-owner decision D1, decided: OK) and CI for Tier-1 only. Read [docs/DESIGN.md](docs/DESIGN.md) for architecture,
+scheduled spec-bump report). Phase 5's release pipeline is built and dry-run, nothing released
+(docs/RELEASING.md: versions from `vX.Y.Z` tags, `release.yml`, `make release-dryrun`; publishing
+the model-derived kinds is owner decision D1, decided: OK). Remaining: the first release (waits on
+the owner's one-time PyPI setup) and CI for Tier-1 only. Read [docs/DESIGN.md](docs/DESIGN.md) for architecture,
 [docs/BUILD-PLAN.md](docs/BUILD-PLAN.md) for the sequence. All work happens in this repo; **do not
 modify the separate `iac` repo** — consuming the SDK there is a later, separate effort.
 
@@ -162,7 +164,14 @@ resolution, extract-twice determinism; `private-check` is its former name), `mak
 the digests after a reviewed contract change), `make test-mock` (Prism TLS mock; Docker; writes
 `build/mock/openapi.yml` with `pulumi-gen-unifi mock-spec`), `make install`,
 `make uos-fetch`, `make uos-model`, `make uos-parity` (Go extractor vs the `tools/uos-extract`
-prototype). There is **no `PRIVATE` switch**: one build, always with the model.
+prototype), and the release targets (docs/RELEASING.md; `VERSION` is `X.Y.Z` on a commit tagged
+`vX.Y.Z`, else `0.0.0-dev`, from `tools/release/version.sh`): `make release-check
+RELEASE_TAG=vX.Y.Z` (the tag's step covers the contract changes since the previous release tag,
+and CHANGELOG.md has its section), `make dist` (the plugin for linux/darwin/windows × amd64/arm64
+as `pulumi-resource-unifi-v<V>-<os>-<arch>.tar.gz` + checksums, `build/release/plugin/`), `make
+sdk-dist` (sdist + wheel), `make release-verify` (Docker: a clean offline container installs the
+plugin through the `pluginDownloadURL` from a stand-in GitHub API, `test/release/`), `make
+release-dryrun` (all three; nothing is published). There is **no `PRIVATE` switch**: one build, always with the model.
 
 Prereqs: Go 1.26, the Pulumi CLI 3.278.0 (the Makefile `PULUMI_VERSION`, equal to go.mod's
 pulumi/pkg and pulumi/sdk; `PULUMI=<path>`), Python 3 + venv, network access to GitHub (build fetches the pinned

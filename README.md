@@ -14,6 +14,16 @@ Material, versioned with `mike` — the `latest` alias tracks the newest stable
 release). The site covers installation, authentication, a getting-started
 example, and an auto-generated API reference. Build it locally with `make docs`.
 
+## Installation
+
+**From the first release** (planned `v0.1.0`; none is published yet): `pip install pulumi-unifi`,
+and the first `pulumi up` downloads the matching plugin from the GitHub release through the
+schema's `pluginDownloadURL` (`github://api.github.com/mcurcio/pulumi-unifi`; linux, darwin and
+windows on amd64 and arm64, with SHA-256 checksums and artifact attestations). Until then, build
+from source: `make install` (the plugin) and `pip install ./sdk/python` after `make python_sdk`.
+See [docs/site/installation.md](docs/site/installation.md); cutting a release, and the one-time
+owner setup it needs, is [docs/RELEASING.md](docs/RELEASING.md).
+
 ## What this is
 
 The provider is generated from the OpenAPI 3.1 specs published by
@@ -97,7 +107,10 @@ the authenticated edge
 ([test/e2e/README.md](test/e2e/README.md)).
 
 **In development / not yet proven:**
-- **CI / release (Phase 5).** No tagged release or `PluginDownloadURL` asset yet.
+- **Release (Phase 5).** The pipeline is built and dry-run (`make release-dryrun`: every plugin
+  target, the SDK sdist + wheel, and a clean offline install through the `pluginDownloadURL` from
+  a stand-in for GitHub's releases API), but nothing is released yet: the first tag waits on the
+  owner's one-time PyPI setup ([docs/RELEASING.md](docs/RELEASING.md)).
 
 ## Why it exists
 
