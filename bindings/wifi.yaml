@@ -21,18 +21,20 @@ resources:
       forWlanconf: {wire: for_wlanconf, type: bool, hidden: true}
       name: {type: string, constraints: {nonEmpty: true}}
   IotOptimizedBroadcast:
-    runtime: framework
+    runtime: engine
     api: official
     collection: /v1/sites/{siteId}/wifi/broadcasts
     itemPath: /v1/sites/{siteId}/wifi/broadcasts/{wifiBroadcastId}
     verbs: [create, read, update, delete]
+    deleteQuery: {force: "false"}
     variant: {field: type, value: IOT_OPTIMIZED}
   StandardBroadcast:
-    runtime: framework
+    runtime: engine
     api: official
     collection: /v1/sites/{siteId}/wifi/broadcasts
     itemPath: /v1/sites/{siteId}/wifi/broadcasts/{wifiBroadcastId}
     verbs: [create, read, update, delete]
+    deleteQuery: {force: "false"}
     variant: {field: type, value: STANDARD}
 functions:
   getApGroup: {runtime: engine}

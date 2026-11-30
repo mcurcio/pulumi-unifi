@@ -66,34 +66,32 @@ func testDiffVariantFieldsUpdateInPlace(t *testing.T, rp pulumirpc.ResourceProvi
 // read back as [5, 2.4], so every refresh planned an update). The same
 // members in another order are no change; another member set still diffs.
 func TestDiffSetIsUnordered(t *testing.T) {
-	rp, err := makeProvider(nil, "unifi", "0.0.0-test",
-		readArtifact(t, "schema.json"), readArtifact(t, "openapi_generated.yml"), readArtifact(t, "metadata.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	m := func(freq []any) *structpb.Struct {
-		s, err := plugin.MarshalProperties(resource.NewPropertyMapFromMap(map[string]any{
-			"type": "STANDARD", "name": "s", "enabled": true, "broadcastingFrequenciesGhz": freq}), plugin.MarshalOptions{})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return s
-	}
-	for _, c := range []struct {
-		old, new []any
-		want     pulumirpc.DiffResponse_DiffChanges
-	}{
-		{[]any{5.0, 2.4}, []any{2.4, 5.0}, pulumirpc.DiffResponse_DIFF_NONE},
-		{[]any{5.0}, []any{2.4, 5.0}, pulumirpc.DiffResponse_DIFF_SOME},
-		{[]any{2.4, 6.0}, []any{2.4, 5.0}, pulumirpc.DiffResponse_DIFF_SOME},
-	} {
-		resp, err := rp.Diff(context.Background(), &pulumirpc.DiffRequest{Urn: "urn:pulumi:t::p::unifi:wifi:StandardBroadcast::x", Id: "id-1",
-			OldInputs: m(c.old), Olds: m(c.old), News: m(c.new)})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if resp.GetChanges() != c.want {
-			t.Errorf("%v -> %v: changes %v (diffs %v), want %v", c.old, c.new, resp.GetChanges(), resp.GetDiffs(), c.want)
-		}
-	}
+	eachRuntime(t, func() *officialFake { return &officialFake{objs: map[string]map[string]any{}} },
+		func(t *testing.T, rp pulumirpc.ResourceProviderServer, _ *officialFake) {
+			m := func(freq []any) *structpb.Struct {
+				s, err := plugin.MarshalProperties(resource.NewPropertyMapFromMap(standardBroadcast(map[string]any{
+					"name": "s", "enabled": true, "broadcastingFrequenciesGhz": freq})), plugin.MarshalOptions{})
+				if err != nil {
+					t.Fatal(err)
+				}
+				return s
+			}
+			for _, c := range []struct {
+				old, new []any
+				want     pulumirpc.DiffResponse_DiffChanges
+			}{
+				{[]any{5.0, 2.4}, []any{2.4, 5.0}, pulumirpc.DiffResponse_DIFF_NONE},
+				{[]any{5.0}, []any{2.4, 5.0}, pulumirpc.DiffResponse_DIFF_SOME},
+				{[]any{2.4, 6.0}, []any{2.4, 5.0}, pulumirpc.DiffResponse_DIFF_SOME},
+			} {
+				resp, err := rp.Diff(context.Background(), &pulumirpc.DiffRequest{Urn: "urn:pulumi:t::p::unifi:wifi:StandardBroadcast::x", Id: "id-1",
+					OldInputs: m(c.old), Olds: m(c.old), News: m(c.new)})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if resp.GetChanges() != c.want {
+					t.Errorf("%v -> %v: changes %v (diffs %v), want %v", c.old, c.new, resp.GetChanges(), resp.GetDiffs(), c.want)
+				}
+			}
+		})
 }

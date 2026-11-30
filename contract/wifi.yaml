@@ -76,7 +76,7 @@ resources:
     fields:
       advertiseDeviceName: {type: boolean, required: true}
       arpProxyEnabled: {type: boolean, required: true}
-      broadcastingFrequenciesGhz: {type: list, items: {type: number}, required: true}
+      broadcastingFrequenciesGhz: {type: list, items: {type: number}, required: true, set: true}
       bssTransitionEnabled: {type: boolean, required: true}
       channel2gLockedTo6: {type: boolean, required: true, default: false}
       clientIsolationEnabled: {type: boolean, required: true}

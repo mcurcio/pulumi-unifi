@@ -30,18 +30,6 @@
             "r": "/v1/sites/{siteId}/networks/{networkId}",
             "d": "/v1/sites/{siteId}/networks/{networkId}",
             "p": "/v1/sites/{siteId}/networks/{networkId}"
-        },
-        "unifi:wifi:IotOptimizedBroadcast": {
-            "c": "/v1/sites/{siteId}/wifi/broadcasts",
-            "r": "/v1/sites/{siteId}/wifi/broadcasts/{wifiBroadcastId}",
-            "d": "/v1/sites/{siteId}/wifi/broadcasts/{wifiBroadcastId}",
-            "p": "/v1/sites/{siteId}/wifi/broadcasts/{wifiBroadcastId}"
-        },
-        "unifi:wifi:StandardBroadcast": {
-            "c": "/v1/sites/{siteId}/wifi/broadcasts",
-            "r": "/v1/sites/{siteId}/wifi/broadcasts/{wifiBroadcastId}",
-            "d": "/v1/sites/{siteId}/wifi/broadcasts/{wifiBroadcastId}",
-            "p": "/v1/sites/{siteId}/wifi/broadcasts/{wifiBroadcastId}"
         }
     },
     "autoNameMap": {},

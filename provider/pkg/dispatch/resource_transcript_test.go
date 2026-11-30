@@ -31,8 +31,8 @@ import (
 //	program does not manage, then an update of a managed input (the PUT
 //	keeps the UI's values); a refresh; import by id and (a kind with one)
 //	by natural key; the diffs of no change, a change, an input added at its
-//	live value, a dropped input; delete; a refresh and a delete of the
-//	object now gone.
+//	live value, a dropped input, every list reordered; delete; a refresh
+//	and a delete of the object now gone.
 //
 // One difference is the engine's own rule, the same for every kind with a
 // variant: Delete reads the object first and checks its variant (an object
@@ -319,6 +319,20 @@ func runLifecycle(t *testing.T, k *engine.Kind, mk func(*pulumirpc.ConfigureRequ
 	}
 	diff("diff add at live value", news, withUI)
 	diff("diff dropped", withUI, news)
+	// The console answers a list in an order of its own: a set's is no
+	// change, any other list's is.
+	reordered := resource.PropertyMap{}
+	for key, v := range news {
+		if v.IsArray() && len(v.ArrayValue()) > 1 {
+			a := append([]resource.PropertyValue(nil), v.ArrayValue()...)
+			for i, j := 0, len(a)-1; i < j; i, j = i+1, j-1 {
+				a[i], a[j] = a[j], a[i]
+			}
+			v = resource.NewArrayProperty(a)
+		}
+		reordered[key] = v
+	}
+	diff("diff reordered", reordered, news)
 
 	_, err = rp.Delete(ctx, &pulumirpc.DeleteRequest{Id: id, Urn: urn, Properties: up.GetProperties(), OldInputs: pstruct(t, news)})
 	must(err)
