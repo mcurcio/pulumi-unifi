@@ -248,7 +248,9 @@ always fails. Leave this subsection empty when there is no breaking change.
   `<X>Result` is only a getter's answer). Four lists returned the getter's
   result type as their item; their items are now a `<X>Summary` type with the
   same fields (the contract's `fieldsOf:`), so a program that names the item
-  class must use the new name (the getters still return `<X>Result`):
+  class must use the new name. The getters are unchanged (in Python each
+  returns its `Get<X>Result`); with no list item left on them, the Python SDK
+  no longer has the `<module>.outputs.<X>Result` classes below:
   - `acl:listRules` (`unifi:acl:RulePage.data`): `acl:Ipv4RuleResult` →
     `acl:Ipv4RuleSummary`, `acl:MacRuleResult` → `acl:MacRuleSummary`.
   - `dns:listRecords` (`unifi:dns:RecordPage.data`): `dns:ARecordResult` →

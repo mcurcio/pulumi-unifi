@@ -127,9 +127,15 @@ def test_getters_take_id():
     params = inspect.signature(dns.get_a_record).parameters
     assert "id" in params and "dns_policy_id" not in params, list(params)
     out = importlib.import_module("pulumi_unifi.dns.outputs")
-    assert hasattr(out, "ARecordResult") and not hasattr(out, "DnsARecord")
+    assert hasattr(out, "ARecordSummary") and not hasattr(out, "DnsARecord")
     # A result only a getter returns is the SDK's Get<X>Result alone; a list
-    # item that summarizes it is <X>Summary.
+    # item that summarizes it is <X>Summary (owner decision N1), so no
+    # module's outputs hold an <X>Result class.
+    get = importlib.import_module("pulumi_unifi.dns.get_a_record")
+    assert hasattr(get, "GetARecordResult") and not hasattr(out, "ARecordResult")
+    for mod in ("acl", "dns", "firewall", "network", "wifi", "qos", "client", "device", "system", "vpn", "dpi"):
+        names = [n for n in vars(importlib.import_module(f"pulumi_unifi.{mod}.outputs")) if n.endswith("Result")]
+        assert not names, (mod, names)
     device = importlib.import_module("pulumi_unifi.device.outputs")
     assert hasattr(device, "DeviceSummary") and not hasattr(device, "AdoptedDeviceOverview")
 
