@@ -159,8 +159,10 @@ func (d *Dispatcher) CheckConfig(_ context.Context, req *pulumirpc.CheckRequest)
 	return &pulumirpc.CheckResponse{Inputs: req.GetNews()}, nil
 }
 
-// DiffConfig reports no change: a new configuration never replaces the
-// resources (each resource's own siteId is its own input).
+// DiffConfig reports unknown (DIFF_UNKNOWN, no replaces): the engine lets
+// Pulumi compare the configuration itself, and no configuration change
+// replaces the provider or its resources (each resource's own siteId is its
+// own input; its outputs record the site it was written to).
 func (d *Dispatcher) DiffConfig(context.Context, *pulumirpc.DiffRequest) (*pulumirpc.DiffResponse, error) {
 	return &pulumirpc.DiffResponse{}, nil
 }

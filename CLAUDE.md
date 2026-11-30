@@ -107,7 +107,8 @@ readable from state (the field's `legacy:` names in the surface; a model kind's 
 Every resource keeps its stage (legacy) token and its aliases, so state migrates in place; a
 removed alias or a rename without one fails `make contract-delta`. The leak lint fails on any
 backend word, URL version, wire detail or name the naming rules would not give (never
-allowlisted); only three shape defects may sit in its shrink-only allowlist.
+allowlisted); only two shape-defect classes (`const-discriminator-input`, `page-envelope`) may sit
+in its shrink-only allowlist.
 
 **Resource grouping (in the bindings)** — OpenAPI is operation-centric; Pulumi is resource-centric.
 Each resource's binding names its collection, item path, verbs and (a discriminated body) its
@@ -117,10 +118,12 @@ non-CRUD RPC/ordering endpoints). The former stage tokens (`unifi:sites/v1:DnsAR
 pulschema stage before contract-first step 5) are aliases of the public tokens
 (`unifi:dns:ARecord`), so state migrates in place.
 
-**Self-scoping to write coverage** — the provider does not hardcode a resource list. Each entity is
-classified by the verbs the pinned spec exposes: create/update/delete → managed **resource**; GET-only
-→ **data source**. The official API is **partially writable** today (Ubiquiti ships writes through 2026);
-the pinned 10.4.57 spec yields **19 official resources + 52 functions**; with the other kinds
+**Write coverage (the contract is the list)** — the committed contract names every resource and
+function; conformance checks each binding's verbs against the pinned spec and model (`make
+conform`), and `make propose` reports what the spec offers that the contract does not take (a new
+endpoint, or a new verb on a bound path). The official API is **partially writable** today (Ubiquiti
+ships writes through 2026); the contract binds **19 official resources + 52 functions** on the
+pinned 10.4.57 spec; with the other kinds
 (the official singleton `acl:RuleOrdering`, and six model kinds) the one schema holds
 **26 resources and 59 functions** (`acl:Ipv6Rule` is built but not served): every resource has a
 getter `get<Resource>` keyed by `id` (a model kind's or a singleton's is read as its resource is,
