@@ -1,0 +1,202 @@
+# The wire facts of the firewall module (docs/design/contract-first.md §4.2), keyed by the public names of contract/firewall.yaml (C2).
+module: firewall
+resources:
+  AppBlock:
+    api: v2
+    kind: firewall-app-blocks
+    collection: firewall-app-blocks
+    listPath: firewall-app-blocks
+    itemPath: firewall-app-blocks/{id}
+    createPath: firewall-app-blocks
+    listGet: true
+    createList: true
+    idField: _id
+    envelope: bare
+    versionPolicy: exact
+    fields:
+      applicationCategoryIds: {wire: app_category_ids, type: array, items: {type: int}, legacy: [appCategoryIds]}
+      applicationIds: {wire: app_ids, type: array, items: {type: int}, legacy: [appIds]}
+      clientMacAddresses: {wire: client_macs, type: array, items: {type: string}, legacy: [clientMacs]}
+      name: {type: string, constraints: {nonEmpty: true}}
+      networkIds: {wire: network_ids, type: array, items: {type: string}}
+      schedule:
+        type: object
+        fields:
+          allDay: {wire: time_all_day, type: bool, legacy: [timeAllDay]}
+          date: {type: date}
+          mode: {type: enum, enum: [ALWAYS, EVERY_DAY, EVERY_WEEK, ONE_TIME_ONLY, CUSTOM]}
+          repeatOnDays: {wire: repeat_on_days, type: array, items: {type: enum, enum: [SUN, MON, TUE, WED, THU, FRI, SAT]}}
+          startDate: {wire: date_start, type: date, legacy: [dateStart]}
+          startTime: {wire: time_range_start, type: string, legacy: [timeRangeStart]}
+          stopDate: {wire: date_end, type: date, legacy: [dateEnd]}
+          stopTime: {wire: time_range_end, type: string, legacy: [timeRangeEnd]}
+      targetType: {wire: target_type, type: enum, enum: [APP_ID, APP_CATEGORY]}
+      type: {type: enum, enum: [NETWORK, DEVICE]}
+  Ipv4MatchingList:
+    api: official
+    collection: /v1/sites/{siteId}/traffic-matching-lists
+    itemPath: /v1/sites/{siteId}/traffic-matching-lists/{trafficMatchingListId}
+    verbs: [create, read, update, delete]
+    variant: {field: type, value: IPV4_ADDRESSES}
+  Ipv6MatchingList:
+    api: official
+    collection: /v1/sites/{siteId}/traffic-matching-lists
+    itemPath: /v1/sites/{siteId}/traffic-matching-lists/{trafficMatchingListId}
+    verbs: [create, read, update, delete]
+    variant: {field: type, value: IPV6_ADDRESSES}
+  Policy:
+    api: official
+    collection: /v1/sites/{siteId}/firewall/policies
+    itemPath: /v1/sites/{siteId}/firewall/policies/{firewallPolicyId}
+    verbs: [create, read, update, delete]
+  PortMatchingList:
+    api: official
+    collection: /v1/sites/{siteId}/traffic-matching-lists
+    itemPath: /v1/sites/{siteId}/traffic-matching-lists/{trafficMatchingListId}
+    verbs: [create, read, update, delete]
+    variant: {field: type, value: PORTS}
+  Zone:
+    api: official
+    collection: /v1/sites/{siteId}/firewall/zones
+    itemPath: /v1/sites/{siteId}/firewall/zones/{firewallZoneId}
+    verbs: [create, read, update, delete]
+functions:
+  getAppBlock: {}
+  getIpv4MatchingList:
+    api: official
+    path: /v1/sites/{siteId}/traffic-matching-lists/{trafficMatchingListId}
+  getIpv6MatchingList:
+    api: official
+    path: /v1/sites/{siteId}/traffic-matching-lists/{trafficMatchingListId}
+  getPolicy:
+    api: official
+    path: /v1/sites/{siteId}/firewall/policies/{firewallPolicyId}
+  getPortMatchingList:
+    api: official
+    path: /v1/sites/{siteId}/traffic-matching-lists/{trafficMatchingListId}
+  getZone: {api: official, path: '/v1/sites/{siteId}/firewall/zones/{firewallZoneId}'}
+  listMatchingLists: {api: official, path: '/v1/sites/{siteId}/traffic-matching-lists'}
+  listPolicies: {api: official, path: '/v1/sites/{siteId}/firewall/policies'}
+docs:
+  resources.Policy.action: /components/schemas/Firewall policy action/description
+  resources.Policy.connectionStateFilter: /components/schemas/Create or update firewall policy/properties/connectionStateFilter/description
+  resources.Policy.ipProtocolScope: /components/schemas/Firewall policy IP protocol scope/description
+  resources.Policy.ipsecFilter: /components/schemas/Create or update firewall policy/properties/ipsecFilter/description
+  resources.Policy.loggingEnabled: /components/schemas/Create or update firewall policy/properties/loggingEnabled/description
+  resources.Policy.schedule: /components/schemas/Firewall schedule/description
+  resources.Zone.name: /components/schemas/Create or update firewall zone/properties/name/description
+  resources.Zone.networkIds: /components/schemas/Create or update firewall zone/properties/networkIds/description
+  types.AddressIpv4Matching.value: /components/schemas/Address IPv4 matching/allOf/1/properties/value/description
+  types.AddressIpv6Matching.value: /components/schemas/Address IPv6 matching/allOf/1/properties/value/description
+  types.AddressRangeIpv4Matching.start: /components/schemas/Address range IPv4 matching/allOf/1/properties/start/description
+  types.AddressRangeIpv4Matching.stop: /components/schemas/Address range IPv4 matching/allOf/1/properties/stop/description
+  types.IcmpTypeName: /components/schemas/IntegrationFirewallPolicyIpv4NamedProtocolIcmpDto/allOf/1/properties/typenameFilter/description
+  types.Icmpv6TypeName: /components/schemas/IntegrationFirewallPolicyIpv6NamedProtocolIcmpv6Dto/allOf/1/properties/typenameFilter/description
+  types.IpsecFilter: /components/schemas/Create or update firewall policy/properties/ipsecFilter/description
+  types.NumberPortMatching.value: /components/schemas/Number port matching/allOf/1/properties/value/description
+  types.NumberRangePortMatching.start: /components/schemas/Number range port matching/allOf/1/properties/start/description
+  types.NumberRangePortMatching.stop: /components/schemas/Number range port matching/allOf/1/properties/stop/description
+  types.PolicyActionAllow.allowReturnTraffic: /components/schemas/IntegrationFirewallPolicyActionAllowDto/allOf/1/properties/allowReturnTraffic/description
+  types.PolicyApplicationCategoryFilter: /components/schemas/IntegrationFirewallPolicyDestinationApplicationCategoryFilterDto/allOf/1/properties/applicationCategoryFilter/description
+  types.PolicyApplicationCategoryFilter.applicationCategoryIds: /components/schemas/Firewall policy application category filter/properties/applicationCategoryIds/description
+  types.PolicyApplicationFilter: /components/schemas/IntegrationFirewallPolicyDestinationApplicationFilterDto/allOf/1/properties/applicationFilter/description
+  types.PolicyApplicationFilter.applicationIds: /components/schemas/Firewall policy application filter/properties/applicationIds/description
+  types.PolicyDestination.zoneId: /components/schemas/Firewall policy destination/properties/zoneId/description
+  types.PolicyDestinationApplicationCategoryFilter.applicationCategoryFilter: /components/schemas/IntegrationFirewallPolicyDestinationApplicationCategoryFilterDto/allOf/1/properties/applicationCategoryFilter/description
+  types.PolicyDestinationApplicationCategoryFilter.portFilter: /components/schemas/Firewall policy port filter/description
+  types.PolicyDestinationApplicationFilter.applicationFilter: /components/schemas/IntegrationFirewallPolicyDestinationApplicationFilterDto/allOf/1/properties/applicationFilter/description
+  types.PolicyDestinationApplicationFilter.portFilter: /components/schemas/Firewall policy port filter/description
+  types.PolicyDestinationDomainFilter.portFilter: /components/schemas/Firewall policy port filter/description
+  types.PolicyDestinationIpAddressFilter.ipAddressFilter: /components/schemas/Firewall policy IP address filter/description
+  types.PolicyDestinationIpAddressFilter.portFilter: /components/schemas/Firewall policy port filter/description
+  types.PolicyDestinationIpv6IidFilter.ipv6IidFilter: /components/schemas/IntegrationFirewallPolicyDestinationIpv6IidFilterDto/allOf/1/properties/ipv6IidFilter/description
+  types.PolicyDestinationIpv6IidFilter.portFilter: /components/schemas/Firewall policy port filter/description
+  types.PolicyDestinationNetworkFilter.networkFilter: /components/schemas/IntegrationFirewallPolicyDestinationNetworkFilterDto/allOf/1/properties/networkFilter/description
+  types.PolicyDestinationNetworkFilter.portFilter: /components/schemas/Firewall policy port filter/description
+  types.PolicyDestinationPortFilter.portFilter: /components/schemas/Firewall policy port filter/description
+  types.PolicyDestinationRegionFilter.portFilter: /components/schemas/Firewall policy port filter/description
+  types.PolicyDestinationRegionFilter.regionFilter: /components/schemas/IntegrationFirewallPolicyDestinationRegionFilterDto/allOf/1/properties/regionFilter/description
+  types.PolicyDestinationSiteToSiteVpnTunnelFilter.portFilter: /components/schemas/Firewall policy port filter/description
+  types.PolicyDestinationSiteToSiteVpnTunnelFilter.siteToSiteVpnTunnelFilter: /components/schemas/IntegrationFirewallPolicyDestinationSiteToSiteVpnTunnelFilterDto/allOf/1/properties/siteToSiteVpnTunnelFilter/description
+  types.PolicyDestinationVpnServerFilter.portFilter: /components/schemas/Firewall policy port filter/description
+  types.PolicyDestinationVpnServerFilter.vpnServerFilter: /components/schemas/IntegrationFirewallPolicyDestinationVpnServerFilterDto/allOf/1/properties/vpnServerFilter/description
+  types.PolicyIpAddressTrafficMatchingListFilter.matchOpposite: /components/schemas/Firewall policy IP address filter/properties/matchOpposite/description
+  types.PolicyIpAddressTrafficMatchingListFilter.trafficMatchingListId: /components/schemas/IntegrationFirewallPolicyIpAddressTrafficMatchingListFilterDto/allOf/1/properties/trafficMatchingListId/description
+  types.PolicyIpMatchingIpAddress.value: /components/schemas/IntegrationFirewallPolicyIpMatchingIpAddressDto/allOf/1/properties/value/description
+  types.PolicyIpMatchingRange.start: /components/schemas/IntegrationFirewallPolicyIpMatchingRangeDto/allOf/1/properties/start/description
+  types.PolicyIpMatchingRange.stop: /components/schemas/IntegrationFirewallPolicyIpMatchingRangeDto/allOf/1/properties/stop/description
+  types.PolicyIpMatchingSubnet.value: /components/schemas/IntegrationFirewallPolicyIpMatchingSubnetDto/allOf/1/properties/value/description
+  types.PolicyIpv4AndIpv6NamedProtocolFilter.matchOpposite: /components/schemas/Firewall policy IPv4 and IPv6 protocol number/allOf/1/properties/matchOpposite/description
+  types.PolicyIpv4AndIpv6ProtocolNumber: /components/schemas/Firewall policy IPv4 and IPv6 protocol number/description
+  types.PolicyIpv4AndIpv6ProtocolNumber.matchOpposite: /components/schemas/Firewall policy IPv4 and IPv6 protocol number/allOf/1/properties/matchOpposite/description
+  types.PolicyIpv4AndIpv6ProtocolNumber.protocolNumber: /components/schemas/Firewall policy IPv4 and IPv6 protocol number/allOf/1/properties/protocolNumber/description
+  types.PolicyIpv4AndIpv6ProtocolScope.protocolFilter: /components/schemas/Firewall policy IPv4 and IPv6 protocol/description
+  types.PolicyIpv4NamedProtocolFilter.matchOpposite: /components/schemas/Firewall policy IPv4 and IPv6 protocol number/allOf/1/properties/matchOpposite/description
+  types.PolicyIpv4NamedProtocolFilter.protocol: /components/schemas/Firewall policy IPv4 and IPv6 named protocol/description
+  types.PolicyIpv4NamedProtocolIcmp.typenameFilter: /components/schemas/IntegrationFirewallPolicyIpv4NamedProtocolIcmpDto/allOf/1/properties/typenameFilter/description
+  types.PolicyIpv4ProtocolNumber: /components/schemas/Firewall policy IPv4 and IPv6 protocol number/description
+  types.PolicyIpv4ProtocolNumber.matchOpposite: /components/schemas/Firewall policy IPv4 and IPv6 protocol number/allOf/1/properties/matchOpposite/description
+  types.PolicyIpv4ProtocolNumber.protocolNumber: /components/schemas/Firewall policy IPv4 and IPv6 protocol number/allOf/1/properties/protocolNumber/description
+  types.PolicyIpv4ProtocolScope.protocolFilter: /components/schemas/Firewall policy IPv4 and IPv6 protocol/description
+  types.PolicyIpv6InterfaceIdentifierFilter: /components/schemas/IntegrationFirewallPolicyDestinationIpv6IidFilterDto/allOf/1/properties/ipv6IidFilter/description
+  types.PolicyIpv6InterfaceIdentifierFilter.ipv6Iid: /components/schemas/Firewall policy IPv6 interface identifier filter/properties/ipv6Iid/description
+  types.PolicyIpv6InterfaceIdentifierFilter.matchOpposite: /components/schemas/Firewall policy IPv6 interface identifier filter/properties/matchOpposite/description
+  types.PolicyIpv6NamedProtocolFilter.matchOpposite: /components/schemas/Firewall policy IPv4 and IPv6 protocol number/allOf/1/properties/matchOpposite/description
+  types.PolicyIpv6NamedProtocolFilter.protocol: /components/schemas/Firewall policy IPv4 and IPv6 named protocol/description
+  types.PolicyIpv6NamedProtocolIcmpv6.typenameFilter: /components/schemas/IntegrationFirewallPolicyIpv6NamedProtocolIcmpv6Dto/allOf/1/properties/typenameFilter/description
+  types.PolicyIpv6ProtocolScope.protocolFilter: /components/schemas/Firewall policy IPv4 and IPv6 protocol/description
+  types.PolicyMacAddressFilter: /components/schemas/IntegrationFirewallPolicySourceMacAddressFilterDto/allOf/1/properties/macAddressFilter/description
+  types.PolicyMacAddressFilter.macAddresses: /components/schemas/Firewall policy MAC address filter/properties/macAddresses/description
+  types.PolicyNetworkFilter: /components/schemas/IntegrationFirewallPolicyDestinationNetworkFilterDto/allOf/1/properties/networkFilter/description
+  types.PolicyNetworkFilter.matchOpposite: /components/schemas/Firewall policy network filter/properties/matchOpposite/description
+  types.PolicyNetworkFilter.networkIds: /components/schemas/Firewall policy network filter/properties/networkIds/description
+  types.PolicyPortReferenceFilter.matchOpposite: /components/schemas/Firewall policy port filter/properties/matchOpposite/description
+  types.PolicyPortReferenceFilter.trafficMatchingListId: /components/schemas/IntegrationFirewallPolicyPortReferenceFilterDto/allOf/1/properties/trafficMatchingListId/description
+  types.PolicyPortValueFilter.items: /components/schemas/IntegrationFirewallPolicyPortValueFilterDto/allOf/1/properties/items/description
+  types.PolicyPortValueFilter.matchOpposite: /components/schemas/Firewall policy port filter/properties/matchOpposite/description
+  types.PolicyRegionFilter: /components/schemas/IntegrationFirewallPolicyDestinationRegionFilterDto/allOf/1/properties/regionFilter/description
+  types.PolicyRegionFilter.regions: /components/schemas/Firewall policy region filter/properties/regions/description
+  types.PolicyResult.action: /components/schemas/Firewall policy action/description
+  types.PolicyResult.connectionStateFilter: /components/schemas/Create or update firewall policy/properties/connectionStateFilter/description
+  types.PolicyResult.ipProtocolScope: /components/schemas/Firewall policy IP protocol scope/description
+  types.PolicyResult.ipsecFilter: /components/schemas/Create or update firewall policy/properties/ipsecFilter/description
+  types.PolicyResult.loggingEnabled: /components/schemas/Create or update firewall policy/properties/loggingEnabled/description
+  types.PolicyResult.schedule: /components/schemas/Firewall schedule/description
+  types.PolicySiteToSiteVpnTunnelFilter: /components/schemas/IntegrationFirewallPolicyDestinationSiteToSiteVpnTunnelFilterDto/allOf/1/properties/siteToSiteVpnTunnelFilter/description
+  types.PolicySource.zoneId: /components/schemas/Firewall policy source/properties/zoneId/description
+  types.PolicySourceIpAddressFilter.ipAddressFilter: /components/schemas/Firewall policy IP address filter/description
+  types.PolicySourceIpAddressFilter.macAddressFilter: /components/schemas/IntegrationFirewallPolicySourceIpAddressFilterDto/allOf/1/properties/macAddressFilter/description
+  types.PolicySourceIpAddressFilter.portFilter: /components/schemas/Firewall policy port filter/description
+  types.PolicySourceIpv6IidFilter.ipv6IidFilter: /components/schemas/IntegrationFirewallPolicySourceIpv6IidFilterDto/allOf/1/properties/ipv6IidFilter/description
+  types.PolicySourceIpv6IidFilter.macAddressFilter: /components/schemas/IntegrationFirewallPolicySourceIpAddressFilterDto/allOf/1/properties/macAddressFilter/description
+  types.PolicySourceIpv6IidFilter.portFilter: /components/schemas/Firewall policy port filter/description
+  types.PolicySourceMacAddressFilter.macAddressFilter: /components/schemas/IntegrationFirewallPolicySourceMacAddressFilterDto/allOf/1/properties/macAddressFilter/description
+  types.PolicySourceMacAddressFilter.portFilter: /components/schemas/Firewall policy port filter/description
+  types.PolicySourceNetworkFilter.macAddressFilter: /components/schemas/IntegrationFirewallPolicySourceIpAddressFilterDto/allOf/1/properties/macAddressFilter/description
+  types.PolicySourceNetworkFilter.networkFilter: /components/schemas/IntegrationFirewallPolicySourceNetworkFilterDto/allOf/1/properties/networkFilter/description
+  types.PolicySourceNetworkFilter.portFilter: /components/schemas/Firewall policy port filter/description
+  types.PolicySourcePortFilter.portFilter: /components/schemas/Firewall policy port filter/description
+  types.PolicySourceRegionFilter.portFilter: /components/schemas/Firewall policy port filter/description
+  types.PolicySourceRegionFilter.regionFilter: /components/schemas/IntegrationFirewallPolicySourceRegionFilterDto/allOf/1/properties/regionFilter/description
+  types.PolicySourceSiteToSiteVpnTunnelFilter.portFilter: /components/schemas/Firewall policy port filter/description
+  types.PolicySourceSiteToSiteVpnTunnelFilter.siteToSiteVpnTunnelFilter: /components/schemas/IntegrationFirewallPolicySourceSiteToSiteVpnTunnelFilterDto/allOf/1/properties/siteToSiteVpnTunnelFilter/description
+  types.PolicySourceVpnServerFilter.portFilter: /components/schemas/Firewall policy port filter/description
+  types.PolicySourceVpnServerFilter.vpnServerFilter: /components/schemas/IntegrationFirewallPolicySourceVpnServerFilterDto/allOf/1/properties/vpnServerFilter/description
+  types.PolicySpecificDomainFilter.domains: /components/schemas/IntegrationFirewallPolicySpecificDomainFilterDto/allOf/1/properties/domains/description
+  types.PolicySpecificIpAddressFilter.items: /components/schemas/IntegrationFirewallPolicySpecificIpAddressFilterDto/allOf/1/properties/items/description
+  types.PolicySpecificIpAddressFilter.matchOpposite: /components/schemas/Firewall policy IP address filter/properties/matchOpposite/description
+  types.PolicyVpnServerFilter: /components/schemas/IntegrationFirewallPolicyDestinationVpnServerFilterDto/allOf/1/properties/vpnServerFilter/description
+  types.ScheduleCustom.startDate: /components/schemas/IntegrationFirewallScheduleCustomDto/allOf/1/properties/startDate/description
+  types.ScheduleCustom.stopDate: /components/schemas/IntegrationFirewallScheduleCustomDto/allOf/1/properties/startDate/description
+  types.ScheduleCustom.timeFilter: /components/schemas/Firewall schedule time/description
+  types.ScheduleEveryDay.timeFilter: /components/schemas/Firewall schedule time/description
+  types.ScheduleEveryWeek.timeFilter: /components/schemas/Firewall schedule time/description
+  types.ScheduleOneTimeOnly.date: /components/schemas/IntegrationFirewallScheduleCustomDto/allOf/1/properties/startDate/description
+  types.ScheduleOneTimeOnly.timeFilter: /components/schemas/Firewall schedule time/description
+  types.ScheduleTime: /components/schemas/Firewall schedule time/description
+  types.ScheduleTime.startTime: /components/schemas/Firewall schedule time/properties/startTime/description
+  types.ScheduleTime.stopTime: /components/schemas/Firewall schedule time/properties/startTime/description
+  types.SubnetIpv4Matching.value: /components/schemas/Subnet IPv4 matching/allOf/1/properties/value/description
+  types.SubnetIpv6Matching.value: /components/schemas/Subnet IPv6 matching/allOf/1/properties/value/description
+  types.ZoneResult.name: /components/schemas/Create or update firewall zone/properties/name/description
+  types.ZoneResult.networkIds: /components/schemas/Create or update firewall zone/properties/networkIds/description

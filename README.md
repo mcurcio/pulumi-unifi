@@ -1,7 +1,8 @@
 # pulumi-unifi
 
-A **code-generated Pulumi provider** for Ubiquiti's official **UniFi Network Integration API**
-(`/proxy/network/integration/v1/...`, `X-API-KEY` auth).
+A **code-generated Pulumi provider** for **UniFi Network**: networks, Wi-Fi, firewall, ACLs, DNS,
+QoS and more, as one API (`import pulumi_unifi as unifi`; `unifi.dns.ARecord`,
+`unifi.acl.RuleOrdering`, `unifi.qos.Rule`, ...), authenticated with a console API key.
 
 > **Status: read + write paths complete; Phase 4 proven at Tier-1.** See **Project scope** below for
 > what exists today vs. what's in development. Full sequence in [docs/BUILD-PLAN.md](docs/BUILD-PLAN.md).
@@ -13,6 +14,17 @@ Material, versioned with `mike` — the `latest` alias tracks the newest stable
 release). The site covers installation, authentication, a getting-started
 example, and an auto-generated API reference. Build it locally with `make docs`.
 
+## Installation
+
+**From the first release** (none is published yet; releases are cut automatically on merge to
+`main`): `pip install pulumi-unifi`,
+and the first `pulumi up` downloads the matching plugin from the GitHub release through the
+schema's `pluginDownloadURL` (`github://api.github.com/mcurcio/pulumi-unifi`; linux, darwin and
+windows on amd64 and arm64, with SHA-256 checksums and artifact attestations). Until then, build
+from source: `make install` (the plugin) and `pip install ./sdk/python` after `make python_sdk`.
+See [docs/site/installation.md](docs/site/installation.md); cutting a release, and the one-time
+owner setup it needs, is [docs/RELEASING.md](docs/RELEASING.md).
+
 ## What this is
 
 The provider is generated from the OpenAPI 3.1 specs published by
@@ -22,59 +34,87 @@ typed parameters, request/response schemas via `$ref`, `oneOf`+`discriminator`, 
 `operationId`s, and a REST-ful `/v1/sites/{siteId}/<entity>/{id}` shape — which makes a real,
 regenerable Pulumi provider feasible.
 
-The pipeline (see [docs/DESIGN.md](docs/DESIGN.md)):
+Kinds the official spec does not cover are generated from a second pinned codegen input: a kind
+model extracted from the pinned UniFi OS Server installer (never committed). The public API is a
+committed **contract** (`contract/`, `bindings/`;
+[docs/design/contract-first.md](docs/design/contract-first.md)); both pinned inputs are checked
+against it, and it is the only author of **one** build
+([docs/design/public-surface.md](docs/design/public-surface.md)):
 
 ```
-beezly OpenAPI spec ─▶ FixOpenAPIDoc ─▶ pulschema ─▶ Pulumi schema + CRUD metadata
-                                          │  (grouping auto-derived from path + verbs)
+contract/ + bindings/ (committed) ─▶ conformance against the pinned inputs (a failure stops the build)
+   │                                     ▲ beezly OpenAPI spec   ▲ UniFi OS Server model (pinned installer)
+   └─▶ ONE schema (unifi:<module>:<Name>, aliases) + surface.json
                                           ▼
-   pulumi-provider-framework (Go REST-CRUD plugin) ─▶ pulumi package gen-sdk ─▶ Python SDK
+       plugin (dispatch → the one engine) ─▶ pulumi package gen-sdk ─▶ ONE SDK
 ```
+
+Which backend serves a kind (the official Integration API, or the Network application's own v2 and
+classic APIs) is an internal routing fact of the plugin; nothing public names it.
 
 ## Scope
 
-- **Official API only.** Targets Ubiquiti's documented Network Integration API with `X-API-KEY`
-  auth — not the legacy private controller API.
+- **One provider, one API.** One build produces one schema, one plugin and one SDK over twelve
+  domain modules (`index`, `network`, `wifi`, `firewall`, `acl`, `dns`, `qos`, `dpi`, `vpn`,
+  `client`, `device`, `system`). The first build downloads the pinned 875 MB installer once to
+  extract the model (or pass `UOS_INSTALLER=<path>` / `UOS_MODEL=<path>`). Publishing the
+  model-derived kinds is owner decision D1, decided: publish (public-surface.md §12).
 - **Self-scoping to write coverage.** The official API is partially writable today (Ubiquiti is
   rolling write endpoints out through 2026). The provider classifies each spec entity by the verbs
   the pinned spec exposes: entities with create/update/delete become managed **resources**, GET-only
-  entities become **data sources**. The pinned 10.4.57 spec yields **21 resources + 50 data
-  sources**; bumping the spec auto-promotes data sources to resources as Ubiquiti ships writes.
+  entities become **data sources**. The pinned 10.4.57 spec yields **19 resources + 52 data
+  sources** (functions); with the engine-served kinds (the ACL rule
+  order and six model kinds) that makes **26 resources and 59 functions**: every resource has a
+  getter, `get<Resource>`. A spec bump moves nothing public by itself: `make propose` (and the
+  scheduled spec-bump report in CI) lists what a newer spec offers, and taking a write that lands
+  is a contract and binding edit.
 
 ## Project scope (built vs. in development)
 
 The end goal is a regenerable, native Pulumi provider with full read + write coverage of the
 official API, released with a `PluginDownloadURL` and a published Python SDK. Where that stands:
 
-**Built (Phases 1–3 + Phase 4 at Tier-1):**
-- Deterministic codegen: pinned spec → `schema.json` / `metadata.json` / `openapi_generated.yml` →
-  Python SDK. Re-running `make generate` produces no diff (guarded by `TestPipelineDeterministic`).
+**Built (Phases 1–4, contract-first steps 1–6):**
+- Deterministic codegen: the committed contract (checked against the pinned spec + pinned model)
+  → `schema.json` / `surface.json` → Python SDK. Re-running `make generate` produces no diff.
 - Plugin binary (`make build`), provider config (`apiKey` / `apiHost` / `siteId` / `allowInsecure`),
-  and the read **and write** paths wired through the framework.
-- **Full CRUD for all 21 resources.** pulschema fragments each discriminated entity's verbs across
-  per-variant tokens (only `create` binds); `coalesceDiscriminatedCRUD` — a deterministic gen
-  post-process — fills the missing read/update/delete from the shared item path, so every resource
-  round-trips instead of dying on the second `pulumi up`.
-- **List reads auto-aggregate pages** (`OnPostInvoke` follows `offset`/`limit` to completion, since
-  the framework issues only one GET) and **`allowInsecure`** swaps in a verification-skipping
-  transport for self-signed controllers.
-- Two-tier test harness: a no-Docker unit gate (`make test`) and a Prism-TLS-mock read + write-dispatch
-  test (`make test-mock`).
+  and one runtime: **every resource and every function is served by the engine**
+  (`provider/pkg/engine` over `provider/pkg/binding/{official,v2,classic}`). The 19 official
+  resources round-trip full CRUD with the official API's own wire (a PUT carries the inputs,
+  unmanaged ones at their live value); a getter reads by id (or a resource's natural key), a list
+  reads every page, and each result holds the fields the schema declares, secrets marked secret.
+  **`allowInsecure`** swaps in a verification-skipping transport for self-signed controllers.
+- Change governance in CI: the contract delta and conformance as required jobs, and a scheduled
+  spec-bump report that bumps nothing.
+- Test harness: a no-Docker unit gate (`make test`), a Prism-TLS-mock read + write-dispatch
+  test (`make test-mock`), and the live tiers (`make test-e2e`, `make test-e2e-edge`,
+  `make test-live`).
+- **Model kinds.** A Go extractor reads the pinned UniFi OS Server installer into a gitignored kind
+  model; the contract names its kinds and conformance checks their bindings against it, and the
+  engine serves them with the same lifecycle as every other kind. See [docs/design/private-binding.md](docs/design/private-binding.md) and
+  [docs/design/public-surface.md](docs/design/public-surface.md).
 
 **Proven (Tier-1):** against a **spec-driven Prism mock** over real TLS — URL composition, response
 decode, and `{siteId}` substitution for both a no-`siteId` and a site-scoped data source; create →
-update → delete **dispatch** for a managed resource (`FirewallZone`). The bare `X-API-Key` header and
+update → delete **dispatch** for a managed resource (`firewall:Zone`) through the plugin's stack. The bare `X-API-Key` header and
 the `siteId=default` default are asserted on the actual wire by an httptest unit test; codegen
 determinism and spec sanitization are unit-tested.
 
+**Proven (Tier-2, live):** `make test-live` boots a fresh UniFi OS Server from the pinned installer's
+own image, completes first-run setup and mints an `X-API-Key` over HTTP, then runs a real
+authenticated create → read → diff → update → delete round-trip, the Pulumi CLI driver for the ACL
+rules and their ordering, the migration proof from a pre-change stack, and the model kinds through
+the authenticated edge
+([test/e2e/README.md](test/e2e/README.md)).
+
 **In development / not yet proven:**
-- **Live controller (Tier-2).** No passing verification against a real UniFi OS Server yet — the open
-  infra task is provisioning (no headless first-run / key-minting API). This gates the true write
-  round-trip (Prism is stateless, so the mock proves dispatch, not persistence) and the live read with
-  `allowInsecure` against a self-signed controller.
-- **Per-resource `siteId` override.** The framework already prioritizes resource-level over global; a
-  confirming test + docs line remain.
-- **CI / release (Phase 5).** No tagged release or `PluginDownloadURL` asset yet.
+- **Release (Phase 5).** semantic-release releases on every merge to `main` whose Conventional
+  Commits ask for one (CI's `release` job: the GitHub release with every plugin target, the
+  checksums and the SDK sdist + wheel, attested; then PyPI and the version's docs). Every pull
+  request runs the same build and a clean offline install through the `pluginDownloadURL` from a
+  stand-in for GitHub's releases API (`release-build`; locally `make release-dryrun`). Nothing is
+  released yet: the first release waits on the owner's one-time setup and the 1.0.0-or-0.x choice
+  ([docs/RELEASING.md](docs/RELEASING.md)).
 
 ## Why it exists
 
@@ -84,13 +124,17 @@ this repo, which only produces the provider + SDK.
 
 ## API stability
 
-The provider's public surface (the Pulumi package `schema.json`) is **frozen
-byte-for-byte** and owned by this repo, so an upstream spec bump cannot change the
-public API without turning a required check red. The naming/shape/secret/immutable
+The provider's public surface is owned by this repo: the committed contract (`contract/`, the
+public API, and `bindings/`, its wire mapping) is the only author of the schema, and `make conform`
+checks every binding against the pinned spec and model, so an upstream spec or model bump cannot
+change the public API; it can only fail conformance or show up in `make propose`. The naming/shape/secret/immutable
 rules, the enforced-vs-convention split, and the version & deprecation policy are
 documented in **[docs/api-standards.md](docs/api-standards.md)** (machine-checked
 against the golden via `docs/api-standards.yaml`). To move the surface
-deliberately, run `make schema`, review the diff, and commit. See
+deliberately, edit `contract/` and `bindings/`, run `make contract-delta` (it classifies the change;
+the commits must declare it as Conventional Commits: a breaking one needs a `!` or a
+`BREAKING CHANGE:` footer, an additive one a `feat`), then `make schema` to record the
+new digests, review the diff, and commit. See
 [docs/design/api-contract.md](docs/design/api-contract.md) for the design.
 
 ## Repo layout
@@ -102,15 +146,22 @@ docs/
   DESIGN.md        # technical design: toolchain, pipeline, grouping, auth, distribution
   BUILD-PLAN.md    # phased build sequence + verification checklist
 openapi/           # pin manifest (SOURCE + fetch.sh); the spec itself is fetched at build (gitignored)
-provider/          # Go module: plugin binary, codegen entrypoint, pkg/{gen,provider,version}
+provider/          # Go module: plugin binary, codegen entrypoint,
+                   #   pkg/gen (spec stage + public naming), pkg/unified (the one generate path)
+                   #   pkg/{dispatch,engine,binding,controller} (runtime layers), pkg/provider
+                   #   pkg/{uos,kind,private} (installer extractor, kind model, kinds.yaml + model gen)
+uos/               # installer pin (pin.env + fetch.sh); the installer is fetched (gitignored)
+tools/uos-extract/ # research prototype of the model extractor (the parity oracle)
 sdk/python/        # generated Python SDK (pulumi_unifi) — build artifact, gitignored
 test/
   mock/            # Tier-1: Prism mock + TLS front (make test-mock)
-  e2e/             # Tier-2: UniFi OS Server, seed-restore harness (make e2e-bootstrap / test-e2e)
+  live/            # shared live harness: boot, sandbox workarounds, headless setup + key mint (uosboot)
+  e2e/             # Tier-2: a fresh UniFi OS Server per run, gRPC + CLI + edge drivers (make test-e2e / test-live)
+  e2e-private/     # the engine-kind driver, run through test/e2e (make test-e2e-edge)
 ```
 
-The Tier-2 e2e seed (`test/e2e/unifi-seed.tgz`) is a **git-lfs** object; run
-`git lfs install && git lfs pull` once per clone before `make test-e2e`. See
+The live tiers boot a fresh UniFi OS Server from the pinned installer's own image and set it up
+headlessly on every run (no snapshot, no manual step). See
 [test/e2e/README.md](test/e2e/README.md) for the full runbook.
 
 ## Getting started (for the build session)

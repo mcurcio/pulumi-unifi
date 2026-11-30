@@ -4,6 +4,12 @@ The provider is generated from a **pinned** UniFi Network Integration API spec.
 The table below maps the provider version to the UniFi controller version it was
 generated against and the SDKs available.
 
+**Supported UniFi Network version: 10.4.57.** Every resource's reference entry
+ends with the same "Supported on UniFi Network 10.4.57." sentence. On a console
+that runs another Network version, the resources that depend on the exact version
+fail with a message naming both versions and those resources, and every other
+resource and function works and shows a warning naming both versions.
+
 | Provider version | UniFi Network | UniFi OS | SDKs available |
 | --- | --- | --- | --- |
 | unreleased (pre-release) | 10.4.57 | 5.1.15 | Python (from source); Go planned |
@@ -12,7 +18,8 @@ Notes:
 
 - **Pinned spec.** The provider is currently pinned to UniFi Network `10.4.57`
   (`openapi/pin.env`). This is the version whose OpenAPI spec drives codegen; the
-  UniFi OS `5.1.15` pairing is the console version used by the end-to-end seed.
+  UniFi OS `5.1.15` pairing is the console version of the pinned installer
+  (`uos/pin.env`), whose own image the live tiers boot.
 - **Pre-release.** No tagged release, plugin asset, or PyPI package exists yet.
   The `latest` alias on this documentation site will track the newest stable
   release once one is cut.

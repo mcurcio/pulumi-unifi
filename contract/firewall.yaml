@@ -1,0 +1,1031 @@
+# The public API of the firewall module (docs/design/contract-first.md §4.1): public meaning only (C2).
+# A field with no description borrows the pinned spec's (bindings/firewall.yaml docs:).
+module: firewall
+resources:
+  AppBlock:
+    description: |-
+      An application block (blocks DPI applications or categories for the listed clients or networks).
+
+      Import it by its id or by its natural key (`name`). A managed property removed from the program is reset to its default on the next update.
+    aliases: ['unifi:network:FirewallAppBlock']
+    siteScoped: true
+    naturalKey: [name]
+    getter: getAppBlock
+    fields:
+      name:
+        type: string
+        description: The block's name (its natural key).
+        required: true
+        outputRequired: false
+      schedule: {type: AppBlockSchedule, required: true, outputRequired: false}
+      applicationCategoryIds: {type: list, items: {type: integer}, description: The DPI application categories to block.}
+      applicationIds: {type: list, items: {type: integer}, description: The DPI applications to block.}
+      clientMacAddresses:
+        type: list
+        items: {type: string}
+        description: The MAC addresses of the clients the block applies to.
+      networkIds: {type: list, items: {type: string}, description: The ids of the networks the block applies to.}
+      targetType:
+        type: AppBlockTargetType
+        description: Whether the block lists applications or application categories.
+      type: {type: AppBlockType, description: Whether the block applies to networks or to clients.}
+  Ipv4MatchingList:
+    description: A matching list of IPv4 addresses, for firewall policies.
+    aliases: ['unifi:sites/v1:TrafficMatchIpv4Addresses']
+    siteScoped: true
+    getter: getIpv4MatchingList
+    fields:
+      name: {type: string, required: true}
+      items:
+        type: list
+        items: {oneOf: [AddressIpv4Matching, AddressRangeIpv4Matching, SubnetIpv4Matching], discriminator: type}
+        required: true
+      type: {type: string, const: IPV4_ADDRESSES, default: IPV4_ADDRESSES, replaceOnChange: true}
+  Ipv6MatchingList:
+    description: A matching list of IPv6 addresses, for firewall policies.
+    aliases: ['unifi:sites/v1:TrafficMatchIpv6Addresses']
+    siteScoped: true
+    getter: getIpv6MatchingList
+    fields:
+      name: {type: string, required: true}
+      items:
+        type: list
+        items: {oneOf: [AddressIpv6Matching, SubnetIpv6Matching], discriminator: type}
+        required: true
+      type: {type: string, const: IPV6_ADDRESSES, default: IPV6_ADDRESSES, replaceOnChange: true}
+  Policy:
+    description: A firewall policy (what traffic between two zones is allowed or blocked).
+    aliases: ['unifi:sites/v1:FirewallPolicy']
+    siteScoped: true
+    getter: getPolicy
+    fields:
+      action:
+        oneOf: [PolicyActionAllow, PolicyActionBlock, PolicyActionReject]
+        discriminator: type
+        required: true
+      destination: {type: PolicyDestination, required: true}
+      enabled: {type: boolean, required: true}
+      ipProtocolScope:
+        oneOf: [PolicyIpv4AndIpv6ProtocolScope, PolicyIpv4ProtocolScope, PolicyIpv6ProtocolScope]
+        discriminator: ipVersion
+        required: true
+      loggingEnabled: {type: boolean, required: true}
+      name: {type: string, required: true}
+      source: {type: PolicySource, required: true}
+      connectionStateFilter: {type: list, items: {type: ConnectionState}, set: true}
+      description: {type: string}
+      index: {type: integer, required: true, outputOnly: true}
+      ipsecFilter: {type: IpsecFilter}
+      metadata:
+        oneOf:
+          - index:DerivedEntityMetadata
+          - index:SystemDefinedEntityMetadata
+          - index:UserDefinedEntityMetadata
+        discriminator: origin
+        required: true
+        outputOnly: true
+      schedule:
+        oneOf: [ScheduleCustom, ScheduleEveryDay, ScheduleEveryWeek, ScheduleOneTimeOnly]
+        discriminator: mode
+  PortMatchingList:
+    description: A matching list of ports, for firewall policies.
+    aliases: ['unifi:sites/v1:TrafficMatchPorts']
+    siteScoped: true
+    getter: getPortMatchingList
+    fields:
+      name: {type: string, required: true}
+      items:
+        type: list
+        items: {oneOf: [NumberPortMatching, NumberRangePortMatching], discriminator: type}
+        required: true
+      type: {type: string, const: PORTS, default: PORTS, replaceOnChange: true}
+  Zone:
+    description: A custom firewall zone (a named group of networks that firewall policies match).
+    aliases: ['unifi:sites/v1:FirewallZone']
+    siteScoped: true
+    getter: getZone
+    fields:
+      name: {type: string, required: true}
+      networkIds: {type: list, items: {type: string}, required: true}
+      metadata:
+        oneOf: ['index:SystemDefinedEntityMetadata', 'index:UserDefinedEntityMetadata']
+        discriminator: origin
+        required: true
+        outputOnly: true
+functions:
+  getAppBlock:
+    description: Reads one firewall app block.
+    siteScoped: true
+    typedInputs: true
+    inputs: {id: {type: string, description: The id or name of the app block to read., required: true}}
+    returns: AppBlockResult
+  getIpv4MatchingList:
+    description: Reads one firewall IPv4 matching list.
+    siteScoped: true
+    inputs: {id: {type: string, description: The id of the IPv4 matching list to read., required: true}}
+    returns: Ipv4MatchingListResult
+  getIpv6MatchingList:
+    description: Reads one firewall IPv6 matching list.
+    siteScoped: true
+    inputs: {id: {type: string, description: The id of the IPv6 matching list to read., required: true}}
+    returns: Ipv6MatchingListResult
+  getPolicy:
+    description: Reads one firewall policy.
+    siteScoped: true
+    inputs: {id: {type: string, description: The id of the policy to read., required: true}}
+    returns: PolicyResult
+  getPortMatchingList:
+    description: Reads one firewall port matching list.
+    siteScoped: true
+    inputs: {id: {type: string, description: The id of the port matching list to read., required: true}}
+    returns: PortMatchingListResult
+  getZone:
+    description: Reads one firewall zone.
+    siteScoped: true
+    inputs: {id: {type: string, description: The id of the zone to read., required: true}}
+    returns: ZoneResult
+  listMatchingLists: {description: Lists the firewall matching lists., siteScoped: true, returns: MatchingListPage}
+  listPolicies: {description: Lists the firewall policies., siteScoped: true, returns: PolicyPage}
+types:
+  AddressIpv4Matching:
+    fields:
+      type: {type: string, required: true, const: IP_ADDRESS, default: IP_ADDRESS}
+      value: {type: string, required: true}
+  AddressIpv6Matching:
+    fields:
+      type: {type: string, required: true, const: IP_ADDRESS, default: IP_ADDRESS}
+      value: {type: string, required: true}
+  AddressRangeIpv4Matching:
+    fields:
+      start: {type: string, required: true}
+      stop: {type: string, required: true}
+      type: {type: string, required: true, const: IP_ADDRESS_RANGE, default: IP_ADDRESS_RANGE}
+  AppBlockResult:
+    fields:
+      applicationCategoryIds: {type: list, items: {type: integer}, description: The DPI application categories to block.}
+      applicationIds: {type: list, items: {type: integer}, description: The DPI applications to block.}
+      clientMacAddresses:
+        type: list
+        items: {type: string}
+        description: The MAC addresses of the clients the block applies to.
+      id: {type: string, description: The id of the app block., required: true}
+      name: {type: string, description: The block's name (its natural key).}
+      networkIds: {type: list, items: {type: string}, description: The ids of the networks the block applies to.}
+      schedule: {type: AppBlockSchedule}
+      targetType:
+        type: AppBlockTargetType
+        description: Whether the block lists applications or application categories.
+      type: {type: AppBlockType, description: Whether the block applies to networks or to clients.}
+  AppBlockSchedule:
+    fields:
+      allDay: {type: boolean}
+      date: {type: string, description: A date (YYYY-MM-DD).}
+      mode: {type: AppBlockScheduleMode, required: true}
+      repeatOnDays: {type: list, items: {type: AppBlockWeekday}}
+      startDate: {type: string, description: A date (YYYY-MM-DD).}
+      startTime: {type: string}
+      stopDate: {type: string, description: A date (YYYY-MM-DD).}
+      stopTime: {type: string}
+  AppBlockScheduleMode:
+    enum: string
+    values: [{value: ALWAYS}, {value: EVERY_DAY}, {value: EVERY_WEEK}, {value: ONE_TIME_ONLY}, {value: CUSTOM}]
+  AppBlockTargetType: {enum: string, values: [{value: APP_ID}, {value: APP_CATEGORY}]}
+  AppBlockType: {enum: string, values: [{value: NETWORK}, {value: DEVICE}]}
+  AppBlockWeekday:
+    enum: string
+    values: [{value: SUN}, {value: MON}, {value: TUE}, {value: WED}, {value: THU}, {value: FRI}, {value: SAT}]
+  ConnectionState:
+    enum: string
+    values:
+      - {name: New, value: NEW}
+      - {name: Invalid, value: INVALID}
+      - {name: Established, value: ESTABLISHED}
+      - {name: Related, value: RELATED}
+  IcmpTypeName:
+    enum: string
+    values:
+      - {name: AddressMaskReply, value: ADDRESS_MASK_REPLY}
+      - {name: AddressMaskRequest, value: ADDRESS_MASK_REQUEST}
+      - {name: CommunicationProhibited, value: COMMUNICATION_PROHIBITED}
+      - {name: DestinationUnreachable, value: DESTINATION_UNREACHABLE}
+      - {name: EchoReply, value: ECHO_REPLY}
+      - {name: EchoRequest, value: ECHO_REQUEST}
+      - {name: FragmentationNeeded, value: FRAGMENTATION_NEEDED}
+      - {name: HostPrecedenceViolation, value: HOST_PRECEDENCE_VIOLATION}
+      - {name: HostProhibited, value: HOST_PROHIBITED}
+      - {name: HostRedirect, value: HOST_REDIRECT}
+      - {name: HostUnknown, value: HOST_UNKNOWN}
+      - {name: HostUnreachable, value: HOST_UNREACHABLE}
+      - {name: IpHeaderBad, value: IP_HEADER_BAD}
+      - {name: NetworkProhibited, value: NETWORK_PROHIBITED}
+      - {name: NetworkRedirect, value: NETWORK_REDIRECT}
+      - {name: NetworkUnknown, value: NETWORK_UNKNOWN}
+      - {name: NetworkUnreachable, value: NETWORK_UNREACHABLE}
+      - {name: ParameterProblem, value: PARAMETER_PROBLEM}
+      - {name: PortUnreachable, value: PORT_UNREACHABLE}
+      - {name: PrecedenceCutoff, value: PRECEDENCE_CUTOFF}
+      - {name: ProtocolUnreachable, value: PROTOCOL_UNREACHABLE}
+      - {name: Redirect, value: REDIRECT}
+      - {name: RequiredOptionMissing, value: REQUIRED_OPTION_MISSING}
+      - {name: RouterAdvertisement, value: ROUTER_ADVERTISEMENT}
+      - {name: RouterSolicitation, value: ROUTER_SOLICITATION}
+      - {name: SourceQuench, value: SOURCE_QUENCH}
+      - {name: SourceRouteFailed, value: SOURCE_ROUTE_FAILED}
+      - {name: TimeExceeded, value: TIME_EXCEEDED}
+      - {name: TimestampReply, value: TIMESTAMP_REPLY}
+      - {name: TimestampRequest, value: TIMESTAMP_REQUEST}
+      - {name: TosHostRedirect, value: TOS_HOST_REDIRECT}
+      - {name: TosHostUnreachable, value: TOS_HOST_UNREACHABLE}
+      - {name: TosNetworkRedirect, value: TOS_NETWORK_REDIRECT}
+      - {name: TosNetworkUnreachable, value: TOS_NETWORK_UNREACHABLE}
+      - {name: TtlZeroDuringReassembly, value: TTL_ZERO_DURING_REASSEMBLY}
+      - {name: TtlZeroDuringTransit, value: TTL_ZERO_DURING_TRANSIT}
+  Icmpv6TypeName:
+    enum: string
+    values:
+      - {name: AddressUnreachable, value: ADDRESS_UNREACHABLE}
+      - {name: BadHeader, value: BAD_HEADER}
+      - {name: BeyondScope, value: BEYOND_SCOPE}
+      - {name: CommunicationProhibited, value: COMMUNICATION_PROHIBITED}
+      - {name: DestinationUnreachable, value: DESTINATION_UNREACHABLE}
+      - {name: EchoReply, value: ECHO_REPLY}
+      - {name: EchoRequest, value: ECHO_REQUEST}
+      - {name: FailedPolicy, value: FAILED_POLICY}
+      - {name: NeighborAdvertisement, value: NEIGHBOR_ADVERTISEMENT}
+      - {name: NeighborSolicitation, value: NEIGHBOR_SOLICITATION}
+      - {name: NoRoute, value: NO_ROUTE}
+      - {name: PacketTooBig, value: PACKET_TOO_BIG}
+      - {name: ParameterProblem, value: PARAMETER_PROBLEM}
+      - {name: PortUnreachable, value: PORT_UNREACHABLE}
+      - {name: Redirect, value: REDIRECT}
+      - {name: RejectRoute, value: REJECT_ROUTE}
+      - {name: RouterAdvertisement, value: ROUTER_ADVERTISEMENT}
+      - {name: RouterSolicitation, value: ROUTER_SOLICITATION}
+      - {name: TimeExceeded, value: TIME_EXCEEDED}
+      - {name: TtlZeroDuringReassembly, value: TTL_ZERO_DURING_REASSEMBLY}
+      - {name: TtlZeroDuringTransit, value: TTL_ZERO_DURING_TRANSIT}
+      - {name: UnknownHeaderType, value: UNKNOWN_HEADER_TYPE}
+      - {name: UnknownOption, value: UNKNOWN_OPTION}
+  IpsecFilter:
+    enum: string
+    values:
+      - {name: MatchEncrypted, value: MATCH_ENCRYPTED}
+      - {name: MatchNotEncrypted, value: MATCH_NOT_ENCRYPTED}
+  Ipv4AndIpv6ProtocolName:
+    enum: string
+    values:
+      - {name: Ah, value: AH}
+      - {name: Dccp, value: DCCP}
+      - {name: Eigrp, value: EIGRP}
+      - {name: Esp, value: ESP}
+      - {name: Gre, value: GRE}
+      - {name: Ipcomp, value: IPCOMP}
+      - {name: Isis, value: ISIS}
+      - {name: L2tp, value: L2TP}
+      - {name: Manet, value: MANET}
+      - {name: MobilityHeader, value: MOBILITY_HEADER}
+      - {name: MplsInIp, value: MPLS_IN_IP}
+      - {name: Ospf, value: OSPF}
+      - {name: Pim, value: PIM}
+      - {name: Rsvp, value: RSVP}
+      - {name: Sctp, value: SCTP}
+      - {name: Shim6, value: SHIM6}
+      - {name: Tcp, value: TCP}
+      - {name: Udp, value: UDP}
+      - {name: Vrrp, value: VRRP}
+  Ipv4MatchingListResult:
+    fields:
+      id: {type: string, required: true}
+      items:
+        type: list
+        items: {oneOf: [AddressIpv4Matching, AddressRangeIpv4Matching, SubnetIpv4Matching], discriminator: type}
+        required: true
+      name: {type: string, required: true}
+      type: {type: string, required: true, const: IPV4_ADDRESSES, default: IPV4_ADDRESSES}
+  Ipv4MatchingListSummary: {description: A firewall IPv4 matching list as a list answers it., fieldsOf: Ipv4MatchingListResult}
+  Ipv4ProtocolName:
+    enum: string
+    values:
+      - {name: Ah, value: AH}
+      - {name: Ax25, value: AX_25}
+      - {name: Dccp, value: DCCP}
+      - {name: Ddp, value: DDP}
+      - {name: Egp, value: EGP}
+      - {name: Eigrp, value: EIGRP}
+      - {name: Encap, value: ENCAP}
+      - {name: Esp, value: ESP}
+      - {name: Etherip, value: ETHERIP}
+      - {name: Fc, value: FC}
+      - {name: Ggp, value: GGP}
+      - {name: Gre, value: GRE}
+      - {name: Hip, value: HIP}
+      - {name: Hmp, value: HMP}
+      - {name: IdprCmtp, value: IDPR_CMTP}
+      - {name: Idrp, value: IDRP}
+      - {name: Igmp, value: IGMP}
+      - {name: Igp, value: IGP}
+      - {name: Ip, value: IP}
+      - {name: Ipcomp, value: IPCOMP}
+      - {name: Ipencap, value: IPENCAP}
+      - {name: Ipip, value: IPIP}
+      - {name: Isis, value: ISIS}
+      - {name: IsoTp4, value: ISO_TP4}
+      - {name: L2tp, value: L2TP}
+      - {name: Manet, value: MANET}
+      - {name: MobilityHeader, value: MOBILITY_HEADER}
+      - {name: MplsInIp, value: MPLS_IN_IP}
+      - {name: Ospf, value: OSPF}
+      - {name: Pim, value: PIM}
+      - {name: Pup, value: PUP}
+      - {name: Rdp, value: RDP}
+      - {name: Rohc, value: ROHC}
+      - {name: Rspf, value: RSPF}
+      - {name: Rsvp, value: RSVP}
+      - {name: Sctp, value: SCTP}
+      - {name: Shim6, value: SHIM6}
+      - {name: Skip, value: SKIP}
+      - {name: St, value: ST}
+      - {name: Tcp, value: TCP}
+      - {name: Udp, value: UDP}
+      - {name: Udplite, value: UDPLITE}
+      - {name: Vmtp, value: VMTP}
+      - {name: Vrrp, value: VRRP}
+      - {name: Wesp, value: WESP}
+      - {name: XnsIdp, value: XNS_IDP}
+      - {name: Xtp, value: XTP}
+  Ipv6MatchingListResult:
+    fields:
+      id: {type: string, required: true}
+      items:
+        type: list
+        items: {oneOf: [AddressIpv6Matching, SubnetIpv6Matching], discriminator: type}
+        required: true
+      name: {type: string, required: true}
+      type: {type: string, required: true, const: IPV6_ADDRESSES, default: IPV6_ADDRESSES}
+  Ipv6MatchingListSummary: {description: A firewall IPv6 matching list as a list answers it., fieldsOf: Ipv6MatchingListResult}
+  Ipv6ProtocolName:
+    enum: string
+    values:
+      - {name: Ah, value: AH}
+      - {name: Dccp, value: DCCP}
+      - {name: Eigrp, value: EIGRP}
+      - {name: Esp, value: ESP}
+      - {name: Gre, value: GRE}
+      - {name: Ipcomp, value: IPCOMP}
+      - {name: Ipv6, value: IPV6}
+      - {name: Ipv6Frag, value: IPV6_FRAG}
+      - {name: Ipv6Nonxt, value: IPV6_NONXT}
+      - {name: Ipv6Opts, value: IPV6_OPTS}
+      - {name: Ipv6Route, value: IPV6_ROUTE}
+      - {name: Isis, value: ISIS}
+      - {name: L2tp, value: L2TP}
+      - {name: Manet, value: MANET}
+      - {name: MobilityHeader, value: MOBILITY_HEADER}
+      - {name: MplsInIp, value: MPLS_IN_IP}
+      - {name: Ospf, value: OSPF}
+      - {name: Pim, value: PIM}
+      - {name: Rsvp, value: RSVP}
+      - {name: Sctp, value: SCTP}
+      - {name: Shim6, value: SHIM6}
+      - {name: Tcp, value: TCP}
+      - {name: Udp, value: UDP}
+      - {name: Vrrp, value: VRRP}
+  MatchingListPage:
+    fields:
+      count: {type: integer, required: true}
+      data:
+        type: list
+        items:
+          oneOf: [Ipv4MatchingListSummary, Ipv6MatchingListSummary, PortMatchingListSummary]
+          discriminator: type
+        required: true
+      limit: {type: integer, required: true}
+      offset: {type: integer, required: true}
+      totalCount: {type: integer, required: true}
+  NumberPortMatching:
+    fields:
+      type: {type: string, required: true, const: PORT_NUMBER, default: PORT_NUMBER}
+      value: {type: integer, required: true}
+  NumberRangePortMatching:
+    fields:
+      start: {type: integer, required: true}
+      stop: {type: integer, required: true}
+      type: {type: string, required: true, const: PORT_NUMBER_RANGE, default: PORT_NUMBER_RANGE}
+  PolicyActionAllow:
+    fields:
+      allowReturnTraffic: {type: boolean, required: true}
+      type: {type: string, required: true, const: ALLOW, default: ALLOW}
+  PolicyActionBlock: {fields: {type: {type: string, required: true, const: BLOCK, default: BLOCK}}}
+  PolicyActionReject: {fields: {type: {type: string, required: true, const: REJECT, default: REJECT}}}
+  PolicyApplicationCategoryFilter: {fields: {applicationCategoryIds: {type: list, items: {type: integer}, required: true}}}
+  PolicyApplicationFilter: {fields: {applicationIds: {type: list, items: {type: integer}, required: true}}}
+  PolicyDestination:
+    fields:
+      trafficFilter:
+        oneOf:
+          - PolicyDestinationApplicationCategoryFilter
+          - PolicyDestinationApplicationFilter
+          - PolicyDestinationDomainFilter
+          - PolicyDestinationIpAddressFilter
+          - PolicyDestinationIpv6IidFilter
+          - PolicyDestinationNetworkFilter
+          - PolicyDestinationPortFilter
+          - PolicyDestinationRegionFilter
+          - PolicyDestinationSiteToSiteVpnTunnelFilter
+          - PolicyDestinationVpnServerFilter
+        discriminator: type
+      zoneId: {type: string, required: true}
+  PolicyDestinationApplicationCategoryFilter:
+    fields:
+      applicationCategoryFilter: {type: PolicyApplicationCategoryFilter, required: true}
+      portFilter: {oneOf: [PolicyPortReferenceFilter, PolicyPortValueFilter], discriminator: type}
+      type: {type: string, required: true, const: APPLICATION_CATEGORY, default: APPLICATION_CATEGORY}
+  PolicyDestinationApplicationFilter:
+    fields:
+      applicationFilter: {type: PolicyApplicationFilter, required: true}
+      portFilter: {oneOf: [PolicyPortReferenceFilter, PolicyPortValueFilter], discriminator: type}
+      type: {type: string, required: true, const: APPLICATION, default: APPLICATION}
+  PolicyDestinationDomainFilter:
+    fields:
+      domainFilter: {type: PolicySpecificDomainFilter, required: true}
+      portFilter: {oneOf: [PolicyPortReferenceFilter, PolicyPortValueFilter], discriminator: type}
+      type: {type: string, required: true, const: DOMAIN, default: DOMAIN}
+  PolicyDestinationIpAddressFilter:
+    fields:
+      ipAddressFilter:
+        oneOf: [PolicyIpAddressTrafficMatchingListFilter, PolicySpecificIpAddressFilter]
+        discriminator: type
+        required: true
+      portFilter: {oneOf: [PolicyPortReferenceFilter, PolicyPortValueFilter], discriminator: type}
+      type: {type: string, required: true, const: IP_ADDRESS, default: IP_ADDRESS}
+  PolicyDestinationIpv6IidFilter:
+    fields:
+      ipv6IidFilter: {type: PolicyIpv6InterfaceIdentifierFilter, required: true}
+      portFilter: {oneOf: [PolicyPortReferenceFilter, PolicyPortValueFilter], discriminator: type}
+      type: {type: string, required: true, const: IPV6_IID, default: IPV6_IID}
+  PolicyDestinationNetworkFilter:
+    fields:
+      networkFilter: {type: PolicyNetworkFilter, required: true}
+      portFilter: {oneOf: [PolicyPortReferenceFilter, PolicyPortValueFilter], discriminator: type}
+      type: {type: string, required: true, const: NETWORK, default: NETWORK}
+  PolicyDestinationPortFilter:
+    fields:
+      portFilter: {oneOf: [PolicyPortReferenceFilter, PolicyPortValueFilter], discriminator: type, required: true}
+      type: {type: string, required: true, const: PORT, default: PORT}
+  PolicyDestinationRegionFilter:
+    fields:
+      portFilter: {oneOf: [PolicyPortReferenceFilter, PolicyPortValueFilter], discriminator: type}
+      regionFilter: {type: PolicyRegionFilter, required: true}
+      type: {type: string, required: true, const: REGION, default: REGION}
+  PolicyDestinationSiteToSiteVpnTunnelFilter:
+    fields:
+      portFilter: {oneOf: [PolicyPortReferenceFilter, PolicyPortValueFilter], discriminator: type}
+      siteToSiteVpnTunnelFilter: {type: PolicySiteToSiteVpnTunnelFilter, required: true}
+      type: {type: string, required: true, const: SITE_TO_SITE_VPN_TUNNEL, default: SITE_TO_SITE_VPN_TUNNEL}
+  PolicyDestinationVpnServerFilter:
+    fields:
+      portFilter: {oneOf: [PolicyPortReferenceFilter, PolicyPortValueFilter], discriminator: type}
+      type: {type: string, required: true, const: VPN_SERVER, default: VPN_SERVER}
+      vpnServerFilter: {type: PolicyVpnServerFilter, required: true}
+  PolicyIpAddressTrafficMatchingListFilter:
+    fields:
+      matchOpposite: {type: boolean, required: true}
+      trafficMatchingListId: {type: string, required: true}
+      type: {type: string, required: true, const: TRAFFIC_MATCHING_LIST, default: TRAFFIC_MATCHING_LIST}
+  PolicyIpMatchingIpAddress:
+    fields:
+      type: {type: string, required: true, const: IP_ADDRESS, default: IP_ADDRESS}
+      value: {type: string, required: true}
+  PolicyIpMatchingRange:
+    fields:
+      start: {type: string, required: true}
+      stop: {type: string, required: true}
+      type: {type: string, required: true, const: IP_ADDRESS_RANGE, default: IP_ADDRESS_RANGE}
+  PolicyIpMatchingSubnet:
+    fields:
+      type: {type: string, required: true, const: SUBNET, default: SUBNET}
+      value: {type: string, required: true}
+  PolicyIpv4AndIpv6NamedProtocolDefault: {fields: {name: {type: Ipv4AndIpv6ProtocolName, required: true}}}
+  PolicyIpv4AndIpv6NamedProtocolFilter:
+    fields:
+      matchOpposite: {type: boolean, required: true}
+      protocol: {type: PolicyIpv4AndIpv6NamedProtocolDefault, required: true}
+      type: {type: string, required: true, const: NAMED_PROTOCOL, default: NAMED_PROTOCOL}
+  PolicyIpv4AndIpv6ProtocolNumber:
+    fields:
+      matchOpposite: {type: boolean, required: true}
+      protocolNumber: {type: integer, required: true}
+      type: {type: string, required: true, const: PROTOCOL_NUMBER, default: PROTOCOL_NUMBER}
+  PolicyIpv4AndIpv6ProtocolPresetFilter:
+    fields:
+      preset: {type: PolicyIpv4AndIpv6ProtocolPresetTcpUdp, required: true}
+      type: {type: string, required: true, const: PRESET, default: PRESET}
+  PolicyIpv4AndIpv6ProtocolPresetTcpUdp: {fields: {name: {type: string, required: true, const: TCP_UDP, default: TCP_UDP}}}
+  PolicyIpv4AndIpv6ProtocolScope:
+    fields:
+      ipVersion: {type: string, required: true, const: IPV4_AND_IPV6, default: IPV4_AND_IPV6}
+      protocolFilter:
+        oneOf:
+          - PolicyIpv4AndIpv6ProtocolNumber
+          - PolicyIpv4AndIpv6NamedProtocolFilter
+          - PolicyIpv4AndIpv6ProtocolPresetFilter
+        discriminator: type
+  PolicyIpv4NamedProtocolDefault: {fields: {name: {type: Ipv4ProtocolName, required: true}}}
+  PolicyIpv4NamedProtocolFilter:
+    fields:
+      matchOpposite: {type: boolean, required: true}
+      protocol:
+        oneOf: [PolicyIpv4NamedProtocolDefault, PolicyIpv4NamedProtocolIcmp]
+        discriminator: name
+        required: true
+      type: {type: string, required: true, const: NAMED_PROTOCOL, default: NAMED_PROTOCOL}
+  PolicyIpv4NamedProtocolIcmp:
+    fields:
+      name: {type: string, required: true, const: ICMP, default: ICMP}
+      typenameFilter: {type: IcmpTypeName}
+  PolicyIpv4ProtocolNumber:
+    fields:
+      matchOpposite: {type: boolean, required: true}
+      protocolNumber: {type: integer, required: true}
+      type: {type: string, required: true, const: PROTOCOL_NUMBER, default: PROTOCOL_NUMBER}
+  PolicyIpv4ProtocolPresetFilter:
+    fields:
+      preset: {type: PolicyIpv4ProtocolPresetTcpUdp, required: true}
+      type: {type: string, required: true, const: PRESET, default: PRESET}
+  PolicyIpv4ProtocolPresetTcpUdp: {fields: {name: {type: string, required: true, const: TCP_UDP, default: TCP_UDP}}}
+  PolicyIpv4ProtocolScope:
+    fields:
+      ipVersion: {type: string, required: true, const: IPV4, default: IPV4}
+      protocolFilter:
+        oneOf: [PolicyIpv4ProtocolNumber, PolicyIpv4NamedProtocolFilter, PolicyIpv4ProtocolPresetFilter]
+        discriminator: type
+  PolicyIpv6InterfaceIdentifierFilter: {fields: {ipv6Iid: {type: string, required: true}, matchOpposite: {type: boolean, required: true}}}
+  PolicyIpv6NamedProtocolDefault: {fields: {name: {type: Ipv6ProtocolName, required: true}}}
+  PolicyIpv6NamedProtocolFilter:
+    fields:
+      matchOpposite: {type: boolean, required: true}
+      protocol:
+        oneOf: [PolicyIpv6NamedProtocolDefault, PolicyIpv6NamedProtocolIcmpv6]
+        discriminator: name
+        required: true
+      type: {type: string, required: true, const: NAMED_PROTOCOL, default: NAMED_PROTOCOL}
+  PolicyIpv6NamedProtocolIcmpv6:
+    fields:
+      name: {type: string, required: true, const: ICMPV6, default: ICMPV6}
+      typenameFilter: {type: Icmpv6TypeName}
+  PolicyIpv6ProtocolPresetFilter:
+    fields:
+      preset: {type: PolicyIpv6ProtocolPresetTcpUdp, required: true}
+      type: {type: string, required: true, const: PRESET, default: PRESET}
+  PolicyIpv6ProtocolPresetTcpUdp: {fields: {name: {type: string, required: true, const: TCP_UDP, default: TCP_UDP}}}
+  PolicyIpv6ProtocolScope:
+    fields:
+      ipVersion: {type: string, required: true, const: IPV6, default: IPV6}
+      protocolFilter:
+        oneOf: [PolicyIpv4ProtocolNumber, PolicyIpv6NamedProtocolFilter, PolicyIpv6ProtocolPresetFilter]
+        discriminator: type
+  PolicyMacAddressFilter: {fields: {macAddresses: {type: list, items: {type: string}, required: true}}}
+  PolicyNetworkFilter:
+    fields:
+      matchOpposite: {type: boolean, required: true}
+      networkIds: {type: list, items: {type: string}, required: true}
+  PolicyPage:
+    fields:
+      count: {type: integer, required: true}
+      data: {type: list, items: {type: PolicySummary}, required: true}
+      limit: {type: integer, required: true}
+      offset: {type: integer, required: true}
+      totalCount: {type: integer, required: true}
+  PolicyPortReferenceFilter:
+    fields:
+      matchOpposite: {type: boolean, required: true}
+      trafficMatchingListId: {type: string, required: true}
+      type: {type: string, required: true, const: TRAFFIC_MATCHING_LIST, default: TRAFFIC_MATCHING_LIST}
+  PolicyPortValueFilter:
+    fields:
+      items:
+        type: list
+        items: {oneOf: [NumberPortMatching, NumberRangePortMatching], discriminator: type}
+        required: true
+      matchOpposite: {type: boolean, required: true}
+      type: {type: string, required: true, const: PORTS, default: PORTS}
+  PolicyRegionFilter: {fields: {regions: {type: list, items: {type: Region}, required: true}}}
+  PolicyResult:
+    fields:
+      action:
+        oneOf: [PolicyActionAllow, PolicyActionBlock, PolicyActionReject]
+        discriminator: type
+        required: true
+      connectionStateFilter: {type: list, items: {type: ConnectionState}}
+      description: {type: string}
+      destination: {type: PolicyDestination, required: true}
+      enabled: {type: boolean, required: true}
+      id: {type: string, required: true}
+      index: {type: integer, required: true}
+      ipProtocolScope:
+        oneOf: [PolicyIpv4AndIpv6ProtocolScope, PolicyIpv4ProtocolScope, PolicyIpv6ProtocolScope]
+        discriminator: ipVersion
+        required: true
+      ipsecFilter: {type: IpsecFilter}
+      loggingEnabled: {type: boolean, required: true}
+      metadata:
+        oneOf:
+          - index:DerivedEntityMetadata
+          - index:SystemDefinedEntityMetadata
+          - index:UserDefinedEntityMetadata
+        discriminator: origin
+        required: true
+      name: {type: string, required: true}
+      schedule:
+        oneOf: [ScheduleCustom, ScheduleEveryDay, ScheduleEveryWeek, ScheduleOneTimeOnly]
+        discriminator: mode
+      source: {type: PolicySource, required: true}
+  PolicySiteToSiteVpnTunnelFilter: {fields: {siteToSiteVpnTunnelId: {type: string, required: true}}}
+  PolicySource:
+    fields:
+      trafficFilter:
+        oneOf:
+          - PolicySourceIpAddressFilter
+          - PolicySourceIpv6IidFilter
+          - PolicySourceMacAddressFilter
+          - PolicySourceNetworkFilter
+          - PolicySourcePortFilter
+          - PolicySourceRegionFilter
+          - PolicySourceSiteToSiteVpnTunnelFilter
+          - PolicySourceVpnServerFilter
+        discriminator: type
+      zoneId: {type: string, required: true}
+  PolicySourceIpAddressFilter:
+    fields:
+      ipAddressFilter:
+        oneOf: [PolicyIpAddressTrafficMatchingListFilter, PolicySpecificIpAddressFilter]
+        discriminator: type
+        required: true
+      macAddressFilter: {type: string}
+      portFilter: {oneOf: [PolicyPortReferenceFilter, PolicyPortValueFilter], discriminator: type}
+      type: {type: string, required: true, const: IP_ADDRESS, default: IP_ADDRESS}
+  PolicySourceIpv6IidFilter:
+    fields:
+      ipv6IidFilter: {type: PolicyIpv6InterfaceIdentifierFilter, required: true}
+      macAddressFilter: {type: string}
+      portFilter: {oneOf: [PolicyPortReferenceFilter, PolicyPortValueFilter], discriminator: type}
+      type: {type: string, required: true, const: IPV6_IID, default: IPV6_IID}
+  PolicySourceMacAddressFilter:
+    fields:
+      macAddressFilter: {type: PolicyMacAddressFilter, required: true}
+      portFilter: {oneOf: [PolicyPortReferenceFilter, PolicyPortValueFilter], discriminator: type}
+      type: {type: string, required: true, const: MAC_ADDRESS, default: MAC_ADDRESS}
+  PolicySourceNetworkFilter:
+    fields:
+      macAddressFilter: {type: string}
+      networkFilter: {type: PolicyNetworkFilter, required: true}
+      portFilter: {oneOf: [PolicyPortReferenceFilter, PolicyPortValueFilter], discriminator: type}
+      type: {type: string, required: true, const: NETWORK, default: NETWORK}
+  PolicySourcePortFilter:
+    fields:
+      portFilter: {oneOf: [PolicyPortReferenceFilter, PolicyPortValueFilter], discriminator: type, required: true}
+      type: {type: string, required: true, const: PORT, default: PORT}
+  PolicySourceRegionFilter:
+    fields:
+      portFilter: {oneOf: [PolicyPortReferenceFilter, PolicyPortValueFilter], discriminator: type}
+      regionFilter: {type: PolicyRegionFilter, required: true}
+      type: {type: string, required: true, const: REGION, default: REGION}
+  PolicySourceSiteToSiteVpnTunnelFilter:
+    fields:
+      portFilter: {oneOf: [PolicyPortReferenceFilter, PolicyPortValueFilter], discriminator: type}
+      siteToSiteVpnTunnelFilter: {type: PolicySiteToSiteVpnTunnelFilter, required: true}
+      type: {type: string, required: true, const: SITE_TO_SITE_VPN_TUNNEL, default: SITE_TO_SITE_VPN_TUNNEL}
+  PolicySourceVpnServerFilter:
+    fields:
+      portFilter: {oneOf: [PolicyPortReferenceFilter, PolicyPortValueFilter], discriminator: type}
+      type: {type: string, required: true, const: VPN_SERVER, default: VPN_SERVER}
+      vpnServerFilter: {type: PolicyVpnServerFilter, required: true}
+  PolicySpecificDomainFilter:
+    fields:
+      domains: {type: list, items: {type: string}, required: true}
+      type: {type: string, required: true, const: DOMAINS, default: DOMAINS}
+  PolicySpecificIpAddressFilter:
+    fields:
+      items:
+        type: list
+        items:
+          oneOf: [PolicyIpMatchingIpAddress, PolicyIpMatchingRange, PolicyIpMatchingSubnet]
+          discriminator: type
+        required: true
+      matchOpposite: {type: boolean, required: true}
+      type: {type: string, required: true, const: IP_ADDRESSES, default: IP_ADDRESSES}
+  PolicySummary: {description: A firewall policy as a list answers it., fieldsOf: PolicyResult}
+  PolicyVpnServerFilter:
+    fields:
+      matchOpposite: {type: boolean, required: true}
+      vpnServerIds: {type: list, items: {type: string}, required: true}
+  PortMatchingListResult:
+    fields:
+      id: {type: string, required: true}
+      items:
+        type: list
+        items: {oneOf: [NumberPortMatching, NumberRangePortMatching], discriminator: type}
+        required: true
+      name: {type: string, required: true}
+      type: {type: string, required: true, const: PORTS, default: PORTS}
+  PortMatchingListSummary: {description: A firewall port matching list as a list answers it., fieldsOf: PortMatchingListResult}
+  Region:
+    enum: string
+    values:
+      - {name: Ad, value: AD}
+      - {name: Ae, value: AE}
+      - {name: Af, value: AF}
+      - {name: Ag, value: AG}
+      - {name: Ai, value: AI}
+      - {name: Al, value: AL}
+      - {name: Am, value: AM}
+      - {name: Ao, value: AO}
+      - {name: Aq, value: AQ}
+      - {name: Ar, value: AR}
+      - {name: As, value: AS}
+      - {name: At, value: AT}
+      - {name: Au, value: AU}
+      - {name: Aw, value: AW}
+      - {name: Ax, value: AX}
+      - {name: Az, value: AZ}
+      - {name: Ba, value: BA}
+      - {name: Bb, value: BB}
+      - {name: Bd, value: BD}
+      - {name: Be, value: BE}
+      - {name: Bf, value: BF}
+      - {name: Bg, value: BG}
+      - {name: Bh, value: BH}
+      - {name: Bi, value: BI}
+      - {name: Bj, value: BJ}
+      - {name: Bl, value: BL}
+      - {name: Bm, value: BM}
+      - {name: Bn, value: BN}
+      - {name: Bo, value: BO}
+      - {name: Bq, value: BQ}
+      - {name: Br, value: BR}
+      - {name: Bs, value: BS}
+      - {name: Bt, value: BT}
+      - {name: Bw, value: BW}
+      - {name: By, value: BY}
+      - {name: Bz, value: BZ}
+      - {name: Ca, value: CA}
+      - {name: Cc, value: CC}
+      - {name: Cd, value: CD}
+      - {name: Cf, value: CF}
+      - {name: Cg, value: CG}
+      - {name: Ch, value: CH}
+      - {name: Ci, value: CI}
+      - {name: Ck, value: CK}
+      - {name: Cl, value: CL}
+      - {name: Cm, value: CM}
+      - {name: Cn, value: CN}
+      - {name: Co, value: CO}
+      - {name: Cr, value: CR}
+      - {name: Cu, value: CU}
+      - {name: Cv, value: CV}
+      - {name: Cw, value: CW}
+      - {name: Cx, value: CX}
+      - {name: Cy, value: CY}
+      - {name: Cz, value: CZ}
+      - {name: De, value: DE}
+      - {name: Dj, value: DJ}
+      - {name: Dk, value: DK}
+      - {name: Dm, value: DM}
+      - {name: Do, value: DO}
+      - {name: Dz, value: DZ}
+      - {name: Ec, value: EC}
+      - {name: Ee, value: EE}
+      - {name: Eg, value: EG}
+      - {name: Eh, value: EH}
+      - {name: Er, value: ER}
+      - {name: Es, value: ES}
+      - {name: Et, value: ET}
+      - {name: Fi, value: FI}
+      - {name: Fj, value: FJ}
+      - {name: Fk, value: FK}
+      - {name: Fm, value: FM}
+      - {name: Fo, value: FO}
+      - {name: Fr, value: FR}
+      - {name: Ga, value: GA}
+      - {name: Gb, value: GB}
+      - {name: Gd, value: GD}
+      - {name: Ge, value: GE}
+      - {name: Gf, value: GF}
+      - {name: Gg, value: GG}
+      - {name: Gh, value: GH}
+      - {name: Gi, value: GI}
+      - {name: Gl, value: GL}
+      - {name: Gm, value: GM}
+      - {name: Gn, value: GN}
+      - {name: Gp, value: GP}
+      - {name: Gq, value: GQ}
+      - {name: Gr, value: GR}
+      - {name: Gs, value: GS}
+      - {name: Gt, value: GT}
+      - {name: Gu, value: GU}
+      - {name: Gw, value: GW}
+      - {name: Gy, value: GY}
+      - {name: Hk, value: HK}
+      - {name: Hn, value: HN}
+      - {name: Hr, value: HR}
+      - {name: Ht, value: HT}
+      - {name: Hu, value: HU}
+      - {name: Id, value: ID}
+      - {name: Ie, value: IE}
+      - {name: Il, value: IL}
+      - {name: Im, value: IM}
+      - {name: In, value: IN}
+      - {name: Io, value: IO}
+      - {name: Iq, value: IQ}
+      - {name: Ir, value: IR}
+      - {name: Is, value: IS}
+      - {name: It, value: IT}
+      - {name: Je, value: JE}
+      - {name: Jm, value: JM}
+      - {name: Jo, value: JO}
+      - {name: Jp, value: JP}
+      - {name: Ke, value: KE}
+      - {name: Kg, value: KG}
+      - {name: Kh, value: KH}
+      - {name: Ki, value: KI}
+      - {name: Km, value: KM}
+      - {name: Kn, value: KN}
+      - {name: Kp, value: KP}
+      - {name: Kr, value: KR}
+      - {name: Kw, value: KW}
+      - {name: Ky, value: KY}
+      - {name: Kz, value: KZ}
+      - {name: La, value: LA}
+      - {name: Lb, value: LB}
+      - {name: Lc, value: LC}
+      - {name: Li, value: LI}
+      - {name: Lk, value: LK}
+      - {name: Lr, value: LR}
+      - {name: Ls, value: LS}
+      - {name: Lt, value: LT}
+      - {name: Lu, value: LU}
+      - {name: Lv, value: LV}
+      - {name: Ly, value: LY}
+      - {name: Ma, value: MA}
+      - {name: Mc, value: MC}
+      - {name: Md, value: MD}
+      - {name: Me, value: ME}
+      - {name: Mf, value: MF}
+      - {name: Mg, value: MG}
+      - {name: Mh, value: MH}
+      - {name: Mk, value: MK}
+      - {name: Ml, value: ML}
+      - {name: Mm, value: MM}
+      - {name: Mn, value: MN}
+      - {name: Mo, value: MO}
+      - {name: Mp, value: MP}
+      - {name: Mq, value: MQ}
+      - {name: Mr, value: MR}
+      - {name: Ms, value: MS}
+      - {name: Mt, value: MT}
+      - {name: Mu, value: MU}
+      - {name: Mv, value: MV}
+      - {name: Mw, value: MW}
+      - {name: Mx, value: MX}
+      - {name: My, value: MY}
+      - {name: Mz, value: MZ}
+      - {name: Na, value: NA}
+      - {name: Nc, value: NC}
+      - {name: Ne, value: NE}
+      - {name: Nf, value: NF}
+      - {name: Ng, value: NG}
+      - {name: Ni, value: NI}
+      - {name: Nl, value: NL}
+      - {name: "No", value: "NO"}
+      - {name: Np, value: NP}
+      - {name: Nr, value: NR}
+      - {name: Nu, value: NU}
+      - {name: Nz, value: NZ}
+      - {name: Om, value: OM}
+      - {name: Pa, value: PA}
+      - {name: Pe, value: PE}
+      - {name: Pf, value: PF}
+      - {name: Pg, value: PG}
+      - {name: Ph, value: PH}
+      - {name: Pk, value: PK}
+      - {name: Pl, value: PL}
+      - {name: Pm, value: PM}
+      - {name: Pn, value: PN}
+      - {name: Pr, value: PR}
+      - {name: Ps, value: PS}
+      - {name: Pt, value: PT}
+      - {name: Pw, value: PW}
+      - {name: Py, value: PY}
+      - {name: Qa, value: QA}
+      - {name: Re, value: RE}
+      - {name: Ro, value: RO}
+      - {name: Rs, value: RS}
+      - {name: Ru, value: RU}
+      - {name: Rw, value: RW}
+      - {name: Sa, value: SA}
+      - {name: Sb, value: SB}
+      - {name: Sc, value: SC}
+      - {name: Sd, value: SD}
+      - {name: Se, value: SE}
+      - {name: Sg, value: SG}
+      - {name: Sh, value: SH}
+      - {name: Si, value: SI}
+      - {name: Sj, value: SJ}
+      - {name: Sk, value: SK}
+      - {name: Sl, value: SL}
+      - {name: Sm, value: SM}
+      - {name: Sn, value: SN}
+      - {name: So, value: SO}
+      - {name: Sr, value: SR}
+      - {name: Ss, value: SS}
+      - {name: St, value: ST}
+      - {name: Sv, value: SV}
+      - {name: Sx, value: SX}
+      - {name: Sy, value: SY}
+      - {name: Sz, value: SZ}
+      - {name: Tc, value: TC}
+      - {name: Td, value: TD}
+      - {name: Tf, value: TF}
+      - {name: Tg, value: TG}
+      - {name: Th, value: TH}
+      - {name: Tj, value: TJ}
+      - {name: Tk, value: TK}
+      - {name: Tl, value: TL}
+      - {name: Tm, value: TM}
+      - {name: Tn, value: TN}
+      - {name: To, value: TO}
+      - {name: Tr, value: TR}
+      - {name: Tt, value: TT}
+      - {name: Tv, value: TV}
+      - {name: Tw, value: TW}
+      - {name: Tz, value: TZ}
+      - {name: Ua, value: UA}
+      - {name: Ug, value: UG}
+      - {name: Um, value: UM}
+      - {name: Us, value: US}
+      - {name: Uy, value: UY}
+      - {name: Uz, value: UZ}
+      - {name: Va, value: VA}
+      - {name: Vc, value: VC}
+      - {name: Ve, value: VE}
+      - {name: Vg, value: VG}
+      - {name: Vi, value: VI}
+      - {name: Vn, value: VN}
+      - {name: Vu, value: VU}
+      - {name: Wf, value: WF}
+      - {name: Ws, value: WS}
+      - {name: Xk, value: XK}
+      - {name: Ye, value: YE}
+      - {name: Yt, value: YT}
+      - {name: Za, value: ZA}
+      - {name: Zm, value: ZM}
+      - {name: Zw, value: ZW}
+  ScheduleCustom:
+    fields:
+      mode: {type: string, required: true, const: CUSTOM, default: CUSTOM}
+      repeatOnDays: {type: list, items: {type: Weekday}, required: true}
+      startDate: {type: string, required: true}
+      stopDate: {type: string, required: true}
+      timeFilter: {type: ScheduleTime}
+  ScheduleEveryDay:
+    fields:
+      mode: {type: string, required: true, const: EVERY_DAY, default: EVERY_DAY}
+      timeFilter: {type: ScheduleTime, required: true}
+  ScheduleEveryWeek:
+    fields:
+      mode: {type: string, required: true, const: EVERY_WEEK, default: EVERY_WEEK}
+      repeatOnDays: {type: list, items: {type: Weekday}, required: true}
+      timeFilter: {type: ScheduleTime}
+  ScheduleOneTimeOnly:
+    fields:
+      date: {type: string, required: true}
+      mode: {type: string, required: true, const: ONE_TIME_ONLY, default: ONE_TIME_ONLY}
+      timeFilter: {type: ScheduleTime, required: true}
+  ScheduleTime: {fields: {startTime: {type: string, required: true}, stopTime: {type: string, required: true}}}
+  SubnetIpv4Matching:
+    fields:
+      type: {type: string, required: true, const: SUBNET, default: SUBNET}
+      value: {type: string, required: true}
+  SubnetIpv6Matching:
+    fields:
+      type: {type: string, required: true, const: SUBNET, default: SUBNET}
+      value: {type: string, required: true}
+  Weekday:
+    enum: string
+    values:
+      - {name: Monday, value: MONDAY}
+      - {name: Tuesday, value: TUESDAY}
+      - {name: Wednesday, value: WEDNESDAY}
+      - {name: Thursday, value: THURSDAY}
+      - {name: Friday, value: FRIDAY}
+      - {name: Saturday, value: SATURDAY}
+      - {name: Sunday, value: SUNDAY}
+  ZoneResult:
+    fields:
+      id: {type: string, required: true}
+      metadata:
+        oneOf: ['index:SystemDefinedEntityMetadata', 'index:UserDefinedEntityMetadata']
+        discriminator: origin
+        required: true
+      name: {type: string, required: true}
+      networkIds: {type: list, items: {type: string}, required: true}

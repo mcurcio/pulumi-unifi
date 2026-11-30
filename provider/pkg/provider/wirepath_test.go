@@ -37,49 +37,45 @@ func readArtifact(t *testing.T, name string) []byte {
 
 // TestWirePath asserts what the provider actually puts on the wire, against an
 // in-process httptest TLS server — no Docker, so it runs in the default `make
-// test` gate. It proves two things the Prism mock structurally cannot:
+// test` gate. Through the plugin's stack (the dispatcher in front of the
+// framework; the engine serves every function), it proves two things the Prism
+// mock structurally cannot:
 //   - the bare API key is sent in the X-API-Key header (Prism does not enforce
 //     auth, so a missing/wrong header would pass there);
-//   - siteId=default is substituted into the {siteId} path segment.
+//   - siteId=default is resolved to the site's id (once, at Configure) and
+//     substituted into the {siteId} path segment.
 //
 // allowInsecure=true lets the provider trust httptest's self-signed cert, which
 // also exercises A3's insecure transport against a real TLS handshake.
 func TestWirePath(t *testing.T) {
 	const apiKey = "wire-secret-key"
+	const siteUUID = "6a1b2c3d-0000-4000-8000-0000000000aa"
 
 	var mu sync.Mutex
-	var gotKey, gotPath string
+	var keys, paths []string
 
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
-		gotKey, gotPath = r.Header.Get("X-API-Key"), r.URL.Path
+		keys, paths = append(keys, r.Header.Get("X-API-Key")), append(paths, r.URL.Path)
 		mu.Unlock()
 
 		w.Header().Set("Content-Type", "application/json")
-		// A complete (empty) page envelope: OnPostInvoke sees data+totalCount,
-		// finds the set already complete (0 >= 0) and issues no follow-up GET,
-		// returning a map — so the framework never reaches its non-:list
-		// type-assert to map[string]any. The body is just a stub to keep
-		// Invoke from erroring; this test asserts on the request, not the result.
+		if strings.HasSuffix(r.URL.Path, "/v1/sites") {
+			_, _ = w.Write([]byte(`{"count":1,"data":[{"id":"` + siteUUID + `","internalReference":"default","name":"Default"}],` +
+				`"limit":200,"offset":0,"totalCount":1}`))
+			return
+		}
+		// A complete (empty) page envelope: no follow-up page. This test
+		// asserts on the requests, not the result.
 		_, _ = w.Write([]byte(`{"count":0,"data":[],"limit":25,"offset":0,"totalCount":0}`))
 	}))
 	defer srv.Close()
 
-	// The framework swaps only the host of the generated server URL; apiHost is a
-	// bare host:port (no scheme), which is exactly what OnConfigure requires.
+	// apiHost is a bare host:port (no scheme), which is exactly what
+	// OnConfigure requires.
 	apiHost := strings.TrimPrefix(srv.URL, "https://")
 
-	// makeProvider stores the framework handle on the provider struct (no package
-	// globals), so each test's provider is self-contained — nothing to restore.
-	rp, err := makeProvider(
-		nil, "unifi", "0.0.0-test",
-		readArtifact(t, "schema.json"),
-		readArtifact(t, "openapi_generated.yml"),
-		readArtifact(t, "metadata.json"),
-	)
-	if err != nil {
-		t.Fatalf("makeProvider: %v", err)
-	}
+	rp := newPlugin(t)
 
 	ctx := context.Background()
 	if _, err := rp.Configure(ctx, &pulumirpc.ConfigureRequest{
@@ -108,24 +104,30 @@ func TestWirePath(t *testing.T) {
 	}
 
 	t.Run("x-api-key on the wire", func(t *testing.T) {
-		invoke(t, "unifi:countries/v1:getCountry")
+		invoke(t, "unifi:index:listCountries")
 		mu.Lock()
 		defer mu.Unlock()
-		if gotKey != apiKey {
-			t.Errorf("X-API-Key on the wire = %q, want bare key %q", gotKey, apiKey)
+		if len(keys) == 0 {
+			t.Fatal("no request")
+		}
+		for i, k := range keys {
+			if k != apiKey {
+				t.Errorf("X-API-Key on %s = %q, want bare key %q", paths[i], k, apiKey)
+			}
 		}
 	})
 
 	t.Run("siteId substituted on the wire", func(t *testing.T) {
-		invoke(t, "unifi:sites/v1:listWifiBroadcasts")
+		invoke(t, "unifi:wifi:listBroadcasts")
 		mu.Lock()
 		defer mu.Unlock()
-		const wantSuffix = "/v1/sites/default/wifi/broadcasts"
-		if !strings.HasSuffix(gotPath, wantSuffix) {
-			t.Errorf("request path = %q, want suffix %q (siteId=default substituted)", gotPath, wantSuffix)
+		got := paths[len(paths)-1]
+		wantSuffix := "/v1/sites/" + siteUUID + "/wifi/broadcasts"
+		if !strings.HasSuffix(got, wantSuffix) {
+			t.Errorf("request path = %q, want suffix %q (siteId=default resolved and substituted)", got, wantSuffix)
 		}
-		if strings.Contains(gotPath, "{") {
-			t.Errorf("request path %q still contains an unsubstituted {param}", gotPath)
+		if strings.Contains(got, "{") {
+			t.Errorf("request path %q still contains an unsubstituted {param}", got)
 		}
 	})
 }
@@ -134,52 +136,35 @@ func TestWirePath(t *testing.T) {
 // per-resource siteId override. It is the in-process counterpart of TestWirePath:
 // an httptest TLS server, no Docker, so it runs in the default `make test` gate.
 //
-// It proves the framework's getPathParamsMap resolves {siteId} from the RESOURCE's
-// own inputs first, falling back to the provider-global value only when absent (the
-// code comment: "we look for this after checking the resource state, so it can be
-// overridden at a resource level"). The provider is configured with the global
-// siteId="default", but a FirewallZone is Created with a resource-level
-// siteId="site-b" — the POST must land on /sites/site-b/, NOT /sites/default/. This
-// is the guard that the override stays honored across framework bumps.
+// The provider is configured with a global siteId, but a firewall zone is
+// created with a resource-level siteId: the POST must land on that site, not
+// the global one (dispatch → engine: the call's site).
 func TestWirePathResourceSiteIDOverride(t *testing.T) {
 	const apiKey = "wire-secret-key"
-	const globalSite = "default"
-	const resourceSite = "site-b"
-
+	const globalSite = "5f8a0c3e-0000-4000-8000-00000000a001"
+	const resourceSite = "5f8a0c3e-0000-4000-8000-00000000b002"
 	var mu sync.Mutex
 	var gotPath string
-
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
-		gotPath = r.URL.Path
+		if r.Method == http.MethodPost {
+			gotPath = r.URL.Path
+		}
 		mu.Unlock()
-
 		w.Header().Set("Content-Type", "application/json")
-		// A minimal create response: the framework extracts `id` from the body to
-		// build the CreateResponse. The values are irrelevant — this test asserts on
-		// the request path, not the parsed result.
+		// A minimal create response: the runtime takes the id from
+		// the body; the test asserts on the request path.
 		w.WriteHeader(http.StatusCreated)
-		_, _ = w.Write([]byte(`{"id":"zone-1","name":"wire-zone"}`))
+		_, _ = w.Write([]byte(`{"id":"00000000-0000-4000-8000-0000000000aa","name":"wire-zone","networkIds":["dfb21062-8ea0-4dca-b1d8-1eb3da00e58b"]}`))
 	}))
 	defer srv.Close()
 
-	apiHost := strings.TrimPrefix(srv.URL, "https://")
-
-	rp, err := makeProvider(
-		nil, "unifi", "0.0.0-test",
-		readArtifact(t, "schema.json"),
-		readArtifact(t, "openapi_generated.yml"),
-		readArtifact(t, "metadata.json"),
-	)
-	if err != nil {
-		t.Fatalf("makeProvider: %v", err)
-	}
-
+	rp := newPlugin(t)
 	ctx := context.Background()
 	if _, err := rp.Configure(ctx, &pulumirpc.ConfigureRequest{
 		Variables: map[string]string{
 			"unifi:config:apiKey":        apiKey,
-			"unifi:config:apiHost":       apiHost,
+			"unifi:config:apiHost":       strings.TrimPrefix(srv.URL, "https://"),
 			"unifi:config:siteId":        globalSite, // provider-global site
 			"unifi:config:allowInsecure": "true",
 		},
@@ -187,11 +172,9 @@ func TestWirePathResourceSiteIDOverride(t *testing.T) {
 		t.Fatalf("Configure: %v", err)
 	}
 
-	// FirewallZone's create path is /v1/sites/{siteId}/firewall/zones. The resource
-	// carries a siteId input (D-M3.2); setting it to site-b must win over the global
-	// "default". The framework validates the request body against the spec before
-	// sending, so the body must be schema-valid: name + networkIds (a uuid array).
-	const tok = "unifi:sites/v1:FirewallZone"
+	// The body must be schema-valid (the framework validates it
+	// before sending): name + networkIds (a uuid array).
+	const tok = "unifi:firewall:Zone"
 	const urn = "urn:pulumi:test::test::" + tok + "::wire-zone"
 	const exampleNetworkID = "dfb21062-8ea0-4dca-b1d8-1eb3da00e58b" // spec's example network uuid
 	props, err := plugin.MarshalProperties(resource.PropertyMap{
@@ -204,7 +187,6 @@ func TestWirePathResourceSiteIDOverride(t *testing.T) {
 	if err != nil {
 		t.Fatalf("marshal props: %v", err)
 	}
-
 	if _, err := rp.Create(ctx, &pulumirpc.CreateRequest{Urn: urn, Properties: props}); err != nil {
 		t.Fatalf("Create: %v", err)
 	}

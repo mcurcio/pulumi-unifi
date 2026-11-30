@@ -1,0 +1,29 @@
+# The wire facts of the system module (docs/design/contract-first.md §4.2), keyed by the public names of contract/system.yaml (C2).
+module: system
+resources:
+  NtpSettings:
+    api: classic
+    kind: Setting.ntp
+    collection: rest/setting/ntp
+    listPath: rest/setting/ntp
+    itemPath: rest/setting/ntp/{id}
+    createPath: rest/setting/ntp
+    listGet: true
+    idField: _id
+    envelope: meta-data
+    singletonKey: ntp
+    versionPolicy: exact
+    fields:
+      mode:
+        wire: setting_preference
+        type: enum
+        enum: [auto, manual]
+        default: auto
+        legacy: [settingPreference]
+      ntpServer1: {wire: ntp_server_1, type: string, default: 0.ubnt.pool.ntp.org}
+      ntpServer2: {wire: ntp_server_2, type: string, default: 1.ubnt.pool.ntp.org}
+      ntpServer3: {wire: ntp_server_3, type: string, default: 2.ubnt.pool.ntp.org}
+      ntpServer4: {wire: ntp_server_4, type: string, default: 3.ubnt.pool.ntp.org}
+functions:
+  getNtpSettings: {}
+  listRadiusProfiles: {api: official, path: '/v1/sites/{siteId}/radius/profiles'}

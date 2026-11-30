@@ -1,0 +1,3 @@
+name: unifi-e2e-migrate2
+description: The second migration proof stacks (test/e2e/cli, docs/design/public-surface.md §3.3).
+runtime: python

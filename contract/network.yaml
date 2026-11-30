@@ -1,0 +1,318 @@
+# The public API of the network module (docs/design/contract-first.md §4.1): public meaning only (C2).
+# A field with no description borrows the pinned spec's (bindings/network.yaml docs:).
+module: network
+resources:
+  GatewayNetwork:
+    description: A gateway-managed UniFi network (the gateway routes this network).
+    aliases: ['unifi:sites/v1:ManagedNetworkGateway']
+    siteScoped: true
+    getter: getGatewayNetwork
+    fields:
+      enabled: {type: boolean, required: true}
+      name: {type: string, required: true}
+      vlanId: {type: integer, required: true, replaceOnChange: true}
+      cellularBackupEnabled: {type: boolean, required: true}
+      internetAccessEnabled: {type: boolean, required: true}
+      ipv4Configuration: {type: GatewayManagedIpv4Configuration, required: true}
+      isolationEnabled: {type: boolean, required: true}
+      default: {type: boolean, required: true, outputOnly: true}
+      dhcpGuarding: {type: DhcpGuarding}
+      ipv6Configuration: {oneOf: [Ipv6StaticConfiguration, PrefixDelegationIpv6Configuration], discriminator: interfaceType}
+      management: {type: string, const: GATEWAY, default: GATEWAY, replaceOnChange: true}
+      mdnsForwardingEnabled: {type: boolean, outputRequired: true, output: {type: boolean}}
+      metadata:
+        oneOf:
+          - index:OrchestratedEntityMetadata
+          - index:SystemDefinedEntityMetadata
+          - index:UserDefinedEntityMetadata
+        discriminator: origin
+        required: true
+        outputOnly: true
+      zoneId: {type: string}
+  SwitchNetwork:
+    description: A switch-managed UniFi network (managed at the switch layer).
+    aliases: ['unifi:sites/v1:ManagedNetworkSwitch']
+    siteScoped: true
+    getter: getSwitchNetwork
+    fields:
+      enabled: {type: boolean, required: true}
+      name: {type: string, required: true}
+      vlanId: {type: integer, required: true, replaceOnChange: true}
+      cellularBackupEnabled: {type: boolean, required: true}
+      deviceId: {type: string, required: true}
+      ipv4Configuration: {type: SwitchManagedIpv4Configuration, required: true}
+      isolationEnabled: {type: boolean, required: true}
+      default: {type: boolean, required: true, outputOnly: true}
+      dhcpGuarding: {type: DhcpGuarding}
+      management: {type: string, const: SWITCH, default: SWITCH, replaceOnChange: true}
+      metadata:
+        oneOf:
+          - index:OrchestratedEntityMetadata
+          - index:SystemDefinedEntityMetadata
+          - index:UserDefinedEntityMetadata
+        discriminator: origin
+        required: true
+        outputOnly: true
+  UnmanagedNetwork:
+    description: An unmanaged UniFi network (UniFi does not manage routing/switching).
+    aliases: ['unifi:sites/v1:ManagedNetworkUnmanaged']
+    siteScoped: true
+    getter: getUnmanagedNetwork
+    fields:
+      enabled: {type: boolean, required: true}
+      name: {type: string, required: true}
+      vlanId: {type: integer, required: true, replaceOnChange: true}
+      default: {type: boolean, required: true, outputOnly: true}
+      dhcpGuarding: {type: DhcpGuarding}
+      management: {type: string, const: UNMANAGED, default: UNMANAGED, replaceOnChange: true}
+      metadata:
+        oneOf:
+          - index:OrchestratedEntityMetadata
+          - index:SystemDefinedEntityMetadata
+          - index:UserDefinedEntityMetadata
+        discriminator: origin
+        required: true
+        outputOnly: true
+functions:
+  getGatewayNetwork:
+    description: Reads one gateway network.
+    siteScoped: true
+    inputs: {id: {type: string, description: The id of the gateway network to read., required: true}}
+    returns: GatewayNetworkResult
+  getSwitchNetwork:
+    description: Reads one switch network.
+    siteScoped: true
+    inputs: {id: {type: string, description: The id of the switch network to read., required: true}}
+    returns: SwitchNetworkResult
+  getUnmanagedNetwork:
+    description: Reads one unmanaged network.
+    siteScoped: true
+    inputs: {id: {type: string, description: The id of the unmanaged network to read., required: true}}
+    returns: UnmanagedNetworkResult
+  listNetworks: {description: Lists the networks., siteScoped: true, returns: NetworkPage}
+  listWans: {description: Lists the network WANs., siteScoped: true, returns: WanPage}
+types:
+  DhcpGuarding: {fields: {trustedDhcpServerIpAddresses: {type: list, items: {type: string}, required: true}}}
+  GatewayManagedIpv4Configuration:
+    fields:
+      additionalHostIpSubnets: {type: list, items: {type: string}}
+      autoScaleEnabled: {type: boolean, required: true}
+      dhcpConfiguration:
+        oneOf: [GatewayManagedIpv4DhcpServerConfiguration, Ipv4DhcpRelayConfiguration]
+        discriminator: mode
+      hostIpAddress: {type: string, required: true}
+      natOutboundIpAddressConfiguration:
+        type: list
+        items: {oneOf: [NatOutboundAutoConfiguration, NatOutboundStaticConfiguration], discriminator: type}
+      prefixLength: {type: integer, required: true}
+  GatewayManagedIpv4DhcpServerConfiguration:
+    fields:
+      dnsServerIpAddressesOverride: {type: list, items: {type: string}}
+      domainName: {type: string}
+      gatewayIpAddressOverride: {type: string}
+      ipAddressRange: {type: IpAddressRange, required: true}
+      leaseTimeSeconds: {type: integer, required: true}
+      mode: {type: string, required: true, const: SERVER, default: SERVER}
+      ntpServerIpAddresses: {type: list, items: {type: string}}
+      option43Value: {type: string}
+      pingConflictDetectionEnabled: {type: boolean, required: true}
+      pxeConfiguration: {type: PxeConfiguration}
+      tftpServerAddress: {type: string}
+      timeOffsetSeconds: {type: integer}
+      winsServerIpAddresses: {type: list, items: {type: string}}
+      wpadUrl: {type: string}
+  GatewayNetworkResult:
+    fields:
+      cellularBackupEnabled: {type: boolean}
+      default: {type: boolean, required: true}
+      dhcpGuarding: {type: DhcpGuarding}
+      enabled: {type: boolean, required: true}
+      id: {type: string, required: true}
+      internetAccessEnabled: {type: boolean}
+      ipv4Configuration: {type: GatewayManagedIpv4Configuration}
+      ipv6Configuration: {oneOf: [Ipv6StaticConfiguration, PrefixDelegationIpv6Configuration], discriminator: interfaceType}
+      isolationEnabled: {type: boolean}
+      management: {type: string, required: true}
+      mdnsForwardingEnabled: {type: boolean}
+      metadata:
+        oneOf:
+          - index:OrchestratedEntityMetadata
+          - index:SystemDefinedEntityMetadata
+          - index:UserDefinedEntityMetadata
+        discriminator: origin
+        required: true
+      name: {type: string, required: true}
+      vlanId: {type: integer, required: true}
+      zoneId: {type: string}
+  GatewayNetworkSummary:
+    fields:
+      default: {type: boolean, required: true}
+      enabled: {type: boolean, required: true}
+      id: {type: string, required: true}
+      management: {type: string, required: true, const: GATEWAY, default: GATEWAY}
+      metadata:
+        oneOf:
+          - index:OrchestratedEntityMetadata
+          - index:SystemDefinedEntityMetadata
+          - index:UserDefinedEntityMetadata
+        discriminator: origin
+        required: true
+      name: {type: string, required: true}
+      vlanId: {type: integer, required: true}
+      zoneId: {type: string}
+  IpAddressRange: {fields: {start: {type: string, required: true}, stop: {type: string, required: true}}}
+  IpAddressRangeSelector:
+    fields:
+      start: {type: string, required: true}
+      stop: {type: string, required: true}
+      type: {type: string, required: true, const: IP_ADDRESS_RANGE, default: IP_ADDRESS_RANGE}
+  IpAddressSelectionMode: {enum: string, values: [{name: Main, value: MAIN}, {name: All, value: ALL}]}
+  IpAddressSelector:
+    fields:
+      type: {type: string, required: true, const: IP_ADDRESS, default: IP_ADDRESS}
+      value: {type: string, required: true}
+  Ipv4DhcpRelayConfiguration:
+    fields:
+      dhcpServerIpAddresses: {type: list, items: {type: string}, required: true}
+      mode: {type: string, required: true, const: RELAY, default: RELAY}
+  Ipv4DhcpServerConfiguration:
+    fields:
+      dnsServerIpAddressesOverride: {type: list, items: {type: string}}
+      domainName: {type: string}
+      gatewayIpAddressOverride: {type: string}
+      ipAddressRange: {type: IpAddressRange, required: true}
+      leaseTimeSeconds: {type: integer, required: true}
+      mode: {type: string, required: true, const: SERVER, default: SERVER}
+  Ipv6AddressSuffixRangeSelector: {fields: {start: {type: string, required: true}, stop: {type: string, required: true}}}
+  Ipv6ClientAddressAssignment:
+    fields: {dhcpConfiguration: {type: Ipv6DhcpConfiguration}, slaacEnabled: {type: boolean, required: true}}
+  Ipv6DhcpConfiguration:
+    fields:
+      ipAddressSuffixRange: {type: Ipv6AddressSuffixRangeSelector, required: true}
+      leaseTimeSeconds: {type: integer, required: true}
+  Ipv6StaticConfiguration:
+    fields:
+      additionalHostIpSubnets: {type: list, items: {type: string}}
+      clientAddressAssignment: {type: Ipv6ClientAddressAssignment, required: true}
+      dnsServerIpAddressesOverride: {type: list, items: {type: string}}
+      hostIpAddress: {type: string, required: true}
+      interfaceType: {type: string, required: true, const: STATIC, default: STATIC}
+      prefixLength: {type: integer, required: true}
+      routerAdvertisement: {type: RouterAdvertisementConfiguration}
+  NatOutboundAutoConfiguration:
+    fields:
+      ipAddressSelectionMode: {type: IpAddressSelectionMode, required: true}
+      type: {type: string, required: true, const: AUTO, default: AUTO}
+      wanInterfaceId: {type: string, required: true}
+  NatOutboundStaticConfiguration:
+    fields:
+      ipAddressSelectors:
+        type: list
+        items: {oneOf: [IpAddressSelector, IpAddressRangeSelector], discriminator: type}
+        required: true
+      type: {type: string, required: true, const: STATIC, default: STATIC}
+      wanInterfaceId: {type: string, required: true}
+  NetworkPage:
+    fields:
+      count: {type: integer, required: true}
+      data:
+        type: list
+        items:
+          oneOf: [GatewayNetworkSummary, SwitchNetworkSummary, UnmanagedNetworkSummary]
+          discriminator: management
+        required: true
+      totalCount: {type: integer, required: true}
+  PrefixDelegationIpv6Configuration:
+    fields:
+      additionalHostIpSubnets: {type: list, items: {type: string}}
+      clientAddressAssignment: {type: Ipv6ClientAddressAssignment, required: true}
+      dnsServerIpAddressesOverride: {type: list, items: {type: string}}
+      interfaceType: {type: string, required: true, const: PREFIX_DELEGATION, default: PREFIX_DELEGATION}
+      prefixDelegationWanInterfaceId: {type: string, required: true}
+      routerAdvertisement: {type: RouterAdvertisementConfiguration}
+  PxeConfiguration:
+    fields: {filename: {type: string, required: true}, serverIpAddress: {type: string, required: true}}
+  RouterAdvertisementConfiguration: {fields: {priority: {type: RouterAdvertisementPriority, required: true}}}
+  RouterAdvertisementPriority:
+    enum: string
+    values: [{name: Low, value: LOW}, {name: Medium, value: MEDIUM}, {name: High, value: HIGH}]
+  SwitchManagedIpv4Configuration:
+    fields:
+      additionalHostIpSubnets: {type: list, items: {type: string}}
+      autoScaleEnabled: {type: boolean, required: true}
+      dhcpConfiguration: {oneOf: [Ipv4DhcpRelayConfiguration, Ipv4DhcpServerConfiguration], discriminator: mode}
+      hostIpAddress: {type: string, required: true}
+      prefixLength: {type: integer, required: true}
+  SwitchNetworkResult:
+    fields:
+      cellularBackupEnabled: {type: boolean}
+      default: {type: boolean, required: true}
+      deviceId: {type: string}
+      dhcpGuarding: {type: DhcpGuarding}
+      enabled: {type: boolean, required: true}
+      id: {type: string, required: true}
+      ipv4Configuration: {type: SwitchManagedIpv4Configuration}
+      isolationEnabled: {type: boolean}
+      management: {type: string, required: true}
+      metadata:
+        oneOf:
+          - index:OrchestratedEntityMetadata
+          - index:SystemDefinedEntityMetadata
+          - index:UserDefinedEntityMetadata
+        discriminator: origin
+        required: true
+      name: {type: string, required: true}
+      vlanId: {type: integer, required: true}
+  SwitchNetworkSummary:
+    fields:
+      default: {type: boolean, required: true}
+      deviceId: {type: string, required: true}
+      enabled: {type: boolean, required: true}
+      id: {type: string, required: true}
+      management: {type: string, required: true, const: SWITCH, default: SWITCH}
+      metadata:
+        oneOf:
+          - index:OrchestratedEntityMetadata
+          - index:SystemDefinedEntityMetadata
+          - index:UserDefinedEntityMetadata
+        discriminator: origin
+        required: true
+      name: {type: string, required: true}
+      vlanId: {type: integer, required: true}
+  UnmanagedNetworkResult:
+    fields:
+      default: {type: boolean, required: true}
+      dhcpGuarding: {type: DhcpGuarding}
+      enabled: {type: boolean, required: true}
+      id: {type: string, required: true}
+      management: {type: string, required: true}
+      metadata:
+        oneOf:
+          - index:OrchestratedEntityMetadata
+          - index:SystemDefinedEntityMetadata
+          - index:UserDefinedEntityMetadata
+        discriminator: origin
+        required: true
+      name: {type: string, required: true}
+      vlanId: {type: integer, required: true}
+  UnmanagedNetworkSummary:
+    fields:
+      default: {type: boolean, required: true}
+      enabled: {type: boolean, required: true}
+      id: {type: string, required: true}
+      management: {type: string, required: true, const: UNMANAGED, default: UNMANAGED}
+      metadata:
+        oneOf:
+          - index:OrchestratedEntityMetadata
+          - index:SystemDefinedEntityMetadata
+          - index:UserDefinedEntityMetadata
+        discriminator: origin
+        required: true
+      name: {type: string, required: true}
+      vlanId: {type: integer, required: true}
+  Wan: {fields: {id: {type: string, required: true}, name: {type: string, required: true}}}
+  WanPage:
+    fields:
+      count: {type: integer, required: true}
+      data: {type: list, items: {type: Wan}, required: true}
+      totalCount: {type: integer, required: true}

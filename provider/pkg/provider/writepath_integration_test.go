@@ -4,10 +4,11 @@
 // needs a running mock); run with `make test-mock`, which brings up the Prism
 // TLS mock and sets UNIFI_MOCK_ADDR.
 //
-// What it proves end-to-end through the real provider + framework code: the
-// framework's Create / Update / Delete build spec-valid POST / PUT / DELETE
-// requests for a managed resource and parse the responses — in particular that
-// Create extracts the resource `id` from the create response body.
+// What it proves end-to-end through the plugin's stack (dispatch → engine,
+// which serves every resource since contract-first.md §8 step 4): Create /
+// Update / Delete build spec-valid POST / PUT / DELETE requests for a managed
+// resource and parse the responses — in particular that Create takes the
+// resource `id` from the create response body.
 //
 // What it cannot prove: Prism is **stateless**. It answers from static schema
 // examples, so it never persists the created zone. Every Create returns the same
@@ -23,11 +24,8 @@
 // discriminated (action keyed by `type`, ipProtocolScope by `ipVersion`); a
 // hand-written body cannot be made Prism-valid without empirical iteration, and
 // Prism request-validation 422s on any violation. FirewallZone exercises exactly
-// the same dispatch paths the plan cares about: POST-to-create (its crudMap has
-// C≠P, so the framework uses POST), PUT-to-update (no PATCH endpoint, so the
-// framework falls back to PUT on the item path), and DELETE. After B1 coalesces
-// CRUD onto the discriminated variants, a variant like `Standard`
-// (wifi/broadcasts) gains full CRUD and would be a natural addition here.
+// the same dispatch paths the plan cares about: POST-to-create on the
+// collection, PUT-to-update on the item path, and DELETE.
 package provider
 
 import (
@@ -45,7 +43,7 @@ import (
 // mockWriteResource is the managed-resource token exercised against the mock.
 // Its crudMap is c=/v1/sites/{siteId}/firewall/zones (collection),
 // r/d/p=/v1/sites/{siteId}/firewall/zones/{firewallZoneId} (item), no PATCH.
-const mockWriteResource = "unifi:sites/v1:FirewallZone"
+const mockWriteResource = "unifi:firewall:Zone"
 
 // mockWriteURN wraps the token in a Pulumi URN. GetResourceTypeToken parses the
 // type out of the URN (urn:pulumi:<stack>::<project>::<type>::<name>), so the
@@ -63,24 +61,12 @@ func TestWritePathAgainstMock(t *testing.T) {
 		t.Skip("UNIFI_MOCK_ADDR not set; run via `make test-mock`")
 	}
 
-	rp, err := makeProvider(
-		nil, "unifi", "0.0.0-test",
-		readArtifact(t, "schema.json"),
-		readArtifact(t, "openapi_generated.yml"),
-		readArtifact(t, "metadata.json"),
-	)
-	if err != nil {
-		t.Fatalf("makeProvider: %v", err)
-	}
+	rp := newPlugin(t)
 
 	ctx := context.Background()
-	// allowInsecure=true: the mock serves a self-signed cert and the framework's
-	// default transport ignores SSL_CERT_FILE on darwin (it verifies against the
-	// keychain), so the mock tier trusts the cert through the real A3 flag — the
-	// same path the read test uses. Leaving SendsOldInputs unset keeps
-	// engineSendsOldInputs=false, so Update sources its {firewallZoneId} path param
-	// from Olds and Delete from Properties (CreatePutRequest/CreateDeleteRequest) —
-	// see the per-call setup.
+	// allowInsecure=true: the mock serves a self-signed cert, so the mock tier
+	// trusts the cert through the real A3 flag — the same path the read test
+	// uses.
 	if _, err := rp.Configure(ctx, &pulumirpc.ConfigureRequest{
 		Variables: map[string]string{
 			"unifi:config:apiKey":        "mock-api-key",
@@ -107,7 +93,7 @@ func TestWritePathAgainstMock(t *testing.T) {
 
 	// Create: POST /v1/sites/<mockSiteID>/firewall/zones with {name, networkIds}.
 	// The collection path carries only {siteId} (supplied globally), so no id is
-	// needed yet. The framework extracts `id` from the Firewall_zone response.
+	// needed yet. The engine takes `id` from the zone the response holds.
 	createProps := resource.PropertyMap{
 		"name":       resource.NewStringProperty("claude-a6-test-zone"),
 		"networkIds": networkIds,
@@ -121,12 +107,12 @@ func TestWritePathAgainstMock(t *testing.T) {
 	}
 	id := cresp.GetId()
 	if id == "" {
-		t.Fatal("Create returned an empty id; the framework could not extract `id` from the create response")
+		t.Fatal("Create returned an empty id; the engine could not take `id` from the create response")
 	}
 
-	// Update: no PATCH endpoint, so the framework PUTs the full body to the item
-	// path. {firewallZoneId} is resolved from the OLD state (CreatePutRequest is
-	// called with oldState), so id must live in Olds. News is the new body.
+	// Update: the engine reads the zone, then PUTs the inputs to the item path
+	// named by the resource's id. Olds also carries the id, as the state a
+	// former runtime wrote does (the engine reads the old inputs without it).
 	oldState := resource.PropertyMap{
 		"id":         resource.NewStringProperty(id),
 		"name":       resource.NewStringProperty("claude-a6-test-zone"),
@@ -146,9 +132,7 @@ func TestWritePathAgainstMock(t *testing.T) {
 		t.Fatalf("Update: %v", err)
 	}
 
-	// Delete: DELETE the item path. {firewallZoneId} is resolved from Properties
-	// (CreateDeleteRequest is called with the delete inputs), so id must live
-	// there too.
+	// Delete: DELETE the item path named by the resource's id.
 	if _, err := rp.Delete(ctx, &pulumirpc.DeleteRequest{
 		Urn:        mockWriteURN,
 		Id:         id,

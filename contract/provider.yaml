@@ -1,0 +1,62 @@
+# The package, its connection config and the versions it is built for (docs/design/contract-first.md §4.1).
+# The public API: hand-reviewed; the emitted schema.json is a function of contract/ (C1).
+name: unifi
+displayName: UniFi
+description: Manage UniFi Network (networks, Wi-Fi, firewall, ACLs, DNS, QoS, ...) with Pulumi.
+keywords: [pulumi, unifi, ubiquiti, category/network, kind/native]
+homepage: https://github.com/mcurcio/pulumi-unifi
+license: Apache-2.0
+repository: https://github.com/mcurcio/pulumi-unifi
+pluginDownloadURL: github://api.github.com/mcurcio/pulumi-unifi
+publisher: Matt Curcio
+language:
+  # respectSchemaVersion: a release's SDK (gen-sdk --version, make sdk-dist)
+  # carries its version and names the plugin version to download; a dev
+  # build's names none. readme: the package's README (PyPI's description).
+  python:
+    packageName: pulumi_unifi
+    requires: {pulumi: '>=3.278.0,<4.0.0'}
+    pyproject: {enabled: true}
+    respectSchemaVersion: true
+    readme: |
+      # pulumi-unifi
+
+      A native Pulumi provider for UniFi Network: networks, Wi-Fi, firewall,
+      ACLs, DNS, QoS and more, managed through a UniFi console's API key.
+
+      ```bash
+      pip install pulumi-unifi
+      ```
+
+      ```python
+      import pulumi_unifi as unifi
+
+      unifi.dns.ARecord("www", domain="www.example.lan", ipv4_address="10.0.0.10", ttl_seconds=300, enabled=True)
+      ```
+
+      The provider plugin matching this package's version is downloaded from
+      the GitHub release on the first `pulumi up`. Configure it with
+      `unifi:apiHost` and `unifi:apiKey` (or `UNIFI_API_HOST` and
+      `UNIFI_APIKEY`).
+
+      Documentation: https://mcurcio.github.io/pulumi-unifi/
+versions: {network: 10.4.57, uos: 5.1.15}
+providerDescription: The provider type for the unifi package.
+siteInput:
+  resource: The site (its name or id) this resource belongs to; defaults to the provider's site. Changing it moves the resource to another site (a replacement).
+  function: The site (its name or id) to read from; defaults to the provider's site.
+config:
+  allowInsecure:
+    type: boolean
+    description: Skip TLS certificate verification (self-signed console certificates). Use only on a trusted network.
+    env: [UNIFI_ALLOW_INSECURE]
+  apiHost:
+    type: string
+    description: Host[:port] of the UniFi console, e.g. "192.168.1.1" or "unifi.example.com:443".
+    env: [UNIFI_API_HOST]
+  apiKey:
+    type: string
+    description: API key for the UniFi console (Network → Settings → Integrations).
+    secret: true
+    env: [UNIFI_APIKEY]
+  siteId: {type: string, description: Site name or id (default "default")., env: [UNIFI_SITEID]}

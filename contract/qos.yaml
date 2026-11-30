@@ -1,0 +1,167 @@
+# The public API of the qos module (docs/design/contract-first.md §4.1): public meaning only (C2).
+# A field with no description borrows the pinned spec's (bindings/qos.yaml docs:).
+module: qos
+resources:
+  BandwidthProfile:
+    description: |-
+      A bandwidth profile (download and upload rate limits) that clients can be assigned to.
+
+      Import it by its id or by its natural key (`name`). A managed property removed from the program is reset to its default on the next update.
+    aliases: ['unifi:network:UserGroup']
+    siteScoped: true
+    naturalKey: [name]
+    getter: getBandwidthProfile
+    fields:
+      name:
+        type: string
+        description: The profile's name (its natural key).
+        required: true
+        outputRequired: false
+      downloadLimitKbps:
+        type: integer
+        description: The download rate limit, in kbit/s; -1 is no limit. Removing it resets it to `-1`.
+      uploadLimitKbps:
+        type: integer
+        description: The upload rate limit, in kbit/s; -1 is no limit. Removing it resets it to `-1`.
+  Rule:
+    description: |-
+      A QoS rule (prioritises or limits matching traffic).
+
+      Import it by its id or by its natural key (`name`). A managed property removed from the program is reset to its default on the next update.
+    aliases: ['unifi:network:QosRule']
+    siteScoped: true
+    naturalKey: [name]
+    getter: getRule
+    fields:
+      destination: {type: RuleDestination, required: true, outputRequired: false}
+      name:
+        type: string
+        description: The rule's name (its natural key).
+        required: true
+        outputRequired: false
+      objective:
+        type: RuleObjective
+        description: What the rule does to matching traffic.
+        required: true
+        outputRequired: false
+      schedule: {type: RuleSchedule, required: true, outputRequired: false}
+      source: {type: RuleSource, required: true, outputRequired: false}
+      downloadBurst: {type: RuleBurst, description: How much the download rate may burst above the limit.}
+      downloadLimitKbps: {type: integer, description: 'The download rate limit, in kbit/s.'}
+      enabled: {type: boolean, description: Whether the rule is applied.}
+      index: {type: integer, description: The rule's position among the site's QoS rules.}
+      originId:
+        type: string
+        description: The id of the object the controller derived the rule from. Removing it clears it. Set by the controller.
+        outputOnly: true
+      originType:
+        type: RuleOriginType
+        description: The kind of object the controller derived the rule from. Removing it clears it. Set by the controller.
+        outputOnly: true
+      predefined:
+        type: boolean
+        description: Whether the controller ships the rule. Set by the controller.
+        outputOnly: true
+      uploadBurst: {type: RuleBurst, description: How much the upload rate may burst above the limit.}
+      uploadLimitKbps: {type: integer, description: 'The upload rate limit, in kbit/s.'}
+      wanOrVpnNetwork: {type: string, description: The WAN or VPN network the rule applies on. Removing it clears it.}
+functions:
+  getBandwidthProfile:
+    description: Reads one QoS bandwidth profile.
+    siteScoped: true
+    typedInputs: true
+    inputs: {id: {type: string, description: The id or name of the bandwidth profile to read., required: true}}
+    returns: BandwidthProfileResult
+  getRule:
+    description: Reads one QoS rule.
+    siteScoped: true
+    typedInputs: true
+    inputs: {id: {type: string, description: The id or name of the rule to read., required: true}}
+    returns: RuleResult
+types:
+  BandwidthProfileResult:
+    fields:
+      downloadLimitKbps:
+        type: integer
+        description: The download rate limit, in kbit/s; -1 is no limit. Removing it resets it to `-1`.
+      id: {type: string, description: The id of the bandwidth profile., required: true}
+      name: {type: string, description: The profile's name (its natural key).}
+      uploadLimitKbps:
+        type: integer
+        description: The upload rate limit, in kbit/s; -1 is no limit. Removing it resets it to `-1`.
+  RuleBurst: {enum: string, values: [{value: "OFF"}, {value: SHORT}, {value: LONG}]}
+  RuleDestination:
+    fields:
+      applicationCategoryIds: {type: list, items: {type: integer}}
+      applicationIds: {type: list, items: {type: integer}}
+      iid: {type: string}
+      ipAddresses: {type: list, items: {type: string}}
+      ipGroupId: {type: string, description: Removing it clears it.}
+      matchingTarget: {type: RuleDestinationMatchingTarget, description: Removing it resets it to `"ANY"`.}
+      matchingTargetType: {type: RuleDestinationMatchingTargetType, description: Removing it clears it.}
+      port: {type: string, description: Removing it clears it.}
+      portGroupId: {type: string, description: Removing it clears it.}
+      portMatchingType: {type: RuleDestinationPortMatchingType, description: Removing it resets it to `"ANY"`.}
+      regions: {type: list, items: {type: string}}
+      webDomains: {type: list, items: {type: string}}
+      webGroupId: {type: string, description: Removing it clears it.}
+      webMatchingType: {type: RuleDestinationWebMatchingType, description: Removing it resets it to `"CUSTOM"`.}
+  RuleDestinationMatchingTarget:
+    enum: string
+    values:
+      - {value: ANY}
+      - {value: APP}
+      - {value: APP_CATEGORY}
+      - {value: IID}
+      - {value: IP}
+      - {value: WEB}
+      - {value: REGION}
+  RuleDestinationMatchingTargetType: {enum: string, values: [{value: SPECIFIC}, {value: OBJECT}]}
+  RuleDestinationPortMatchingType: {enum: string, values: [{value: ANY}, {value: SPECIFIC}, {value: OBJECT}]}
+  RuleDestinationWebMatchingType: {enum: string, values: [{value: ADS}, {value: FAMILY}, {value: WORK}, {value: CUSTOM}]}
+  RuleObjective: {enum: string, values: [{value: LIMIT}, {value: PRIORITIZE}, {value: LIMIT_AND_PRIORITIZE}]}
+  RuleOriginType: {enum: string, values: [{value: object_qos_rule}]}
+  RuleResult:
+    fields:
+      destination: {type: RuleDestination}
+      downloadBurst: {type: RuleBurst, description: How much the download rate may burst above the limit.}
+      downloadLimitKbps: {type: integer, description: 'The download rate limit, in kbit/s.'}
+      enabled: {type: boolean, description: Whether the rule is applied.}
+      id: {type: string, description: The id of the rule., required: true}
+      index: {type: integer, description: The rule's position among the site's QoS rules.}
+      name: {type: string, description: The rule's name (its natural key).}
+      objective: {type: RuleObjective, description: What the rule does to matching traffic.}
+      originId:
+        type: string
+        description: The id of the object the controller derived the rule from. Removing it clears it. Set by the controller.
+      originType:
+        type: RuleOriginType
+        description: The kind of object the controller derived the rule from. Removing it clears it. Set by the controller.
+      predefined: {type: boolean, description: Whether the controller ships the rule. Set by the controller.}
+      schedule: {type: RuleSchedule}
+      source: {type: RuleSource}
+      uploadBurst: {type: RuleBurst, description: How much the upload rate may burst above the limit.}
+      uploadLimitKbps: {type: integer, description: 'The upload rate limit, in kbit/s.'}
+      wanOrVpnNetwork: {type: string, description: The WAN or VPN network the rule applies on. Removing it clears it.}
+  RuleSchedule:
+    fields:
+      allDay: {type: boolean}
+      date: {type: string, description: A date (YYYY-MM-DD).}
+      mode: {type: RuleScheduleMode, required: true}
+      repeatOnDays: {type: list, items: {type: Weekday}}
+      startDate: {type: string, description: A date (YYYY-MM-DD).}
+      startTime: {type: string}
+      stopDate: {type: string, description: A date (YYYY-MM-DD).}
+      stopTime: {type: string}
+  RuleScheduleMode:
+    enum: string
+    values: [{value: ALWAYS}, {value: EVERY_DAY}, {value: EVERY_WEEK}, {value: ONE_TIME_ONLY}, {value: CUSTOM}]
+  RuleSource:
+    fields:
+      clientMacAddresses: {type: list, items: {type: string}}
+      matchingTarget: {type: RuleSourceMatchingTarget, description: Removing it resets it to `"ANY"`.}
+      networkIds: {type: list, items: {type: string}}
+  RuleSourceMatchingTarget: {enum: string, values: [{value: ANY}, {value: CLIENT}, {value: NETWORK}]}
+  Weekday:
+    enum: string
+    values: [{value: SUN}, {value: MON}, {value: TUE}, {value: WED}, {value: THU}, {value: FRI}, {value: SAT}]

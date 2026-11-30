@@ -1,0 +1,63 @@
+# The wire facts of the acl module (docs/design/contract-first.md §4.2), keyed by the public names of contract/acl.yaml (C2).
+module: acl
+resources:
+  Ipv4Rule:
+    api: official
+    collection: /v1/sites/{siteId}/acl-rules
+    itemPath: /v1/sites/{siteId}/acl-rules/{aclRuleId}
+    verbs: [create, read, update, delete]
+    variant: {field: type, value: IPV4}
+  MacRule:
+    api: official
+    collection: /v1/sites/{siteId}/acl-rules
+    itemPath: /v1/sites/{siteId}/acl-rules/{aclRuleId}
+    verbs: [create, read, update, delete]
+    variant: {field: type, value: MAC}
+  RuleOrdering:
+    api: official
+    itemPath: /v1/sites/{siteId}/acl-rules/ordering
+    itemGet: true
+    fields:
+      orderedRuleIds: {wire: orderedAclRuleIds, type: array, items: {type: string}, legacy: [orderedAclRuleIds]}
+functions:
+  getIpv4Rule: {api: official, path: '/v1/sites/{siteId}/acl-rules/{aclRuleId}'}
+  getMacRule: {api: official, path: '/v1/sites/{siteId}/acl-rules/{aclRuleId}'}
+  getRuleOrdering: {}
+  listRules: {api: official, path: '/v1/sites/{siteId}/acl-rules'}
+docs:
+  resources.Ipv4Rule.action: /components/schemas/ACL rule update/properties/action/description
+  resources.Ipv4Rule.description: /components/schemas/ACL rule update/properties/description/description
+  resources.Ipv4Rule.destinationFilter.output: /components/schemas/ACL rule update/properties/destinationFilter/description
+  resources.Ipv4Rule.index: /components/schemas/ACL rule/properties/index/description
+  resources.Ipv4Rule.name: /components/schemas/ACL rule update/properties/name/description
+  resources.Ipv4Rule.protocolFilter: /components/schemas/IntegrationIpAclRuleCreateUpdateDto/allOf/1/properties/protocolFilter/description
+  resources.Ipv4Rule.sourceFilter.output: /components/schemas/ACL rule update/properties/sourceFilter/description
+  resources.MacRule.action: /components/schemas/ACL rule update/properties/action/description
+  resources.MacRule.description: /components/schemas/ACL rule update/properties/description/description
+  resources.MacRule.destinationFilter.output: /components/schemas/ACL rule update/properties/destinationFilter/description
+  resources.MacRule.index: /components/schemas/ACL rule/properties/index/description
+  resources.MacRule.name: /components/schemas/ACL rule update/properties/name/description
+  resources.MacRule.networkIdFilter: /components/schemas/IntegrationMacAclRuleCreateUpdateDto/allOf/1/properties/networkIdFilter/description
+  resources.MacRule.sourceFilter.output: /components/schemas/ACL rule update/properties/sourceFilter/description
+  types.Ipv4RuleNetworkEndpointFilter.networkIds: /components/schemas/IntegrationIpAclRuleNetworkEndpointFilterDto/allOf/1/properties/networkIds/description
+  types.Ipv4RuleNetworkEndpointFilter.portFilter: /components/schemas/IntegrationIpAclRuleNetworkEndpointFilterDto/allOf/1/properties/portFilter/description
+  types.Ipv4RulePortEndpointFilter.portFilter: /components/schemas/IntegrationIpAclRulePortEndpointFilterDto/allOf/1/properties/portFilter/description
+  types.Ipv4RuleResult.action: /components/schemas/ACL rule update/properties/action/description
+  types.Ipv4RuleResult.description: /components/schemas/ACL rule update/properties/description/description
+  types.Ipv4RuleResult.destinationFilter: /components/schemas/ACL rule update/properties/destinationFilter/description
+  types.Ipv4RuleResult.index: /components/schemas/ACL rule/properties/index/description
+  types.Ipv4RuleResult.name: /components/schemas/ACL rule update/properties/name/description
+  types.Ipv4RuleResult.protocolFilter: /components/schemas/IntegrationIpAclRuleCreateUpdateDto/allOf/1/properties/protocolFilter/description
+  types.Ipv4RuleResult.sourceFilter: /components/schemas/ACL rule update/properties/sourceFilter/description
+  types.Ipv4RuleSubnetEndpointFilter.ipAddressesOrSubnets: /components/schemas/IntegrationIpAclRuleSubnetEndpointFilterDto/allOf/1/properties/ipAddressesOrSubnets/description
+  types.Ipv4RuleSubnetEndpointFilter.portFilter: /components/schemas/IntegrationIpAclRuleSubnetEndpointFilterDto/allOf/1/properties/portFilter/description
+  types.MacRuleMacAddressEndpointFilter.macAddresses: /components/schemas/IntegrationMacAclRuleMacAddressEndpointFilterDto/allOf/1/properties/macAddresses/description
+  types.MacRuleMacAddressEndpointFilter.prefixLength: /components/schemas/IntegrationMacAclRuleMacAddressEndpointFilterDto/allOf/1/properties/prefixLength/description
+  types.MacRuleResult.action: /components/schemas/ACL rule update/properties/action/description
+  types.MacRuleResult.description: /components/schemas/ACL rule update/properties/description/description
+  types.MacRuleResult.destinationFilter: /components/schemas/ACL rule update/properties/destinationFilter/description
+  types.MacRuleResult.index: /components/schemas/ACL rule/properties/index/description
+  types.MacRuleResult.name: /components/schemas/ACL rule update/properties/name/description
+  types.MacRuleResult.networkIdFilter: /components/schemas/IntegrationMacAclRuleCreateUpdateDto/allOf/1/properties/networkIdFilter/description
+  types.MacRuleResult.sourceFilter: /components/schemas/ACL rule update/properties/sourceFilter/description
+  types.RuleDevicesFilter.deviceIds: /components/schemas/IntegrationAclRuleDevicesFilterDto/allOf/1/properties/deviceIds/description

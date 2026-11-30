@@ -18,8 +18,14 @@ const schemaRefPrefix = "#/components/schemas/"
 // conforms to the OpenAPI 3 identifier charset, updating all $ref and
 // discriminator-mapping pointers to match. The beezly capture names many
 // schemas with spaces/parentheses (e.g. "ACL rule", "Teleport client
-// (connection) details"), which kin-openapi rejects during validation before
-// our FixOpenAPIDoc can run — so this must operate on the raw bytes first.
+// (connection) details"), which kin-openapi rejects when it loads them — so
+// this must operate on the raw bytes first.
+//
+// Its other repairs were made for the stage generator that read this spec
+// until contract-first.md §8 step 5 (pulschema); they are kept as they were,
+// so conformance reads the very document it was verified against (a later
+// simplification is a change to what conformance sees, to be diffed with
+// make propose).
 //
 // Case is preserved (runs of invalid chars collapse to a single "_"), which
 // keeps otherwise-similar names distinct (e.g. "IP Address selector" vs
@@ -75,16 +81,17 @@ func SanitizeSpecBytes(data []byte) ([]byte, error) {
 			renamedRefs[schemaRefPrefix+old] = schemaRefPrefix + sanitized
 		}
 	}
+	if err := yieldCollidingBases(newSchemas, used, renamedRefs); err != nil {
+		return nil, err
+	}
 	components["schemas"] = newSchemas
 
-	// Replace empty `{}` sub-schemas (JSON-Schema "any") with a free-form object.
-	// pulschema cannot derive a Pulumi property type from a constraint-less
-	// schema (e.g. WifiSecurityConfigurationDetailObject.radiusConfiguration).
+	// Replace empty `{}` sub-schemas (JSON-Schema "any") with a free-form object
+	// (e.g. WifiSecurityConfigurationDetailObject.radiusConfiguration).
 	//
 	// Top-level component schemas get the same treatment: a referenced component
 	// with no type-determining keys (e.g. "FilterExpression": {}, or one carrying
-	// only an `example`) makes pulschema's propertyTypeSpec index an empty type
-	// slice and panic. Normalize those to a free-form object in place, preserving
+	// only an `example`) is normalized to a free-form object in place, preserving
 	// any human-facing description/title.
 	for key, schema := range newSchemas {
 		if m, ok := schema.(map[string]any); ok && isTypelessSchema(m) {
@@ -98,6 +105,53 @@ func SanitizeSpecBytes(data []byte) ([]byte, error) {
 	return json.Marshal(doc)
 }
 
+// familySuffix is appended to a family base's key when its type name would
+// equal one of its variants' (yieldCollidingBases).
+const familySuffix = "_family"
+
+// yieldCollidingBases renames a family base whose type name (pascalName of
+// its key) equals one of its own variants': the spec has "IP address
+// selector" (the base) and "IP Address selector" (its IP_ADDRESS variant),
+// one type name for two schemas, so a generator would read the variant as
+// the base. The variant keeps the spec's name; the base,
+// which only its variants extend, becomes "<key>_family". Any other
+// collision of type names is an error. schemas is keyed by sanitized key;
+// used maps a sanitized key to its original; renamedRefs (original ref →
+// final ref) is updated for the rename.
+func yieldCollidingBases(schemas map[string]any, used, renamedRefs map[string]string) error {
+	byName := map[string][]string{}
+	for k := range schemas {
+		n := pascalName(k)
+		byName[n] = append(byName[n], k)
+	}
+	for _, n := range sortedKeys(byName) {
+		keys := byName[n]
+		if len(keys) < 2 {
+			continue
+		}
+		sort.Strings(keys)
+		var bases []string
+		for _, k := range keys {
+			m, _ := schemas[k].(map[string]any)
+			if d, ok := m["discriminator"].(map[string]any); ok && d["mapping"] != nil {
+				bases = append(bases, k)
+			}
+		}
+		if len(bases) != 1 || len(keys) != 2 {
+			return fmt.Errorf("schema keys %v all name the type %q", keys, n)
+		}
+		base := bases[0]
+		nk := base + familySuffix
+		if _, clash := schemas[nk]; clash {
+			return fmt.Errorf("schema key %q exists; cannot rename the family base %q", nk, base)
+		}
+		schemas[nk] = schemas[base]
+		delete(schemas, base)
+		renamedRefs[schemaRefPrefix+used[base]] = schemaRefPrefix + nk
+	}
+	return nil
+}
+
 // freeFormObject returns a fresh schema meaning "an object with arbitrary
 // properties", used to replace constraint-less `{}` schemas.
 func freeFormObject() map[string]any {
@@ -106,7 +160,7 @@ func freeFormObject() map[string]any {
 
 // isEmptySchema reports whether a sub-schema position carries no constraints.
 // A JSON `null` (the key present with a null value, e.g. `"items": null`) counts
-// as empty too — pulschema would otherwise dereference a nil schema.
+// as empty too.
 func isEmptySchema(node any) bool {
 	if node == nil {
 		return true
@@ -115,9 +169,9 @@ func isEmptySchema(node any) bool {
 	return ok && len(m) == 0
 }
 
-// typeDeterminingKeys are the schema keywords pulschema relies on to derive a
-// Pulumi type. A schema (or referenced component) lacking all of them yields no
-// usable type and crashes the generator.
+// typeDeterminingKeys are the schema keywords that give a schema a type. A
+// schema (or referenced component) lacking all of them is normalized to a
+// free-form object.
 var typeDeterminingKeys = []string{
 	"type", "$ref", "properties", "allOf", "oneOf", "anyOf",
 	"enum", "items", "additionalProperties", "patternProperties",
@@ -177,7 +231,7 @@ func patchEmptySchemas(node any) {
 		return
 	}
 
-	// pulschema only supports string-valued enums. Drop enum constraints on
+	// Only string-valued enums are kept. Drop enum constraints on
 	// numeric/boolean schemas (e.g. broadcastingFrequenciesGHz, a number enum),
 	// leaving the underlying type intact.
 	if enum, ok := m["enum"].([]any); ok && !isStringEnum(m["type"], enum) {
@@ -215,8 +269,8 @@ func patchEmptySchemas(node any) {
 
 // patchSubSchema returns a usable replacement for a sub-schema value: a null or
 // empty `{}` schema, or any schema carrying no type-determining keyword (e.g. a
-// description-only `{"description": "..."}`), becomes a free-form object so
-// pulschema can derive a type. Otherwise it recurses and returns the value.
+// description-only `{"description": "..."}`), becomes a free-form object.
+// Otherwise it recurses and returns the value.
 func patchSubSchema(sv any) any {
 	if isEmptySchema(sv) {
 		return freeFormObject()
@@ -269,4 +323,41 @@ func rewriteRefs(node any, renamedRefs map[string]string) {
 			rewriteRefs(child, renamedRefs)
 		}
 	}
+}
+
+// sortedKeys returns a map's keys in sorted order, for deterministic
+// iteration.
+func sortedKeys[V any](m map[string]V) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// pascalName is the PascalCase type name a key gives (the casing the
+// sanitizer was verified with when a stage generator read this spec, kept
+// so conformance reads the same document): an all-upper key is lowered
+// first; a letter at the start or after "_", " ", "-" or "." is upper-cased;
+// letters and digits are kept and every other character is dropped.
+func pascalName(key string) string {
+	if key == strings.ToUpper(key) {
+		key = strings.ToLower(key)
+	}
+	var b strings.Builder
+	up := true
+	for _, r := range strings.Trim(key, " ") {
+		switch {
+		case r >= 'a' && r <= 'z':
+			if up {
+				r -= 'a' - 'A'
+			}
+			b.WriteRune(r)
+		case r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
+			b.WriteRune(r)
+		}
+		up = r == '_' || r == ' ' || r == '-' || r == '.'
+	}
+	return b.String()
 }
