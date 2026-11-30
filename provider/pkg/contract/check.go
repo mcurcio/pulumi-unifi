@@ -300,6 +300,9 @@ func DocLocations(m *Module) map[string]bool {
 	}
 	for tn, t := range m.Types {
 		out[DocKey("types", tn)] = t.Description != ""
+		if t.FieldsOf != "" {
+			continue // its fields' text is its source's, at the source's locations
+		}
 		for _, fn := range t.Fields.Names() {
 			out[DocKey("types", tn, fn)] = t.Fields.Get(fn).Description != ""
 		}

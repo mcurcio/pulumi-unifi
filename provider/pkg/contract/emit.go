@@ -167,12 +167,17 @@ func (e *emitter) typ(mod, name string, t *Type) pschema.ComplexTypeSpec {
 		return ct
 	}
 	ct.Type = "object"
+	// A fieldsOf type's fields keep their source's text (DocLocations).
+	at := name
+	if t.FieldsOf != "" {
+		at = t.FieldsOf
+	}
 	for _, fn := range t.Fields.Names() {
 		f := t.Fields.Get(fn)
 		if ct.Properties == nil {
 			ct.Properties = map[string]pschema.PropertySpec{}
 		}
-		ct.Properties[fn] = e.prop(mod, f, true, "types", name, fn)
+		ct.Properties[fn] = e.prop(mod, f, true, "types", at, fn)
 		if f.Required {
 			ct.Required = append(ct.Required, fn)
 		}

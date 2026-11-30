@@ -244,6 +244,28 @@ always fails. Leave this subsection empty when there is no breaking change.
   the engine kinds through `Field.Legacy` (now also for the ordering
   singleton, and for every engine kind's old inputs and outputs on Diff,
   Read and Update).
+- **A list's items are `<X>Summary`, never `<X>Result`** (owner decision N1:
+  `<X>Result` is only a getter's answer). Four lists returned the getter's
+  result type as their item; their items are now a `<X>Summary` type with the
+  same fields (the contract's `fieldsOf:`), so a program that names the item
+  class must use the new name (the getters still return `<X>Result`):
+  - `acl:listRules` (`unifi:acl:RulePage.data`): `acl:Ipv4RuleResult` →
+    `acl:Ipv4RuleSummary`, `acl:MacRuleResult` → `acl:MacRuleSummary`.
+  - `dns:listRecords` (`unifi:dns:RecordPage.data`): `dns:ARecordResult` →
+    `dns:ARecordSummary`, `dns:AaaaRecordResult` → `dns:AaaaRecordSummary`,
+    `dns:CnameRecordResult` → `dns:CnameRecordSummary`,
+    `dns:ForwardDomainResult` → `dns:ForwardDomainSummary`,
+    `dns:MxRecordResult` → `dns:MxRecordSummary`, `dns:SrvRecordResult` →
+    `dns:SrvRecordSummary`, `dns:TxtRecordResult` → `dns:TxtRecordSummary`.
+  - `firewall:listMatchingLists` (`unifi:firewall:MatchingListPage.data`):
+    `firewall:Ipv4MatchingListResult` → `firewall:Ipv4MatchingListSummary`,
+    `firewall:Ipv6MatchingListResult` → `firewall:Ipv6MatchingListSummary`,
+    `firewall:PortMatchingListResult` → `firewall:PortMatchingListSummary`.
+  - `firewall:listPolicies` (`unifi:firewall:PolicyPage.data`):
+    `firewall:PolicyResult` → `firewall:PolicySummary`.
+
+  The naming lint's new `list-item` rule (never allowlisted) fails a list
+  whose item is named `<X>Result` or as a resource.
 
 ### Added
 

@@ -105,6 +105,23 @@ func TestLeakLintCatchesMutations(t *testing.T) {
 			f.ReturnType = &pschema.ReturnTypeSpec{TypeSpec: &pschema.TypeSpec{Ref: "#/types/unifi:firewall:PolicyPage"}}
 			p.Functions["unifi:dns:listRecords"] = f
 		},
+		// A list item is <X>Summary: <X>Result is a getter's answer alone.
+		"list union item named Result": func(p *pschema.PackageSpec) {
+			pageItems(p, "unifi:dns:RecordPage", func(items *pschema.TypeSpec) {
+				items.OneOf = append([]pschema.TypeSpec{}, items.OneOf...)
+				items.OneOf[0] = pschema.TypeSpec{Ref: "#/types/unifi:dns:ARecordResult"}
+			})
+		},
+		"list item named Result": func(p *pschema.PackageSpec) {
+			pageItems(p, "unifi:firewall:PolicyPage", func(items *pschema.TypeSpec) {
+				items.Ref = "#/types/unifi:firewall:PolicyResult"
+			})
+		},
+		"list item named as its resource": func(p *pschema.PackageSpec) {
+			pageItems(p, "unifi:firewall:PolicyPage", func(items *pschema.TypeSpec) {
+				items.Ref = "#/types/unifi:firewall:Policy"
+			})
+		},
 		"list not plural":  renameFn("unifi:dns:listRecords", "unifi:dns:listRecord"),
 		"no function verb": renameFn("unifi:dns:listRecords", "unifi:dns:records"),
 		"digit enum value": func(p *pschema.PackageSpec) {
@@ -114,6 +131,9 @@ func TestLeakLintCatchesMutations(t *testing.T) {
 			p.Types["unifi:device:PoeStandard"] = ct
 		},
 	}
+	// Each list mutation must be caught by the list-item rule itself, not
+	// only by some other rule a type change happens to trip.
+	listItemCases := map[string]bool{"list union item named Result": true, "list item named Result": true, "list item named as its resource": true}
 	if errs := LeakAllowlistErrors(loadGoldenSchema(t), allow, false); len(errs) != 0 {
 		t.Fatalf("the baseline is not clean: %s", strings.Join(errs, "; "))
 	}
@@ -130,6 +150,25 @@ func TestLeakLintCatchesMutations(t *testing.T) {
 					t.Errorf("not reported as a leak: %s", e)
 				}
 			}
+			if listItemCases[name] && !strings.Contains(strings.Join(errs, "\n"), "leak: "+RuleListItem+" ") {
+				t.Errorf("not reported under %s: %s", RuleListItem, strings.Join(errs, "; "))
+			}
 		})
 	}
+}
+
+// pageItems edits the item type of a list page's data in place.
+func pageItems(p *pschema.PackageSpec, page string, edit func(*pschema.TypeSpec)) {
+	ct := p.Types[page]
+	props := map[string]pschema.PropertySpec{}
+	for k, v := range ct.Properties {
+		props[k] = v
+	}
+	data := props["data"]
+	items := *data.Items
+	edit(&items)
+	data.Items = &items
+	props["data"] = data
+	ct.Properties = props
+	p.Types[page] = ct
 }

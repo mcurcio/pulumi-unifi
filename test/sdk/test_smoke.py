@@ -117,7 +117,7 @@ def test_variant_union_outputs_reduce_to_their_variant():
                    "metadata": {"origin": "USER_DEFINED"}}], "count": 1, "offset": 0, "limit": 25, "totalCount": 1},
         lambda k: k, lists.ListRecordsResult)
     item = page.data[0]
-    assert type(item).__name__ == "ARecordResult" and item.ipv4_address == "192.0.2.1", (type(item), item)
+    assert type(item).__name__ == "ARecordSummary" and item.ipv4_address == "192.0.2.1", (type(item), item)
 
 
 def test_getters_take_id():

@@ -43,7 +43,8 @@ pulumi.export("record_domain", record.domain)
 
 A data source can feed a resource, and a resource's id can feed a data source.
 This creates a record, reads it back by its id, and lists every DNS record of
-the site; each listed item is typed as its own kind (A, AAAA, CNAME, ...):
+the site; each listed item is typed as its own kind (`ARecordSummary`,
+`AaaaRecordSummary`, `CnameRecordSummary`, ...):
 
 ```python
 import pulumi

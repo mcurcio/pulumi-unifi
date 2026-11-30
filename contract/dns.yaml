@@ -135,6 +135,7 @@ types:
       metadata: {type: 'index:UserDefinedEntityMetadata', required: true}
       ttlSeconds: {type: integer, required: true}
       type: {type: string, required: true, const: A_RECORD, default: A_RECORD}
+  ARecordSummary: {description: A DNS A record as a list answers it., fieldsOf: ARecordResult}
   AaaaRecordResult:
     fields:
       domain: {type: string, required: true}
@@ -144,6 +145,7 @@ types:
       metadata: {type: 'index:UserDefinedEntityMetadata', required: true}
       ttlSeconds: {type: integer, required: true}
       type: {type: string, required: true, const: AAAA_RECORD, default: AAAA_RECORD}
+  AaaaRecordSummary: {description: A DNS AAAA record as a list answers it., fieldsOf: AaaaRecordResult}
   CnameRecordResult:
     fields:
       domain: {type: string, required: true}
@@ -153,6 +155,7 @@ types:
       targetDomain: {type: string, required: true}
       ttlSeconds: {type: integer, required: true}
       type: {type: string, required: true, const: CNAME_RECORD, default: CNAME_RECORD}
+  CnameRecordSummary: {description: A DNS CNAME record as a list answers it., fieldsOf: CnameRecordResult}
   ForwardDomainResult:
     fields:
       domain: {type: string, required: true}
@@ -161,6 +164,7 @@ types:
       ipAddress: {type: string, required: true}
       metadata: {type: 'index:UserDefinedEntityMetadata', required: true}
       type: {type: string, required: true, const: FORWARD_DOMAIN, default: FORWARD_DOMAIN}
+  ForwardDomainSummary: {description: A DNS forward domain as a list answers it., fieldsOf: ForwardDomainResult}
   MxRecordResult:
     fields:
       domain: {type: string, required: true}
@@ -170,6 +174,7 @@ types:
       metadata: {type: 'index:UserDefinedEntityMetadata', required: true}
       priority: {type: integer, required: true}
       type: {type: string, required: true, const: MX_RECORD, default: MX_RECORD}
+  MxRecordSummary: {description: A DNS MX record as a list answers it., fieldsOf: MxRecordResult}
   RecordPage:
     fields:
       count: {type: integer, required: true}
@@ -177,13 +182,13 @@ types:
         type: list
         items:
           oneOf:
-            - ARecordResult
-            - AaaaRecordResult
-            - CnameRecordResult
-            - ForwardDomainResult
-            - MxRecordResult
-            - SrvRecordResult
-            - TxtRecordResult
+            - ARecordSummary
+            - AaaaRecordSummary
+            - CnameRecordSummary
+            - ForwardDomainSummary
+            - MxRecordSummary
+            - SrvRecordSummary
+            - TxtRecordSummary
           discriminator: type
         required: true
       totalCount: {type: integer, required: true}
@@ -200,6 +205,7 @@ types:
       service: {type: string, required: true}
       type: {type: string, required: true, const: SRV_RECORD, default: SRV_RECORD}
       weight: {type: integer, required: true}
+  SrvRecordSummary: {description: A DNS SRV record as a list answers it., fieldsOf: SrvRecordResult}
   TxtRecordResult:
     fields:
       domain: {type: string, required: true}
@@ -208,3 +214,4 @@ types:
       metadata: {type: 'index:UserDefinedEntityMetadata', required: true}
       text: {type: string, required: true}
       type: {type: string, required: true, const: TXT_RECORD, default: TXT_RECORD}
+  TxtRecordSummary: {description: A DNS TXT record as a list answers it., fieldsOf: TxtRecordResult}

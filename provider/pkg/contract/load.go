@@ -57,6 +57,9 @@ func Load(root string) (*Package, error) {
 		}
 		p.Modules[m.Module] = m
 	}
+	if errs := p.resolveFieldsOf(); len(errs) > 0 {
+		return nil, fmt.Errorf("contract: %s", strings.Join(errs, "; "))
+	}
 	if files, err = yamlFiles(bdir); err != nil {
 		return nil, err
 	}

@@ -713,7 +713,7 @@ build, one schema, one plugin, one SDK and one token scheme.
 - **API naming review** (after the variant unions; the owner's "fix any poorly named API
   interfaces", pre-v1). Every public name is given by a rule, as data and gen passes, and the leak
   lint holds the rules (`module-word`, `noise-word`, `repeated-word`, `acronym-case`,
-  `getter-result`, `getter-id`, `list-result`, `function-verb`, `enum-value-name`; never
+  `getter-result`, `getter-id`, `list-result`, `list-item`, `function-verb`, `enum-value-name`; never
   allowlisted, mutation-tested in `TestLeakLintCatchesMutations`):
   - **Types** (`pass_type_names.go`, after R7): `mappings.yaml publicSurface.typeNames` (keyed by
     the R7 token) names what no rule derives (enums named for their value: `firewall:Weekday`,
@@ -726,7 +726,13 @@ build, one schema, one plugin, one SDK and one token scheme.
     `acl:Ipv4RuleNetworkEndpointFilter`), R2 drops the module word (the collision §14.1 kept the
     prefix for is now the `Result` suffix), an enum's trailing `Item` goes and a doubled word is
     said once. One concept has one base name: the spec's `...Detail` (input and get) and
-    `...Overview` (list item) are `<X>` and `<X>Summary`. The module's own entity keeps its word
+    `...Overview` (list item) are `<X>` and `<X>Summary`. A list item is never `<X>Result`
+    (owner decision N1, 2026-11-29: `<X>Result` only means a getter's answer): where the spec
+    lists the getter's own shape (`acl:listRules`, `dns:listRecords`,
+    `firewall:listMatchingLists`, `firewall:listPolicies`) the item is a `<X>Summary` with the
+    same fields (`dns:ARecordSummary` of `dns:ARecordResult`, the contract's `fieldsOf:`); a
+    read-only kind's item stays `<X>` where its getter answers the same shape (`device:LocalLag`).
+    The `list-item` rule holds it. The module's own entity keeps its word
     in a role (`client:ClientPage`, `device:DeviceSummary`). Types no resource or function reaches
     are dropped (`index:FirewallZonesPage`, `index:HotspotVoucherDetailPage`: the spec has no
     list function for them). Model kinds' types are named by property path, so a renamed field's

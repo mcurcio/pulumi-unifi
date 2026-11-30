@@ -33,6 +33,7 @@ const (
 	RuleGetterResult  = "getter-result"   // a getter's result not named <X>Result / <X>
 	RuleGetterID      = "getter-id"       // a getter keyed by an input other than id
 	RuleListResult    = "list-result"     // a list not named list<Plural> / its page not <Singular>Page
+	RuleListItem      = "list-item"       // a list item named <X>Result (a getter's answer) or <X> for a resource <X>, not <X>Summary
 	RuleFunctionVerb  = "function-verb"   // a function that is neither get<X> nor list<Plural>
 	RuleEnumValueName = "enum-value-name" // an enum value name no SDK can spell
 	RuleDomain        = "domain"          // a function description that does not name its module's domain
@@ -312,8 +313,10 @@ func LintPublicSurface(pkg pschema.PackageSpec) []Violation {
 
 // functionNaming is R5 and §2.4/§2.6 over one function: get<X> returns
 // <X>Result (a resource <X> in its module) or <X>, and is keyed by `id`
-// alone (plus the optional siteId); list<Plural> returns <Singular>Page;
-// nothing else is a function name.
+// alone (plus the optional siteId); list<Plural> returns <Singular>Page,
+// whose items are never <X>Result (a getter's answer alone; the item that
+// summarizes it is <X>Summary) nor named as a resource; nothing else is a
+// function name.
 func functionNaming(pkg pschema.PackageSpec, tok string, f pschema.FunctionSpec, add func(rule, subject, f string, a ...any)) {
 	_, short := splitToken(tok)
 	m := funcVerbRE.FindStringSubmatch(short)
@@ -349,7 +352,33 @@ func functionNaming(pkg pschema.PackageSpec, tok string, f pschema.FunctionSpec,
 		if want := "unifi:" + mod + ":" + singular(x) + "Page"; rt != want {
 			add(RuleListResult, tok, "returns %s, not %s", rt, want)
 		}
+		for _, it := range listItemTypes(pkg, rt) {
+			_, n := splitToken(it)
+			_, isResource := pkg.Resources[it]
+			if x, ok := strings.CutSuffix(n, "Result"); ok || isResource {
+				if !ok {
+					x = n
+				}
+				add(RuleListItem, tok, "lists %s, not %sSummary (<X>Result is a getter's answer)", it, x)
+			}
+		}
 	}
+}
+
+// listItemTypes are the type tokens a list's page holds: its data's items,
+// a named type or each member of a union.
+func listItemTypes(pkg pschema.PackageSpec, page string) []string {
+	data, ok := pkg.Types[page].Properties["data"]
+	if !ok || data.Items == nil {
+		return nil
+	}
+	var out []string
+	for _, ts := range append([]pschema.TypeSpec{*data.Items}, data.Items.OneOf...) {
+		if ref, ok := strings.CutPrefix(ts.Ref, "#/types/"); ok {
+			out = append(out, ref)
+		}
+	}
+	return out
 }
 
 // nameWordsOf returns the backend words among a name's camel-case words.

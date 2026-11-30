@@ -302,6 +302,7 @@ types:
         required: true
       name: {type: string, required: true}
       type: {type: string, required: true, const: IPV4_ADDRESSES, default: IPV4_ADDRESSES}
+  Ipv4MatchingListSummary: {description: A firewall IPv4 matching list as a list answers it., fieldsOf: Ipv4MatchingListResult}
   Ipv4ProtocolName:
     enum: string
     values:
@@ -361,6 +362,7 @@ types:
         required: true
       name: {type: string, required: true}
       type: {type: string, required: true, const: IPV6_ADDRESSES, default: IPV6_ADDRESSES}
+  Ipv6MatchingListSummary: {description: A firewall IPv6 matching list as a list answers it., fieldsOf: Ipv6MatchingListResult}
   Ipv6ProtocolName:
     enum: string
     values:
@@ -394,7 +396,7 @@ types:
       data:
         type: list
         items:
-          oneOf: [Ipv4MatchingListResult, Ipv6MatchingListResult, PortMatchingListResult]
+          oneOf: [Ipv4MatchingListSummary, Ipv6MatchingListSummary, PortMatchingListSummary]
           discriminator: type
         required: true
       limit: {type: integer, required: true}
@@ -590,7 +592,7 @@ types:
   PolicyPage:
     fields:
       count: {type: integer, required: true}
-      data: {type: list, items: {type: PolicyResult}, required: true}
+      data: {type: list, items: {type: PolicySummary}, required: true}
       limit: {type: integer, required: true}
       offset: {type: integer, required: true}
       totalCount: {type: integer, required: true}
@@ -712,6 +714,7 @@ types:
         required: true
       matchOpposite: {type: boolean, required: true}
       type: {type: string, required: true, const: IP_ADDRESSES, default: IP_ADDRESSES}
+  PolicySummary: {description: A firewall policy as a list answers it., fieldsOf: PolicyResult}
   PolicyVpnServerFilter:
     fields:
       matchOpposite: {type: boolean, required: true}
@@ -725,6 +728,7 @@ types:
         required: true
       name: {type: string, required: true}
       type: {type: string, required: true, const: PORTS, default: PORTS}
+  PortMatchingListSummary: {description: A firewall port matching list as a list answers it., fieldsOf: PortMatchingListResult}
   Region:
     enum: string
     values:

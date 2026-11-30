@@ -131,9 +131,14 @@
             }
           }
         },
-        "fields": {"$ref": "#/$defs/fields"}
+        "fields": {"$ref": "#/$defs/fields"},
+        "fieldsOf": {
+          "$ref": "#/$defs/typeName",
+          "description": "An object type of this module whose fields this type has (the same fields, order and text), under its own name: a list item that answers what the getter answers (<X>Summary of <X>Result). It declares no fields or enum of its own."
+        }
       },
-      "dependentRequired": {"enum": ["values"], "values": ["enum"]}
+      "dependentRequired": {"enum": ["values"], "values": ["enum"]},
+      "not": {"anyOf": [{"required": ["fieldsOf", "fields"]}, {"required": ["fieldsOf", "enum"]}]}
     },
     "field": {
       "type": "object",

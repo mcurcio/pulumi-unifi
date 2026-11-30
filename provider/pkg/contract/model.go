@@ -117,6 +117,12 @@ type Type struct {
 	Enum   string      `yaml:"enum,omitempty"`
 	Values []EnumValue `yaml:"values,omitempty"`
 	Fields Fields      `yaml:"fields,omitempty"`
+	// FieldsOf names an object type of the same module whose fields this
+	// type has: the same fields, in the same order, with the same text (a
+	// list item that answers what the getter answers: <X>Summary of
+	// <X>Result). Load copies them into Fields, so every reader sees them;
+	// their description locations stay the source's (DocLocations).
+	FieldsOf string `yaml:"fieldsOf,omitempty"`
 }
 
 // EnumValue is one value of an enum.
