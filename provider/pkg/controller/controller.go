@@ -64,11 +64,10 @@ func New(c Config) *Client {
 		Sleep: time.Sleep, MaxRetries: 3}
 }
 
-// Transport is the one TLS policy of a controller connection: the
-// framework's inner *http.Transport settings, with TLS verification off only
-// when insecure (allowInsecure). The framework's client uses it too
-// (provider/pkg/provider, allowInsecure), so the two clients differ only in
-// the framework's own 429 wrapper.
+// Transport is the one TLS policy of a controller connection: Go's default
+// *http.Transport settings, with TLS verification off only when insecure
+// (allowInsecure). The 429 retry is the client's own (do), so it holds with
+// either.
 func Transport(insecure bool) *http.Transport {
 	t := &http.Transport{
 		Proxy:                 http.ProxyFromEnvironment,
@@ -284,41 +283,3 @@ func newError(method, url string, status int, raw []byte) *Error {
 	}
 	return e
 }
-
-// RetryTransport wraps a transport with the client's 429 policy (up to
-// MaxRetries retries, honouring Retry-After, capped at 30 s), for a client
-// this package does not build: the framework's, whose own 429 wrapper is lost
-// when allowInsecure replaces its transport. A request whose body cannot be
-// replayed is sent once.
-func RetryTransport(inner http.RoundTripper) http.RoundTripper {
-	return &retryTransport{inner: inner, sleep: time.Sleep, max: 3}
-}
-
-type retryTransport struct {
-	inner http.RoundTripper
-	sleep func(time.Duration)
-	max   int
-}
-
-func (t *retryTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	for attempt := 0; ; attempt++ {
-		resp, err := t.inner.RoundTrip(req)
-		if err != nil || resp.StatusCode != http.StatusTooManyRequests || attempt >= t.max || req.Body != nil && req.GetBody == nil {
-			return resp, err
-		}
-		io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
-		resp.Body.Close()
-		t.sleep(retryAfter(resp.Header.Get("Retry-After"), attempt))
-		if req.GetBody != nil {
-			b, err := req.GetBody()
-			if err != nil {
-				return nil, err
-			}
-			req = req.Clone(req.Context())
-			req.Body = b
-		}
-	}
-}
-
-// Unwrap returns the wrapped transport (the TLS policy).
-func (t *retryTransport) Unwrap() http.RoundTripper { return t.inner }
