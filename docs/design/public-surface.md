@@ -640,6 +640,9 @@ Each is a shape fix, not a backend leak, and each removes lines from the leak al
   **Decided 2026-11-29: keep both names.**
 - **D3 CI and fork PRs.** Fork PRs can restore base-branch caches; either fork PRs download from the
   vendor URL, or they skip the model-dependent jobs.
+  **Decided 2026-11-29: skip them on a fork PR, with a notice** (`.github/workflows/ci.yml`: the
+  model-dependent steps are skipped and a `::notice::` says they run once a maintainer pushes the
+  branch; the model-free contract jobs run).
 
 ## 13. Corrections recorded
 

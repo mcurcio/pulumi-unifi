@@ -13,6 +13,9 @@ name: Docs
 # public-surface.md I1: the same schema the plugin serves and the SDK is built
 # from), never from a second, model-free variant. Publishing its names is owner
 # decision D1, decided 2026-11-29: publish.
+#
+# The build needs the pinned model, so it does not run on a pull request from
+# a fork (owner decision D3; ci.yml's header and its fork-pr-notice job).
 on:
   pull_request:
   push:
@@ -29,6 +32,8 @@ env:
 
 jobs:
   build:
+    # Model-dependent: not on a fork's pull request (D3; see the header).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

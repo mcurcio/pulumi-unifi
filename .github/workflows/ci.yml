@@ -13,6 +13,15 @@ name: CI
 #                     (§6; make generate runs it too, this job names it).
 # The scheduled spec-bump report (what a newer spec would offer) is its own
 # workflow, spec-bump.yml: it bumps nothing.
+#
+# Fork pull requests (owner decision D3, docs/design/public-surface.md §12):
+# the jobs that need the pinned model (test, determinism, sdk-smoke, conform,
+# test-mock; and docs.yml's build) do not run on a pull request from a fork,
+# because a cache miss there would download the vendor installer. Each such
+# job's `if:` skips it (a skipped required check does not block), and the
+# fork-pr-notice job says so with a ::notice::. They run once a maintainer
+# pushes the branch to this repository. The model-free jobs (contract,
+# contract-delta) run on every pull request.
 on:
   push:
     branches: [main]
@@ -30,9 +39,18 @@ env:
   UOS_MODEL_ARG: UOS_MODEL=build/uos/model.json
 
 jobs:
+  # A fork's pull request: the model-dependent jobs are skipped (header, D3).
+  fork-pr-notice:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "::notice title=Model-dependent checks skipped::This pull request comes from a fork, so the checks that need the pinned UniFi OS Server model (test, determinism, sdk-smoke, conform, test-mock, docs build) were skipped. They run after a maintainer pushes the branch to this repository. The model-free contract checks (contract, contract-delta) ran."
+
   # No-Docker default gate: codegen determinism + sanitization + fix-layer guards
   # + provider callbacks + token-set drift, plus vet and gofmt.
   test:
+    # Model-dependent: not on a fork's pull request (D3; see the header).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -78,6 +96,8 @@ jobs:
   # surface.json in-process, but the SDK is produced out-of-process by `pulumi
   # package gen-sdk`).
   determinism:
+    # Model-dependent: not on a fork's pull request (D3; see the header).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -123,6 +143,8 @@ jobs:
   # Python SDK smoke test (E-M4.5): regenerate, install, import, assert the class
   # set incl. a discriminated variant.
   sdk-smoke:
+    # Model-dependent: not on a fork's pull request (D3; see the header).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -216,6 +238,8 @@ jobs:
   # the version pins). The advisory proposals (what the pinned inputs offer
   # that the contract does not take) go to the job summary.
   conform:
+    # Model-dependent: not on a fork's pull request (D3; see the header).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -248,6 +272,8 @@ jobs:
   # Tier-1 mock tier (Docker): read + write dispatch through the real provider over
   # TLS against the Prism mock. Separate job because it needs Docker.
   test-mock:
+    # Model-dependent: not on a fork's pull request (D3; see the header).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
