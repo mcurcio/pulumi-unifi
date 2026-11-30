@@ -181,7 +181,7 @@ step with raw HTTP against the official API (docs/design/private-binding.md
 9. **migration proof** (docs/design/public-surface.md §8 step 7): the provider of
    `E2E_MIGRATE_FROM` (default in `make test-live`: the last commit before the one
    public surface, built in a throwaway worktree; or `E2E_OLD_BIN` + `E2E_OLD_SDK`)
-   creates a stack of `cli/migrate` (a DNS record, an ACL rule and its ordering, a
+   creates a stack of `cli/migrate` (a DNS record, an unmanaged network, an ACL rule and its ordering, a
    QoS rule, a bandwidth profile and a broadcast that sets the per-band settings
    under their former names `24`/`5`/`6`) with the old tokens and `official:`/`private:`
    ids; the one provider then previews every step as `same`, runs `up

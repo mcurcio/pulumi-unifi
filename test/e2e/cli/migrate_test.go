@@ -52,6 +52,7 @@ func migration(t *testing.T, p *cli, a *api, base map[string]string, work, prefi
 	ids := stackIDs(t, oldP, "migrate")
 	st := oldP.Must("stack", "export", "-s", "migrate")
 	for _, tok := range []string{"unifi:sites/v1:AclRuleIpv4", "unifi:sites/v1:AclRuleOrdering", "unifi:sites/v1:DnsARecord",
+		"unifi:sites/v1:ManagedNetworkUnmanaged",
 		"unifi:network:QosRule", "unifi:network:UserGroup", "unifi:sites/v1:WifiBroadcastStandard",
 		"unifi:network:ApGroup", "unifi:network:FirewallAppBlock", "unifi:network:SettingNtp"} {
 		if !strings.Contains(st, "::"+tok+"::") {
@@ -81,7 +82,8 @@ func migration(t *testing.T, p *cli, a *api, base map[string]string, work, prefi
 		t.Errorf("up with the new SDK: %s\n%s", m, tail(out, 20))
 	}
 	st = newP.Must("stack", "export", "-s", "migrate")
-	for _, tok := range []string{"unifi:acl:Ipv4Rule", "unifi:acl:RuleOrdering", "unifi:dns:ARecord", "unifi:qos:Rule", "unifi:qos:BandwidthProfile",
+	for _, tok := range []string{"unifi:acl:Ipv4Rule", "unifi:acl:RuleOrdering", "unifi:dns:ARecord", "unifi:network:UnmanagedNetwork",
+		"unifi:qos:Rule", "unifi:qos:BandwidthProfile",
 		"unifi:wifi:StandardBroadcast", "unifi:wifi:ApGroup", "unifi:firewall:AppBlock", "unifi:system:NtpSettings"} {
 		if !strings.Contains(st, "::"+tok+"::") {
 			t.Errorf("after up the state holds no %s", tok)
@@ -103,7 +105,8 @@ func migration(t *testing.T, p *cli, a *api, base map[string]string, work, prefi
 	// 3. refresh normalizes the ids; then nothing to change.
 	newP.Must("refresh", "--yes", "--skip-preview", "-s", "migrate")
 	norm := resourceIDs(t, newP, "migrate")
-	want := map[string]string{"order": a.site, "rule": ids["rule"], "rec": ids["rec"], "ssid": ids["ssid"], "ssid6": ids["ssid6"], "ntp": a.site}
+	want := map[string]string{"order": a.site, "rule": ids["rule"], "rec": ids["rec"], "net": ids["net"], "ssid": ids["ssid"],
+		"ssid6": ids["ssid6"], "ntp": a.site}
 	for _, k := range modelKeys {
 		if k != "ntp" {
 			want[k] = strings.TrimPrefix(ids[k], "private:")

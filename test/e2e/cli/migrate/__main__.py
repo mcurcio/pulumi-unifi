@@ -9,7 +9,8 @@ aliases move every resource to its new token in place.
 
   prefix  unique name prefix for this run (every object carries it)
 
-Covered: a framework kind (the A record), the ACL rule order (engine,
+Covered: official collections (the A record, an unmanaged network: served by
+the framework before contract-first.md §8 step 4), the ACL rule order (engine,
 site-keyed), a v2 model kind (the QoS rule), a classic model kind (the
 bandwidth profile, formerly UserGroup), an ACL rule the order lists, and a
 broadcast (a throwaway SSID) that sets the per-band settings, whose property
@@ -51,6 +52,7 @@ if legacy:
     order = v1.AclRuleOrdering("order", ordered_acl_rule_ids=[rule.id])
     rec = v1.DnsARecord("rec", domain=f"{prefix}-mig.example.invalid", ipv4_address="192.0.2.10",
                         ttl_seconds=300, enabled=True)
+    lan = v1.ManagedNetworkUnmanaged("net", name=f"{prefix}-mig-net", enabled=True, vlan_id=3030)
     qos = net.QosRule(
         "qos", name=f"{prefix}-mig-qos", objective="LIMIT",
         schedule=net.QosRuleScheduleArgs(mode="ALWAYS"),
@@ -85,6 +87,7 @@ else:
     order = acl.RuleOrdering("order", ordered_rule_ids=[rule.id])
     rec = dns.ARecord("rec", domain=f"{prefix}-mig.example.invalid", ipv4_address="192.0.2.10",
                       ttl_seconds=300, enabled=True)
+    lan = unifi.network.UnmanagedNetwork("net", name=f"{prefix}-mig-net", enabled=True, vlan_id=3030)
     qos = q.Rule(
         "qos", name=f"{prefix}-mig-qos", objective="LIMIT",
         schedule=q.RuleScheduleArgs(mode="ALWAYS"),
@@ -156,6 +159,6 @@ else:
         "ssid6", name=f"{prefix}-mig-ssid6", broadcasting_frequencies_ghz=[5, 6],
         handoff_suggestions_configuration=handoff6, **broadcast6)
 
-pulumi.export("ids", {"rule": rule.id, "order": order.id, "rec": rec.id, "qos": qos.id, "profile": profile.id,
+pulumi.export("ids", {"rule": rule.id, "order": order.id, "rec": rec.id, "net": lan.id, "qos": qos.id, "profile": profile.id,
                       "ssid": ssid.id, "apg": apg.id, "fab": fab.id, "ntp": ntp.id,
                       "qos2": qos2.id, "qos3": qos3.id, "qos4": qos4.id, "ssid6": ssid6.id})
