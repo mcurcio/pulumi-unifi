@@ -1,0 +1,134 @@
+name: Spec bump report
+
+# The spec-bump proposal report (docs/design/contract-first.md §6.1, §8 step
+# 6): what the newest beezly/unifi-apis capture of the official API would
+# offer the contract, and which bindings it would break. It bumps nothing:
+# no pin, no contract, no commit, no pull request (read-only permissions).
+# A person reads the report and, to take a proposal, edits openapi/pin.env,
+# contract/ and bindings/ in a pull request of their own, which the required
+# CI gates (conform, contract-delta) then check.
+#
+# The report holds names, paths, types and values only (owner decision D1);
+# the fetched spec, the model and the installer are never uploaded.
+on:
+  schedule:
+    - cron: "17 5 * * 1" # Mondays, 05:17 UTC
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "A spec version to report on (unifi-network/<version>.json); empty: the newest"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  GO_VERSION: "1.26"
+  SPEC_REPO: beezly/unifi-apis
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: provider/go.sum
+      # The pinned model, as in ci.yml: the candidate spec is checked against
+      # the pinned model, so a newer Network version's model kinds are not
+      # in the report (their pins move with uos/pin.env).
+      - name: restore the pinned model
+        id: uos-model
+        uses: actions/cache@v4
+        with:
+          path: build/uos/model.json
+          key: uos-model-${{ hashFiles('uos/pin.env', 'openapi/pin.env', 'provider/pkg/uos/*.go', 'provider/pkg/kind/*.go') }}
+      - name: extract the model (cache miss)
+        if: steps.uos-model.outputs.cache-hit != 'true'
+        run: make uos-model
+      - name: build the generator
+        run: make gen
+      - name: fetch the candidate spec
+        id: spec
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WANT: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          . openapi/pin.env
+          sha=$(gh api "repos/$SPEC_REPO/commits/HEAD" --jq .sha)
+          if [ -n "$WANT" ]; then
+            version="$WANT"
+          else
+            version=$(gh api "repos/$SPEC_REPO/contents/unifi-network?ref=$sha" --jq '.[].name' |
+              sed -n 's/^\([0-9][0-9.]*\)\.json$/\1/p' | sort -V | tail -n 1)
+          fi
+          case "$version" in ''|*[!0-9.]*) echo "no spec version found ($version)" >&2; exit 1 ;; esac
+          mkdir -p build/spec-bump
+          out="build/spec-bump/unifi-network-$version.json"
+          curl -fsSL "https://raw.githubusercontent.com/$SPEC_REPO/$sha/unifi-network/$version.json" -o "$out"
+          sum=$(sha256sum "$out" | awk '{print $1}')
+          {
+            echo "SPEC_REPO=$SPEC_REPO"
+            echo "SPEC_SHA=$sha"
+            echo "SPEC_VERSION=$version"
+            echo "SPEC_SHA256=$sum"
+            echo "PINNED_VERSION=$SPEC_VERSION"
+            echo "PINNED_SHA=$SPEC_SHA"
+          } > build/spec-bump/candidate.env
+          echo "path=$out" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "pinned=$SPEC_VERSION" >> "$GITHUB_OUTPUT"
+      # Conformance against the candidate: a failure is the report's news
+      # (a binding the newer spec would break, or the version pins it moves),
+      # never the job's, so the report is always uploaded.
+      - name: conform against the candidate
+        id: conform
+        env:
+          SPEC: ${{ steps.spec.outputs.path }}
+        run: |
+          set +e
+          bin/pulumi-gen-unifi -candidate -spec="$SPEC" -model=build/uos/model.json conform > build/spec-bump/conform.txt 2>&1
+          echo "exit=$?" >> "$GITHUB_OUTPUT"
+          cat build/spec-bump/conform.txt
+          exit 0
+      - name: propose against the candidate
+        env:
+          SPEC: ${{ steps.spec.outputs.path }}
+        run: |
+          set +e
+          bin/pulumi-gen-unifi -candidate -spec="$SPEC" -model=build/uos/model.json -out=build/spec-bump propose
+          test -s build/spec-bump/proposals.md
+      - name: summary
+        env:
+          VERSION: ${{ steps.spec.outputs.version }}
+          PINNED: ${{ steps.spec.outputs.pinned }}
+          CONFORM_EXIT: ${{ steps.conform.outputs.exit }}
+        run: |
+          {
+            echo "## Spec bump report: $VERSION (pinned: $PINNED)"
+            echo
+            if [ "$CONFORM_EXIT" = 0 ]; then
+              echo "Every binding resolves against $VERSION."
+            else
+              echo "Conformance against $VERSION fails (the version pins always do on another version):"
+              echo
+              echo '```'
+              cat build/spec-bump/conform.txt
+              echo '```'
+            fi
+            echo
+            cat build/spec-bump/proposals.md
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: upload the report
+        uses: actions/upload-artifact@v4
+        with:
+          name: spec-bump-report-${{ steps.spec.outputs.version }}
+          path: |
+            build/spec-bump/proposals.md
+            build/spec-bump/proposals.json
+            build/spec-bump/conform.txt
+            build/spec-bump/candidate.env
+          if-no-files-found: error
