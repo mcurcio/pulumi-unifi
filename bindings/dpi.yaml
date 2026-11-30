@@ -1,5 +1,5 @@
 # The wire facts of the dpi module (docs/design/contract-first.md §4.2), keyed by the public names of contract/dpi.yaml (C2).
 module: dpi
 functions:
-  listApplicationCategories: {runtime: engine, api: official, path: /v1/dpi/categories}
-  listApplications: {runtime: engine, api: official, path: /v1/dpi/applications}
+  listApplicationCategories: {api: official, path: /v1/dpi/categories}
+  listApplications: {api: official, path: /v1/dpi/applications}

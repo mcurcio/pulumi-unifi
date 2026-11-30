@@ -82,46 +82,23 @@ func (f *officialFake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // one site resolver makes no call.
 const lifecycleSite = "5f8a0c3e-0000-4000-8000-00000000a001"
 
-// The runtimes a lifecycle test runs on: the framework as it served the
-// official resources (the reference, referenceMetadata), and the plugin's
-// stack (dispatch → engine, which serves them since contract-first.md §8
-// step 4). Each correction holds on both.
-const (
-	onFramework = "framework"
-	onPlugin    = "plugin"
-)
-
-var runtimes = []string{onFramework, onPlugin}
-
-// eachRuntime runs test on each runtime, each against its own fake (mk).
-func eachRuntime(t *testing.T, mk func() *officialFake, test func(t *testing.T, rp pulumirpc.ResourceProviderServer, f *officialFake)) {
+// onPlugin runs test on the plugin's stack (dispatch → engine, the one
+// runtime since contract-first.md §8 step 5) against the fake mk makes.
+// The corrections were measured on the framework that served these kinds
+// before the engine, and held on both until it was removed.
+func onPlugin(t *testing.T, mk func() *officialFake, test func(t *testing.T, rp pulumirpc.ResourceProviderServer, f *officialFake)) {
 	t.Helper()
-	for _, rt := range runtimes {
-		t.Run(rt, func(t *testing.T) {
-			f := mk()
-			test(t, lifecycleProvider(t, f, rt), f)
-		})
-	}
+	f := mk()
+	test(t, lifecycleProvider(t, f), f)
 }
 
-// lifecycleProvider is the provider of the runtime rt configured against f
-// the way the Pulumi engine configures it (old inputs sent).
-func lifecycleProvider(t *testing.T, f *officialFake, rt string) pulumirpc.ResourceProviderServer {
+// lifecycleProvider is the plugin configured against f the way the Pulumi
+// engine configures it (old inputs sent).
+func lifecycleProvider(t *testing.T, f *officialFake) pulumirpc.ResourceProviderServer {
 	t.Helper()
 	srv := httptest.NewTLSServer(f)
 	t.Cleanup(srv.Close)
-	meta := readArtifact(t, "metadata.json")
-	if rt == onFramework {
-		meta = referenceMetadata(t)
-	}
-	rp, err := makeProvider(nil, "unifi", "0.0.0-test",
-		readArtifact(t, "schema.json"), readArtifact(t, "openapi_generated.yml"), meta)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if rt == onPlugin {
-		rp = wrapPlugin(t, rp)
-	}
+	rp := newPlugin(t)
 	if _, err := rp.Configure(context.Background(), &pulumirpc.ConfigureRequest{
 		SendsOldInputs: true, SendsOldInputsToDelete: true,
 		Variables: map[string]string{
@@ -182,7 +159,7 @@ func aRecord(ip string) map[string]any {
 // ipv4Address kept its old value and drift in it never showed (measured live:
 // unifi:dns:ARecord, drift step).
 func TestReadRefreshesVariantFields(t *testing.T) {
-	eachRuntime(t, func() *officialFake {
+	onPlugin(t, func() *officialFake {
 		return &officialFake{objs: map[string]map[string]any{"/" + recID: aRecord("192.0.2.99")}}
 	}, func(t *testing.T, rp pulumirpc.ResourceProviderServer, _ *officialFake) {
 		old := map[string]any{"type": "A_RECORD", "enabled": true, "domain": "a.test", "ipv4Address": "192.0.2.11", "ttlSeconds": 60}
@@ -208,7 +185,7 @@ func TestReadRefreshesVariantFields(t *testing.T) {
 // input: the import planned a replace and failed (measured live:
 // unifi:dns:ARecord, import step).
 func TestReadImportTakesRequiredInputs(t *testing.T) {
-	eachRuntime(t, func() *officialFake {
+	onPlugin(t, func() *officialFake {
 		return &officialFake{objs: map[string]map[string]any{"/" + recID: aRecord("192.0.2.11")}}
 	}, func(t *testing.T, rp pulumirpc.ResourceProviderServer, _ *officialFake) {
 		resp, err := rp.Read(context.Background(), &pulumirpc.ReadRequest{Id: recID, Urn: urn("unifi:dns:ARecord")})
@@ -231,7 +208,7 @@ func TestReadImportTakesRequiredInputs(t *testing.T) {
 // TestReadGoneIsDeleted: a read of an object deleted out of band reports it
 // gone (an empty id: Pulumi drops it from the state), not an error.
 func TestReadGoneIsDeleted(t *testing.T) {
-	eachRuntime(t, func() *officialFake { return &officialFake{objs: map[string]map[string]any{}} },
+	onPlugin(t, func() *officialFake { return &officialFake{objs: map[string]map[string]any{}} },
 		func(t *testing.T, rp pulumirpc.ResourceProviderServer, _ *officialFake) {
 			old := map[string]any{"type": "A_RECORD", "enabled": true, "domain": "a.test", "ipv4Address": "192.0.2.11", "ttlSeconds": 60}
 			resp, err := rp.Read(context.Background(), &pulumirpc.ReadRequest{Id: recID, Urn: urn("unifi:dns:ARecord"),
@@ -249,7 +226,7 @@ func TestReadGoneIsDeleted(t *testing.T) {
 // (measured live: the regression suite's destroy after an out-of-band delete
 // failed on the 404).
 func TestDeleteGoneSucceeds(t *testing.T) {
-	eachRuntime(t, func() *officialFake { return &officialFake{objs: map[string]map[string]any{}} },
+	onPlugin(t, func() *officialFake { return &officialFake{objs: map[string]map[string]any{}} },
 		func(t *testing.T, rp pulumirpc.ResourceProviderServer, _ *officialFake) {
 			old := map[string]any{"type": "A_RECORD", "enabled": true, "domain": "a.test", "ipv4Address": "192.0.2.11", "ttlSeconds": 60}
 			if _, err := rp.Delete(context.Background(), &pulumirpc.DeleteRequest{Id: recID, Urn: urn("unifi:dns:ARecord"),
@@ -268,7 +245,7 @@ func TestUpdateKeepsUnmanagedFields(t *testing.T) {
 	live := map[string]any{"type": "IPV4", "id": recID, "name": "a", "enabled": true, "action": "BLOCK",
 		"description": "set in the UI", "protocolFilter": []any{"TCP"}, "index": 0.0,
 		"metadata": map[string]any{"origin": "USER_DEFINED"}}
-	eachRuntime(t, func() *officialFake {
+	onPlugin(t, func() *officialFake {
 		return &officialFake{objs: map[string]map[string]any{"/" + recID: copyObj(live)}}
 	}, func(t *testing.T, rp pulumirpc.ResourceProviderServer, f *officialFake) {
 		old := map[string]any{"type": "IPV4", "name": "a", "enabled": true, "action": "BLOCK", "protocolFilter": []any{"TCP"}}
@@ -305,7 +282,7 @@ func TestUpdateKeepsUnmanagedFields(t *testing.T) {
 // the diff named no property, so a preview of a refreshed drift showed an
 // update of nothing: measured live, unifi:dns:ARecord drift step).
 func TestDiffAddAtLiveValueIsNoChange(t *testing.T) {
-	eachRuntime(t, func() *officialFake { return &officialFake{objs: map[string]map[string]any{}} },
+	onPlugin(t, func() *officialFake { return &officialFake{objs: map[string]map[string]any{}} },
 		func(t *testing.T, rp pulumirpc.ResourceProviderServer, _ *officialFake) {
 			live := map[string]any{"type": "IPV4", "id": recID, "name": "a", "enabled": true, "action": "BLOCK", "description": "d"}
 			old := map[string]any{"type": "IPV4", "name": "a", "enabled": true, "action": "BLOCK"}
@@ -339,7 +316,7 @@ func TestDiffAddAtLiveValueIsNoChange(t *testing.T) {
 // unifi:acl:Ipv4Rule).
 func TestImportByName(t *testing.T) {
 	const macID = "22222222-2222-4222-8222-222222222222"
-	eachRuntime(t, func() *officialFake {
+	onPlugin(t, func() *officialFake {
 		return &officialFake{coll: "/acl-rules", objs: map[string]map[string]any{
 			"/" + recID: {"type": "IPV4", "id": recID, "name": "web", "enabled": true, "action": "BLOCK", "index": 0.0},
 			"/" + macID: {"type": "MAC", "id": macID, "name": "web", "enabled": true, "action": "BLOCK", "networkIdFilter": "n", "index": 1.0},

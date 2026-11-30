@@ -2,7 +2,6 @@
 module: client
 resources:
   MemberGroup:
-    runtime: engine
     api: v2
     kind: network-members-group
     collection: network-members-group
@@ -19,13 +18,13 @@ resources:
       name: {type: string, constraints: {minLen: 1, maxLen: 100, nonEmpty: true}}
       type: {type: enum, enum: [CLIENTS, USERS]}
 functions:
-  getMemberGroup: {runtime: engine}
-  getTeleportClient: {runtime: engine, api: official, path: '/v1/sites/{siteId}/clients/{clientId}'}
-  getVoucher: {runtime: engine, api: official, path: '/v1/sites/{siteId}/hotspot/vouchers/{voucherId}'}
-  getVpnClient: {runtime: engine, api: official, path: '/v1/sites/{siteId}/clients/{clientId}'}
-  getWiredClient: {runtime: engine, api: official, path: '/v1/sites/{siteId}/clients/{clientId}'}
-  getWirelessClient: {runtime: engine, api: official, path: '/v1/sites/{siteId}/clients/{clientId}'}
-  listClients: {runtime: engine, api: official, path: '/v1/sites/{siteId}/clients'}
+  getMemberGroup: {}
+  getTeleportClient: {api: official, path: '/v1/sites/{siteId}/clients/{clientId}'}
+  getVoucher: {api: official, path: '/v1/sites/{siteId}/hotspot/vouchers/{voucherId}'}
+  getVpnClient: {api: official, path: '/v1/sites/{siteId}/clients/{clientId}'}
+  getWiredClient: {api: official, path: '/v1/sites/{siteId}/clients/{clientId}'}
+  getWirelessClient: {api: official, path: '/v1/sites/{siteId}/clients/{clientId}'}
+  listClients: {api: official, path: '/v1/sites/{siteId}/clients'}
 # The framework's name map: a public property whose wire name differs, and the former names state is still read through.
 propertyNames:
   dataUsageLimitMegabytes: {wire: dataUsageLimitMBytes, legacy: [dataUsageLimitMBytes]}

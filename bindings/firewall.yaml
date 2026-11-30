@@ -2,7 +2,6 @@
 module: firewall
 resources:
   AppBlock:
-    runtime: engine
     api: v2
     kind: firewall-app-blocks
     collection: firewall-app-blocks
@@ -34,59 +33,50 @@ resources:
       targetType: {wire: target_type, type: enum, enum: [APP_ID, APP_CATEGORY]}
       type: {type: enum, enum: [NETWORK, DEVICE]}
   Ipv4MatchingList:
-    runtime: engine
     api: official
     collection: /v1/sites/{siteId}/traffic-matching-lists
     itemPath: /v1/sites/{siteId}/traffic-matching-lists/{trafficMatchingListId}
     verbs: [create, read, update, delete]
     variant: {field: type, value: IPV4_ADDRESSES}
   Ipv6MatchingList:
-    runtime: engine
     api: official
     collection: /v1/sites/{siteId}/traffic-matching-lists
     itemPath: /v1/sites/{siteId}/traffic-matching-lists/{trafficMatchingListId}
     verbs: [create, read, update, delete]
     variant: {field: type, value: IPV6_ADDRESSES}
   Policy:
-    runtime: engine
     api: official
     collection: /v1/sites/{siteId}/firewall/policies
     itemPath: /v1/sites/{siteId}/firewall/policies/{firewallPolicyId}
     verbs: [create, read, update, delete]
   PortMatchingList:
-    runtime: engine
     api: official
     collection: /v1/sites/{siteId}/traffic-matching-lists
     itemPath: /v1/sites/{siteId}/traffic-matching-lists/{trafficMatchingListId}
     verbs: [create, read, update, delete]
     variant: {field: type, value: PORTS}
   Zone:
-    runtime: engine
     api: official
     collection: /v1/sites/{siteId}/firewall/zones
     itemPath: /v1/sites/{siteId}/firewall/zones/{firewallZoneId}
     verbs: [create, read, update, delete]
 functions:
-  getAppBlock: {runtime: engine}
+  getAppBlock: {}
   getIpv4MatchingList:
-    runtime: engine
     api: official
     path: /v1/sites/{siteId}/traffic-matching-lists/{trafficMatchingListId}
   getIpv6MatchingList:
-    runtime: engine
     api: official
     path: /v1/sites/{siteId}/traffic-matching-lists/{trafficMatchingListId}
   getPolicy:
-    runtime: engine
     api: official
     path: /v1/sites/{siteId}/firewall/policies/{firewallPolicyId}
   getPortMatchingList:
-    runtime: engine
     api: official
     path: /v1/sites/{siteId}/traffic-matching-lists/{trafficMatchingListId}
-  getZone: {runtime: engine, api: official, path: '/v1/sites/{siteId}/firewall/zones/{firewallZoneId}'}
-  listMatchingLists: {runtime: engine, api: official, path: '/v1/sites/{siteId}/traffic-matching-lists'}
-  listPolicies: {runtime: engine, api: official, path: '/v1/sites/{siteId}/firewall/policies'}
+  getZone: {api: official, path: '/v1/sites/{siteId}/firewall/zones/{firewallZoneId}'}
+  listMatchingLists: {api: official, path: '/v1/sites/{siteId}/traffic-matching-lists'}
+  listPolicies: {api: official, path: '/v1/sites/{siteId}/firewall/policies'}
 docs:
   resources.Policy.action: /components/schemas/Firewall policy action/description
   resources.Policy.connectionStateFilter: /components/schemas/Create or update firewall policy/properties/connectionStateFilter/description

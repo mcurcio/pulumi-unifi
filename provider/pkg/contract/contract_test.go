@@ -2,16 +2,13 @@ package contract
 
 // Gates of the contract (docs/design/contract-first.md §7.1, §8 step 2),
 // model-free: they load, validate and lint contract/ and bindings/, run the
-// leak and naming lints over the schema the contract emits, and compile
-// metadata.json. The contract is the generator's only input for the public
+// leak and naming lints over the schema the contract emits. The contract is
+// the generator's only input for the public
 // API (provider/pkg/unified), so there is no second author to compare with.
 
 import (
-	"bytes"
 	"os"
 	"path/filepath"
-	"strconv"
-	"strings"
 	"testing"
 
 	pschema "github.com/pulumi/pulumi/pkg/v3/codegen/schema"
@@ -119,23 +116,6 @@ func TestContractNoLeak(t *testing.T) {
 	}
 }
 
-func firstDiff(got, want []byte) string {
-	gl, wl := strings.Split(string(got), "\n"), strings.Split(string(want), "\n")
-	for i := 0; i < len(gl) || i < len(wl); i++ {
-		var g, w string
-		if i < len(gl) {
-			g = gl[i]
-		}
-		if i < len(wl) {
-			w = wl[i]
-		}
-		if g != w {
-			return "line " + strconv.Itoa(i+1) + ":\n  got:  " + g + "\n  want: " + w
-		}
-	}
-	return "(lengths differ)"
-}
-
 // TestContractEmitsUnionMapping: a union's discriminator mapping is the
 // members' own constants (no wire value in the field that holds it).
 func TestContractEmitsUnionMapping(t *testing.T) {
@@ -207,28 +187,6 @@ func TestContractDocsResolve(t *testing.T) {
 	}
 	if _, err := p.ResolveDocs(b); err != nil {
 		t.Fatal(err)
-	}
-}
-
-// TestContractCompilesMetadata: metadata.json, the framework's input, is
-// compiled from the bindings alone and is byte-identical to the committed
-// file (model-free; the framework serves it until step 5).
-func TestContractCompilesMetadata(t *testing.T) {
-	p := load(t)
-	m, err := p.Metadata()
-	if err != nil {
-		t.Fatal(err)
-	}
-	got, err := MarshalMetadata(m)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want, err := os.ReadFile(filepath.Join(repoRoot(t), "provider/cmd/pulumi-resource-unifi/metadata.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(got, want) {
-		t.Errorf("compile(bindings) is not the committed metadata.json\n%s", firstDiff(got, want))
 	}
 }
 

@@ -15,7 +15,7 @@ import (
 // singleton adopts on Create and is released on Delete with no request.
 func TestDispatcherClassicKinds(t *testing.T) {
 	ctx := context.Background()
-	d, _, srv := newDispatcher(t)
+	d, srv := newDispatcher(t)
 	t.Setenv("UNIFI_APIKEY", "")
 	t.Setenv("UNIFI_API_HOST", "")
 	if _, err := d.Configure(ctx, edgeConfig(srv, "default")); err != nil {

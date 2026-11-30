@@ -64,11 +64,10 @@ gen::
 	cd provider && go build $(LDFLAGS) -o $(BIN)/$(CODEGEN) ./cmd/pulumi-gen-$(PACK)
 
 # Run the one generate path (docs/design/contract-first.md §8 step 2): the
-# contract (contract/ + bindings/) is the only author of schema.json,
-# metadata.json and surface.json; the pinned spec and model feed conformance,
-# which runs first and stops the build on a binding that does not resolve,
-# the borrowed descriptions, and openapi_generated.yml (the framework's
-# runtime doc).
+# contract (contract/ + bindings/) is the only author of schema.json and
+# surface.json, the two files the plugin embeds; the pinned spec and model
+# feed conformance, which runs first and stops the build on a binding that
+# does not resolve, and the borrowed descriptions.
 generate_schema:: gen $(SPEC) $(UOS_MODEL)
 	$(BIN)/$(CODEGEN) -spec=$(SPEC) -model=$(UOS_MODEL) -out=$(GEN_DIR) schema
 
@@ -116,8 +115,7 @@ schema:: generate_schema
 # HARD read-only contract gate, model-free (docs/design/contract-first.md
 # §7.1): contract/ + bindings/ load, validate and pass their checks; the leak
 # and naming lints (and their mutation tests) over the schema the contract
-# emits; metadata.json compiles from the bindings byte for byte; the
-# convention linter and the docs-truth bijection (docs/api-standards.yaml <->
+# emits; the convention linter and the docs-truth bijection (docs/api-standards.yaml <->
 # the contract's schema); the property names and variant unions on it; the
 # delta classifier's own tests. Never mutates committed files.
 schema-check:: $(SPEC)
@@ -160,9 +158,8 @@ schema-compare::
 lint-schema::
 	cd provider && go test -count=1 -run 'TestContractLint' ./pkg/gen/
 
-# Build the provider plugin binary. Depends on generate_schema so the four
-# //go:embed inputs (schema.json, metadata.json, openapi_generated.yml,
-# surface.json) exist at compile time.
+# Build the provider plugin binary. Depends on generate_schema so the two
+# //go:embed inputs (schema.json, surface.json) exist at compile time.
 build:: generate_schema
 	cd provider && go build $(LDFLAGS) -o $(BIN)/$(PROVIDER) ./cmd/pulumi-resource-$(PACK)
 
@@ -183,7 +180,8 @@ test:: $(SPEC)
 	cd test/regression && go test -count=1 ./...
 
 # Tier-1 read + write path integration tests against the Prism TLS mock (needs
-# Docker). Regenerates certs, brings the mock up, runs the integration-tagged
+# Docker). Writes the mock's doc (the pinned spec with the controller's server
+# path, build/mock/openapi.yml), regenerates certs, brings the mock up, runs the integration-tagged
 # read- and write-dispatch tests, tears down regardless of outcome. The tests
 # trust the mock's self-signed cert via allowInsecure=true (Caddy still serves
 # real TLS); the CA-pinned secure path is a Tier-2 (test/e2e/) concern.
@@ -192,7 +190,9 @@ test:: $(SPEC)
 # is torn down even when `up --wait` itself fails (F-M5.4) — previously the down
 # was welded to the test command's exit and a bring-up failure left it up.
 # `down -v` also drops the anonymous volumes the caddy image declares.
+MOCK_SPEC    := build/mock/openapi.yml
 test-mock:: build
+	$(BIN)/$(CODEGEN) -spec=$(SPEC) -out=$(dir $(MOCK_SPEC)) mock-spec
 	./test/mock/gen-certs.sh
 	set -e; \
 	trap 'docker compose -f $(MOCK_COMPOSE) down -v' EXIT; \

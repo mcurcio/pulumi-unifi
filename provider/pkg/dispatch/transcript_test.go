@@ -2,12 +2,10 @@ package dispatch
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
-	"reflect"
 	"regexp"
 	"sort"
 	"strings"
@@ -19,7 +17,6 @@ import (
 
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/engine"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/internal/fakectl"
-	"github.com/mcurcio/pulumi-unifi/provider/pkg/provider"
 )
 
 // transcriptSite is the site the transcripts are taken on: an id, so the one
@@ -38,41 +35,22 @@ func artifact(t *testing.T, name string) []byte {
 	return b
 }
 
-// TestFunctionWireTranscripts (docs/design/contract-first.md §8 step 3): every
-// function the engine serves sends exactly the requests the framework sent
-// for it (method, path and query, in order: an object's GET, a collection's
-// first page then its offset/limit pages), on the same fake controller, and
-// answers what the framework answered for every field its result declares
-// (each controller-sent secret now marked secret; undeclared wire fields are
-// no longer results).
-//
-// The framework is the reference: it is built from the generated files with
-// each engine-served function given back its read path in the CRUD map, as
-// it was before the step.
+// TestFunctionWireTranscripts (docs/design/contract-first.md §8 steps 3 and
+// 5): every function the engine serves sends exactly the requests of its
+// frozen transcript (method, path and query, in order: an object's GET, a
+// collection's first page then its offset/limit pages) on the fake
+// controller, and answers its frozen result (every field its result
+// declares, each controller-sent secret marked secret, no undeclared wire
+// field). The transcripts were the framework's, recorded while it still
+// served as the reference (golden_test.go).
 func TestFunctionWireTranscripts(t *testing.T) {
-	schema, doc, meta, surf := artifact(t, "schema.json"), artifact(t, "openapi_generated.yml"),
-		artifact(t, "metadata.json"), artifact(t, "surface.json")
+	schema, surf := artifact(t, "schema.json"), artifact(t, "surface.json")
 	s, err := engine.ParseSurface(surf)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(s.Functions) == 0 {
 		t.Skip("no engine-served functions in surface.json")
-	}
-	var md map[string]any
-	if err := json.Unmarshal(meta, &md); err != nil {
-		t.Fatal(err)
-	}
-	crud := md["crudMap"].(map[string]any)
-	for _, fn := range s.Functions {
-		if crud[fn.Token] != nil {
-			t.Errorf("%s is in the framework's CRUD map and in the surface", fn.Token)
-		}
-		crud[fn.Token] = map[string]any{"r": fn.Path}
-	}
-	refMeta, err := json.Marshal(md)
-	if err != nil {
-		t.Fatal(err)
 	}
 
 	srv := fakectl.NewReads("transcript-key")
@@ -111,14 +89,7 @@ func TestFunctionWireTranscripts(t *testing.T) {
 	cfg := &pulumirpc.ConfigureRequest{Variables: map[string]string{
 		"unifi:config:apiKey": "transcript-key", "unifi:config:apiHost": srv.Host(),
 		"unifi:config:siteId": transcriptSite, "unifi:config:allowInsecure": "true"}}
-	fw, err := provider.New("unifi", "0.0.0-test", schema, doc, refMeta)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := fw.Configure(ctx, cfg); err != nil {
-		t.Fatal(err)
-	}
-	d, err := NewDispatcher(fw, "unifi", schema, surf)
+	d, err := NewDispatcher("unifi", "0.0.0-test", schema, surf)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,64 +98,30 @@ func TestFunctionWireTranscripts(t *testing.T) {
 	}
 	srv.Requests()
 
-	call := func(server pulumirpc.ResourceProviderServer, fn *engine.Function) (resource.PropertyMap, []string) {
-		t.Helper()
-		resp, err := server.Invoke(ctx, &pulumirpc.InvokeRequest{Tok: fn.Token, Args: mustStruct(t, args[fn.Token])})
-		if err != nil {
-			t.Fatalf("%s: %v", fn.Token, err)
-		}
-		out, err := plugin.UnmarshalProperties(resp.GetReturn(), marshalOpts)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var lines []string
-		for _, r := range srv.Requests() {
-			q, _ := url.ParseQuery(r.Query)
-			lines = append(lines, r.Method+" "+r.Path+" "+q.Encode())
-		}
-		return out, lines
-	}
 	frozen := map[string]any{}
 	for _, fn := range s.Functions {
 		t.Run(fn.Token, func(t *testing.T) {
-			want, wantWire := call(fw, fn)
-			got, gotWire := call(d, fn)
-			frozen[fn.Token] = map[string]any{"wire": gotWire, "result": goldenValue(resource.NewObjectProperty(got))}
-			if !reflect.DeepEqual(gotWire, wantWire) {
-				t.Errorf("wire transcript:\n engine    %q\n framework %q", gotWire, wantWire)
+			resp, err := d.Invoke(ctx, &pulumirpc.InvokeRequest{Tok: fn.Token, Args: mustStruct(t, args[fn.Token])})
+			if err != nil {
+				t.Fatalf("%s: %v", fn.Token, err)
 			}
-			if fn.List && len(gotWire) != 2 {
-				t.Errorf("a list of 30 rows is two pages: %q", gotWire)
+			got, err := plugin.UnmarshalProperties(resp.GetReturn(), marshalOpts)
+			if err != nil {
+				t.Fatal(err)
 			}
-			sameResult(t, fn.Result, resource.NewObjectProperty(want), resource.NewObjectProperty(got), "")
+			var wire []string
+			for _, r := range srv.Requests() {
+				q, _ := url.ParseQuery(r.Query)
+				wire = append(wire, r.Method+" "+r.Path+" "+q.Encode())
+			}
+			if fn.List && len(wire) != 2 {
+				t.Errorf("a list of 30 rows is two pages: %q", wire)
+			}
+			declaredOnly(t, fn.Result, resource.NewObjectProperty(got), "")
+			frozen[fn.Token] = map[string]any{"wire": wire, "result": goldenValue(resource.NewObjectProperty(got))}
 		})
 	}
 	checkGolden(t, "functions.json", frozen)
-}
-
-// goldenValue is a result as the frozen transcript holds it: plain JSON, a
-// secret as {"secret": value}.
-func goldenValue(v resource.PropertyValue) any {
-	switch {
-	case v.IsSecret():
-		return map[string]any{"secret": goldenValue(v.SecretValue().Element)}
-	case v.IsObject():
-		o := map[string]any{}
-		for k, e := range v.ObjectValue() {
-			o[string(k)] = goldenValue(e)
-		}
-		return o
-	case v.IsArray():
-		a := []any{}
-		for _, e := range v.ArrayValue() {
-			a = append(a, goldenValue(e))
-		}
-		return a
-	case v.IsNull():
-		return nil
-	default:
-		return v.V
-	}
 }
 
 // sample is a wire value of a shape: every field set, union rows cycling
@@ -221,10 +158,9 @@ func sample(f *engine.Field, n int, id string) any {
 	}
 }
 
-// sameResult compares the engine's result with the framework's on every
-// field the shape declares; the engine answers nothing else, and marks a
-// secret field secret.
-func sameResult(t *testing.T, f *engine.Field, want, got resource.PropertyValue, at string) {
+// declaredOnly checks a result against its shape: no field it does not
+// declare, and a secret field marked secret.
+func declaredOnly(t *testing.T, f *engine.Field, got resource.PropertyValue, at string) {
 	t.Helper()
 	if f.Secret && !got.IsNull() && !got.IsSecret() {
 		t.Errorf("%s: a secret field is not a secret result", at)
@@ -233,52 +169,32 @@ func sameResult(t *testing.T, f *engine.Field, want, got resource.PropertyValue,
 		got = got.SecretValue().Element
 	}
 	switch {
-	case f.Type == "object" && want.IsObject() && got.IsObject():
-		w, g := want.ObjectValue(), got.ObjectValue()
+	case f.Type == "object" && got.IsObject():
 		declared := map[resource.PropertyKey]*engine.Field{}
 		for _, sf := range f.Fields {
 			declared[resource.PropertyKey(sf.Property)] = sf
 		}
-		for _, k := range keysOf(g) {
-			if declared[resource.PropertyKey(k)] == nil {
+		for _, k := range keysOf(got.ObjectValue()) {
+			sf := declared[resource.PropertyKey(k)]
+			if sf == nil {
 				t.Errorf("%s.%s: an undeclared result", at, k)
-			}
-		}
-		for k, sf := range declared {
-			wv, wok := w[k]
-			gv, gok := g[k]
-			if wok != gok {
-				t.Errorf("%s.%s: framework has it %v, engine %v", at, k, wok, gok)
 				continue
 			}
-			if wok {
-				sameResult(t, sf, wv, gv, at+"."+string(k))
-			}
+			declaredOnly(t, sf, got.ObjectValue()[resource.PropertyKey(k)], at+"."+k)
 		}
-	case f.Type == "array" && want.IsArray() && got.IsArray():
-		w, g := want.ArrayValue(), got.ArrayValue()
-		if len(w) != len(g) {
-			t.Errorf("%s: %d items, framework %d", at, len(g), len(w))
-			return
+	case f.Type == "array" && got.IsArray():
+		for i, e := range got.ArrayValue() {
+			declaredOnly(t, f.Items, e, fmt.Sprintf("%s[%d]", at, i))
 		}
-		for i := range w {
-			sameResult(t, f.Items, w[i], g[i], fmt.Sprintf("%s[%d]", at, i))
-		}
-	case f.Type == engine.TypeUnion && want.IsObject():
+	case f.Type == engine.TypeUnion && got.IsObject():
 		var prop resource.PropertyKey
 		for _, v := range f.Variants {
 			if d := v.Fields[f.Discriminator]; d != nil {
 				prop = resource.PropertyKey(d.Property)
 			}
 		}
-		if dv := want.ObjectValue()[prop]; dv.IsString() && f.Variants[dv.StringValue()] != nil {
-			sameResult(t, f.Variants[dv.StringValue()], want, got, at)
-			return
-		}
-		fallthrough
-	default:
-		if !reflect.DeepEqual(want.Mappable(), got.Mappable()) {
-			t.Errorf("%s: engine %v, framework %v", at, got, want)
+		if dv := got.ObjectValue()[prop]; dv.IsString() && f.Variants[dv.StringValue()] != nil {
+			declaredOnly(t, f.Variants[dv.StringValue()], got, at)
 		}
 	}
 }

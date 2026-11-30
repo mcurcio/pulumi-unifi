@@ -46,7 +46,7 @@ func expectErr(t *testing.T, what string, err error, want string) {
 // one resolver; not found names the public token and the id; it only reads.
 func TestGetterThroughTheDispatcher(t *testing.T) {
 	ctx := context.Background()
-	d, fw, srv := newDispatcher(t)
+	d, srv := newDispatcher(t)
 	if _, err := d.Configure(ctx, edgeConfig(srv, "default")); err != nil {
 		t.Fatal(err)
 	}
@@ -72,9 +72,6 @@ func TestGetterThroughTheDispatcher(t *testing.T) {
 			t.Errorf("a getter sent %s %s", r.Method, r.Path)
 		}
 	}
-	if len(fw.calls) != 1 || fw.calls[0] != "Configure" {
-		t.Errorf("an engine getter reached the framework: %v", fw.calls)
-	}
 	_, err := invoke(t, d, fn, map[string]any{"id": "nope"})
 	expectErr(t, "not found", err, `^get fake:Thing: "nope" not found: no object has that id or name$`)
 	_, err = invoke(t, d, fn, map[string]any{})
@@ -94,7 +91,7 @@ func TestGetterThroughTheDispatcher(t *testing.T) {
 	expectErr(t, "singleton not found", err, `^get fake:SettingTick: "nosuch" not found: no object has that site name or id$`)
 
 	// Every function is the engine's: one the surface does not list is
-	// unknown, and never reaches the framework.
+	// unknown.
 	if _, err := d.Invoke(ctx, &pulumirpc.InvokeRequest{Tok: "unifi:index:listSites"}); err == nil ||
 		err.Error() != "invoke index:listSites: unknown function" {
 		t.Errorf("an unknown function: %v", err)
@@ -117,12 +114,9 @@ func TestGetterThroughTheDispatcher(t *testing.T) {
 		reqs[0].Query != "limit=25&offset=0" {
 		t.Errorf("listSpots requests: %+v", reqs)
 	}
-	if len(fw.calls) != 1 {
-		t.Errorf("a function reached the framework: %v", fw.calls)
-	}
 
 	// Without a key, a getter gets the one missing-key error.
-	d2, _, _ := newDispatcher(t)
+	d2, _ := newDispatcher(t)
 	t.Setenv("UNIFI_APIKEY", "")
 	if _, err := d2.Configure(ctx, &pulumirpc.ConfigureRequest{Variables: map[string]string{"unifi:config:apiHost": srv.Host()}}); err != nil {
 		t.Fatal(err)
@@ -136,7 +130,7 @@ func TestGetterThroughTheDispatcher(t *testing.T) {
 // the resource: on another Network version it fails, naming both.
 func TestGetterVersionGuard(t *testing.T) {
 	ctx := context.Background()
-	d, _, srv := newDispatcher(t)
+	d, srv := newDispatcher(t)
 	srv.NetworkVersion = "10.9.1"
 	if _, err := d.Configure(ctx, edgeConfig(srv, "default")); err != nil {
 		t.Fatal(err)
@@ -149,7 +143,7 @@ func TestGetterVersionGuard(t *testing.T) {
 // TestGetterOrdering: the ordering's getter reads the site's whole live order
 // by the site's name or id and never writes it; another site is not found.
 func TestGetterOrdering(t *testing.T) {
-	d, _, off := newOrderingDispatcher(t, "r1", "r2")
+	d, off := newOrderingDispatcher(t, "r1", "r2")
 	for _, site := range []string{"default", siteUUID, "official:" + siteUUID} {
 		out, err := invoke(t, d, "unifi:acl:getRuleOrdering", map[string]any{"id": site})
 		if err != nil {

@@ -17,40 +17,6 @@ import (
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/internal/fakectl"
 )
 
-// fakeFramework records what reaches the official side.
-type fakeFramework struct {
-	pulumirpc.UnimplementedResourceProviderServer
-	calls      []string
-	configured *pulumirpc.ConfigureRequest
-	checked    *pulumirpc.CheckRequest
-}
-
-func (f *fakeFramework) Configure(_ context.Context, r *pulumirpc.ConfigureRequest) (*pulumirpc.ConfigureResponse, error) {
-	f.calls = append(f.calls, "Configure")
-	f.configured = r
-	return &pulumirpc.ConfigureResponse{AcceptSecrets: true}, nil
-}
-
-func (f *fakeFramework) CheckConfig(_ context.Context, r *pulumirpc.CheckRequest) (*pulumirpc.CheckResponse, error) {
-	f.calls = append(f.calls, "CheckConfig")
-	f.checked = r
-	return &pulumirpc.CheckResponse{Inputs: r.GetNews()}, nil
-}
-
-func (f *fakeFramework) Create(context.Context, *pulumirpc.CreateRequest) (*pulumirpc.CreateResponse, error) {
-	f.calls = append(f.calls, "Create")
-	return &pulumirpc.CreateResponse{Id: "official-1"}, nil
-}
-
-func (f *fakeFramework) Delete(context.Context, *pulumirpc.DeleteRequest) (*pbempty.Empty, error) {
-	f.calls = append(f.calls, "Delete")
-	return &pbempty.Empty{}, nil
-}
-
-func (f *fakeFramework) GetPluginInfo(context.Context, *pbempty.Empty) (*pulumirpc.PluginInfo, error) {
-	return &pulumirpc.PluginInfo{Version: "9.9.9"}, nil
-}
-
 const (
 	thingURN    = "urn:pulumi:dev::proj::unifi:fake:Thing::t1"
 	officialURN = "urn:pulumi:dev::proj::unifi:firewall:Zone::z1"
@@ -74,39 +40,40 @@ func mustStruct(t *testing.T, m map[string]any) *structpb.Struct {
 	return s
 }
 
-func newDispatcher(t *testing.T) (*Dispatcher, *fakeFramework, *fakectl.Server) {
+func newDispatcher(t *testing.T) (*Dispatcher, *fakectl.Server) {
 	t.Helper()
 	srv := fakectl.StartEdge("default")
 	t.Cleanup(srv.Close)
-	fw := &fakeFramework{}
-	d, err := NewDispatcher(fw, "unifi", []byte(`{"name":"unifi"}`), fakectl.SurfaceJSON())
+	d, err := NewDispatcher("unifi", "0.0.0-test", []byte(`{"name":"unifi"}`), fakectl.SurfaceJSON())
 	if err != nil {
 		t.Fatal(err)
 	}
-	return d, fw, srv
+	return d, srv
 }
 
 func TestDispatcherConfigAndRouting(t *testing.T) {
 	ctx := context.Background()
-	d, fw, srv := newDispatcher(t)
+	d, srv := newDispatcher(t)
 	t.Setenv("UNIFI_APIKEY", "")
 	t.Setenv("UNIFI_API_HOST", "")
 
 	if s, _ := d.GetSchema(ctx, &pulumirpc.GetSchemaRequest{}); s.Schema != `{"name":"unifi"}` {
 		t.Errorf("GetSchema must return the one schema, got %s", s.Schema)
 	}
-	if info, _ := d.GetPluginInfo(ctx, &pbempty.Empty{}); info.Version != "9.9.9" {
-		t.Error("unrouted calls go to the framework")
+	if info, _ := d.GetPluginInfo(ctx, &pbempty.Empty{}); info.Version != "0.0.0-test" {
+		t.Errorf("plugin version %q", info.Version)
+	}
+	if c, _ := d.CheckConfig(ctx, &pulumirpc.CheckRequest{News: mustStruct(t, map[string]any{"siteId": "x"})}); c.GetInputs().GetFields()["siteId"].GetStringValue() != "x" {
+		t.Errorf("CheckConfig keeps the configuration: %v", c)
+	}
+	if df, _ := d.DiffConfig(ctx, &pulumirpc.DiffRequest{}); df.GetChanges() != pulumirpc.DiffResponse_DIFF_UNKNOWN || len(df.GetReplaces()) != 0 {
+		t.Errorf("DiffConfig: %v", df)
 	}
 
 	// Configure without an apiKey: nothing is served, every kind gets the
-	// one missing-key error (one connection model), and the framework is
-	// not configured.
+	// one missing-key error (one connection model).
 	if _, err := d.Configure(ctx, &pulumirpc.ConfigureRequest{Variables: map[string]string{"unifi:config:apiHost": srv.Host()}}); err != nil {
 		t.Fatal(err)
-	}
-	if fw.configured != nil {
-		t.Error("the framework must not be configured without an apiKey")
 	}
 	for _, urn := range []string{officialURN, thingURN} {
 		if _, err := d.Create(ctx, &pulumirpc.CreateRequest{Urn: urn}); err == nil || err.Error() != "unifi:apiKey (or UNIFI_APIKEY) is required" {
@@ -117,13 +84,25 @@ func TestDispatcherConfigAndRouting(t *testing.T) {
 		t.Errorf("a function without a key: %v", err)
 	}
 
-	// With the key: the framework and every binding are configured from the
-	// same values, through the authenticated edge.
-	if _, err := d.Configure(ctx, edgeConfig(srv, "default")); err != nil {
+	// A pasted URL as apiHost: every kind gets the one bare-host error.
+	cfg := edgeConfig(srv, "default")
+	cfg.Variables["unifi:config:apiHost"] = "https://" + srv.Host() + "/"
+	if _, err := d.Configure(ctx, cfg); err != nil {
 		t.Fatal(err)
 	}
-	if fw.configured.GetVariables()["unifi:config:apiKey"] == "" {
-		t.Errorf("framework config %v", fw.configured.GetVariables())
+	for _, call := range []func() error{
+		func() error { _, err := d.Create(ctx, &pulumirpc.CreateRequest{Urn: thingURN}); return err },
+		func() error { _, err := d.Invoke(ctx, &pulumirpc.InvokeRequest{Tok: fakectl.SpotsToken}); return err },
+	} {
+		if err := call(); err == nil || !strings.Contains(err.Error(), "must be a bare host or host:port") {
+			t.Errorf("a URL apiHost: %v", err)
+		}
+	}
+
+	// With the key: every binding is configured from the same values,
+	// through the authenticated edge.
+	if _, err := d.Configure(ctx, edgeConfig(srv, "default")); err != nil {
+		t.Fatal(err)
 	}
 	if d.v2.BaseURL != "https://"+srv.Host()+"/proxy/network" || d.v2.Site != "default" || !d.v2.Ctl.HasKey() || *d.classic != v2Conn(d) {
 		t.Errorf("bindings %+v %+v", d.v2, d.classic)
@@ -198,10 +177,11 @@ func TestDispatcherConfigAndRouting(t *testing.T) {
 	if err != nil || gone.Id != "" {
 		t.Errorf("a gone object reads as empty: %v %v", gone, err)
 	}
-	// A token the surface does not list goes to the framework, whatever its
-	// module: no module names a backend.
-	if cr, err := d.Create(ctx, &pulumirpc.CreateRequest{Urn: missingURN}); err != nil || cr.Id != "official-1" {
-		t.Errorf("an unlisted token: %v %v", cr, err)
+	// A token the surface does not list is unknown: there is one runtime.
+	for _, urn := range []string{missingURN, officialURN} {
+		if _, err := d.Create(ctx, &pulumirpc.CreateRequest{Urn: urn}); err == nil || !strings.HasPrefix(err.Error(), "unknown resource type ") {
+			t.Errorf("an unlisted token %s: %v", urn, err)
+		}
 	}
 	// Preview never calls the controller.
 	srv.Requests()
@@ -211,15 +191,11 @@ func TestDispatcherConfigAndRouting(t *testing.T) {
 	if n := len(srv.Requests()); n != 0 {
 		t.Errorf("preview made %d requests", n)
 	}
-
-	if cr, err := d.Create(ctx, &pulumirpc.CreateRequest{Urn: officialURN}); err != nil || cr.Id != "official-1" {
-		t.Errorf("framework create: %v %v", cr, err)
-	}
 }
 
 // The Network root is the authenticated edge on apiHost (there is no other).
 func TestDispatcherNetworkRootIsTheEdge(t *testing.T) {
-	d, _, _ := newDispatcher(t)
+	d, _ := newDispatcher(t)
 	if _, err := d.Configure(context.Background(), &pulumirpc.ConfigureRequest{Variables: map[string]string{
 		"unifi:config:apiHost": "192.0.2.1", "unifi:config:apiKey": "k"}}); err != nil {
 		t.Fatal(err)
@@ -235,30 +211,6 @@ func v2Conn(d *Dispatcher) classic.Binding {
 	return classic.Binding{BaseURL: d.v2.BaseURL, Site: d.v2.Site, Ctl: d.v2.Ctl, Sites: d.v2.Sites}
 }
 
-// With an empty surface (or only the ordering), Configure with a key is
-// forwarded as is and everything goes to the framework.
-func TestDispatcherForwardsWhatTheSurfaceDoesNotList(t *testing.T) {
-	for name, surface := range map[string]string{"empty": `{"source":{},"kinds":[]}`, "ordering only": orderingSurface} {
-		fw := &fakeFramework{}
-		d, err := NewDispatcher(fw, "unifi", []byte(`{}`), []byte(surface))
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Setenv("UNIFI_APIKEY", "")
-		if _, err := d.Configure(context.Background(), &pulumirpc.ConfigureRequest{Variables: map[string]string{"unifi:config:apiKey": "k-not-real"}}); err != nil {
-			t.Fatal(err)
-		}
-		if fw.configured == nil {
-			t.Errorf("%s: Configure not forwarded", name)
-		}
-		for _, urn := range []string{officialURN, missingURN} {
-			if _, err := d.Create(context.Background(), &pulumirpc.CreateRequest{Urn: urn}); err != nil {
-				t.Errorf("%s: %s: %v", name, urn, err)
-			}
-		}
-	}
-}
-
 // One surface, one engine: every engine kind routes to the engine side by
 // side, whichever backend serves it, and they share one id rule.
 func TestDispatcherRoutesEveryEngineKindByTheSurface(t *testing.T) {
@@ -272,7 +224,7 @@ func TestDispatcherRoutesEveryEngineKindByTheSurface(t *testing.T) {
 	}
 	mixed["kinds"] = append(mixed["kinds"].([]any), ord["kinds"].([]any)...)
 	b, _ := json.Marshal(mixed)
-	d, err := NewDispatcher(&fakeFramework{}, "unifi", []byte(`{}`), b)
+	d, err := NewDispatcher("unifi", "0.0.0-test", []byte(`{}`), b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -292,17 +244,13 @@ func TestDispatcherRoutesEveryEngineKindByTheSurface(t *testing.T) {
 }
 
 // TestOneSiteResolver (docs/design/public-surface.md §4, §9.2): a site name is
-// resolved once, by the one resolver every binding shares, and the framework
-// is configured with the same site id the engine kinds use.
+// resolved once, by the one resolver every binding shares.
 func TestOneSiteResolver(t *testing.T) {
 	ctx := context.Background()
-	d, fw, srv := newDispatcher(t)
+	d, srv := newDispatcher(t)
 	t.Setenv("UNIFI_SITEID", "")
 	if _, err := d.Configure(ctx, edgeConfig(srv, "default")); err != nil {
 		t.Fatal(err)
-	}
-	if got := fw.configured.GetVariables()["unifi:config:siteId"]; got != fakectl.EdgeSiteUUID {
-		t.Errorf("the framework got siteId %q, want the resolved %s", got, fakectl.EdgeSiteUUID)
 	}
 	if got, err := d.v2.Sites.UUID(ctx, "default"); err != nil || got != fakectl.EdgeSiteUUID {
 		t.Errorf("the engine kinds resolve %q %v", got, err)
@@ -319,8 +267,8 @@ func TestOneSiteResolver(t *testing.T) {
 }
 
 // TestUnknownSiteFailsEveryResource (docs/design/public-surface.md §4): a
-// site name the console does not have fails every resource,
-// framework- or engine-served, with the one resolver's message naming the
+// site name the console does not have fails every resource with the one
+// resolver's message naming the
 // site, before any request uses it; functions, which take the site as an
 // argument, are not affected. Measured live before the fix
 // (test/regression config:siteId/unknown): a framework kind sent the name on
@@ -329,23 +277,18 @@ func TestOneSiteResolver(t *testing.T) {
 func TestUnknownSiteFailsEveryResource(t *testing.T) {
 	ctx := context.Background()
 	for _, site := range []string{"no-such-site", "No Such Site"} {
-		d, fw, srv := newDispatcher(t)
+		d, srv := newDispatcher(t)
 		if _, err := d.Configure(ctx, edgeConfig(srv, site)); err != nil {
 			t.Fatalf("%s: Configure: %v (a resource reports the site, not Configure)", site, err)
 		}
 		want := fmt.Sprintf("site %q not found on the controller", site)
-		for _, urn := range []string{officialURN, thingURN} {
+		for _, urn := range []string{thingURN, "urn:pulumi:dev::proj::" + fakectl.CrewToken + "::c1"} {
 			_, cerr := d.Check(ctx, &pulumirpc.CheckRequest{Urn: urn})
 			_, err := d.Create(ctx, &pulumirpc.CreateRequest{Urn: urn})
 			for what, e := range map[string]error{"Check": cerr, "Create": err} {
 				if e == nil || !strings.Contains(e.Error(), want) {
 					t.Errorf("%s: %s %s: %v; want %q", site, what, urn, e, want)
 				}
-			}
-		}
-		for _, c := range fw.calls {
-			if c != "Configure" {
-				t.Errorf("%s: the framework was called (%v); want the site refused first", site, fw.calls)
 			}
 		}
 		// A function that reads no site is not concerned; a site-scoped one

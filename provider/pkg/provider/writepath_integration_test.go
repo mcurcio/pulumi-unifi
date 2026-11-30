@@ -61,19 +61,7 @@ func TestWritePathAgainstMock(t *testing.T) {
 		t.Skip("UNIFI_MOCK_ADDR not set; run via `make test-mock`")
 	}
 
-	rp, err := makeProvider(
-		nil, "unifi", "0.0.0-test",
-		readArtifact(t, "schema.json"),
-		readArtifact(t, "openapi_generated.yml"),
-		readArtifact(t, "metadata.json"),
-	)
-	if err != nil {
-		t.Fatalf("makeProvider: %v", err)
-	}
-	// The plugin's stack: the engine serves the zone (contract-first.md §8
-	// step 4). A zone has no variant, so its update (a GET, then the PUT)
-	// and its delete need no posted object back from the stateless mock.
-	rp = wrapPlugin(t, rp)
+	rp := newPlugin(t)
 
 	ctx := context.Background()
 	// allowInsecure=true: the mock serves a self-signed cert, so the mock tier

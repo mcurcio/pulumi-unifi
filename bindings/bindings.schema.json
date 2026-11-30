@@ -20,7 +20,7 @@
     },
     "propertyNames": {
       "type": "object",
-      "description": "The framework's name map (metadata.json sdkToApiNameMap/apiToSdkNameMap): a public property of this module's framework kinds and types whose wire name differs, and the former names state is still read through. The map is global, so a wire name is bound once across modules.",
+      "description": "The official wire's name map: a public property of this module's official collections and types whose wire name differs, and the former names state is still read through. The map is global, so a wire name is bound once across modules.",
       "propertyNames": {"pattern": "^[a-z][A-Za-z0-9]*$"},
       "additionalProperties": {
         "type": "object",
@@ -40,14 +40,12 @@
     }
   },
   "$defs": {
-    "runtime": {"enum": ["framework", "engine"], "description": "Which lifecycle serves the kind (until the engine serves every kind)."},
     "api": {"enum": ["official", "v2", "classic"], "description": "Which backend serves the kind: routing only, never public (I3)."},
     "kind": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["runtime", "api"],
+      "required": ["api"],
       "properties": {
-        "runtime": {"$ref": "#/$defs/runtime"},
         "api": {"$ref": "#/$defs/api"},
         "kind": {"type": "string"},
         "collection": {"type": "string"},
@@ -82,9 +80,7 @@
     "function": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["runtime"],
       "properties": {
-        "runtime": {"$ref": "#/$defs/runtime"},
         "api": {"$ref": "#/$defs/api"},
         "path": {"type": "string"}
       }

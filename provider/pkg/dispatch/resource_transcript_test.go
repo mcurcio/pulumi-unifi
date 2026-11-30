@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -16,16 +18,13 @@ import (
 
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/engine"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/internal/fakectl"
-	"github.com/mcurcio/pulumi-unifi/provider/pkg/provider"
 )
 
-// TestResourceWireTranscripts (docs/design/contract-first.md §8 step 4): every
-// official collection the engine serves (engine.Kind.Replace) goes through
-// one lifecycle on the framework as it served the kind before the step (the
-// reference: metadata.json with the kind's CRUD entry given back) and on the
-// plugin's stack (dispatch → engine), each against its own fake console
-// (fakectl.Objects), and the two send the same requests (method, path,
-// query and body, in order) and answer the same:
+// TestResourceWireTranscripts (docs/design/contract-first.md §8 steps 4 and
+// 5): every official collection the engine serves (engine.Kind.Replace)
+// goes through one lifecycle on the plugin's stack (dispatch → engine)
+// against a fake console (fakectl.Objects), and sends the requests (method,
+// path, query and body, in order) and answers of its frozen transcript:
 //
 //	create; refresh; a change made in the UI to every optional input the
 //	program does not manage, then an update of a managed input (the PUT
@@ -34,32 +33,21 @@ import (
 //	live value, a dropped input, every list reordered; delete; a refresh
 //	and a delete of the object now gone.
 //
-// One difference is the engine's own rule, the same for every kind with a
-// variant: Delete reads the object first and checks its variant (an object
-// whose discriminator changed outside Pulumi is never deleted through another
-// variant's token), so the engine's delete is the framework's preceded by the
-// item's GET (without the DELETE's query), and a delete of a gone object is
-// that GET alone (404: gone, no DELETE).
+// The transcripts were recorded while the framework that served these kinds
+// before the engine still ran as the reference (golden_test.go), and were the
+// framework's but for the engine's own rules (contract-first.md §15, §16):
+// Delete reads a variant kind's object first and checks its variant; a
+// firewall policy updates with the spec's PUT.
 //
-// The framework crashes refreshing some live values: it reads a nested union's
-// discriminator from the outer object (FilterReadOnlyProperties), so a
-// broadcast whose mDNS proxy or multicast filter is set (discriminators mode
-// and action, which the broadcast does not have) panics its Read. Each
-// optional input the UI may set is first tried alone on the framework; one it
-// crashes on is left out of the compared lifecycles and checked on the engine
-// alone: the engine runs the lifecycle with the UI setting every optional
-// input, its update keeps each crashing input's UI value, and no refresh
-// adopts it (unmanaged). A firewall policy's own required unions (action,
-// ipProtocolScope) crash every framework refresh: its transcripts compare
-// create alone, and the engine's whole lifecycle is checked alone.
-//
-// A firewall policy's update is the spec's PUT on both: the framework as it
-// served the kind preferred its PATCH, whose body takes loggingEnabled only
-// (so every other change was a replace); the reference here is its PUT
-// path, as the engine's.
+// The framework crashed refreshing some live values (a nested union's
+// discriminator read from the outer object: a broadcast's mDNS proxy or
+// multicast filter, every firewall policy). Those inputs (a kind's frozen
+// "alone") were left out of the compared lifecycle and checked on the engine
+// alone, and still are: the engine runs the lifecycle with the UI setting
+// every optional input, its update keeps each of them at the UI's value, and
+// no refresh adopts one (unmanaged).
 func TestResourceWireTranscripts(t *testing.T) {
-	schema, doc, meta, surf := artifact(t, "schema.json"), artifact(t, "openapi_generated.yml"),
-		artifact(t, "metadata.json"), artifact(t, "surface.json")
+	schema, surf := artifact(t, "schema.json"), artifact(t, "surface.json")
 	s, err := engine.ParseSurface(surf)
 	if err != nil {
 		t.Fatal(err)
@@ -73,104 +61,40 @@ func TestResourceWireTranscripts(t *testing.T) {
 	if len(kinds) == 0 {
 		t.Skip("no official collection is engine-served")
 	}
-	var md map[string]any
-	if err := json.Unmarshal(meta, &md); err != nil {
-		t.Fatal(err)
+	var before map[string]struct {
+		Alone       []string `json:"alone"`
+		EngineAlone []any    `json:"engineAlone"`
 	}
-	crud := md["crudMap"].(map[string]any)
-	for _, fn := range s.Functions {
-		crud[fn.Token] = map[string]any{"r": fn.Path}
-	}
-	for _, k := range kinds {
-		if crud[k.Token] != nil {
-			t.Errorf("%s is in the framework's CRUD map and in the surface", k.Token)
+	if b, err := os.ReadFile(filepath.Join(goldenDir, "resources.json")); err == nil {
+		if err := json.Unmarshal(b, &before); err != nil {
+			t.Fatal(err)
 		}
-		crud[k.Token] = map[string]any{"c": k.Collection, "r": k.ItemPath, "p": k.ItemPath, "d": k.ItemPath}
 	}
-	refMeta, err := json.Marshal(md)
-	if err != nil {
-		t.Fatal(err)
+	plugin := func(cfg *pulumirpc.ConfigureRequest) pulumirpc.ResourceProviderServer {
+		d, err := NewDispatcher("unifi", "0.0.0-test", schema, surf)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return d
 	}
+	all := func(string) bool { return true }
 	frozen := map[string]any{}
 	for _, k := range kinds {
 		t.Run(k.Token, func(t *testing.T) {
-			framework := func(cfg *pulumirpc.ConfigureRequest) pulumirpc.ResourceProviderServer {
-				p, err := provider.New("unifi", "0.0.0-test", schema, doc, refMeta)
-				if err != nil {
-					t.Fatal(err)
-				}
-				return p
-			}
-			plugin := func(cfg *pulumirpc.ConfigureRequest) pulumirpc.ResourceProviderServer {
-				p, err := provider.New("unifi", "0.0.0-test", schema, doc, meta)
-				if err != nil {
-					t.Fatal(err)
-				}
-				d, err := NewDispatcher(p, "unifi", schema, surf)
-				if err != nil {
-					t.Fatal(err)
-				}
-				return d
-			}
-			none, all := func(string) bool { return false }, func(string) bool { return true }
-			// The framework may crash on the kind's own inputs (a firewall
-			// policy's action and ipProtocolScope): then the steps it
-			// completed are compared and the engine's lifecycle is checked
-			// alone. Otherwise each optional input the UI may set is tried
-			// alone, and one the framework crashes on is checked alone.
-			_, baseCrash := tryLifecycle(t, k, framework, none)
+			prior := before[k.Token]
 			alone := map[string]bool{}
-			compared := none
-			if baseCrash == nil {
-				for _, w := range uiFields(k, sampleInputs(k)) {
-					if _, crashed := tryLifecycle(t, k, framework, only(w)); crashed != nil {
-						t.Logf("the framework crashes refreshing %s: %v", w, crashed)
-						alone[w] = true
-					}
-				}
-				compared = func(w string) bool { return !alone[w] }
-			} else {
-				for _, w := range uiFields(k, sampleInputs(k)) {
-					alone[w] = true
-				}
+			for _, w := range prior.Alone {
+				alone[w] = true
 			}
-			fw, fwCrash := tryLifecycle(t, k, framework, compared)
-			en := runLifecycle(t, k, plugin, compared)
-			if fwCrash != nil {
-				if len(fw) >= len(en) {
-					t.Fatalf("the framework crashed after the engine's last step: %v", fwCrash)
-				}
-				t.Logf("the framework crashes at its %s step (%v): the engine's lifecycle from there is checked alone", en[len(fw)].name, fwCrash)
-			}
+			en := runLifecycle(t, k, plugin, func(w string) bool { return !alone[w] })
 			entry := map[string]any{"compared": goldenSteps(en)}
-			if len(alone) > 0 || fwCrash != nil {
+			if len(alone) > 0 || prior.EngineAlone != nil {
 				enAll := runLifecycle(t, k, plugin, all)
 				engineAlone(t, k, enAll, alone)
 				entry["alone"] = keysOf(alone)
 				entry["engineAlone"] = goldenSteps(enAll)
 			}
 			frozen[k.Token] = entry
-			for i, st := range fw {
-				if i >= len(en) {
-					t.Fatalf("the engine stopped after %d steps", len(en))
-				}
-				want := st.wire
-				t.Logf("%s: %q -> %v", st.name, st.wire, st.result)
-				if strings.HasPrefix(st.name, "delete") && len(want) > 0 && k.Variant != nil {
-					get := "GET " + strings.Fields(strings.TrimPrefix(want[0], "DELETE "))[0]
-					if st.name == "delete gone" {
-						want = []string{get}
-					} else {
-						want = append([]string{get}, want...)
-					}
-				}
-				if !reflect.DeepEqual(en[i].wire, want) {
-					t.Errorf("%s: wire transcript\n engine    %q\n framework %q", st.name, en[i].wire, want)
-				}
-				if !reflect.DeepEqual(en[i].result, st.result) {
-					t.Errorf("%s: engine answers %v\n framework answers %v", st.name, en[i].result, st.result)
-				}
-			}
 		})
 	}
 	checkGolden(t, "resources.json", frozen)
@@ -202,18 +126,6 @@ func uiFields(k *engine.Kind, inputs resource.PropertyMap) []string {
 		}
 	}
 	return out
-}
-
-func only(w string) func(string) bool { return func(o string) bool { return o == w } }
-
-// tryLifecycle is runLifecycle that recovers a panic of the server under
-// test (the framework's), returning it with the steps completed before it.
-func tryLifecycle(t *testing.T, k *engine.Kind, mk func(*pulumirpc.ConfigureRequest) pulumirpc.ResourceProviderServer,
-	ui func(string) bool) (steps []step, crashed any) {
-	t.Helper()
-	defer func() { crashed = recover() }()
-	lifecycle(t, k, mk, ui, &steps)
-	return steps, nil
 }
 
 // engineAlone checks the engine's lifecycle on the inputs the framework
@@ -250,19 +162,11 @@ func engineAlone(t *testing.T, k *engine.Kind, steps []step, crashes map[string]
 
 // runLifecycle runs the lifecycle on the server mk builds, against a fresh
 // fake, and records each step's requests and answer. The UI sets the
-// optional inputs ui selects.
+// optional inputs uiSet selects.
 func runLifecycle(t *testing.T, k *engine.Kind, mk func(*pulumirpc.ConfigureRequest) pulumirpc.ResourceProviderServer,
 	uiSet func(string) bool) []step {
 	t.Helper()
 	var steps []step
-	lifecycle(t, k, mk, uiSet, &steps)
-	return steps
-}
-
-// lifecycle is runLifecycle's body, recording into steps as it goes.
-func lifecycle(t *testing.T, k *engine.Kind, mk func(*pulumirpc.ConfigureRequest) pulumirpc.ResourceProviderServer,
-	uiSet func(string) bool, steps *[]step) {
-	t.Helper()
 	srv := fakectl.NewObjects("transcript-key")
 	defer srv.Close()
 	coll := strings.ReplaceAll(k.Collection, "{siteId}", transcriptSite)
@@ -294,7 +198,7 @@ func lifecycle(t *testing.T, k *engine.Kind, mk func(*pulumirpc.ConfigureRequest
 			}
 			lines = append(lines, line)
 		}
-		*steps = append(*steps, step{name: name, wire: lines, result: result})
+		steps = append(steps, step{name: name, wire: lines, result: result})
 	}
 	must := func(err error) {
 		t.Helper()
@@ -393,6 +297,7 @@ func lifecycle(t *testing.T, k *engine.Kind, mk func(*pulumirpc.ConfigureRequest
 	_, err = rp.Delete(ctx, &pulumirpc.DeleteRequest{Id: id, Urn: urn, Properties: up.GetProperties(), OldInputs: pstruct(t, news)})
 	must(err)
 	record("delete gone", nil)
+	return steps
 }
 
 // sampleInputs are the program's inputs: every required input and the

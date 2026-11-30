@@ -28,14 +28,7 @@ func TestACLRuleWritesAgainstMock(t *testing.T) {
 	if apiHost == "" {
 		t.Skip("UNIFI_MOCK_ADDR not set; run via `make test-mock`")
 	}
-	rp, err := makeProvider(nil, "unifi", "0.0.0-test",
-		readArtifact(t, "schema.json"), readArtifact(t, "openapi_generated.yml"), readArtifact(t, "metadata.json"))
-	if err != nil {
-		t.Fatalf("makeProvider: %v", err)
-	}
-	// The plugin's stack: the engine serves the ACL rules (contract-first.md
-	// §8 step 4).
-	rp = wrapPlugin(t, rp)
+	rp := newPlugin(t)
 	ctx := context.Background()
 	if _, err := rp.Configure(ctx, &pulumirpc.ConfigureRequest{Variables: map[string]string{
 		"unifi:config:apiKey": "mock-api-key", "unifi:config:apiHost": apiHost,

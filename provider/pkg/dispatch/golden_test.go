@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/pulumi/pulumi/sdk/v3/go/common/resource"
 )
 
 // The wire transcripts the engine sends, frozen (docs/design/contract-first.md
@@ -61,5 +63,30 @@ func checkGolden(t *testing.T, name string, got map[string]any) {
 		if _, ok := got[tok]; !ok {
 			t.Errorf("%s: %s is frozen but no longer run", path, tok)
 		}
+	}
+}
+
+// goldenValue is a result as the frozen transcript holds it: plain JSON, a
+// secret as {"secret": value}.
+func goldenValue(v resource.PropertyValue) any {
+	switch {
+	case v.IsSecret():
+		return map[string]any{"secret": goldenValue(v.SecretValue().Element)}
+	case v.IsObject():
+		o := map[string]any{}
+		for k, e := range v.ObjectValue() {
+			o[string(k)] = goldenValue(e)
+		}
+		return o
+	case v.IsArray():
+		a := []any{}
+		for _, e := range v.ArrayValue() {
+			a = append(a, goldenValue(e))
+		}
+		return a
+	case v.IsNull():
+		return nil
+	default:
+		return v.V
 	}
 }

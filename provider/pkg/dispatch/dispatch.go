@@ -1,8 +1,8 @@
 // Package dispatch is the routing layer (docs/design/private-binding.md §S2.2,
-// L5; docs/design/public-surface.md §1.1): it wraps the framework's
-// ResourceProviderServer, sends every resource token the surface
-// (surface.json) lists and every function to the one engine, and forwards
-// the other resources to the framework unchanged.
+// L5; docs/design/public-surface.md §1.1): the plugin's ResourceProviderServer.
+// It sends every resource token the surface (surface.json) lists and every
+// function to the one engine; there is no other runtime (contract-first.md §8
+// step 5), so a token the surface does not list is unknown.
 // It translates gRPC to the engine's lifecycle and back, builds the bindings
 // from the one connection model (apiKey, apiHost, siteId, allowInsecure: one
 // controller client with its TLS policy, X-API-Key and 429 retry), and puts
@@ -43,13 +43,14 @@ var configEnv = map[string]string{
 	"allowInsecure": "UNIFI_ALLOW_INSECURE",
 }
 
-// Dispatcher wraps the framework's ResourceProviderServer (design §2,
-// §S2.2): a resource the surface lists and every function go to the engine,
-// the other resources to the framework, unchanged.
+// Dispatcher is the plugin's server (design §2, §S2.2): every resource the
+// surface lists and every function go to the engine. The calls it does not
+// serve (Construct, Call) answer Unimplemented.
 type Dispatcher struct {
-	pulumirpc.ResourceProviderServer // the framework (official resources)
+	pulumirpc.UnimplementedResourceProviderServer
 
 	name    string
+	version string
 	schema  []byte
 	surface *engine.Surface
 	engine  *engine.Engine
@@ -66,6 +67,9 @@ type Dispatcher struct {
 	// siteErr is set by a Configure whose siteId the console does not have:
 	// every resource returns it (functions take the site as an argument).
 	siteErr error
+	// hostErr is set by a Configure whose apiHost is not a bare host: every
+	// resource and function returns it.
+	hostErr error
 
 	// Warning shows a diagnostic to the user (the engine host's log, set by
 	// the plugin's main; nil in tests that do not look). urn is "" for a
@@ -76,14 +80,14 @@ type Dispatcher struct {
 // errNoKey is the one missing-key error, for every kind.
 var errNoKey = controller.ErrNoAPIKey
 
-// NewDispatcher wraps fw. schema is the one schema GetSchema returns (the
-// framework was built from the same bytes); surface is surface.json.
-func NewDispatcher(fw pulumirpc.ResourceProviderServer, name string, schema, surface []byte) (*Dispatcher, error) {
+// NewDispatcher builds the plugin's server. schema is the one schema
+// GetSchema returns; surface is surface.json; version is the plugin's.
+func NewDispatcher(name, version string, schema, surface []byte) (*Dispatcher, error) {
 	s, err := engine.ParseSurface(surface)
 	if err != nil {
 		return nil, err
 	}
-	d := &Dispatcher{ResourceProviderServer: fw, name: name, schema: schema, surface: s}
+	d := &Dispatcher{name: name, version: version, schema: schema, surface: s}
 	d.engine = &engine.Engine{Surface: s,
 		Site: func() string { return d.site },
 		// A singleton's release (§S2.5, §S2.8); to the plugin log
@@ -126,27 +130,74 @@ func (d *Dispatcher) served(urn string) *engine.Kind {
 	return d.surface.Find(string(resource.URN(urn).Type()))
 }
 
-// route returns the engine kind the URN's type names; nil with a nil error
-// means the framework serves it. Without apiKey nothing is served.
+// route returns the engine kind the URN's type names. Without apiKey, or
+// with a configuration the console refuses, nothing is served; a token the
+// surface does not list is unknown.
 func (d *Dispatcher) route(urn string) (*engine.Kind, error) {
-	if d.keyErr != nil {
-		return nil, d.keyErr
+	if err := d.configErr(); err != nil {
+		return nil, err
 	}
 	if d.siteErr != nil {
 		return nil, d.siteErr
 	}
-	return d.served(urn), nil
+	if k := d.served(urn); k != nil {
+		return k, nil
+	}
+	return nil, fmt.Errorf("unknown resource type %s", publicName(string(resource.URN(urn).Type())))
 }
 
-// GetSchema returns the merged schema.
+// configErr is the error every call returns while the configuration is
+// unusable (no apiKey, an apiHost that is not a bare host).
+func (d *Dispatcher) configErr() error {
+	if d.keyErr != nil {
+		return d.keyErr
+	}
+	return d.hostErr
+}
+
+// GetSchema returns the one schema.
 func (d *Dispatcher) GetSchema(context.Context, *pulumirpc.GetSchemaRequest) (*pulumirpc.GetSchemaResponse, error) {
 	return &pulumirpc.GetSchemaResponse{Schema: string(d.schema)}, nil
 }
 
+// GetPluginInfo returns the plugin's version.
+func (d *Dispatcher) GetPluginInfo(context.Context, *pbempty.Empty) (*pulumirpc.PluginInfo, error) {
+	return &pulumirpc.PluginInfo{Version: d.version}, nil
+}
+
+// CheckConfig accepts the provider's configuration as given: Configure
+// validates it, where the environment fallbacks are known.
+func (d *Dispatcher) CheckConfig(_ context.Context, req *pulumirpc.CheckRequest) (*pulumirpc.CheckResponse, error) {
+	return &pulumirpc.CheckResponse{Inputs: req.GetNews()}, nil
+}
+
+// DiffConfig reports no change: a new configuration never replaces the
+// resources (each resource's own siteId is its own input).
+func (d *Dispatcher) DiffConfig(context.Context, *pulumirpc.DiffRequest) (*pulumirpc.DiffResponse, error) {
+	return &pulumirpc.DiffResponse{}, nil
+}
+
+// Attach accepts the engine's address (a debugger-started plugin); the
+// diagnostics go through the host the plugin was started with.
+func (d *Dispatcher) Attach(context.Context, *pulumirpc.PluginAttach) (*pbempty.Empty, error) {
+	return &pbempty.Empty{}, nil
+}
+
+// GetMapping has no mappings: the provider converts no other provider's
+// programs.
+func (d *Dispatcher) GetMapping(context.Context, *pulumirpc.GetMappingRequest) (*pulumirpc.GetMappingResponse, error) {
+	return &pulumirpc.GetMappingResponse{}, nil
+}
+
+// Cancel has nothing to stop: every call is bounded by its own timeouts.
+func (d *Dispatcher) Cancel(context.Context, *pbempty.Empty) (*pbempty.Empty, error) {
+	return &pbempty.Empty{}, nil
+}
+
 // ---------------------------------------------------------------- config
 
-// Configure configures the bindings and the framework from the one
-// connection model. apiKey is required for every resource and function.
+// Configure configures the bindings from the one connection model. apiKey
+// is required for every resource and function; apiHost is a bare host.
 func (d *Dispatcher) Configure(ctx context.Context, req *pulumirpc.ConfigureRequest) (*pulumirpc.ConfigureResponse, error) {
 	vars := req.GetVariables()
 	get := func(key string) string {
@@ -167,56 +218,41 @@ func (d *Dispatcher) Configure(ctx context.Context, req *pulumirpc.ConfigureRequ
 	d.configureBindings(controller.Config{APIHost: get("apiHost"), APIKey: apiKey, AllowInsecure: insecure}, site)
 	logging.V(3).Infof("unifi: %d engine kinds, built for Network %s; site %q, api key set: %v",
 		len(d.surface.Kinds), d.surface.Source.NetworkVersion, site, apiKey != "")
+	d.hostErr = controller.ValidateHost(get("apiHost"))
+	d.siteErr = nil
 	if apiKey == "" {
 		d.keyErr = errNoKey
 		return &pulumirpc.ConfigureResponse{AcceptSecrets: true}, nil
 	}
 	d.keyErr = nil
-	fwd, siteErr := d.withSiteID(ctx, req, site)
-	d.siteErr = siteErr
-	return d.ResourceProviderServer.Configure(ctx, fwd)
+	if d.hostErr == nil {
+		d.siteErr = d.resolveSite(ctx, site)
+	}
+	return &pulumirpc.ConfigureResponse{AcceptSecrets: true}, nil
 }
 
-// withSiteID is the one site resolver for every kind (docs/design/public-
-// surface.md §4): a site name is resolved to its id once, here, and the
-// framework is configured with the id the engine kinds resolve to as well. A
-// failed lookup (the console not reachable yet) leaves the value as given; the
-// framework's calls then report the console's own answer. A site name the
-// console does not have is the returned error, which every resource then
-// reports (route) before any request uses it. A site id is used as it is
-// (no lookup): the console answers an unknown one itself.
-func (d *Dispatcher) withSiteID(ctx context.Context, req *pulumirpc.ConfigureRequest, site string) (*pulumirpc.ConfigureRequest, error) {
+// resolveSite is the one site resolver's first use (docs/design/public-
+// surface.md §4): a site name is resolved to its id once, here (the
+// resolver caches it for every kind). A site name the console does not have
+// is the returned error, which every resource then reports (route) before
+// any request uses it. A failed lookup (the console not reachable yet) is
+// not: the next call asks again and reports the console's own answer. A site
+// id is used as it is (no lookup): the console answers an unknown one itself.
+func (d *Dispatcher) resolveSite(ctx context.Context, site string) error {
 	if controller.IsUUID(site) {
-		return req, nil
+		return nil
 	}
-	id, err := d.v2.Sites.UUID(ctx, site)
-	if err != nil {
+	if _, err := d.v2.Sites.UUID(ctx, site); err != nil {
 		logging.V(3).Infof("unifi: site %q not resolved at configure: %v", site, err)
-		return req, siteNotFound(err)
+		return siteNotFound(err)
 	}
-	vars := make(map[string]string, len(req.GetVariables())+1)
-	for k, v := range req.GetVariables() {
-		vars[k] = v
-	}
-	vars[d.name+":config:siteId"] = id
-	fwd := &pulumirpc.ConfigureRequest{Variables: vars, Args: req.GetArgs(), AcceptSecrets: req.GetAcceptSecrets(),
-		AcceptResources: req.GetAcceptResources(), SendsOldInputs: req.GetSendsOldInputs(),
-		SendsOldInputsToDelete: req.GetSendsOldInputsToDelete()}
-	if a := req.GetArgs(); a != nil && a.GetFields()["siteId"] != nil {
-		args := &structpb.Struct{Fields: map[string]*structpb.Value{}}
-		for k, v := range a.GetFields() {
-			args.Fields[k] = v
-		}
-		args.Fields["siteId"] = structpb.NewStringValue(id)
-		fwd.Args = args
-	}
-	return fwd, nil
+	return nil
 }
 
 // warnVersion gives the version warning (docs/design/public-surface.md §5.2)
-// for a kind the version guard does not check: a framework kind (k nil) or
-// an engine kind whose versionPolicy is not exact. The exact kinds get the
-// guard's error instead.
+// for a kind the version guard does not check: a function that is no kind's
+// getter (k nil) or an engine kind whose versionPolicy is not exact. The
+// exact kinds get the guard's error instead.
 func (d *Dispatcher) warnVersion(ctx context.Context, urn string, k *engine.Kind) {
 	if d.Warning == nil || (k != nil && k.VersionPolicy == engine.VersionExact) {
 		return
@@ -267,10 +303,6 @@ func (d *Dispatcher) Check(ctx context.Context, req *pulumirpc.CheckRequest) (*p
 		req = proto.Clone(req).(*pulumirpc.CheckRequest)
 		req.News = newsS
 	}
-	if k == nil {
-		resp, err := d.ResourceProviderServer.Check(ctx, req)
-		return resp, failedURN("check", req.GetUrn(), err)
-	}
 	olds, err := unmarshal(req.GetOlds())
 	if err != nil {
 		return nil, err
@@ -309,10 +341,6 @@ func (d *Dispatcher) Diff(ctx context.Context, req *pulumirpc.DiffRequest) (*pul
 	if oldIn != req.GetOldInputs() || newsS != req.GetNews() {
 		req = proto.Clone(req).(*pulumirpc.DiffRequest)
 		req.OldInputs, req.News = oldIn, newsS
-	}
-	if k == nil {
-		resp, err := d.ResourceProviderServer.Diff(ctx, req)
-		return resp, failedURN("diff", req.GetUrn(), err)
 	}
 	oldS := req.GetOldInputs()
 	var outs resource.PropertyMap
@@ -362,10 +390,6 @@ func (d *Dispatcher) Create(ctx context.Context, req *pulumirpc.CreateRequest) (
 	if err != nil {
 		return nil, err
 	}
-	if k == nil {
-		resp, err := d.ResourceProviderServer.Create(ctx, req)
-		return resp, failedURN("create", req.GetUrn(), err)
-	}
 	if req.GetPreview() {
 		return &pulumirpc.CreateResponse{Properties: req.GetProperties()}, nil
 	}
@@ -391,10 +415,6 @@ func (d *Dispatcher) Read(ctx context.Context, req *pulumirpc.ReadRequest) (*pul
 		return nil, err
 	}
 	d.warnVersion(ctx, req.GetUrn(), k)
-	if k == nil {
-		resp, err := d.ResourceProviderServer.Read(ctx, req)
-		return resp, failedURN("read", req.GetUrn(), err)
-	}
 	in, err := unmarshal(req.GetInputs())
 	if err != nil {
 		return nil, err
@@ -428,10 +448,6 @@ func (d *Dispatcher) Update(ctx context.Context, req *pulumirpc.UpdateRequest) (
 	if err != nil {
 		return nil, err
 	}
-	if k == nil {
-		resp, err := d.ResourceProviderServer.Update(ctx, req)
-		return resp, failedURN("update", req.GetUrn(), err)
-	}
 	if req.GetPreview() {
 		return &pulumirpc.UpdateResponse{Properties: req.GetNews()}, nil
 	}
@@ -464,10 +480,6 @@ func (d *Dispatcher) Delete(ctx context.Context, req *pulumirpc.DeleteRequest) (
 	if err != nil {
 		return nil, err
 	}
-	if k == nil {
-		resp, err := d.ResourceProviderServer.Delete(ctx, req)
-		return resp, failedURN("delete", req.GetUrn(), err)
-	}
 	inS := req.GetOldInputs()
 	if inS == nil {
 		inS = req.GetProperties()
@@ -486,11 +498,11 @@ func (d *Dispatcher) Delete(ctx context.Context, req *pulumirpc.DeleteRequest) (
 // contract-first.md §8 step 3): an engine-served kind's getter (get<Name>,
 // docs/design/public-surface.md §6.3) is read exactly as its resource is
 // (Engine.Get); every other function is a surface Function (Engine.Invoke).
-// None reaches the framework. A function's siteId is optional (the
+// A function's siteId is optional (the
 // provider's site) and goes through the one resolver.
 func (d *Dispatcher) Invoke(ctx context.Context, req *pulumirpc.InvokeRequest) (*pulumirpc.InvokeResponse, error) {
-	if d.keyErr != nil {
-		return nil, d.keyErr
+	if err := d.configErr(); err != nil {
+		return nil, err
 	}
 	k := d.surface.FindGetter(req.GetTok())
 	d.warnVersion(ctx, "", k)

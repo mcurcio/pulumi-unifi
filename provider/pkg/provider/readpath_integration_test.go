@@ -53,18 +53,7 @@ func TestReadPathAgainstMock(t *testing.T) {
 		t.Skip("UNIFI_MOCK_ADDR not set; run via `make test-mock`")
 	}
 
-	fw, err := makeProvider(
-		nil, "unifi", "0.0.0-test",
-		readArtifact(t, "schema.json"),
-		readArtifact(t, "openapi_generated.yml"),
-		readArtifact(t, "metadata.json"),
-	)
-	if err != nil {
-		t.Fatalf("makeProvider: %v", err)
-	}
-	// The plugin's stack: the engine serves every function (contract-first.md
-	// §8 step 3), so the reads below go through it.
-	rp := wrapPlugin(t, fw)
+	rp := newPlugin(t)
 
 	ctx := context.Background()
 	// allowInsecure=true: the mock serves a self-signed cert via Caddy. The

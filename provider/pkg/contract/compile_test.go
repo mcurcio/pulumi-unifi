@@ -20,14 +20,14 @@ func TestSurfaceCompilesFunctions(t *testing.T) {
 	_ = res.Fields.Add("ttlSeconds", &Field{Type: "integer"})
 	_ = res.Fields.Add("key", &Field{Type: "string", Secret: true})
 	m.Functions["getARecord"].SiteScoped = true
-	b.Functions["getARecord"] = &FunctionBinding{Runtime: RuntimeEngine, API: "official", Path: "/s/{siteId}/c/{policyId}"}
+	b.Functions["getARecord"] = &FunctionBinding{API: "official", Path: "/s/{siteId}/c/{policyId}"}
 	b.PropertyNames = map[string]*PropertyName{"ttlSeconds": {Wire: "ttl"}}
 	m.Types["MxRecordResult"] = &Type{}
 	_ = m.Types["MxRecordResult"].Fields.Add("type", &Field{Type: "string", Const: "MX_RECORD"})
 	m.Types["RecordPage"] = &Type{}
 	_ = m.Types["RecordPage"].Fields.Add("data", &Field{Type: "list", Items: &Field{OneOf: []string{"ARecordResult", "MxRecordResult"}, Discriminator: "type"}})
 	m.Functions["listRecords"] = &Function{Description: "Lists the records.", SiteScoped: true, Returns: "RecordPage"}
-	b.Functions["listRecords"] = &FunctionBinding{Runtime: RuntimeEngine, API: "official", Path: "/s/{siteId}/c"}
+	b.Functions["listRecords"] = &FunctionBinding{API: "official", Path: "/s/{siteId}/c"}
 
 	s, err := p.Surface()
 	if err != nil {
@@ -60,8 +60,5 @@ func TestSurfaceCompilesFunctions(t *testing.T) {
 	}
 	if _, err := engine.ParseSurface(raw); err != nil {
 		t.Errorf("the compiled surface parses: %v", err)
-	}
-	if crud, _ := p.CRUDMap(); crud["unifi:dns:getARecord"] != nil {
-		t.Errorf("an engine read is not in the framework's CRUD map")
 	}
 }

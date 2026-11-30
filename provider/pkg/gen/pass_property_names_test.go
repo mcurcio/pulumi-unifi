@@ -1,7 +1,6 @@
 package gen
 
 import (
-	"encoding/json"
 	"strings"
 	"testing"
 
@@ -28,19 +27,11 @@ func TestCheckPropertyNamesFindsDigitNames(t *testing.T) {
 // TestPropertyNamesOnThePinnedSpec: the contract's schema has no property
 // without a letter, the per-band settings and the abbreviations carry their
 // propertyNames names, every unit is a Pascal word, and the name map carries
-// the wire names plus the former SDK names (the framework glue's legacy
-// table).
+// the wire names plus the former SDK names (read from state as the current
+// ones).
 func TestPropertyNamesOnThePinnedSpec(t *testing.T) {
 	pkg := loadGoldenSchema(t)
 	cp, err := contract.Load(repoRootDir(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	md, err := cp.Metadata()
-	if err != nil {
-		t.Fatal(err)
-	}
-	metaJSON, err := contract.MarshalMetadata(md)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,25 +57,25 @@ func TestPropertyNamesOnThePinnedSpec(t *testing.T) {
 			}
 		}
 	}
-	var meta struct {
-		S2A map[string]string `json:"sdkToApiNameMap"`
-		A2S map[string]string `json:"apiToSdkNameMap"`
-	}
-	if err := json.Unmarshal(metaJSON, &meta); err != nil {
-		t.Fatal(err)
-	}
 	for wire, name := range map[string]string{"2.4": "band2Point4Ghz", "5": "band5Ghz", "6": "band6Ghz",
 		"broadcastingFrequenciesGHz": "broadcastingFrequenciesGhz", "durationSec": "durationSeconds"} {
-		if meta.A2S[wire] != name || meta.S2A[name] != wire {
-			t.Errorf("name map: %q ↔ %q missing (apiToSdk %v, sdkToApi %v)", wire, name, meta.A2S, meta.S2A)
+		if got := cp.WireName(name); got != wire {
+			t.Errorf("name map: %q is bound to %q, want %q", name, got, wire)
 		}
 	}
-	// The wire-derived names and the earlier public names (formerPropertyNames).
-	for former, wire := range map[string]string{"24": "2.4", "5": "5", "6": "6",
-		"band2Point4GHz": "2.4", "band5GHz": "5", "band6GHz": "6",
-		"broadcastingFrequenciesGHz": "broadcastingFrequenciesGHz", "durationSec": "durationSec"} {
-		if meta.S2A[former] != wire {
-			t.Errorf("sdkToApi[%q] = %q, want the former name kept as %q", former, meta.S2A[former], wire)
+	// The wire-derived names and the earlier public names stay readable.
+	legacy := map[string]string{}
+	for _, b := range cp.Bindings {
+		for _, n := range b.PropertyNames {
+			for _, l := range n.Legacy {
+				legacy[l] = n.Wire
+			}
+		}
+	}
+	for former, wire := range map[string]string{"24": "2.4", "6": "6",
+		"band2Point4GHz": "2.4", "band5GHz": "5", "band6GHz": "6"} {
+		if legacy[former] != wire {
+			t.Errorf("former name %q reads as %q, want the wire name %q", former, legacy[former], wire)
 		}
 	}
 }

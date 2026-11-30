@@ -18,6 +18,7 @@ import (
 	"sort"
 
 	"github.com/getkin/kin-openapi/openapi3"
+	"gopkg.in/yaml.v3"
 
 	pythongen "github.com/pulumi/pulumi/pkg/v3/codegen/python"
 	pschema "github.com/pulumi/pulumi/pkg/v3/codegen/schema"
@@ -219,11 +220,25 @@ func Stage(specBytes []byte) (pschema.PackageSpec, openapigen.ProviderMetadata, 
 	return pkg, meta, fixed, nil
 }
 
-// ConformanceSpec is the pinned spec as conformance reads it: sanitized
-// (so it loads) and with its references resolved, but neither fixed nor
-// rewritten, since conformance checks the bindings against the wire itself
-// (docs/design/contract-first.md §6).
+// ConformanceSpec is the pinned spec as conformance reads it (LoadSpec),
+// refused unless it is the pinned version.
 func ConformanceSpec(specBytes []byte) (*openapi3.T, error) {
+	doc, err := LoadSpec(specBytes)
+	if err != nil {
+		return nil, err
+	}
+	if doc.Info == nil || doc.Info.Version != PinnedSpecVersion {
+		return nil, fmt.Errorf("spec info.version does not match the pinned version %q (bump openapi/pin.env)", PinnedSpecVersion)
+	}
+	return doc, nil
+}
+
+// LoadSpec is a spec as conformance reads it: sanitized (so it loads) and
+// with its references resolved, but neither fixed nor rewritten, since
+// conformance checks the bindings against the wire itself (docs/design/
+// contract-first.md §6). Any version: the spec-bump report reads a spec
+// other than the pin (§6.1).
+func LoadSpec(specBytes []byte) (*openapi3.T, error) {
 	sanitized, err := SanitizeSpecBytes(specBytes)
 	if err != nil {
 		return nil, fmt.Errorf("sanitizing the OpenAPI spec: %w", err)
@@ -232,10 +247,29 @@ func ConformanceSpec(specBytes []byte) (*openapi3.T, error) {
 	if err != nil {
 		return nil, fmt.Errorf("loading the OpenAPI spec: %w", err)
 	}
-	if doc.Info == nil || doc.Info.Version != PinnedSpecVersion {
-		return nil, fmt.Errorf("spec info.version does not match the pinned version %q (bump openapi/pin.env)", PinnedSpecVersion)
-	}
 	return doc, nil
+}
+
+// MockSpec is the pinned spec as the Prism mock (make test-mock) serves it:
+// sanitized (so Prism loads it) and with its server at the path the
+// controller serves the official API under (/proxy/network/integration).
+func MockSpec(specBytes []byte) ([]byte, error) {
+	doc, err := ConformanceSpec(specBytes)
+	if err != nil {
+		return nil, err
+	}
+	if err := rewriteServerURL(doc); err != nil {
+		return nil, err
+	}
+	b, err := doc.MarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	var v any
+	if err := json.Unmarshal(b, &v); err != nil {
+		return nil, err
+	}
+	return yaml.Marshal(v)
 }
 
 // ExcludedPaths are the spec paths deliberately left unbound (mappings.yaml

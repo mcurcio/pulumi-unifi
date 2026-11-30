@@ -28,9 +28,9 @@ func mini(t *testing.T) *Package {
 	}
 	m.Functions["getARecord"] = &Function{Description: "Reads one A record.", Returns: "ARecordResult"}
 	b := &BindingModule{Module: "dns",
-		Resources: map[string]*KindBinding{"ARecord": {Runtime: RuntimeFramework, API: "official", Collection: "/c", ItemPath: "/c/{id}",
-			Verbs: []string{VerbCreate, VerbRead}, Variant: &Variant{Field: "type", Value: "A_RECORD"}}},
-		Functions: map[string]*FunctionBinding{"getARecord": {Runtime: RuntimeFramework, API: "official", Path: "/c/{id}"}},
+		Resources: map[string]*KindBinding{"ARecord": {API: "official", Collection: "/c", ItemPath: "/c/{id}",
+			Verbs: []string{VerbCreate, VerbRead, VerbUpdate, VerbDelete}, Variant: &Variant{Field: "type", Value: "A_RECORD"}}},
+		Functions: map[string]*FunctionBinding{"getARecord": {API: "official", Path: "/c/{id}"}},
 	}
 	return &Package{Provider: &Provider{Name: "unifi"}, Modules: map[string]*Module{"dns": m}, Bindings: map[string]*BindingModule{"dns": b}}
 }
@@ -92,7 +92,7 @@ func TestContractCheckCatches(t *testing.T) {
 	}{
 		{"unbound resource", "no binding", func(p *Package) { delete(p.Bindings["dns"].Resources, "ARecord") }},
 		{"binding of nothing", "not in the contract", func(p *Package) {
-			p.Bindings["dns"].Functions["getGone"] = &FunctionBinding{Runtime: RuntimeFramework, Path: "/x"}
+			p.Bindings["dns"].Functions["getGone"] = &FunctionBinding{Path: "/x"}
 		}},
 		{"variant not the constant", "not the contract's constant", func(p *Package) {
 			p.Bindings["dns"].Resources["ARecord"].Variant.Value = "AAAA_RECORD"
@@ -106,34 +106,32 @@ func TestContractCheckCatches(t *testing.T) {
 		{"docs of nothing", "names no contract location", func(p *Package) {
 			p.Bindings["dns"].Docs = map[string]string{"resources.Gone": "/info/description"}
 		}},
-		{"engine function of no engine kind", "the getter of an engine kind", func(p *Package) {
+		{"engine function of no engine kind", "the getter of a model or singleton kind", func(p *Package) {
 			fb := p.Bindings["dns"].Functions["getARecord"]
-			fb.Runtime, fb.Path = RuntimeEngine, ""
+			fb.Path = ""
 		}},
-		{"engine getter with a path", "the getter of an engine kind", func(p *Package) {
+		{"engine getter with a path", "the getter of a model or singleton kind", func(p *Package) {
 			kb := p.Bindings["dns"].Resources["ARecord"]
-			kb.Runtime, kb.Verbs = RuntimeEngine, nil
-			p.Bindings["dns"].Functions["getARecord"].Runtime = RuntimeEngine
+			kb.Verbs = nil
 		}},
 		{"official collection getter without its path", "reads its item path", func(p *Package) {
-			p.Bindings["dns"].Resources["ARecord"].Runtime = RuntimeEngine
 			fb := p.Bindings["dns"].Functions["getARecord"]
-			fb.Runtime, fb.Path = RuntimeEngine, ""
+			fb.Path = ""
 		}},
 		{"official collection with fields", "is an official collection", func(p *Package) {
 			kb := p.Bindings["dns"].Resources["ARecord"]
-			kb.Runtime, kb.Fields = RuntimeEngine, map[string]*BindField{"domain": {Type: "string"}}
+			kb.Fields = map[string]*BindField{"domain": {Type: "string"}}
 		}},
 		{"set on a scalar", "only a list is an order-free set", func(p *Package) {
 			p.Modules["dns"].Resources["ARecord"].Fields.Get("domain").Set = true
 		}},
 		{"engine read without its api", "names its api", func(p *Package) {
 			fb := p.Bindings["dns"].Functions["getARecord"]
-			fb.Runtime, fb.API = RuntimeEngine, ""
+			fb.API = ""
 		}},
 		{"engine field not public", "is not a contract field", func(p *Package) {
 			kb := p.Bindings["dns"].Resources["ARecord"]
-			kb.Runtime, kb.Fields = RuntimeEngine, map[string]*BindField{"ttl": {Type: "int"}}
+			kb.Fields = map[string]*BindField{"ttl": {Type: "int"}}
 		}},
 		{"renamed property of nothing", "is not a field of the module", func(p *Package) {
 			p.Bindings["dns"].PropertyNames = map[string]*PropertyName{"gone": {Wire: "gone_x"}}

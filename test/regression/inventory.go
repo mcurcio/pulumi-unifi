@@ -19,8 +19,9 @@ import (
 const (
 	contractDir = "../../contract"
 	schemaFile  = "../../provider/cmd/pulumi-resource-unifi/schema.json"
-	// metadataFile is the provider's committed name map (and crudMap).
-	metadataFile = "../../provider/cmd/pulumi-resource-unifi/metadata.json"
+	// bindingsDir holds the committed wire facts, the official wire's name
+	// map among them (each module's propertyNames:).
+	bindingsDir = "../../bindings"
 )
 
 var (
@@ -28,17 +29,25 @@ var (
 	apiToSDKOnce sync.Once
 )
 
-// schemaName is the schema's property name of a wire name: the provider's
-// name map (metadata.json apiToSdkNameMap), else the wire name itself.
+// schemaName is the schema's property name of a wire name: the official
+// wire's name map (bindings/<module>.yaml propertyNames:), else the wire
+// name itself.
 func schemaName(wire string) string {
 	apiToSDKOnce.Do(func() {
-		var m struct {
-			A2S map[string]string `json:"apiToSdkNameMap"`
+		apiToSDK = map[string]string{}
+		files, _ := filepath.Glob(filepath.Join(bindingsDir, "*.yaml"))
+		for _, f := range files {
+			var b struct {
+				PropertyNames map[string]struct {
+					Wire string `yaml:"wire"`
+				} `yaml:"propertyNames"`
+			}
+			if raw, err := os.ReadFile(f); err == nil && yaml.Unmarshal(raw, &b) == nil {
+				for pub, n := range b.PropertyNames {
+					apiToSDK[n.Wire] = pub
+				}
+			}
 		}
-		if b, err := os.ReadFile(metadataFile); err == nil {
-			_ = json.Unmarshal(b, &m)
-		}
-		apiToSDK = m.A2S
 	})
 	if s, ok := apiToSDK[wire]; ok {
 		return s

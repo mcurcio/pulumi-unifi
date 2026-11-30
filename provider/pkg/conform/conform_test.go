@@ -90,10 +90,10 @@ func pkg(t *testing.T) *contract.Package {
 	m.Resources["Thing"] = th
 	b := &contract.BindingModule{Module: "dns",
 		Resources: map[string]*contract.KindBinding{
-			"ARecord": {Runtime: contract.RuntimeFramework, API: "official", Collection: "/c", ItemPath: "/c/{id}",
+			"ARecord": {API: "official", Collection: "/c", ItemPath: "/c/{id}",
 				Verbs:   []string{contract.VerbCreate, contract.VerbRead, contract.VerbUpdate, contract.VerbDelete},
 				Variant: &contract.Variant{Field: "type", Value: "A"}},
-			"Thing": {Runtime: contract.RuntimeEngine, API: "v2", Kind: "things", Collection: "things", ItemPath: "things/{id}", IDField: "_id",
+			"Thing": {API: "v2", Kind: "things", Collection: "things", ItemPath: "things/{id}", IDField: "_id",
 				Fields: map[string]*contract.BindField{
 					"name": {Type: "string"},
 					"mode": {Type: "enum", Enum: []string{"a"}},
@@ -101,8 +101,8 @@ func pkg(t *testing.T) *contract.Package {
 				}},
 		},
 		Functions: map[string]*contract.FunctionBinding{
-			"getARecord": {Runtime: contract.RuntimeFramework, Path: "/c/{id}"},
-			"listItems":  {Runtime: contract.RuntimeFramework, Path: "/c"},
+			"getARecord": {Path: "/c/{id}"},
+			"listItems":  {Path: "/c"},
 		},
 	}
 	return &contract.Package{Provider: &contract.Provider{Name: "unifi", Versions: contract.Versions{Network: "1", UOS: "2"}}, Modules: map[string]*contract.Module{"dns": m},
@@ -163,10 +163,6 @@ func TestConformCatches(t *testing.T) {
 		{"missing variant", "the variant type=Z is not in the body's mapping", func(p *contract.Package) {
 			p.Bindings["dns"].Resources["ARecord"].Variant.Value = "Z"
 		}},
-		{"engine-served collection binds as the framework's did", "the variant type=Z is not in the body's mapping", func(p *contract.Package) {
-			kb := p.Bindings["dns"].Resources["ARecord"]
-			kb.Runtime, kb.Variant.Value = contract.RuntimeEngine, "Z"
-		}},
 		{"missing field", `the wire body has no field "ttl"`, func(p *contract.Package) {
 			add(t, &p.Modules["dns"].Resources["ARecord"].Fields, "ttl", &contract.Field{Type: "integer"})
 		}},
@@ -213,15 +209,14 @@ func TestConformCatches(t *testing.T) {
 		}},
 		{"engine-served wire set not declared a set", `ARecord.tags: the wire list "tags" is uniqueItems, which the contract does not declare a set`, func(p *contract.Package) {
 			add(t, &p.Modules["dns"].Resources["ARecord"].Fields, "tags", &contract.Field{Type: "list", Items: &contract.Field{Type: "string"}})
-			p.Bindings["dns"].Resources["ARecord"].Runtime = contract.RuntimeEngine
 		}},
 		{"delete query names no parameter", `the delete query parameter "cascade" is not a parameter of the wire's delete`, func(p *contract.Package) {
 			kb := p.Bindings["dns"].Resources["ARecord"]
-			kb.Runtime, kb.DeleteQuery = contract.RuntimeEngine, map[string]string{"force": "false", "cascade": "true"}
+			kb.DeleteQuery = map[string]string{"force": "false", "cascade": "true"}
 		}},
 		{"delete query value", "the delete query force=maybe is not a value the wire's parameter admits", func(p *contract.Package) {
 			kb := p.Bindings["dns"].Resources["ARecord"]
-			kb.Runtime, kb.DeleteQuery = contract.RuntimeEngine, map[string]string{"force": "maybe"}
+			kb.DeleteQuery = map[string]string{"force": "maybe"}
 		}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -244,7 +239,6 @@ func TestConformCatches(t *testing.T) {
 func TestConformDeleteQuery(t *testing.T) {
 	p := pkg(t)
 	kb := p.Bindings["dns"].Resources["ARecord"]
-	kb.Runtime = contract.RuntimeEngine
 	r := Run(p, inputs(t))
 	if len(r.Failures) > 0 {
 		t.Fatalf("failures: %q", r.Failures)

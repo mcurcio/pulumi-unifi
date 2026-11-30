@@ -19,9 +19,7 @@ import (
 // framework looked only at the shared base's properties and replaced
 // (measured live on AclRuleIpv4, slice 2 step 1).
 func TestDiffVariantFieldsUpdateInPlace(t *testing.T) {
-	for _, rt := range runtimes {
-		testDiffVariantFieldsUpdateInPlace(t, lifecycleProvider(t, &officialFake{objs: map[string]map[string]any{}}, rt))
-	}
+	testDiffVariantFieldsUpdateInPlace(t, lifecycleProvider(t, &officialFake{objs: map[string]map[string]any{}}))
 }
 
 func testDiffVariantFieldsUpdateInPlace(t *testing.T, rp pulumirpc.ResourceProviderServer) {
@@ -66,7 +64,7 @@ func testDiffVariantFieldsUpdateInPlace(t *testing.T, rp pulumirpc.ResourceProvi
 // read back as [5, 2.4], so every refresh planned an update). The same
 // members in another order are no change; another member set still diffs.
 func TestDiffSetIsUnordered(t *testing.T) {
-	eachRuntime(t, func() *officialFake { return &officialFake{objs: map[string]map[string]any{}} },
+	onPlugin(t, func() *officialFake { return &officialFake{objs: map[string]map[string]any{}} },
 		func(t *testing.T, rp pulumirpc.ResourceProviderServer, _ *officialFake) {
 			m := func(freq []any) *structpb.Struct {
 				s, err := plugin.MarshalProperties(resource.NewPropertyMapFromMap(standardBroadcast(map[string]any{

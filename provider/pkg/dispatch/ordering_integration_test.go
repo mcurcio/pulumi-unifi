@@ -24,7 +24,7 @@ func TestOrderingAgainstMock(t *testing.T) {
 		t.Skip("UNIFI_MOCK_ADDR not set; run via `make test-mock`")
 	}
 	const mockSite = "00000000-0000-0000-0000-000000000000" // a UUID: no site lookup
-	d, err := NewDispatcher(&fakeFramework{}, "unifi", []byte(`{}`), []byte(orderingSurface))
+	d, err := NewDispatcher("unifi", "0.0.0-test", []byte(`{}`), []byte(orderingSurface))
 	if err != nil {
 		t.Fatal(err)
 	}

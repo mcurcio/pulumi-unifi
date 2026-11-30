@@ -11,16 +11,7 @@ import (
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/kind"
 )
 
-// CRUD is one entry of the framework's CRUD map (metadata.json crudMap).
-type CRUD struct {
-	C *string `json:"c,omitempty"`
-	R *string `json:"r,omitempty"`
-	U *string `json:"u,omitempty"`
-	D *string `json:"d,omitempty"`
-	P *string `json:"p,omitempty"`
-}
-
-// The framework verbs of a binding.
+// The operations of an official collection's binding.
 const (
 	VerbCreate = "create" // POST on the collection
 	VerbRead   = "read"   // GET on the item
@@ -28,90 +19,6 @@ const (
 	VerbPatch  = "patch"  // PATCH on the item
 	VerbDelete = "delete" // DELETE on the item
 )
-
-// CRUDMap compiles the framework's CRUD map: every resource and function
-// the framework serves, by public token.
-func (p *Package) CRUDMap() (map[string]*CRUD, error) {
-	out := map[string]*CRUD{}
-	for _, mn := range sortedKeys(p.Bindings) {
-		b := p.Bindings[mn]
-		for _, rn := range sortedKeys(b.Resources) {
-			kb := b.Resources[rn]
-			if kb.Runtime != RuntimeFramework {
-				continue
-			}
-			c := &CRUD{}
-			for _, v := range kb.Verbs {
-				coll, item := kb.Collection, kb.ItemPath
-				switch v {
-				case VerbCreate:
-					c.C = &coll
-				case VerbRead:
-					c.R = &item
-				case VerbUpdate:
-					c.P = &item
-				case VerbPatch:
-					c.U = &item
-				case VerbDelete:
-					c.D = &item
-				default:
-					return nil, fmt.Errorf("bindings/%s.yaml: %s: unknown verb %q", mn, rn, v)
-				}
-			}
-			out[p.Token(mn, rn)] = c
-		}
-		for _, fn := range sortedKeys(b.Functions) {
-			fb := b.Functions[fn]
-			if fb.Runtime != RuntimeFramework {
-				continue
-			}
-			path := fb.Path
-			out[p.Token(mn, fn)] = &CRUD{R: &path}
-		}
-	}
-	return out, nil
-}
-
-// MarshalCRUDMap is the CRUD map's serialization (metadata.json's form).
-func MarshalCRUDMap(m map[string]*CRUD) ([]byte, error) { return json.MarshalIndent(m, "", "    ") }
-
-// Metadata is the framework's input (metadata.json), compiled from the
-// bindings alone: the CRUD map and the global property name maps (until the
-// framework is removed, contract-first.md §8 step 5).
-type Metadata struct {
-	CRUDMap          map[string]*CRUD  `json:"crudMap"`
-	AutoNameMap      map[string]string `json:"autoNameMap"`
-	SDKToAPINameMap  map[string]string `json:"sdkToApiNameMap"`
-	APIToSDKNameMap  map[string]string `json:"apiToSdkNameMap"`
-	PathParamNameMap map[string]string `json:"pathParamNameMap"`
-}
-
-// Metadata compiles metadata.json: a public name maps to its wire name, as
-// does each legacy name; the wire name maps back to the public one.
-func (p *Package) Metadata() (*Metadata, error) {
-	crud, err := p.CRUDMap()
-	if err != nil {
-		return nil, err
-	}
-	m := &Metadata{CRUDMap: crud, AutoNameMap: map[string]string{}, SDKToAPINameMap: map[string]string{},
-		APIToSDKNameMap: map[string]string{}, PathParamNameMap: map[string]string{}}
-	for _, mn := range sortedKeys(p.Bindings) {
-		b := p.Bindings[mn]
-		for _, pn := range sortedKeys(b.PropertyNames) {
-			n := b.PropertyNames[pn]
-			m.SDKToAPINameMap[pn] = n.Wire
-			for _, l := range n.Legacy {
-				m.SDKToAPINameMap[l] = n.Wire
-			}
-			m.APIToSDKNameMap[n.Wire] = pn
-		}
-	}
-	return m, nil
-}
-
-// MarshalMetadata is metadata.json's serialization (four-space indent, the
-// framework's own form).
-func MarshalMetadata(m *Metadata) ([]byte, error) { return json.MarshalIndent(m, "", "    ") }
 
 // Surface compiles the engine's surface: every kind the engine serves and
 // every engine-served function that is not a kind's getter (functions), each kind
@@ -125,9 +32,6 @@ func (p *Package) Surface() (*engine.Surface, error) {
 		b, m := p.Bindings[mn], p.Modules[mn]
 		for _, rn := range sortedKeys(b.Resources) {
 			kb := b.Resources[rn]
-			if kb.Runtime != RuntimeEngine {
-				continue
-			}
 			r := m.Resources[rn]
 			if kb.ContractTyped() {
 				k, err := p.collectionKind(mn, rn, r, kb)
@@ -459,7 +363,7 @@ func (p *Package) ModelKindTokens() []string {
 }
 
 // functions compiles the engine-served functions that are not an engine
-// kind's getter (a function binding with runtime engine and a path): each
+// kind's getter (a function binding with a path): each
 // with its path, whether it lists, its site scope, a getter's pinned variant
 // and natural key, and its result shape, typed by the contract (every field
 // by its wire name, public name and secrecy; a union by its discriminator).
@@ -470,7 +374,7 @@ func (p *Package) functions() ([]*engine.Function, error) {
 		b, m := p.Bindings[mn], p.Modules[mn]
 		for _, fname := range sortedKeys(b.Functions) {
 			fb := b.Functions[fname]
-			if fb.Runtime != RuntimeEngine || fb.Path == "" {
+			if fb.Path == "" {
 				continue
 			}
 			f := m.Functions[fname]
@@ -501,7 +405,7 @@ func (p *Package) functions() ([]*engine.Function, error) {
 
 // wireNames is the property name map of the official wire: a public name
 // whose wire name differs (bindings/<module>.yaml propertyNames:), across
-// the modules, as the framework applies it.
+// the modules.
 func (p *Package) wireNames() map[string]string {
 	out := map[string]string{}
 	for _, mn := range sortedKeys(p.Bindings) {
@@ -652,8 +556,8 @@ func (s *shaper) field(mod string, f *Field) (*engine.Field, error) {
 		case t.Enum != "":
 			out.Type = shapeTypes[t.Enum]
 			if s.inputs && t.Enum == "string" {
-				// A kind's input holds one of the declared values (the
-				// framework validated it against the same closed set).
+				// A kind's input holds one of the declared values (a
+				// closed set, refused at Check).
 				out.Type = "enum"
 				for _, ev := range t.Values {
 					out.Enum = append(out.Enum, fmt.Sprint(ev.Value))

@@ -2,6 +2,7 @@ package dispatch
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -11,13 +12,38 @@ import (
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/internal/fakectl"
 )
 
-// The version guard (docs/design/private-binding.md §S2.6): the first private
-// call reads stat/sysinfo once; a controller on another Network version fails
-// every private kind with both versions named, and leaves the official side
-// alone.
+// looseURN names a kind whose versionPolicy is not exact (as every official
+// kind's): looseDispatcher's surface has it next to fakectl's.
+const looseURN = "urn:pulumi:dev::proj::unifi:fake:Loose::l1"
+
+// looseDispatcher serves fakectl's surface plus Loose, a copy of Thing that
+// the version guard does not check.
+func looseDispatcher(t *testing.T) (*Dispatcher, *fakectl.Server) {
+	t.Helper()
+	srv := fakectl.StartEdge("default")
+	t.Cleanup(srv.Close)
+	s := fakectl.Surface()
+	loose := *s.Find(fakectl.ThingToken)
+	loose.Token, loose.Getter, loose.VersionPolicy = "unifi:fake:Loose", "unifi:fake:getLoose", ""
+	s.Kinds = append(s.Kinds, &loose)
+	b, err := json.Marshal(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := NewDispatcher("unifi", "0.0.0-test", []byte(`{"name":"unifi"}`), b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d, srv
+}
+
+// The version guard (docs/design/private-binding.md §S2.6): the first call
+// of a version-coupled kind reads stat/sysinfo once; a controller on another
+// Network version fails every version-coupled kind with both versions named,
+// and leaves the other kinds alone.
 func TestVersionGuard(t *testing.T) {
 	ctx := context.Background()
-	d, _, srv := newDispatcher(t)
+	d, srv := looseDispatcher(t)
 	t.Setenv("UNIFI_APIKEY", "")
 	t.Setenv("UNIFI_API_HOST", "")
 	cfg := edgeConfig(srv, "default")
@@ -56,8 +82,8 @@ func TestVersionGuard(t *testing.T) {
 	if srv.Count("things") != 0 {
 		t.Error("the guard must stop the write")
 	}
-	if cr, err := d.Create(ctx, &pulumirpc.CreateRequest{Urn: officialURN}); err != nil || cr.Id != "official-1" {
-		t.Errorf("official kinds are not guarded: %v %v", cr, err)
+	if cr, err := d.Create(ctx, &pulumirpc.CreateRequest{Urn: looseURN, Properties: in}); err != nil || cr.Id == "" {
+		t.Errorf("a kind that is not version-coupled is not guarded: %v %v", cr, err)
 	}
 }
 
@@ -93,12 +119,7 @@ func TestVersionGuardRetriesAReadFailure(t *testing.T) {
 // matching version warns nothing.
 func TestVersionWarning(t *testing.T) {
 	ctx := context.Background()
-	srv := fakectl.StartEdge("default")
-	t.Cleanup(srv.Close)
-	d, err := NewDispatcher(&recordingFramework{}, "unifi", []byte(`{"name":"unifi"}`), fakectl.SurfaceJSON())
-	if err != nil {
-		t.Fatal(err)
-	}
+	d, srv := looseDispatcher(t)
 	type warning struct{ urn, msg string }
 	var got []warning
 	d.Warning = func(_ context.Context, urn, msg string) { got = append(got, warning{urn, msg}) }
@@ -114,7 +135,7 @@ func TestVersionWarning(t *testing.T) {
 	if _, err := d.Configure(ctx, cfg); err != nil {
 		t.Fatal(err)
 	}
-	check(officialURN)
+	check(looseURN)
 	if len(got) != 0 {
 		t.Fatalf("a matching version warned: %v", got)
 	}
@@ -127,14 +148,14 @@ func TestVersionWarning(t *testing.T) {
 	if len(got) != 0 {
 		t.Fatalf("an exact kind warned: %v", got)
 	}
-	check(officialURN)
-	check(officialURN)
+	check(looseURN)
+	check(looseURN)
 	if _, err := d.Invoke(ctx, &pulumirpc.InvokeRequest{Tok: fakectl.InfoToken, Args: mustStruct(t, map[string]any{})}); err != nil {
 		t.Fatal(err)
 	}
 	want := "This provider release supports UniFi Network 0.0.0-test; the console runs 10.9.1."
-	if len(got) != 1 || got[0].urn != officialURN || got[0].msg != want {
-		t.Fatalf("warnings %v, want one %q on %s", got, want, officialURN)
+	if len(got) != 1 || got[0].urn != looseURN || got[0].msg != want {
+		t.Fatalf("warnings %v, want one %q on %s", got, want, looseURN)
 	}
 
 	// A new Configure warns again, here for a function (no urn).

@@ -2,63 +2,56 @@
 module: dns
 resources:
   ARecord:
-    runtime: engine
     api: official
     collection: /v1/sites/{siteId}/dns/policies
     itemPath: /v1/sites/{siteId}/dns/policies/{dnsPolicyId}
     verbs: [create, read, update, delete]
     variant: {field: type, value: A_RECORD}
   AaaaRecord:
-    runtime: engine
     api: official
     collection: /v1/sites/{siteId}/dns/policies
     itemPath: /v1/sites/{siteId}/dns/policies/{dnsPolicyId}
     verbs: [create, read, update, delete]
     variant: {field: type, value: AAAA_RECORD}
   CnameRecord:
-    runtime: engine
     api: official
     collection: /v1/sites/{siteId}/dns/policies
     itemPath: /v1/sites/{siteId}/dns/policies/{dnsPolicyId}
     verbs: [create, read, update, delete]
     variant: {field: type, value: CNAME_RECORD}
   ForwardDomain:
-    runtime: engine
     api: official
     collection: /v1/sites/{siteId}/dns/policies
     itemPath: /v1/sites/{siteId}/dns/policies/{dnsPolicyId}
     verbs: [create, read, update, delete]
     variant: {field: type, value: FORWARD_DOMAIN}
   MxRecord:
-    runtime: engine
     api: official
     collection: /v1/sites/{siteId}/dns/policies
     itemPath: /v1/sites/{siteId}/dns/policies/{dnsPolicyId}
     verbs: [create, read, update, delete]
     variant: {field: type, value: MX_RECORD}
   SrvRecord:
-    runtime: engine
     api: official
     collection: /v1/sites/{siteId}/dns/policies
     itemPath: /v1/sites/{siteId}/dns/policies/{dnsPolicyId}
     verbs: [create, read, update, delete]
     variant: {field: type, value: SRV_RECORD}
   TxtRecord:
-    runtime: engine
     api: official
     collection: /v1/sites/{siteId}/dns/policies
     itemPath: /v1/sites/{siteId}/dns/policies/{dnsPolicyId}
     verbs: [create, read, update, delete]
     variant: {field: type, value: TXT_RECORD}
 functions:
-  getARecord: {runtime: engine, api: official, path: '/v1/sites/{siteId}/dns/policies/{dnsPolicyId}'}
-  getAaaaRecord: {runtime: engine, api: official, path: '/v1/sites/{siteId}/dns/policies/{dnsPolicyId}'}
-  getCnameRecord: {runtime: engine, api: official, path: '/v1/sites/{siteId}/dns/policies/{dnsPolicyId}'}
-  getForwardDomain: {runtime: engine, api: official, path: '/v1/sites/{siteId}/dns/policies/{dnsPolicyId}'}
-  getMxRecord: {runtime: engine, api: official, path: '/v1/sites/{siteId}/dns/policies/{dnsPolicyId}'}
-  getSrvRecord: {runtime: engine, api: official, path: '/v1/sites/{siteId}/dns/policies/{dnsPolicyId}'}
-  getTxtRecord: {runtime: engine, api: official, path: '/v1/sites/{siteId}/dns/policies/{dnsPolicyId}'}
-  listRecords: {runtime: engine, api: official, path: '/v1/sites/{siteId}/dns/policies'}
+  getARecord: {api: official, path: '/v1/sites/{siteId}/dns/policies/{dnsPolicyId}'}
+  getAaaaRecord: {api: official, path: '/v1/sites/{siteId}/dns/policies/{dnsPolicyId}'}
+  getCnameRecord: {api: official, path: '/v1/sites/{siteId}/dns/policies/{dnsPolicyId}'}
+  getForwardDomain: {api: official, path: '/v1/sites/{siteId}/dns/policies/{dnsPolicyId}'}
+  getMxRecord: {api: official, path: '/v1/sites/{siteId}/dns/policies/{dnsPolicyId}'}
+  getSrvRecord: {api: official, path: '/v1/sites/{siteId}/dns/policies/{dnsPolicyId}'}
+  getTxtRecord: {api: official, path: '/v1/sites/{siteId}/dns/policies/{dnsPolicyId}'}
+  listRecords: {api: official, path: '/v1/sites/{siteId}/dns/policies'}
 docs:
   resources.ARecord.ttlSeconds: /components/schemas/IntegrationDnsARecordCreateUpdateDto/allOf/1/properties/ttlSeconds/description
   resources.AaaaRecord.ttlSeconds: /components/schemas/IntegrationDnsARecordCreateUpdateDto/allOf/1/properties/ttlSeconds/description

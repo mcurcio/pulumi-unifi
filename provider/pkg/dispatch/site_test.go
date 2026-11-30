@@ -10,24 +10,6 @@ import (
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/internal/fakectl"
 )
 
-// recordingFramework records the Check and Invoke requests it is handed.
-type recordingFramework struct {
-	failingFramework
-	check  *pulumirpc.CheckRequest
-	invoke *pulumirpc.InvokeRequest
-	diff   *pulumirpc.DiffRequest
-}
-
-func (f *recordingFramework) Check(_ context.Context, r *pulumirpc.CheckRequest) (*pulumirpc.CheckResponse, error) {
-	f.check = r
-	return &pulumirpc.CheckResponse{Inputs: r.GetNews()}, nil
-}
-
-func (f *recordingFramework) Invoke(_ context.Context, r *pulumirpc.InvokeRequest) (*pulumirpc.InvokeResponse, error) {
-	f.invoke = r
-	return &pulumirpc.InvokeResponse{}, nil
-}
-
 // TestOneSiteConcept (docs/design/public-surface.md §4, I6): every resource's
 // and every function's siteId goes through the one site resolver, whichever
 // backend serves the kind: a site name becomes the site's id, a site the
@@ -36,24 +18,19 @@ func TestOneSiteConcept(t *testing.T) {
 	ctx := context.Background()
 	srv := fakectl.StartEdge("default")
 	t.Cleanup(srv.Close)
-	fw := &recordingFramework{}
-	d, err := NewDispatcher(fw, "unifi", []byte(`{"name":"unifi"}`), fakectl.SurfaceJSON())
+	d, err := NewDispatcher("unifi", "0.0.0-test", []byte(`{"name":"unifi"}`), fakectl.SurfaceJSON())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := d.Configure(ctx, edgeConfig(srv, "default")); err != nil {
 		t.Fatal(err)
 	}
-	// A framework resource and an engine resource alike.
-	for _, urn := range []string{officialURN, thingURN} {
+	for _, urn := range []string{thingURN} {
 		resp, err := d.Check(ctx, &pulumirpc.CheckRequest{Urn: urn, News: mustStruct(t, map[string]any{"name": "t1", "siteId": "default"})})
 		if err != nil || len(resp.GetFailures()) != 0 {
 			t.Fatalf("%s: check %v %v", urn, resp, err)
 		}
 		got := resp.GetInputs().GetFields()["siteId"].GetStringValue()
-		if urn == officialURN {
-			got = fw.check.GetNews().GetFields()["siteId"].GetStringValue()
-		}
 		if got != fakectl.EdgeSiteUUID {
 			t.Errorf("%s: siteId %q, want the site's id %s", urn, got, fakectl.EdgeSiteUUID)
 		}
@@ -64,8 +41,7 @@ func TestOneSiteConcept(t *testing.T) {
 		}
 	}
 	// A function: the site's name resolved to its id, and no siteId the
-	// provider's; an unknown site is an error. It never reaches the
-	// framework.
+	// provider's; an unknown site is an error.
 	for _, args := range []map[string]any{{"siteId": "default"}, {"siteId": fakectl.EdgeSiteUUID}, {}} {
 		srv.Requests()
 		if _, err := d.Invoke(ctx, &pulumirpc.InvokeRequest{Tok: fakectl.SpotsToken, Args: mustStruct(t, args)}); err != nil {
@@ -78,9 +54,6 @@ func TestOneSiteConcept(t *testing.T) {
 	if _, err := d.Invoke(ctx, &pulumirpc.InvokeRequest{Tok: fakectl.SpotsToken, Args: mustStruct(t, map[string]any{"siteId": "nope"})}); err == nil ||
 		!strings.Contains(err.Error(), `"nope" not found`) {
 		t.Errorf("a function of an unknown site: %v", err)
-	}
-	if fw.invoke != nil {
-		t.Error("a function reached the framework")
 	}
 	// The diff of a state that holds the site's name against its id: no change.
 	resp, err := d.Diff(ctx, &pulumirpc.DiffRequest{Urn: thingURN, Id: "x",
@@ -97,24 +70,14 @@ func TestOneSiteConcept(t *testing.T) {
 	}
 }
 
-func (f *recordingFramework) Diff(_ context.Context, r *pulumirpc.DiffRequest) (*pulumirpc.DiffResponse, error) {
-	f.diff = r
-	if r.GetOldInputs().GetFields()["siteId"].GetStringValue() != r.GetNews().GetFields()["siteId"].GetStringValue() {
-		return &pulumirpc.DiffResponse{Changes: pulumirpc.DiffResponse_DIFF_SOME, Replaces: []string{"siteId"}}, nil
-	}
-	return &pulumirpc.DiffResponse{Changes: pulumirpc.DiffResponse_DIFF_NONE}, nil
-}
-
 // TestDiffEffectiveSite: a siteId equal to the provider's site (its name or
-// its id) on one side of a diff, and absent on the other, is no move, for a
-// framework resource and an engine resource alike; another site is still a
-// replacement.
+// its id) on one side of a diff, and absent on the other, is no move;
+// another site is still a replacement.
 func TestDiffEffectiveSite(t *testing.T) {
 	ctx := context.Background()
 	srv := fakectl.StartEdge("default")
 	t.Cleanup(srv.Close)
-	fw := &recordingFramework{}
-	d, err := NewDispatcher(fw, "unifi", []byte(`{"name":"unifi"}`), fakectl.SurfaceJSON())
+	d, err := NewDispatcher("unifi", "0.0.0-test", []byte(`{"name":"unifi"}`), fakectl.SurfaceJSON())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +99,7 @@ func TestDiffEffectiveSite(t *testing.T) {
 		{"added as another site", none, site(other), true},
 		{"removed, was another site", site(other), none, true},
 	}
-	for _, urn := range []string{officialURN, thingURN} {
+	for _, urn := range []string{thingURN} {
 		for _, c := range cases {
 			resp, err := d.Diff(ctx, &pulumirpc.DiffRequest{Urn: urn, Id: "x",
 				OldInputs: mustStruct(t, c.olds), Olds: mustStruct(t, c.olds), News: mustStruct(t, c.news)})
@@ -148,12 +111,5 @@ func TestDiffEffectiveSite(t *testing.T) {
 				t.Errorf("%s: %s: changes %v replaces %v, want a move: %v", urn, c.name, resp.GetChanges(), resp.GetReplaces(), c.move)
 			}
 		}
-	}
-	// The framework is handed both sides on the one site.
-	if _, err := d.Diff(ctx, &pulumirpc.DiffRequest{Urn: officialURN, Id: "x", OldInputs: mustStruct(t, none), News: mustStruct(t, site("default"))}); err != nil {
-		t.Fatal(err)
-	}
-	if o, n := fw.diff.GetOldInputs().GetFields()["siteId"].GetStringValue(), fw.diff.GetNews().GetFields()["siteId"].GetStringValue(); o != fakectl.EdgeSiteUUID || n != fakectl.EdgeSiteUUID {
-		t.Errorf("framework diff: old siteId %q, new %q, want both %s", o, n, fakectl.EdgeSiteUUID)
 	}
 }

@@ -9,12 +9,11 @@
 // lints their separation (C2: a contract file names no wire fact, a binding
 // names no public fact but the name it binds), emits schema.json from the
 // contract (C1) and compiles the runtime inputs from contract + bindings: the
-// engine surface (surface.json's kinds) and the framework's CRUD map
-// (metadata.json's crudMap).
+// engine surface (surface.json's kinds and functions).
 //
-// In step 1 (contract-first.md §8) the generator is still the author: the
-// gates prove that what this package emits and compiles is byte-identical to
-// what the generator writes at the same commit.
+// Since contract-first.md §8 step 2 it is the only author of the public API;
+// since step 5 the engine is the only runtime, so the surface is the only
+// runtime input.
 package contract
 
 import (
@@ -233,28 +232,25 @@ type BindingModule struct {
 	// a contract location that has no description of our own yet (see
 	// DocKey). Every entry is text still to be written in our own words.
 	Docs map[string]string `yaml:"docs,omitempty"`
-	// PropertyNames binds a framework property whose wire name differs from
-	// its public name, by public name (the framework's global name map).
+	// PropertyNames binds an official property whose wire name differs from
+	// its public name, by public name (one global name map).
 	PropertyNames map[string]*PropertyName `yaml:"propertyNames,omitempty"`
 }
 
-// PropertyName is the wire side of one renamed framework property.
+// PropertyName is the wire side of one renamed official property.
 type PropertyName struct {
 	Wire string `yaml:"wire"`
 	// Legacy lists former public names still read from existing state.
 	Legacy []string `yaml:"legacy,omitempty"`
 }
 
-// The runtimes that serve a kind until the engine serves every kind
-// (contract-first.md §8 steps 3-5).
-const (
-	RuntimeFramework = "framework"
-	RuntimeEngine    = "engine"
-)
-
-// KindBinding binds one resource to the wire.
+// KindBinding binds one resource to the wire; the engine serves it.
 type KindBinding struct {
-	Runtime string `yaml:"runtime"`
+	// Runtime is a former key (the lifecycle that served the kind until
+	// contract-first.md §8 step 5): ignored, and read only so a contract
+	// from before then still loads (contract-delta's base). The bindings
+	// schema refuses it in a new binding.
+	Runtime string `yaml:"runtime,omitempty"`
 	API     string `yaml:"api"`
 	// Kind is the controller's own name for the kind (engine kinds).
 	Kind       string `yaml:"kind,omitempty"`
@@ -262,11 +258,11 @@ type KindBinding struct {
 	ListPath   string `yaml:"listPath,omitempty"`
 	ItemPath   string `yaml:"itemPath,omitempty"`
 	CreatePath string `yaml:"createPath,omitempty"`
-	// Verbs are the framework operations: create (POST on the collection),
-	// read, update (PUT), patch and delete (on the item).
+	// Verbs are an official collection's operations: create (POST on the
+	// collection), read, update (PUT), patch and delete (on the item).
 	Verbs []string `yaml:"verbs,omitempty"`
 	// DeleteQuery is the query an official collection's DELETE carries (a
-	// parameter of the wire's delete, at the value the framework sent).
+	// parameter of the wire's delete, at its frozen value).
 	DeleteQuery  map[string]string `yaml:"deleteQuery,omitempty"`
 	ItemGet      bool              `yaml:"itemGet,omitempty"`
 	ListGet      bool              `yaml:"listGet,omitempty"`
@@ -282,14 +278,12 @@ type KindBinding struct {
 	Fields         map[string]*BindField `yaml:"fields,omitempty"`
 }
 
-// ContractTyped says whether the binding is an engine-served collection of
-// the official API whose fields are its contract's (contract-first.md §8
-// step 4): it names the framework's facts (collection, item path, verbs,
-// variant) and no fields, and its wire names are the contract's (through
-// propertyNames). Moving a framework kind to the engine edits only its
-// runtime.
+// ContractTyped says whether the binding is a collection of the official
+// API whose fields are its contract's (contract-first.md §8 step 4): it
+// names its collection, item path, verbs and variant and no fields, and its
+// wire names are the contract's (through propertyNames).
 func (kb *KindBinding) ContractTyped() bool {
-	return kb.Runtime == RuntimeEngine && len(kb.Verbs) > 0
+	return len(kb.Verbs) > 0
 }
 
 // Variant is a pinned discriminator: its wire field and value.
@@ -298,10 +292,11 @@ type Variant struct {
 	Value string `yaml:"value"`
 }
 
-// FunctionBinding binds one function: a framework read on Path, or the
+// FunctionBinding binds one function: a read on Path, or (no Path) the
 // engine's read of the kind whose getter it is.
 type FunctionBinding struct {
-	Runtime string `yaml:"runtime"`
+	// Runtime is a former key, as KindBinding's.
+	Runtime string `yaml:"runtime,omitempty"`
 	API     string `yaml:"api,omitempty"`
 	Path    string `yaml:"path,omitempty"`
 }

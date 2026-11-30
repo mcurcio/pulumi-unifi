@@ -5,7 +5,6 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/pulumi/pulumi/sdk/v3/go/common/resource"
 	"github.com/pulumi/pulumi/sdk/v3/go/common/util/logging"
 )
 
@@ -52,14 +51,6 @@ func failed(verb, token string, err error) error {
 		logging.V(3).Infof("unifi: %s %s: %v", verb, token, err)
 	}
 	return &callError{msg: verb + " " + publicName(token) + ": " + Scrub(err.Error()), cause: err}
-}
-
-// failedURN is failed for the resource a URN names.
-func failedURN(verb, urn string, err error) error {
-	if err == nil {
-		return nil
-	}
-	return failed(verb, string(resource.URN(urn).Type()), err)
 }
 
 // publicName is a token without the package ("dns:ARecord").

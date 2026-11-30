@@ -2,7 +2,6 @@
 module: network
 resources:
   GatewayNetwork:
-    runtime: engine
     api: official
     collection: /v1/sites/{siteId}/networks
     itemPath: /v1/sites/{siteId}/networks/{networkId}
@@ -10,7 +9,6 @@ resources:
     deleteQuery: {force: "false"}
     variant: {field: management, value: GATEWAY}
   SwitchNetwork:
-    runtime: engine
     api: official
     collection: /v1/sites/{siteId}/networks
     itemPath: /v1/sites/{siteId}/networks/{networkId}
@@ -18,7 +16,6 @@ resources:
     deleteQuery: {force: "false"}
     variant: {field: management, value: SWITCH}
   UnmanagedNetwork:
-    runtime: engine
     api: official
     collection: /v1/sites/{siteId}/networks
     itemPath: /v1/sites/{siteId}/networks/{networkId}
@@ -26,11 +23,11 @@ resources:
     deleteQuery: {force: "false"}
     variant: {field: management, value: UNMANAGED}
 functions:
-  getGatewayNetwork: {runtime: engine, api: official, path: '/v1/sites/{siteId}/networks/{networkId}'}
-  getSwitchNetwork: {runtime: engine, api: official, path: '/v1/sites/{siteId}/networks/{networkId}'}
-  getUnmanagedNetwork: {runtime: engine, api: official, path: '/v1/sites/{siteId}/networks/{networkId}'}
-  listNetworks: {runtime: engine, api: official, path: '/v1/sites/{siteId}/networks'}
-  listWans: {runtime: engine, api: official, path: '/v1/sites/{siteId}/wans'}
+  getGatewayNetwork: {api: official, path: '/v1/sites/{siteId}/networks/{networkId}'}
+  getSwitchNetwork: {api: official, path: '/v1/sites/{siteId}/networks/{networkId}'}
+  getUnmanagedNetwork: {api: official, path: '/v1/sites/{siteId}/networks/{networkId}'}
+  listNetworks: {api: official, path: '/v1/sites/{siteId}/networks'}
+  listWans: {api: official, path: '/v1/sites/{siteId}/wans'}
 docs:
   resources.GatewayNetwork.cellularBackupEnabled: /components/schemas/Gateway managed network details/allOf/1/properties/cellularBackupEnabled/description
   resources.GatewayNetwork.dhcpGuarding: /components/schemas/Create or update Network/properties/dhcpGuarding/description

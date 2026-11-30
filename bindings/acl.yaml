@@ -2,31 +2,28 @@
 module: acl
 resources:
   Ipv4Rule:
-    runtime: engine
     api: official
     collection: /v1/sites/{siteId}/acl-rules
     itemPath: /v1/sites/{siteId}/acl-rules/{aclRuleId}
     verbs: [create, read, update, delete]
     variant: {field: type, value: IPV4}
   MacRule:
-    runtime: engine
     api: official
     collection: /v1/sites/{siteId}/acl-rules
     itemPath: /v1/sites/{siteId}/acl-rules/{aclRuleId}
     verbs: [create, read, update, delete]
     variant: {field: type, value: MAC}
   RuleOrdering:
-    runtime: engine
     api: official
     itemPath: /v1/sites/{siteId}/acl-rules/ordering
     itemGet: true
     fields:
       orderedRuleIds: {wire: orderedAclRuleIds, type: array, items: {type: string}, legacy: [orderedAclRuleIds]}
 functions:
-  getIpv4Rule: {runtime: engine, api: official, path: '/v1/sites/{siteId}/acl-rules/{aclRuleId}'}
-  getMacRule: {runtime: engine, api: official, path: '/v1/sites/{siteId}/acl-rules/{aclRuleId}'}
-  getRuleOrdering: {runtime: engine}
-  listRules: {runtime: engine, api: official, path: '/v1/sites/{siteId}/acl-rules'}
+  getIpv4Rule: {api: official, path: '/v1/sites/{siteId}/acl-rules/{aclRuleId}'}
+  getMacRule: {api: official, path: '/v1/sites/{siteId}/acl-rules/{aclRuleId}'}
+  getRuleOrdering: {}
+  listRules: {api: official, path: '/v1/sites/{siteId}/acl-rules'}
 docs:
   resources.Ipv4Rule.action: /components/schemas/ACL rule update/properties/action/description
   resources.Ipv4Rule.description: /components/schemas/ACL rule update/properties/description/description

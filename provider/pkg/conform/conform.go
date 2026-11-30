@@ -88,11 +88,10 @@ func Run(p *contract.Package, in Inputs) *Report {
 			kb, r := b.Resources[rn], m.Resources[rn]
 			tok := p.Token(mn, rn)
 			switch {
-			case kb.Runtime == contract.RuntimeFramework || kb.ContractTyped():
-				// An official collection the engine serves with its
-				// contract's fields binds to the wire as it did under the
-				// framework.
-				c.frameworkKind(mn, tok, r, kb)
+			case kb.ContractTyped():
+				// An official collection, served with its contract's
+				// fields.
+				c.collectionKind(mn, tok, r, kb)
 			case kb.API == "official":
 				c.officialEngineKind(tok, kb)
 			default:
@@ -163,15 +162,15 @@ func (c *checker) operation(tok, method, path string) *openapi3.Operation {
 	return op
 }
 
-// The framework verbs and the method each one is.
+// An official collection's verbs and the method each one is.
 var verbMethods = map[string]string{contract.VerbCreate: "POST", contract.VerbRead: "GET",
 	contract.VerbUpdate: "PUT", contract.VerbPatch: "PATCH", contract.VerbDelete: "DELETE"}
 
-// frameworkKind: every verb is served, the variant is in the body's
+// collectionKind: an official collection's every verb is served, the variant is in the body's
 // mapping, every input resolves to a wire field of a compatible type, the
 // body's required fields are covered, and the contract's enums are subsets
 // of the wire's.
-func (c *checker) frameworkKind(mod, tok string, r *contract.Resource, kb *contract.KindBinding) {
+func (c *checker) collectionKind(mod, tok string, r *contract.Resource, kb *contract.KindBinding) {
 	var body *openapi3.SchemaRef
 	for _, v := range kb.Verbs {
 		path := kb.ItemPath
@@ -226,8 +225,8 @@ func (c *checker) frameworkKind(mod, tok string, r *contract.Resource, kb *contr
 			c.fail("%s.%s: an order-free set, but the wire list %q is not uniqueItems", tok, fn, w)
 		}
 		if kb.ContractTyped() && ws.Value.UniqueItems && !f.Set {
-			// The framework compared a top-level uniqueItems input as a set;
-			// the engine compares order-free what the contract says is.
+			// A top-level uniqueItems list was compared as a set before the
+			// engine; the engine compares order-free what the contract says is.
 			c.fail("%s.%s: the wire list %q is uniqueItems, which the contract does not declare a set", tok, fn, w)
 		}
 	}
@@ -250,8 +249,8 @@ func (c *checker) frameworkKind(mod, tok string, r *contract.Resource, kb *contr
 
 // deleteQuery: the query an engine-served official collection's DELETE
 // carries names parameters of the wire's delete, each at a value its schema
-// admits; a required one is always named, and one with a default (which the
-// framework sent) is proposed when the binding leaves it out.
+// admits; a required one is always named, and one with a default is
+// proposed when the binding leaves it out.
 func (c *checker) deleteQuery(tok string, op *openapi3.Operation, q map[string]string) {
 	params := map[string]*openapi3.Parameter{}
 	for _, pr := range op.Parameters {

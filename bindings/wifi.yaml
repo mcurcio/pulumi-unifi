@@ -2,7 +2,6 @@
 module: wifi
 resources:
   ApGroup:
-    runtime: engine
     api: v2
     kind: apgroups
     collection: apgroups
@@ -21,7 +20,6 @@ resources:
       forWlanconf: {wire: for_wlanconf, type: bool, hidden: true}
       name: {type: string, constraints: {nonEmpty: true}}
   IotOptimizedBroadcast:
-    runtime: engine
     api: official
     collection: /v1/sites/{siteId}/wifi/broadcasts
     itemPath: /v1/sites/{siteId}/wifi/broadcasts/{wifiBroadcastId}
@@ -29,7 +27,6 @@ resources:
     deleteQuery: {force: "false"}
     variant: {field: type, value: IOT_OPTIMIZED}
   StandardBroadcast:
-    runtime: engine
     api: official
     collection: /v1/sites/{siteId}/wifi/broadcasts
     itemPath: /v1/sites/{siteId}/wifi/broadcasts/{wifiBroadcastId}
@@ -37,10 +34,10 @@ resources:
     deleteQuery: {force: "false"}
     variant: {field: type, value: STANDARD}
 functions:
-  getApGroup: {runtime: engine}
-  getIotOptimizedBroadcast: {runtime: engine, api: official, path: '/v1/sites/{siteId}/wifi/broadcasts/{wifiBroadcastId}'}
-  getStandardBroadcast: {runtime: engine, api: official, path: '/v1/sites/{siteId}/wifi/broadcasts/{wifiBroadcastId}'}
-  listBroadcasts: {runtime: engine, api: official, path: '/v1/sites/{siteId}/wifi/broadcasts'}
+  getApGroup: {}
+  getIotOptimizedBroadcast: {api: official, path: '/v1/sites/{siteId}/wifi/broadcasts/{wifiBroadcastId}'}
+  getStandardBroadcast: {api: official, path: '/v1/sites/{siteId}/wifi/broadcasts/{wifiBroadcastId}'}
+  listBroadcasts: {api: official, path: '/v1/sites/{siteId}/wifi/broadcasts'}
 # The framework's name map: a public property whose wire name differs, and the former names state is still read through.
 propertyNames:
   band2Point4Ghz: {wire: "2.4", legacy: ["24", band2Point4GHz]}

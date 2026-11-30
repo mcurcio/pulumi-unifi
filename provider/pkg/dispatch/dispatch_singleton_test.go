@@ -30,12 +30,11 @@ const (
 
 // newOrderingDispatcher serves the ordering from that surface against the fake official API over TLS,
 // configured the way a user would: apiHost, apiKey, allowInsecure, a site name.
-func newOrderingDispatcher(t *testing.T, order ...string) (*Dispatcher, *fakeFramework, *fakectl.Official) {
+func newOrderingDispatcher(t *testing.T, order ...string) (*Dispatcher, *fakectl.Official) {
 	t.Helper()
 	off := fakectl.NewOfficial(testKey, siteUUID, "default", order...)
 	t.Cleanup(off.Close)
-	fw := &fakeFramework{}
-	d, err := NewDispatcher(fw, "unifi", []byte(`{"name":"unifi"}`), []byte(orderingSurface))
+	d, err := NewDispatcher("unifi", "0.0.0-test", []byte(`{"name":"unifi"}`), []byte(orderingSurface))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +44,7 @@ func newOrderingDispatcher(t *testing.T, order ...string) (*Dispatcher, *fakeFra
 	}}); err != nil {
 		t.Fatal(err)
 	}
-	return d, fw, off
+	return d, off
 }
 
 func idsOf(t *testing.T, pmap resource.PropertyMap, key string) []string {
@@ -59,7 +58,7 @@ func idsOf(t *testing.T, pmap resource.PropertyMap, key string) []string {
 
 func TestOrderingLifecycleThroughTheDispatcher(t *testing.T) {
 	ctx := context.Background()
-	d, fw, off := newOrderingDispatcher(t, "r1", "u1", "r2")
+	d, off := newOrderingDispatcher(t, "r1", "u1", "r2")
 
 	// Check fills the default and rejects a stored private id.
 	chk, err := d.Check(ctx, &pulumirpc.CheckRequest{Urn: orderingURN,
@@ -90,9 +89,6 @@ func TestOrderingLifecycleThroughTheDispatcher(t *testing.T) {
 	}
 	if off.SiteLists != 1 {
 		t.Errorf("site name resolved with %d lists, want 1", off.SiteLists)
-	}
-	if len(fw.calls) != 1 || fw.calls[0] != "Configure" {
-		t.Errorf("the framework saw %v; a singleton never reaches it", fw.calls)
 	}
 
 	// Refresh is a no-op while the managed block leads.
@@ -170,7 +166,7 @@ func TestOrderingLifecycleThroughTheDispatcher(t *testing.T) {
 func TestOrderingNeedsAKey(t *testing.T) {
 	off := fakectl.NewOfficial(testKey, siteUUID, "default", "r1")
 	defer off.Close()
-	d, err := NewDispatcher(&fakeFramework{}, "unifi", []byte(`{}`), []byte(orderingSurface))
+	d, err := NewDispatcher("unifi", "0.0.0-test", []byte(`{}`), []byte(orderingSurface))
 	if err != nil {
 		t.Fatal(err)
 	}

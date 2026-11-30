@@ -143,7 +143,7 @@ func TestGenerateStopsOnConformance(t *testing.T) {
 func TestUnifiedSurface(t *testing.T) {
 	a := generate(t)
 	again := generate(t)
-	if !bytes.Equal(a.Schema, again.Schema) || !bytes.Equal(a.Surface, again.Surface) || !bytes.Equal(a.Metadata, again.Metadata) {
+	if !bytes.Equal(a.Schema, again.Schema) || !bytes.Equal(a.Surface, again.Surface) {
 		t.Fatal("two generations from the same pins differ")
 	}
 	pkg := schemaOf(t, a.Schema)
@@ -166,25 +166,21 @@ func TestUnifiedSurface(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	meta := map[string]json.RawMessage{}
-	if err := json.Unmarshal(a.Metadata, &meta); err != nil {
-		t.Fatal(err)
-	}
-	crud := map[string]json.RawMessage{}
-	if err := json.Unmarshal(meta["crudMap"], &crud); err != nil {
-		t.Fatal(err)
-	}
 	for _, k := range s.Kinds {
 		if _, ok := pkg.Resources[k.Token]; !ok {
 			t.Errorf("surface kind %s is not a schema resource", k.Token)
 		}
-		if _, ok := crud[k.Token]; ok {
-			t.Errorf("engine kind %s is also in the framework crudMap", k.Token)
+	}
+	// One runtime (contract-first.md §8 step 5): the engine serves every
+	// resource and every function.
+	for tok := range pkg.Resources {
+		if s.Find(tok) == nil {
+			t.Errorf("resource %s is not served by the engine", tok)
 		}
 	}
-	for tok := range pkg.Resources {
-		if _, ok := crud[tok]; !ok && s.Find(tok) == nil {
-			t.Errorf("resource %s is served by neither the framework nor the engine", tok)
+	for tok := range pkg.Functions {
+		if s.FindFunction(tok) == nil && s.FindGetter(tok) == nil {
+			t.Errorf("function %s is not served by the engine", tok)
 		}
 	}
 }
@@ -231,8 +227,9 @@ func TestAliasesNeverShadow(t *testing.T) {
 	}
 }
 
-// TestOneBuildOutput: no build flag, and the plugin embeds exactly the four
-// files of the one build, serving the schema it embeds.
+// TestOneBuildOutput: no build flag, and the plugin embeds exactly the two
+// files of the one build (the schema it serves and the engine's surface;
+// contract-first.md §8 step 5), and serves them through the one engine.
 func TestOneBuildOutput(t *testing.T) {
 	mk, err := os.ReadFile(repoFile(t, "Makefile"))
 	if err != nil {
@@ -250,11 +247,11 @@ func TestOneBuildOutput(t *testing.T) {
 		embeds = append(embeds, string(m[1]))
 	}
 	sort.Strings(embeds)
-	if strings.Join(embeds, " ") != "metadata.json openapi_generated.yml schema.json surface.json" {
-		t.Errorf("the plugin embeds %v, want the four files of the one build", embeds)
+	if strings.Join(embeds, " ") != "schema.json surface.json" {
+		t.Errorf("the plugin embeds %v, want the two files of the one build", embeds)
 	}
-	if !strings.Contains(string(src), "dispatch.NewDispatcher(fw, providerName, pulumiSchema, surface)") {
-		t.Error("GetSchema must serve the embedded schema.json the framework is built from")
+	if !strings.Contains(string(src), "provider.Serve(providerName, version.Version, pulumiSchema, surface)") {
+		t.Error("the plugin must serve the embedded schema.json and surface.json")
 	}
 }
 

@@ -37,8 +37,8 @@ func (p *Package) TypeOf(m, name string) (string, *Type) {
 // IsPrimitive says whether a contract field type is a primitive.
 func IsPrimitive(t string) bool { return primitives[t] }
 
-// WireName is the wire name of a public property of the framework kinds
-// and types: its propertyNames binding (the map is global, bound once across
+// WireName is the wire name of a public property of the official
+// collections and types: its propertyNames binding (the map is global, bound once across
 // modules), else the public name itself.
 func (p *Package) WireName(public string) string {
 	for _, b := range p.Bindings {
@@ -164,30 +164,23 @@ func (p *Package) checkBindings() []string {
 				continue
 			}
 			r := m.Resources[rn]
-			switch kb.Runtime {
-			case RuntimeFramework:
-				if kb.Collection == "" || kb.ItemPath == "" || len(kb.Verbs) == 0 || len(kb.Fields) > 0 {
-					bad("%s.%s: a framework binding names its collection, item path and verbs, and no fields", mn, rn)
+			if kb.ContractTyped() && (kb.API != "official" || kb.Collection == "" || kb.ItemPath == "" || len(kb.Fields) > 0) {
+				bad("%s.%s: a binding with verbs is an official collection: it names its collection, item path and verbs, and no fields", mn, rn)
+			}
+			if len(kb.DeleteQuery) > 0 && !kb.ContractTyped() {
+				bad("%s.%s: only an official collection names a delete query", mn, rn)
+			}
+			for _, fn := range sortedKeys(kb.Fields) {
+				if !kb.Fields[fn].Hidden && r.Fields.Get(fn) == nil {
+					bad("%s.%s: binding field %q is not a contract field", mn, rn, fn)
 				}
-			case RuntimeEngine:
-				if kb.ContractTyped() && (kb.API != "official" || kb.Collection == "" || kb.ItemPath == "" || len(kb.Fields) > 0) {
-					bad("%s.%s: an engine binding with verbs is an official collection: it names its collection, item path and verbs, and no fields", mn, rn)
-				}
-				if len(kb.DeleteQuery) > 0 && !kb.ContractTyped() {
-					bad("%s.%s: only an official collection the engine serves names a delete query", mn, rn)
-				}
-				for _, fn := range sortedKeys(kb.Fields) {
-					if !kb.Fields[fn].Hidden && r.Fields.Get(fn) == nil {
-						bad("%s.%s: binding field %q is not a contract field", mn, rn, fn)
-					}
-				}
-				if r.Getter == "" {
-					bad("%s.%s: an engine kind names its getter", mn, rn)
-				} else if fb := b.Functions[r.Getter]; fb == nil || fb.Runtime != RuntimeEngine {
-					bad("%s.%s: its getter %s is not bound to the engine", mn, rn, r.Getter)
-				} else if kb.ContractTyped() && fb.Path == "" {
-					bad("%s.%s: the getter %s of an official collection reads its item path", mn, rn, r.Getter)
-				}
+			}
+			if r.Getter == "" {
+				bad("%s.%s: a resource names its getter", mn, rn)
+			} else if fb := b.Functions[r.Getter]; fb == nil {
+				bad("%s.%s: its getter %s is not bound", mn, rn, r.Getter)
+			} else if kb.ContractTyped() && fb.Path == "" {
+				bad("%s.%s: the getter %s of an official collection reads its item path", mn, rn, r.Getter)
 			}
 			if v := kb.Variant; v != nil {
 				f := r.Fields.Get(v.Field)
@@ -205,12 +198,10 @@ func (p *Package) checkBindings() []string {
 			fb := b.Functions[fn]
 			if fb == nil {
 				bad("%s.%s: no binding", mn, fn)
-			} else if fb.Runtime == RuntimeFramework && fb.Path == "" {
-				bad("%s.%s: a framework function names its path", mn, fn)
-			} else if fb.Runtime == RuntimeEngine && engineGetter(m, b, fn) != (fb.Path == "") {
-				bad("%s.%s: an engine function is the getter of an engine kind (no path) or a read on its path", mn, fn)
-			} else if fb.Runtime == RuntimeEngine && fb.Path != "" && fb.API == "" {
-				bad("%s.%s: an engine read names its api", mn, fn)
+			} else if engineGetter(m, b, fn) != (fb.Path == "") {
+				bad("%s.%s: a function is the getter of a model or singleton kind (no path) or a read on its path", mn, fn)
+			} else if fb.Path != "" && fb.API == "" {
+				bad("%s.%s: a read names its api", mn, fn)
 			}
 		}
 		for _, fn := range sortedKeys(b.Functions) {
@@ -238,8 +229,9 @@ func (p *Package) checkBindings() []string {
 	return errs
 }
 
-// checkNameMap: the framework's name map is global, so a public name and a
-// wire name are each bound once across the modules.
+// checkNameMap: the name map is global (the official API spells a field one
+// way everywhere), so a public name and a wire name are each bound once
+// across the modules.
 func (p *Package) checkNameMap() []string {
 	var errs []string
 	pubs, wires := map[string]string{}, map[string]string{}
@@ -274,12 +266,12 @@ func moduleHasField(m *Module, name string) bool {
 	return false
 }
 
-// engineGetter says whether fn is the getter of an engine-bound resource
-// read as its resource is (Engine.Get). An official collection's getter is a
-// read on its path instead, as it was while the framework served the kind.
+// engineGetter says whether fn is the getter of a resource read as the
+// resource is (Engine.Get): a model kind or a singleton. An official
+// collection's getter is a read on its path instead.
 func engineGetter(m *Module, b *BindingModule, fn string) bool {
 	for rn, r := range m.Resources {
-		if kb := b.Resources[rn]; r.Getter == fn && kb != nil && kb.Runtime == RuntimeEngine && !kb.ContractTyped() {
+		if kb := b.Resources[rn]; r.Getter == fn && kb != nil && !kb.ContractTyped() {
 			return true
 		}
 	}

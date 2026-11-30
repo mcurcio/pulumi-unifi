@@ -106,6 +106,16 @@ func (c *Client) NetworkRoot() (string, error) {
 	return "https://" + c.Host + NetworkBasePath, nil
 }
 
+// ValidateHost checks apiHost: a bare host or host:port (or unset). A pasted
+// URL (a scheme or a path) would silently corrupt every request URL, so it
+// is refused at Configure with what to write instead.
+func ValidateHost(host string) error {
+	if strings.Contains(host, "/") {
+		return fmt.Errorf("apiHost %q must be a bare host or host:port (no scheme, no path), e.g. \"192.168.1.1\" or \"unifi.example.com:443\"", host)
+	}
+	return nil
+}
+
 // ErrNoAPIKey is the one missing-key error, for every resource and function
 // (docs/design/public-surface.md §5.1).
 var ErrNoAPIKey = errors.New("unifi:apiKey (or UNIFI_APIKEY) is required")

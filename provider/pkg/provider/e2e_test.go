@@ -74,17 +74,7 @@ func newConfiguredProvider(t *testing.T, siteID string) (pulumirpc.ResourceProvi
 		t.Skip("UNIFI_APIKEY not set; run via `make test-e2e` (mints one at boot)")
 	}
 
-	fw, err := makeProvider(
-		nil, "unifi", "0.0.0-test",
-		readArtifact(t, "schema.json"),
-		readArtifact(t, "openapi_generated.yml"),
-		readArtifact(t, "metadata.json"),
-	)
-	if err != nil {
-		t.Fatalf("makeProvider: %v", err)
-	}
-	// The plugin's stack: the engine serves the functions.
-	rp := wrapPlugin(t, fw)
+	rp := newPlugin(t)
 
 	ctx := context.Background()
 	// allowInsecure=true: the controller serves a self-signed cert. The CA-pinned

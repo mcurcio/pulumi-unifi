@@ -2,7 +2,6 @@
 module: qos
 resources:
   BandwidthProfile:
-    runtime: engine
     api: classic
     kind: UserGroup
     collection: rest/usergroup
@@ -29,7 +28,6 @@ resources:
         default: -1
         legacy: [qosRateMaxUp]
   Rule:
-    runtime: engine
     api: v2
     kind: qos-rules
     collection: qos-rules
@@ -92,4 +90,4 @@ resources:
       uploadBurst: {wire: upload_burst, type: enum, enum: ["OFF", SHORT, LONG]}
       uploadLimitKbps: {wire: upload_limit_kbps, type: int, constraints: {min: 0, max: 2147483647}}
       wanOrVpnNetwork: {wire: wan_or_vpn_network, type: string, nullable: true}
-functions: {getBandwidthProfile: {runtime: engine}, getRule: {runtime: engine}}
+functions: {getBandwidthProfile: {}, getRule: {}}

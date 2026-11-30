@@ -2,7 +2,6 @@
 module: system
 resources:
   NtpSettings:
-    runtime: engine
     api: classic
     kind: Setting.ntp
     collection: rest/setting/ntp
@@ -26,5 +25,5 @@ resources:
       ntpServer3: {wire: ntp_server_3, type: string, default: 2.ubnt.pool.ntp.org}
       ntpServer4: {wire: ntp_server_4, type: string, default: 3.ubnt.pool.ntp.org}
 functions:
-  getNtpSettings: {runtime: engine}
-  listRadiusProfiles: {runtime: engine, api: official, path: '/v1/sites/{siteId}/radius/profiles'}
+  getNtpSettings: {}
+  listRadiusProfiles: {api: official, path: '/v1/sites/{siteId}/radius/profiles'}

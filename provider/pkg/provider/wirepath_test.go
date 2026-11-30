@@ -75,16 +75,7 @@ func TestWirePath(t *testing.T) {
 	// OnConfigure requires.
 	apiHost := strings.TrimPrefix(srv.URL, "https://")
 
-	fw, err := makeProvider(
-		nil, "unifi", "0.0.0-test",
-		readArtifact(t, "schema.json"),
-		readArtifact(t, "openapi_generated.yml"),
-		readArtifact(t, "metadata.json"),
-	)
-	if err != nil {
-		t.Fatalf("makeProvider: %v", err)
-	}
-	rp := wrapPlugin(t, fw)
+	rp := newPlugin(t)
 
 	ctx := context.Background()
 	if _, err := rp.Configure(ctx, &pulumirpc.ConfigureRequest{
@@ -147,83 +138,66 @@ func TestWirePath(t *testing.T) {
 //
 // The provider is configured with a global siteId, but a firewall zone is
 // created with a resource-level siteId: the POST must land on that site, not
-// the global one. It runs on both runtimes: the framework as it served the
-// zone (its getPathParamsMap resolves {siteId} from the resource's own inputs
-// first) and the plugin's stack (dispatch → engine, the call's site).
+// the global one (dispatch → engine: the call's site).
 func TestWirePathResourceSiteIDOverride(t *testing.T) {
 	const apiKey = "wire-secret-key"
 	const globalSite = "5f8a0c3e-0000-4000-8000-00000000a001"
 	const resourceSite = "5f8a0c3e-0000-4000-8000-00000000b002"
-	for _, rt := range runtimes {
-		t.Run(rt, func(t *testing.T) {
-			var mu sync.Mutex
-			var gotPath string
-			srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				mu.Lock()
-				if r.Method == http.MethodPost {
-					gotPath = r.URL.Path
-				}
-				mu.Unlock()
-				w.Header().Set("Content-Type", "application/json")
-				// A minimal create response: the runtime takes the id from
-				// the body; the test asserts on the request path.
-				w.WriteHeader(http.StatusCreated)
-				_, _ = w.Write([]byte(`{"id":"00000000-0000-4000-8000-0000000000aa","name":"wire-zone","networkIds":["dfb21062-8ea0-4dca-b1d8-1eb3da00e58b"]}`))
-			}))
-			defer srv.Close()
+	var mu sync.Mutex
+	var gotPath string
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		if r.Method == http.MethodPost {
+			gotPath = r.URL.Path
+		}
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		// A minimal create response: the runtime takes the id from
+		// the body; the test asserts on the request path.
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write([]byte(`{"id":"00000000-0000-4000-8000-0000000000aa","name":"wire-zone","networkIds":["dfb21062-8ea0-4dca-b1d8-1eb3da00e58b"]}`))
+	}))
+	defer srv.Close()
 
-			meta := readArtifact(t, "metadata.json")
-			if rt == onFramework {
-				meta = referenceMetadata(t)
-			}
-			rp, err := makeProvider(nil, "unifi", "0.0.0-test",
-				readArtifact(t, "schema.json"), readArtifact(t, "openapi_generated.yml"), meta)
-			if err != nil {
-				t.Fatalf("makeProvider: %v", err)
-			}
-			if rt == onPlugin {
-				rp = wrapPlugin(t, rp)
-			}
-			ctx := context.Background()
-			if _, err := rp.Configure(ctx, &pulumirpc.ConfigureRequest{
-				Variables: map[string]string{
-					"unifi:config:apiKey":        apiKey,
-					"unifi:config:apiHost":       strings.TrimPrefix(srv.URL, "https://"),
-					"unifi:config:siteId":        globalSite, // provider-global site
-					"unifi:config:allowInsecure": "true",
-				},
-			}); err != nil {
-				t.Fatalf("Configure: %v", err)
-			}
+	rp := newPlugin(t)
+	ctx := context.Background()
+	if _, err := rp.Configure(ctx, &pulumirpc.ConfigureRequest{
+		Variables: map[string]string{
+			"unifi:config:apiKey":        apiKey,
+			"unifi:config:apiHost":       strings.TrimPrefix(srv.URL, "https://"),
+			"unifi:config:siteId":        globalSite, // provider-global site
+			"unifi:config:allowInsecure": "true",
+		},
+	}); err != nil {
+		t.Fatalf("Configure: %v", err)
+	}
 
-			// The body must be schema-valid (the framework validates it
-			// before sending): name + networkIds (a uuid array).
-			const tok = "unifi:firewall:Zone"
-			const urn = "urn:pulumi:test::test::" + tok + "::wire-zone"
-			const exampleNetworkID = "dfb21062-8ea0-4dca-b1d8-1eb3da00e58b" // spec's example network uuid
-			props, err := plugin.MarshalProperties(resource.PropertyMap{
-				"name": resource.NewStringProperty("wire-zone"),
-				"networkIds": resource.NewArrayProperty([]resource.PropertyValue{
-					resource.NewStringProperty(exampleNetworkID),
-				}),
-				"siteId": resource.NewStringProperty(resourceSite),
-			}, plugin.MarshalOptions{})
-			if err != nil {
-				t.Fatalf("marshal props: %v", err)
-			}
-			if _, err := rp.Create(ctx, &pulumirpc.CreateRequest{Urn: urn, Properties: props}); err != nil {
-				t.Fatalf("Create: %v", err)
-			}
+	// The body must be schema-valid (the framework validates it
+	// before sending): name + networkIds (a uuid array).
+	const tok = "unifi:firewall:Zone"
+	const urn = "urn:pulumi:test::test::" + tok + "::wire-zone"
+	const exampleNetworkID = "dfb21062-8ea0-4dca-b1d8-1eb3da00e58b" // spec's example network uuid
+	props, err := plugin.MarshalProperties(resource.PropertyMap{
+		"name": resource.NewStringProperty("wire-zone"),
+		"networkIds": resource.NewArrayProperty([]resource.PropertyValue{
+			resource.NewStringProperty(exampleNetworkID),
+		}),
+		"siteId": resource.NewStringProperty(resourceSite),
+	}, plugin.MarshalOptions{})
+	if err != nil {
+		t.Fatalf("marshal props: %v", err)
+	}
+	if _, err := rp.Create(ctx, &pulumirpc.CreateRequest{Urn: urn, Properties: props}); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
 
-			mu.Lock()
-			defer mu.Unlock()
-			wantSuffix := "/v1/sites/" + resourceSite + "/firewall/zones"
-			if !strings.HasSuffix(gotPath, wantSuffix) {
-				t.Errorf("request path = %q, want suffix %q (resource-level siteId=%q must override global %q)", gotPath, wantSuffix, resourceSite, globalSite)
-			}
-			if strings.Contains(gotPath, "/sites/"+globalSite+"/") {
-				t.Errorf("request path = %q used the provider-global site %q; the resource-level siteId override was NOT honored", gotPath, globalSite)
-			}
-		})
+	mu.Lock()
+	defer mu.Unlock()
+	wantSuffix := "/v1/sites/" + resourceSite + "/firewall/zones"
+	if !strings.HasSuffix(gotPath, wantSuffix) {
+		t.Errorf("request path = %q, want suffix %q (resource-level siteId=%q must override global %q)", gotPath, wantSuffix, resourceSite, globalSite)
+	}
+	if strings.Contains(gotPath, "/sites/"+globalSite+"/") {
+		t.Errorf("request path = %q used the provider-global site %q; the resource-level siteId override was NOT honored", gotPath, globalSite)
 	}
 }
