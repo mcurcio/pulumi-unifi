@@ -12,24 +12,6 @@
             "r": "/v1/sites/{siteId}/firewall/zones/{firewallZoneId}",
             "d": "/v1/sites/{siteId}/firewall/zones/{firewallZoneId}",
             "p": "/v1/sites/{siteId}/firewall/zones/{firewallZoneId}"
-        },
-        "unifi:network:GatewayNetwork": {
-            "c": "/v1/sites/{siteId}/networks",
-            "r": "/v1/sites/{siteId}/networks/{networkId}",
-            "d": "/v1/sites/{siteId}/networks/{networkId}",
-            "p": "/v1/sites/{siteId}/networks/{networkId}"
-        },
-        "unifi:network:SwitchNetwork": {
-            "c": "/v1/sites/{siteId}/networks",
-            "r": "/v1/sites/{siteId}/networks/{networkId}",
-            "d": "/v1/sites/{siteId}/networks/{networkId}",
-            "p": "/v1/sites/{siteId}/networks/{networkId}"
-        },
-        "unifi:network:UnmanagedNetwork": {
-            "c": "/v1/sites/{siteId}/networks",
-            "r": "/v1/sites/{siteId}/networks/{networkId}",
-            "d": "/v1/sites/{siteId}/networks/{networkId}",
-            "p": "/v1/sites/{siteId}/networks/{networkId}"
         }
     },
     "autoNameMap": {},

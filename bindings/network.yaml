@@ -2,25 +2,28 @@
 module: network
 resources:
   GatewayNetwork:
-    runtime: framework
+    runtime: engine
     api: official
     collection: /v1/sites/{siteId}/networks
     itemPath: /v1/sites/{siteId}/networks/{networkId}
     verbs: [create, read, update, delete]
+    deleteQuery: {force: "false"}
     variant: {field: management, value: GATEWAY}
   SwitchNetwork:
-    runtime: framework
+    runtime: engine
     api: official
     collection: /v1/sites/{siteId}/networks
     itemPath: /v1/sites/{siteId}/networks/{networkId}
     verbs: [create, read, update, delete]
+    deleteQuery: {force: "false"}
     variant: {field: management, value: SWITCH}
   UnmanagedNetwork:
-    runtime: framework
+    runtime: engine
     api: official
     collection: /v1/sites/{siteId}/networks
     itemPath: /v1/sites/{siteId}/networks/{networkId}
     verbs: [create, read, update, delete]
+    deleteQuery: {force: "false"}
     variant: {field: management, value: UNMANAGED}
 functions:
   getGatewayNetwork: {runtime: engine, api: official, path: '/v1/sites/{siteId}/networks/{networkId}'}
