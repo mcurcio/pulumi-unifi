@@ -84,19 +84,11 @@ func TestDispatcherConfigAndRouting(t *testing.T) {
 		t.Errorf("a function without a key: %v", err)
 	}
 
-	// A pasted URL as apiHost: every kind gets the one bare-host error.
+	// A pasted URL as apiHost fails Configure, naming what to write.
 	cfg := edgeConfig(srv, "default")
 	cfg.Variables["unifi:config:apiHost"] = "https://" + srv.Host() + "/"
-	if _, err := d.Configure(ctx, cfg); err != nil {
-		t.Fatal(err)
-	}
-	for _, call := range []func() error{
-		func() error { _, err := d.Create(ctx, &pulumirpc.CreateRequest{Urn: thingURN}); return err },
-		func() error { _, err := d.Invoke(ctx, &pulumirpc.InvokeRequest{Tok: fakectl.SpotsToken}); return err },
-	} {
-		if err := call(); err == nil || !strings.Contains(err.Error(), "must be a bare host or host:port") {
-			t.Errorf("a URL apiHost: %v", err)
-		}
+	if _, err := d.Configure(ctx, cfg); err == nil || !strings.Contains(err.Error(), "must be a bare host or host:port") {
+		t.Errorf("a URL apiHost: %v", err)
 	}
 
 	// With the key: every binding is configured from the same values,

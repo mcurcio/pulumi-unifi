@@ -67,9 +67,6 @@ type Dispatcher struct {
 	// siteErr is set by a Configure whose siteId the console does not have:
 	// every resource returns it (functions take the site as an argument).
 	siteErr error
-	// hostErr is set by a Configure whose apiHost is not a bare host: every
-	// resource and function returns it.
-	hostErr error
 
 	// Warning shows a diagnostic to the user (the engine host's log, set by
 	// the plugin's main; nil in tests that do not look). urn is "" for a
@@ -131,11 +128,11 @@ func (d *Dispatcher) served(urn string) *engine.Kind {
 }
 
 // route returns the engine kind the URN's type names. Without apiKey, or
-// with a configuration the console refuses, nothing is served; a token the
+// on a site the console does not have, nothing is served; a token the
 // surface does not list is unknown.
 func (d *Dispatcher) route(urn string) (*engine.Kind, error) {
-	if err := d.configErr(); err != nil {
-		return nil, err
+	if d.keyErr != nil {
+		return nil, d.keyErr
 	}
 	if d.siteErr != nil {
 		return nil, d.siteErr
@@ -144,15 +141,6 @@ func (d *Dispatcher) route(urn string) (*engine.Kind, error) {
 		return k, nil
 	}
 	return nil, fmt.Errorf("unknown resource type %s", publicName(string(resource.URN(urn).Type())))
-}
-
-// configErr is the error every call returns while the configuration is
-// unusable (no apiKey, an apiHost that is not a bare host).
-func (d *Dispatcher) configErr() error {
-	if d.keyErr != nil {
-		return d.keyErr
-	}
-	return d.hostErr
 }
 
 // GetSchema returns the one schema.
@@ -197,7 +185,8 @@ func (d *Dispatcher) Cancel(context.Context, *pbempty.Empty) (*pbempty.Empty, er
 // ---------------------------------------------------------------- config
 
 // Configure configures the bindings from the one connection model. apiKey
-// is required for every resource and function; apiHost is a bare host.
+// is required for every resource and function (its absence is each call's
+// error); with it, an apiHost that is not a bare host fails Configure.
 func (d *Dispatcher) Configure(ctx context.Context, req *pulumirpc.ConfigureRequest) (*pulumirpc.ConfigureResponse, error) {
 	vars := req.GetVariables()
 	get := func(key string) string {
@@ -218,16 +207,16 @@ func (d *Dispatcher) Configure(ctx context.Context, req *pulumirpc.ConfigureRequ
 	d.configureBindings(controller.Config{APIHost: get("apiHost"), APIKey: apiKey, AllowInsecure: insecure}, site)
 	logging.V(3).Infof("unifi: %d engine kinds, built for Network %s; site %q, api key set: %v",
 		len(d.surface.Kinds), d.surface.Source.NetworkVersion, site, apiKey != "")
-	d.hostErr = controller.ValidateHost(get("apiHost"))
 	d.siteErr = nil
 	if apiKey == "" {
 		d.keyErr = errNoKey
 		return &pulumirpc.ConfigureResponse{AcceptSecrets: true}, nil
 	}
 	d.keyErr = nil
-	if d.hostErr == nil {
-		d.siteErr = d.resolveSite(ctx, site)
+	if err := controller.ValidateHost(get("apiHost")); err != nil {
+		return nil, err
 	}
+	d.siteErr = d.resolveSite(ctx, site)
 	return &pulumirpc.ConfigureResponse{AcceptSecrets: true}, nil
 }
 
@@ -501,8 +490,8 @@ func (d *Dispatcher) Delete(ctx context.Context, req *pulumirpc.DeleteRequest) (
 // A function's siteId is optional (the
 // provider's site) and goes through the one resolver.
 func (d *Dispatcher) Invoke(ctx context.Context, req *pulumirpc.InvokeRequest) (*pulumirpc.InvokeResponse, error) {
-	if err := d.configErr(); err != nil {
-		return nil, err
+	if d.keyErr != nil {
+		return nil, d.keyErr
 	}
 	k := d.surface.FindGetter(req.GetTok())
 	d.warnVersion(ctx, "", k)
