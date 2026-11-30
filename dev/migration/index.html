@@ -661,9 +661,8 @@
 one public API: the changes since the pre-release <code>v0.0.1</code>, which the first
 release built by the current release flow carries. Release notes for every
 release after that are on the
-<a href="https://github.com/mcurcio/pulumi-unifi/releases">GitHub releases</a> page and in
-<a href="https://github.com/mcurcio/pulumi-unifi/blob/main/CHANGELOG.md">CHANGELOG.md</a>,
-both written from the commits by the release flow.</p>
+<a href="https://github.com/mcurcio/pulumi-unifi/releases">GitHub releases</a> page,
+written from the commits by the release flow.</p>
 <p>Existing state moves in place: every resource keeps its former tokens as
 aliases, and legacy ids are still accepted (run <code>pulumi refresh</code> once to
 normalize them). What a program has to change is under

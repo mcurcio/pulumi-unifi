@@ -762,8 +762,8 @@ Python SDK carry the same version.</p>
 <p>Every merge to <code>main</code> releases when its commits ask for one
 (<a href="https://semantic-release.gitbook.io/">semantic-release</a>, with no manual
 approval step): the <a href="https://www.conventionalcommits.org/">Conventional Commits</a>
-decide the version (<code>fix</code> a patch, <code>feat</code> a minor, a breaking marker a major),
-and the release notes go to the GitHub release and to <code>CHANGELOG.md</code>. The
+decide the version (<code>fix</code> a patch, <code>feat</code> or a breaking marker a minor while on 0.x),
+and the release notes go to the GitHub release. The
 same run publishes the GitHub release with its assets, then the SDK to PyPI,
 then the version's docs. A change to the public API that users must act on is
 always released as breaking: CI checks that the commits declare it. The
