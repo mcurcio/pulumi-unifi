@@ -1,10 +1,13 @@
 package contract
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	pschema "github.com/pulumi/pulumi/pkg/v3/codegen/schema"
 )
 
 func findChange(cs []Change, class, subject, detail string) *Change {
@@ -242,6 +245,7 @@ func TestContractDelta(t *testing.T) {
 	}
 	head := load(t)
 	cs := Delta(base, head)
+	cs = append(cs, schemaDeltaFromBase(t, head)...)
 	count := map[string]int{}
 	for _, c := range cs {
 		count[c.Class]++
@@ -258,5 +262,119 @@ func TestContractDelta(t *testing.T) {
 		} else {
 			t.Errorf("%s: not acknowledged (name %s in a `### Breaking` bullet under `## [Unreleased]` in CHANGELOG.md, or revert it)", c, c.Subject)
 		}
+	}
+}
+
+// schemaDeltaFromBase compares the schema the base's own emitter emitted
+// (CONTRACT_BASE_SCHEMA, written by make contract-delta from an archive of
+// the base ref) with the schema the working tree emits: a change to the
+// emitter, or to a borrowed description's source, moves the schema with no
+// contract edit, so Delta alone would not see it.
+func schemaDeltaFromBase(t *testing.T, head *Package) []Change {
+	t.Helper()
+	path := os.Getenv("CONTRACT_BASE_SCHEMA")
+	if path == "" {
+		t.Log("CONTRACT_BASE_SCHEMA unset: the emitted schemas are not compared")
+		return nil
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("the base schema: %v", err)
+	}
+	docs, _ := specDocs(t, head)
+	cs, err := EmittedDelta(b, head, docs)
+	if err != nil {
+		t.Fatalf("%s: %v", path, err)
+	}
+	return cs
+}
+
+// TestSchemaDeltaClasses mutates the emitted schema once per schema-level
+// class and expects a breaking change on that subject; an unchanged schema
+// has none.
+func TestSchemaDeltaClasses(t *testing.T) {
+	fresh := func() pschema.PackageSpec {
+		b, err := MarshalSchema(loadGoldenSchema(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var pkg pschema.PackageSpec
+		if err := json.Unmarshal(b, &pkg); err != nil {
+			t.Fatal(err)
+		}
+		return pkg
+	}
+	if cs := SchemaDelta(fresh(), fresh()); len(cs) != 0 {
+		t.Fatalf("an unchanged schema has changes: %v", cs)
+	}
+	const res = "unifi:dns:ARecord"
+	pkg := fresh()
+	r, ok := pkg.Resources[res]
+	if !ok {
+		t.Fatalf("%s is not in the schema", res)
+	}
+	var input, secretOwner, secretProp, enum string
+	for _, n := range sortedKeys(r.InputProperties) {
+		input = n
+		break
+	}
+	for _, tok := range sortedKeys(pkg.Types) {
+		for _, n := range sortedKeys(pkg.Types[tok].Properties) {
+			if pkg.Types[tok].Properties[n].Secret && secretOwner == "" {
+				secretOwner, secretProp = tok, n
+			}
+		}
+	}
+	for _, tok := range sortedKeys(pkg.Types) {
+		if len(pkg.Types[tok].Enum) > 1 {
+			enum = tok
+			break
+		}
+	}
+	if input == "" || secretOwner == "" || enum == "" {
+		t.Fatalf("no input (%q), secret property (%q) or enum (%q) to mutate", input, secretOwner, enum)
+	}
+	for _, c := range []struct {
+		name, subject, detail string
+		mutate                func(p *pschema.PackageSpec)
+	}{
+		{"removed resource", res, "resource removed", func(p *pschema.PackageSpec) { delete(p.Resources, res) }},
+		{"removed input", res + "." + input, "input removed", func(p *pschema.PackageSpec) { delete(p.Resources[res].InputProperties, input) }},
+		{"new required input", res + ".ttl", "new required input", func(p *pschema.PackageSpec) {
+			r := p.Resources[res]
+			r.RequiredInputs = append(r.RequiredInputs, "ttl")
+			p.Resources[res] = r
+		}},
+		{"type changed", res + "." + input, "input type", func(p *pschema.PackageSpec) {
+			p.Resources[res].InputProperties[input] = pschema.PropertySpec{TypeSpec: pschema.TypeSpec{Type: "boolean"}}
+		}},
+		{"replaceOnChanges", res + "." + input, "now replaces", func(p *pschema.PackageSpec) {
+			ps := p.Resources[res].InputProperties[input]
+			ps.ReplaceOnChanges = true
+			p.Resources[res].InputProperties[input] = ps
+		}},
+		{"removed secret", secretOwner + "." + secretProp, "no longer secret", func(p *pschema.PackageSpec) {
+			ps := p.Types[secretOwner].Properties[secretProp]
+			ps.Secret = false
+			p.Types[secretOwner].Properties[secretProp] = ps
+		}},
+		{"removed enum value", enum, "removed", func(p *pschema.PackageSpec) {
+			ty := p.Types[enum]
+			ty.Enum = ty.Enum[1:]
+			p.Types[enum] = ty
+		}},
+		{"removed function", "unifi:dns:getARecord", "function removed", func(p *pschema.PackageSpec) { delete(p.Functions, "unifi:dns:getARecord") }},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			head := fresh()
+			c.mutate(&head)
+			cs := SchemaDelta(fresh(), head)
+			if findChange(cs, Breaking, c.subject, c.detail) == nil {
+				t.Errorf("no breaking %q on %s: %v", c.detail, c.subject, cs)
+			}
+			if u := Unacknowledged(cs, []string{"`" + strings.SplitN(c.subject, ".", 2)[0] + "` changed."}); len(u) != 0 {
+				t.Errorf("a bullet naming the token did not acknowledge it: %v", u)
+			}
+		})
 	}
 }

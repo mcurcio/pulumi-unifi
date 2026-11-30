@@ -288,7 +288,10 @@ always fails. Leave this subsection empty when there is no breaking change.
   additive, compatible or breaking, with the version bump it needs; a breaking
   change must be named in a `### Breaking` bullet here, and a rename without
   an alias always fails. The spec-stage golden and `tokens.txt` are retired:
-  the contract is the census.
+  the contract is the census. It also compares the schema the base's own
+  emitter emits with the head's, so a change to the emitter that moves the
+  schema with no contract edit is classified too (`make release-check` does
+  the same against the previous release).
 
 - **A getter for every engine-served resource**, as every framework resource
   has: `acl:getRuleOrdering`, `client:getMemberGroup`, `firewall:getAppBlock`,

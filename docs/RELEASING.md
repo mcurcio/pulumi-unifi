@@ -13,8 +13,9 @@ release is planned as `v0.1.0`.
   release's SDK names its own version and the schema's `pluginDownloadURL`
   (`github://api.github.com/mcurcio/pulumi-unifi`), so `pulumi up` downloads exactly that plugin.
 - **The step must cover the contract changes** (`make release-check RELEASE_TAG=vX.Y.Z`, run on
-  every tag): the contract at the previous release tag against the tagged one, classified by
-  `make contract-delta`'s classifier (docs/design/contract-first.md §7.3). From `1.0.0`, a breaking
+  every tag): the contract at the previous release tag (the greatest release tag below the new one
+  reachable from it, `release.Previous`) against the tagged one, and the schema each one's own
+  emitter emits, classified by `make contract-delta`'s classifiers (docs/design/contract-first.md §7.3). From `1.0.0`, a breaking
   change needs a major step, an additive one a minor, anything else a patch. Before `1.0.0` the
   minor number is the compatibility boundary (SemVer §4): a breaking change needs a minor step, an
   additive one a patch. A larger step than needed is always allowed. A previous release with no

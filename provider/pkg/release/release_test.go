@@ -97,7 +97,9 @@ func repoRoot(t *testing.T) string {
 // TestReleaseTag is make release-check: RELEASE_TAG (vX.Y.Z) against the
 // previous release tag RELEASE_PREV (unset: the first release) and the
 // contract at it (RELEASE_BASE, a directory holding its contract/ and
-// bindings/; a base with no contract is the contract's first introduction,
+// bindings/, and RELEASE_BASE_SCHEMA, the schema its own emitter emitted,
+// compared with this tree's under the borrowed descriptions of RELEASE_SPEC;
+// RELEASE_TAGS, the merged tags, checks RELEASE_PREV is Previous's; a base with no contract is the contract's first introduction,
 // which needs no particular step). It fails when the tag steps less than the
 // contract changes since the previous release need, or when CHANGELOG.md has
 // no section for the version (the release's notes). Skips without
@@ -120,6 +122,18 @@ func TestReleaseTag(t *testing.T) {
 		t.Errorf("CHANGELOG.md has no `## [%s]` section: move the `## [Unreleased]` entries under it before tagging", next)
 	}
 	prevTag := os.Getenv("RELEASE_PREV")
+	// The tested selection decides: the previous release is the greatest
+	// merged release tag below this one (Previous); the Makefile's pick,
+	// which chose the base it extracted, must agree.
+	if tags, set := os.LookupEnv("RELEASE_TAGS"); set {
+		want := ""
+		if p, ok := Previous(strings.Fields(tags), next); ok {
+			want = p.Tag()
+		}
+		if prevTag != want {
+			t.Fatalf("the previous release is %q (the greatest merged release tag below %s), but the base was taken at %q", want, next.Tag(), prevTag)
+		}
+	}
 	if prevTag == "" {
 		t.Logf("%s is the first release", next.Tag())
 		return
@@ -142,6 +156,30 @@ func TestReleaseTag(t *testing.T) {
 			t.Fatalf("the contract: %v", err)
 		}
 		cs := contract.Delta(b, h)
+		// The schema the previous release's own emitter emitted, against
+		// this tree's: an emitter change moves the schema with no
+		// contract edit (contract-first.md §7.2).
+		if sp := os.Getenv("RELEASE_BASE_SCHEMA"); sp != "" {
+			bs, err := os.ReadFile(sp)
+			if err != nil {
+				t.Fatalf("the schema at %s: %v", prev.Tag(), err)
+			}
+			var docs contract.Docs
+			if spec := os.Getenv("RELEASE_SPEC"); spec != "" {
+				sb, err := os.ReadFile(spec)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if docs, err = h.ResolveDocs(sb); err != nil {
+					t.Fatal(err)
+				}
+			}
+			sc, err := contract.EmittedDelta(bs, h, docs)
+			if err != nil {
+				t.Fatal(err)
+			}
+			cs = append(cs, sc...)
+		}
 		var lines []string
 		for _, c := range cs {
 			lines = append(lines, c.String())

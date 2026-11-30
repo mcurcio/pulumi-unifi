@@ -131,20 +131,23 @@ schema-check:: $(SPEC)
 # HARD contract delta gate (docs/design/contract-first.md §7.2): the
 # contract at CONTRACT_BASE_REF (CI: the PR's base) against the working tree,
 # every change classified additive / compatible / breaking (and the version
-# bump they need, §7.3). A breaking change fails unless a `### Breaking`
-# bullet under `## [Unreleased]` in CHANGELOG.md names its token; a rename
-# without an alias always fails. Skips without CONTRACT_BASE_REF (local dev)
-# or when the base has no contract (first introduction). Model-free.
+# bump they need, §7.3), AND the schema the base's own emitter emits against
+# the schema this tree emits (contract.SchemaDelta, tools/contract/base.sh):
+# a change to the emitter, or to a borrowed description's source, moves the
+# schema with no contract edit. A breaking change fails unless a
+# `### Breaking` bullet under `## [Unreleased]` in CHANGELOG.md names its
+# token; a rename without an alias always fails. Skips without
+# CONTRACT_BASE_REF (local dev) or when the base has no contract (first
+# introduction). Model-free.
 CONTRACT_BASE_REF ?=
 CONTRACT_BASE_DIR := build/contract-base
-contract-delta::
+contract-delta:: $(SPEC)
 	@if [ -z "$(CONTRACT_BASE_REF)" ]; then \
 	  echo "contract-delta: CONTRACT_BASE_REF unset (CI sets the PR's base): nothing to compare"; exit 0; fi; \
-	rm -rf $(CONTRACT_BASE_DIR) && mkdir -p $(CONTRACT_BASE_DIR); \
-	if git cat-file -e "$(CONTRACT_BASE_REF):contract/provider.yaml" 2>/dev/null; then \
-	  git archive "$(CONTRACT_BASE_REF)" contract bindings | tar -x -C $(CONTRACT_BASE_DIR); \
-	else echo "contract-delta: $(CONTRACT_BASE_REF) has no contract (first introduction)"; fi; \
-	cd provider && CONTRACT_BASE=$(abspath $(CONTRACT_BASE_DIR)) go test -count=1 -v -run 'TestContractDelta$$' ./pkg/contract/
+	./tools/contract/base.sh "$(CONTRACT_BASE_REF)" $(CONTRACT_BASE_DIR) || exit 1; \
+	schema=$$([ -f $(CONTRACT_BASE_DIR)/schema.json ] && echo $(abspath $(CONTRACT_BASE_DIR))/schema.json); \
+	cd provider && CONTRACT_BASE=$(abspath $(CONTRACT_BASE_DIR)) CONTRACT_BASE_SCHEMA=$$schema \
+	  go test -count=1 -v -run 'TestContractDelta$$' ./pkg/contract/
 
 # The former name of contract-delta (one release). OLD_SCHEMA is ignored:
 # the contract, not a schema, is compared.
@@ -190,15 +193,16 @@ RELEASE_TAG_RE := ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$$
 # section (the release notes). Model-free.
 RELEASE_TAG  ?=
 RELEASE_BASE_DIR := build/release-base
-release-check::
+release-check:: $(SPEC)
 	@[ -n "$(RELEASE_TAG)" ] || { echo "release-check: RELEASE_TAG=vX.Y.Z is required" >&2; exit 2; }
 	@./tools/release/version.sh $(RELEASE_TAG) >/dev/null
-	@prev=$$(git tag --merged HEAD | grep -E '$(RELEASE_TAG_RE)' | grep -vx '$(RELEASE_TAG)' | sort -V | tail -1); \
-	rm -rf $(RELEASE_BASE_DIR) && mkdir -p $(RELEASE_BASE_DIR); \
-	if [ -n "$$prev" ] && git cat-file -e "$$prev:contract/provider.yaml" 2>/dev/null; then \
-	  git archive "$$prev" contract bindings | tar -x -C $(RELEASE_BASE_DIR); fi; \
+	@tags=$$(git tag --merged HEAD | grep -E '$(RELEASE_TAG_RE)' | grep -vx '$(RELEASE_TAG)' || true); \
+	prev=$$(printf '%s\n' $$tags '$(RELEASE_TAG)' | sort -V | grep -B1 -x '$(RELEASE_TAG)' | grep -vx '$(RELEASE_TAG)' || true); \
+	./tools/contract/base.sh "$${prev:-none}" $(RELEASE_BASE_DIR) || exit 1; \
+	schema=$$([ -f $(RELEASE_BASE_DIR)/schema.json ] && echo $(abspath $(RELEASE_BASE_DIR))/schema.json); \
 	echo "release-check: $(RELEASE_TAG) after $${prev:-(no previous release)}"; \
-	cd provider && RELEASE_TAG=$(RELEASE_TAG) RELEASE_PREV=$$prev RELEASE_BASE=$(abspath $(RELEASE_BASE_DIR)) \
+	cd provider && RELEASE_TAG=$(RELEASE_TAG) RELEASE_PREV=$$prev RELEASE_TAGS="$$tags" \
+	  RELEASE_BASE=$(abspath $(RELEASE_BASE_DIR)) RELEASE_BASE_SCHEMA=$$schema RELEASE_SPEC=$(abspath $(SPEC)) \
 	  go test -count=1 -v -run 'TestReleaseTag$$' ./pkg/release/
 
 # Build the plugin for every target and archive each as its release asset,
