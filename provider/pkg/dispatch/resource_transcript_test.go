@@ -49,7 +49,14 @@ import (
 // crashes on is left out of the compared lifecycles and checked on the engine
 // alone: the engine runs the lifecycle with the UI setting every optional
 // input, its update keeps each crashing input's UI value, and no refresh
-// adopts it (unmanaged).
+// adopts it (unmanaged). A firewall policy's own required unions (action,
+// ipProtocolScope) crash every framework refresh: its transcripts compare
+// create alone, and the engine's whole lifecycle is checked alone.
+//
+// A firewall policy's update is the spec's PUT on both: the framework as it
+// served the kind preferred its PATCH, whose body takes loggingEnabled only
+// (so every other change was a replace); the reference here is its PUT
+// path, as the engine's.
 func TestResourceWireTranscripts(t *testing.T) {
 	schema, doc, meta, surf := artifact(t, "schema.json"), artifact(t, "openapi_generated.yml"),
 		artifact(t, "metadata.json"), artifact(t, "surface.json")
@@ -104,18 +111,38 @@ func TestResourceWireTranscripts(t *testing.T) {
 				}
 				return d
 			}
-			crashes := map[string]bool{}
-			for _, w := range uiFields(k, sampleInputs(k)) {
-				if _, crashed := tryLifecycle(t, k, framework, only(w)); crashed != nil {
-					t.Logf("the framework crashes refreshing %s: %v", w, crashed)
-					crashes[w] = true
+			none, all := func(string) bool { return false }, func(string) bool { return true }
+			// The framework may crash on the kind's own inputs (a firewall
+			// policy's action and ipProtocolScope): then the steps it
+			// completed are compared and the engine's lifecycle is checked
+			// alone. Otherwise each optional input the UI may set is tried
+			// alone, and one the framework crashes on is checked alone.
+			_, baseCrash := tryLifecycle(t, k, framework, none)
+			alone := map[string]bool{}
+			compared := none
+			if baseCrash == nil {
+				for _, w := range uiFields(k, sampleInputs(k)) {
+					if _, crashed := tryLifecycle(t, k, framework, only(w)); crashed != nil {
+						t.Logf("the framework crashes refreshing %s: %v", w, crashed)
+						alone[w] = true
+					}
+				}
+				compared = func(w string) bool { return !alone[w] }
+			} else {
+				for _, w := range uiFields(k, sampleInputs(k)) {
+					alone[w] = true
 				}
 			}
-			compared := func(w string) bool { return !crashes[w] }
-			fw := runLifecycle(t, k, framework, compared)
+			fw, fwCrash := tryLifecycle(t, k, framework, compared)
 			en := runLifecycle(t, k, plugin, compared)
-			if len(crashes) > 0 {
-				engineAlone(t, k, runLifecycle(t, k, plugin, func(string) bool { return true }), crashes)
+			if fwCrash != nil {
+				if len(fw) >= len(en) {
+					t.Fatalf("the framework crashed after the engine's last step: %v", fwCrash)
+				}
+				t.Logf("the framework crashes at its %s step (%v): the engine's lifecycle from there is checked alone", en[len(fw)].name, fwCrash)
+			}
+			if len(alone) > 0 || fwCrash != nil {
+				engineAlone(t, k, runLifecycle(t, k, plugin, all), alone)
 			}
 			for i, st := range fw {
 				if i >= len(en) {
@@ -123,7 +150,7 @@ func TestResourceWireTranscripts(t *testing.T) {
 				}
 				want := st.wire
 				t.Logf("%s: %q -> %v", st.name, st.wire, st.result)
-				if strings.HasPrefix(st.name, "delete") && len(want) > 0 {
+				if strings.HasPrefix(st.name, "delete") && len(want) > 0 && k.Variant != nil {
 					get := "GET " + strings.Fields(strings.TrimPrefix(want[0], "DELETE "))[0]
 					if st.name == "delete gone" {
 						want = []string{get}
@@ -164,12 +191,13 @@ func uiFields(k *engine.Kind, inputs resource.PropertyMap) []string {
 func only(w string) func(string) bool { return func(o string) bool { return o == w } }
 
 // tryLifecycle is runLifecycle that recovers a panic of the server under
-// test (the framework's), returning it.
+// test (the framework's), returning it with the steps completed before it.
 func tryLifecycle(t *testing.T, k *engine.Kind, mk func(*pulumirpc.ConfigureRequest) pulumirpc.ResourceProviderServer,
 	ui func(string) bool) (steps []step, crashed any) {
 	t.Helper()
 	defer func() { crashed = recover() }()
-	return runLifecycle(t, k, mk, ui), nil
+	lifecycle(t, k, mk, ui, &steps)
+	return steps, nil
 }
 
 // engineAlone checks the engine's lifecycle on the inputs the framework
@@ -210,6 +238,15 @@ func engineAlone(t *testing.T, k *engine.Kind, steps []step, crashes map[string]
 func runLifecycle(t *testing.T, k *engine.Kind, mk func(*pulumirpc.ConfigureRequest) pulumirpc.ResourceProviderServer,
 	uiSet func(string) bool) []step {
 	t.Helper()
+	var steps []step
+	lifecycle(t, k, mk, uiSet, &steps)
+	return steps
+}
+
+// lifecycle is runLifecycle's body, recording into steps as it goes.
+func lifecycle(t *testing.T, k *engine.Kind, mk func(*pulumirpc.ConfigureRequest) pulumirpc.ResourceProviderServer,
+	uiSet func(string) bool, steps *[]step) {
+	t.Helper()
 	srv := fakectl.NewObjects("transcript-key")
 	defer srv.Close()
 	coll := strings.ReplaceAll(k.Collection, "{siteId}", transcriptSite)
@@ -224,7 +261,6 @@ func runLifecycle(t *testing.T, k *engine.Kind, mk func(*pulumirpc.ConfigureRequ
 	}
 	srv.Requests()
 	urn := "urn:pulumi:t::p::" + k.Token + "::res"
-	var steps []step
 	record := func(name string, result any) {
 		var lines []string
 		for _, r := range srv.Requests() {
@@ -242,7 +278,7 @@ func runLifecycle(t *testing.T, k *engine.Kind, mk func(*pulumirpc.ConfigureRequ
 			}
 			lines = append(lines, line)
 		}
-		steps = append(steps, step{name: name, wire: lines, result: result})
+		*steps = append(*steps, step{name: name, wire: lines, result: result})
 	}
 	must := func(err error) {
 		t.Helper()
@@ -300,11 +336,9 @@ func runLifecycle(t *testing.T, k *engine.Kind, mk func(*pulumirpc.ConfigureRequ
 		resp, err := rp.Diff(ctx, &pulumirpc.DiffRequest{Id: id, Urn: urn, Olds: rd2.GetProperties(),
 			OldInputs: pstruct(t, olds), News: pstruct(t, news)})
 		must(err)
-		var keys []string
-		for _, d := range resp.GetDiffs() {
-			keys = append(keys, d)
-		}
-		record(name, []any{resp.GetChanges().String(), keys, resp.GetReplaces()})
+		// nil and empty are one answer on the wire.
+		keys := append([]string(nil), resp.GetDiffs()...)
+		record(name, []any{resp.GetChanges().String(), keys, append([]string(nil), resp.GetReplaces()...)})
 	}
 	diff("diff none", news, news)
 	diff("diff change", inputs, news)
@@ -343,7 +377,6 @@ func runLifecycle(t *testing.T, k *engine.Kind, mk func(*pulumirpc.ConfigureRequ
 	_, err = rp.Delete(ctx, &pulumirpc.DeleteRequest{Id: id, Urn: urn, Properties: up.GetProperties(), OldInputs: pstruct(t, news)})
 	must(err)
 	record("delete gone", nil)
-	return steps
 }
 
 // sampleInputs are the program's inputs: every required input and the

@@ -72,7 +72,7 @@ resources:
       loggingEnabled: {type: boolean, required: true}
       name: {type: string, required: true}
       source: {type: PolicySource, required: true}
-      connectionStateFilter: {type: list, items: {type: ConnectionState}}
+      connectionStateFilter: {type: list, items: {type: ConnectionState}, set: true}
       description: {type: string}
       index: {type: integer, required: true, outputOnly: true}
       ipsecFilter: {type: IpsecFilter}

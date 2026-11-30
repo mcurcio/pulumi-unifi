@@ -48,11 +48,11 @@ resources:
     verbs: [create, read, update, delete]
     variant: {field: type, value: IPV6_ADDRESSES}
   Policy:
-    runtime: framework
+    runtime: engine
     api: official
     collection: /v1/sites/{siteId}/firewall/policies
     itemPath: /v1/sites/{siteId}/firewall/policies/{firewallPolicyId}
-    verbs: [create, read, update, patch, delete]
+    verbs: [create, read, update, delete]
   PortMatchingList:
     runtime: engine
     api: official
@@ -61,7 +61,7 @@ resources:
     verbs: [create, read, update, delete]
     variant: {field: type, value: PORTS}
   Zone:
-    runtime: framework
+    runtime: engine
     api: official
     collection: /v1/sites/{siteId}/firewall/zones
     itemPath: /v1/sites/{siteId}/firewall/zones/{firewallZoneId}

@@ -1,19 +1,5 @@
 {
-    "crudMap": {
-        "unifi:firewall:Policy": {
-            "c": "/v1/sites/{siteId}/firewall/policies",
-            "r": "/v1/sites/{siteId}/firewall/policies/{firewallPolicyId}",
-            "u": "/v1/sites/{siteId}/firewall/policies/{firewallPolicyId}",
-            "d": "/v1/sites/{siteId}/firewall/policies/{firewallPolicyId}",
-            "p": "/v1/sites/{siteId}/firewall/policies/{firewallPolicyId}"
-        },
-        "unifi:firewall:Zone": {
-            "c": "/v1/sites/{siteId}/firewall/zones",
-            "r": "/v1/sites/{siteId}/firewall/zones/{firewallZoneId}",
-            "d": "/v1/sites/{siteId}/firewall/zones/{firewallZoneId}",
-            "p": "/v1/sites/{siteId}/firewall/zones/{firewallZoneId}"
-        }
-    },
+    "crudMap": {},
     "autoNameMap": {},
     "sdkToApiNameMap": {
         "24": "2.4",
