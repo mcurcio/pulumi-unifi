@@ -12,8 +12,9 @@ write-dispatch mock); its live Tier-2 round-trip and Phase 5 (CI/release) are th
 > built): pulschema, pulumi-provider-framework, the CRUD coalescing, `metadata.json` and
 > `openapi_generated.yml` are gone (its §17), and CI governs the contract (the `contract-delta` and
 > `conform` jobs, the spec-bump report). Where the phases below name those tools, they record the
-> plan as it was executed then. Phase 5's release pipeline is built and dry-run; the first release
-> waits on the owner's PyPI setup ([RELEASING.md](RELEASING.md)).
+> plan as it was executed then. Phase 5's releases are semantic-release on merge to `main` (no
+> manual approval); the first release waits on the owner's one-time setup and the 1.0.0-or-0.x
+> choice ([RELEASING.md](RELEASING.md)).
 
 The work happens **entirely in this repo** (`~/Code/pulumi-unifi`). Do not modify the separate
 `iac` repo — consuming the SDK from `iac` is a later, separate effort.
@@ -131,26 +132,34 @@ Tier-2 provisioning.)*
 - Publish the Python SDK (PyPI or tagged git ref).
 
 **As built** ([RELEASING.md](RELEASING.md)): the spec bump became a report, not a PR
-(`spec-bump.yml`: a bump is a contract edit, contract-first.md §6.1). The release pipeline is
-built and dry-run, nothing released:
+(`spec-bump.yml`: a bump is a contract edit, contract-first.md §6.1). Releases are
+**semantic-release on merge to `main`**, with no manual approval (owner, 2026-11-30; it replaced
+a tag-triggered `release.yml` that drafted the release and held PyPI for a required reviewer).
+Nothing is released yet:
 
-- **Versions from tags.** `tools/release/version.sh`: `X.Y.Z` for a commit tagged `vX.Y.Z`, else
-  `0.0.0-dev`; the Makefile's `VERSION` (the plugin's `-X`) and, for a release only, `gen-sdk
-  --version` (the contract's `respectSchemaVersion`: the SDK's version and its
-  `pulumi-plugin.json` plugin version). `make release-check RELEASE_TAG=vX.Y.Z`
-  (`provider/pkg/release`, `TestReleaseTag`): the step from the previous release tag covers the
-  contract changes since it (`contract.Bump`; one step smaller before 1.0.0), and CHANGELOG.md
-  has the version's section.
-- **`release.yml`** on `v*` tags (and a dispatch dry run): the gate, `make dist` (linux/darwin/
+- **Versions from Conventional Commits.** On a push to `main`, CI's `release` job (after every
+  check) runs semantic-release (`.releaserc.json`, `package.json` + lockfile, `.nvmrc`): `fix` a
+  patch, `feat` a minor, a breaking marker a major. The version lives in the tag `v<V>`, the
+  GitHub Release and CHANGELOG.md (written by `@semantic-release/changelog`, committed alone as
+  `chore(release): <V> [skip ci]`); it is handed to the build (`.github/release-build.sh <V>`:
+  the Makefile's `VERSION`, the plugin's `-X` and `gen-sdk --version`, the contract's
+  `respectSchemaVersion`), never written into a file. `tools/release/version.sh` still gives a
+  build without `VERSION=` the tag on HEAD, else `0.0.0-dev`.
+- **The contract gate is on the commits.** `make contract-delta` (`provider/pkg/release`,
+  `TestContractDelta`): the range's Conventional Commits must declare at least what its contract
+  changes need (breaking → a breaking marker, additive → `feat`, compatible → `fix`); CI runs it
+  on every PR (commits and title) and push, the release job since the previous release tag.
+- **The release** (exec `prepareCmd`, then the github plugin): `make dist` (linux/darwin/
   windows × amd64/arm64, `pulumi-resource-unifi-v<V>-<os>-<arch>.tar.gz` as Pulumi's github://
   source names them, a checksums file), `make sdk-dist` (sdist + wheel), `make release-verify`,
-  artifact attestations (owner answer R2), a draft GitHub release; PyPI by trusted publishing
-  from the protected environment `pypi`, skipped with a notice until the owner creates it (R1).
-- **Dry run** (`make release-dryrun`): every target and the SDK built here, then a clean
-  container with only the Pulumi CLI, on a network with no route out, installs the plugin through
-  `github://api.github.com/mcurcio/pulumi-unifi` from a stand-in for GitHub's releases API
-  (`test/release/`) and runs it. Not provable before a real release: GitHub serving the published
-  assets (a draft's are not installable).
+  a published GitHub Release with the assets, artifact attestations (owner answer R2); then the
+  `pypi` job (trusted publishing from the environment `pypi`, no reviewer; R1 as superseded) and
+  the `docs` job (the version's docs).
+- **Dry run on every PR** (`release-build`; locally `make release-dryrun`): every target and the
+  SDK built with a made-up version, then a clean container with only the Pulumi CLI, on a network
+  with no route out, installs the plugin through `github://api.github.com/mcurcio/pulumi-unifi`
+  from a stand-in for GitHub's releases API (`test/release/`) and runs it. Not provable before a
+  real release: GitHub serving the published assets.
 
 ### Phase 5 hardening (from the triad review)
 

@@ -1,15 +1,30 @@
 # Installation
 
 !!! warning "Pre-release"
-    No release exists yet (the first is planned as `v0.1.0`). Until then, build
-    the provider **from source** (below). The release pipeline is built and
-    dry-run; the [From the first release](#from-the-first-release) section
-    describes how installing works once a release is published.
+    No release exists yet. Releases are automatic: the first is cut by the
+    first merge to `main` whose commits ask for one. Until then, build the
+    provider **from source** (below); the
+    [From the first release](#from-the-first-release) section describes how
+    installing works once a release is published.
 
 ## From the first release
 
-A release is a git tag `vX.Y.Z`; the plugin and the Python SDK carry the same
-version.
+A release is a git tag `vX.Y.Z` with its GitHub release; the plugin and the
+Python SDK carry the same version.
+
+### How releases are made
+
+Every merge to `main` releases when its commits ask for one
+([semantic-release](https://semantic-release.gitbook.io/), with no manual
+approval step): the [Conventional Commits](https://www.conventionalcommits.org/)
+decide the version (`fix` a patch, `feat` a minor, a breaking marker a major),
+and the release notes go to the GitHub release and to `CHANGELOG.md`. The
+same run publishes the GitHub release with its assets, then the SDK to PyPI,
+then the version's docs. A change to the public API that users must act on is
+always released as breaking: CI checks that the commits declare it. The
+maintainers' side (the release job, the one-time PyPI and GitHub setup) is in
+[RELEASING.md](https://github.com/mcurcio/pulumi-unifi/blob/main/docs/RELEASING.md).
+Programs written before the first release: see [Migration](migration.md).
 
 **Python SDK** from PyPI:
 

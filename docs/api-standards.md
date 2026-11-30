@@ -29,11 +29,11 @@ honestly:
 | --- | --- | --- |
 | Any surface change is a reviewed contract edit | **enforced (test)** | the contract is the only author; the `schema.json`/`surface.json` digests (`make model-check`) |
 | Every binding resolves against the pinned inputs | **enforced (build, CI)** | `make conform` (run first by `make generate`; CI job `conform`) |
-| A breaking change is not merged unacknowledged | **enforced (test, CI)** | `TestContractDelta` (`make contract-delta`; CI job `contract-delta` supplies the base) |
+| A breaking change is not merged unacknowledged | **enforced (test, CI)** | `TestContractDelta` (`make contract-delta`; CI job `contract-delta` supplies the base, the release job the previous release tag) |
 | Naming / shape / secret / immutable invariants hold on the shipped artifact | **enforced (test)** | `TestContractLint` (`make lint-schema`), `TestContractNoLeak` |
 | Doc claims (module set, secret/immutable) match the contract | **enforced (test)** | `TestStandardsInventoryMatchesGolden` |
 | Additive / compatible / breaking *category* | **enforced (test)** | `contract.Delta` (`make contract-delta` logs the classes and the bump) |
-| The chosen **version bump** matches the classification | **convention** | policy prose in this doc (§4); a release-time gate is deferred |
+| The **version bump** matches the classification | **enforced (test, CI)** | semantic-release computes the version from the Conventional Commits; `TestContractDelta` fails when they declare less than the classes need (§4) |
 
 1. **One author.** `schema.json` and `surface.json` are emitted
    from the contract; moving the surface is a contract edit in a reviewed commit
@@ -42,8 +42,9 @@ honestly:
    at the base branch against the PR's and **fails on a breaking change** (a
    removed kind, field, alias or function, a new required input, a narrowed type,
    a removed enum value, an added `replaceOnChanges`, a removed `secret`, an
-   identity change) **unless a `### Breaking` bullet names its token** in
-   `CHANGELOG.md`. A rename without an alias always fails.
+   identity change) **unless its Conventional Commits declare it** (a `!` or a
+   `BREAKING CHANGE:` footer; docs/RELEASING.md). A rename without an alias
+   always fails.
 3. **Convention conformance.** A Go linter binds the contract's schema and asserts the
    naming/shape invariants (token grammar, non-empty top-level descriptions,
    secret config and secret type properties, immutable/replace flags, enum
@@ -117,39 +118,40 @@ A change to the contract is classified against the base branch's contract
 
 ### Breaking-change acknowledgement (enforced)
 
-Every breaking class is gated by `TestContractDelta` (`make contract-delta`): the
-`## [Unreleased]` section of `CHANGELOG.md` **must** carry a `### Breaking` bullet
-naming the token of each breaking change (`unifi:<module>:<Name>` or
-`<module>:<Name>`), or the required `contract` CI job fails. A resource renamed
-without an alias fails whatever the changelog says: its existing state would be
-orphaned.
+Every class is gated by `TestContractDelta` (`make contract-delta`, in
+`provider/pkg/release`): the Conventional Commits of the range **must** declare at
+least what the changes need, or the required `contract-delta` CI job fails: a
+breaking change a breaking marker (`feat!:`, `fix(acl)!:`, any type with `!`, or a
+`BREAKING CHANGE:` footer), an additive one a `feat`, a compatible one a `fix`. On a
+pull request its title must too, since a squash-merge releases by the title alone.
+The commits are what semantic-release releases by and what the release notes and
+`CHANGELOG.md` are written from, so the breaking change reaches users' notes. A
+resource renamed without an alias fails whatever the commits say: its existing
+state would be orphaned. (Until 2026-11-30 the acknowledgement was a `### Breaking`
+bullet in a hand-written `CHANGELOG.md`.)
 
 ### Version policy
 
-Version-bump correctness is **convention-tier**, stated as such: no gate verifies
-that the number a maintainer picks matches the classification. What *is* enforced
-is the **acknowledgement** of a breaking change (above); the mapping to a specific
-version number is documented policy a human follows.
+No person picks a version number: semantic-release computes it on every merge to
+`main` from the Conventional Commits of the merged range (docs/RELEASING.md), and
+the gate above makes the commits declare at least what the contract changes need.
+So the version follows the taxonomy: breaking → **major**, additive → **minor**,
+compatible → **patch** (strict SemVer).
 
-- **Pre-1.0 (current, `0.x`).** The surface is unstable by SemVer convention, but
-  the contract still applies mechanically: a **breaking** delta bumps the **minor**
-  (`0.Y.0`); **additive and cosmetic** deltas bump the **patch** (`0.0.Z`).
-  **Explicit, intended consequence:** pre-1.0 a brand-new resource ships as a
-  **patch**, because additive and cosmetic share the patch slot. This is accepted —
-  pre-1.0 the additive-vs-cosmetic distinction carries no SemVer promise; only the
-  breaking/non-breaking boundary is load-bearing, and it maps to the minor.
-- **Post-1.0.** Strict SemVer: breaking → **major**, additive → **minor**,
-  cosmetic → **patch**, mapped from the taxonomy above.
+- **0.x.** semantic-release has no 0.x mode. Whether the first release is `1.0.0`
+  or the line stays on `0.x` (a breaking marker then bumps the minor, by one more
+  release rule in `.releaserc.json`) is an owner decision
+  (docs/RELEASING.md, *The first release*); the gate checks the commits' markers,
+  not the number, so it holds either way.
 - **Spec bumps are not automatically releases.** Bumping `openapi/pin.env` changes
   no public name by itself: `make conform` says whether the bindings still resolve,
   `make propose` lists what the new spec offers, and each accepted proposal is a
   contract edit the delta gate classifies. A bump with no contract delta is a patch
   (or no release).
 
-Only the breaking **acknowledgement** is gated (by `TestContractDelta`, above); the version *number* itself is not gated today. A release-time gate — failing
-a release whose bump is smaller than the accumulated `### Breaking` changelog entries
-demand — is a worthwhile **deferred** enhancement, recorded here so the gap is visible
-rather than dressed up as a guarantee.
+The release job runs the same gate against the previous release tag before
+semantic-release runs, so a release whose commits declare less than the contract
+changes since the previous release need fails before anything is published.
 
 ### Deprecation
 
@@ -163,14 +165,15 @@ token" linter) needs a prior-release schema reference and is **deferred**.
 | Gate | Target | Type |
 | --- | --- | --- |
 | Contract load + checks, metadata compiled byte for byte, leak/naming lints, linter, doc bijection | `make schema-check` | required (`contract` job) |
-| Contract delta classified; breaking changes acknowledged by name | `make contract-delta` | required (`contract` job, on a PR) |
+| Contract delta classified; the commits declare the step it needs | `make contract-delta` | required (`contract-delta` job, on a PR and a push; the release job) |
 | Every binding resolves against the pinned spec and model | `make conform` (and `make generate`) | required (the build) |
 | What the pinned inputs offer beyond the contract | `make propose` | advisory |
 | Convention linter alone | `make lint-schema` | required (subset of `schema-check`) |
 
 To move the public surface deliberately (a new resource, a shape change, an
 accepted proposal), edit `contract/` and `bindings/`, run `make contract-delta`,
-acknowledge a breaking change in `CHANGELOG.md`, run **`make schema`** to record
+commit with the Conventional Commit type the change needs (`feat`, `fix`, or a
+breaking marker), run **`make schema`** to record
 the new digests, review the `git diff`, and commit it.
 
 The machine-checked specifics this doc refers to (the module set, the immutable and

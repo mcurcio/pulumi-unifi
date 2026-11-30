@@ -280,7 +280,7 @@ official twin, and the move of such a kind must carry a measured `uuid` identity
 - Read returns the canonical id, so `pulumi refresh` rewrites state in place. Diff, Update and Delete
   keep accepting legacy ids until at least 1.0 (Pulumi cannot change an id in an Update response).
 - With the aliases (§2.5), an existing stack moves to the new token and the new id with no replace.
-  CHANGELOG: "run `pulumi refresh` once to normalize ids".
+  Migration guidance (docs/site/migration.md): "run `pulumi refresh` once to normalize ids".
 - `acl:RuleOrdering.orderedRuleIds` (formerly `orderedAclRuleIds`, still read from state) already hold rule UUIDs; nothing changes there.
 
 ### 3.4 Import, one convention
@@ -487,7 +487,8 @@ Not in this step (it changes the spec provenance story), recorded as an option.
 - `make schema-delta` runs on the unified schema. Its base is built by `scripts/base-schema.sh` (a
   `git worktree` at the base, `make generate_schema` with the base's own pins; models cached by digest).
   For the transition commit only, the base is the committed spec-only golden. New delta classes, each
-  failing unless `CHANGELOG ## [Unreleased] ### Breaking` lists it: `removed-resource` (neither live
+  failing unless acknowledged (then a `CHANGELOG ## [Unreleased] ### Breaking` bullet; since
+  2026-11-30 a breaking marker in the commits, docs/RELEASING.md): `removed-resource` (neither live
   nor aliased), `removed-function`, `renamed-type` (aggregated), `removed-config`, plus informational
   `module-moved`. The existing alias-aware comparison already checks required inputs, removed outputs,
   narrowing and replaceOnChanges across a rename.
@@ -594,8 +595,11 @@ kinds through the edge with the minted key.
 
 ## 10. Breaking changes
 
-There is no release yet (Phase 5 pending); all of these land before 1.0, each as a bullet under
-`CHANGELOG ## [Unreleased] ### Breaking`, gated by `make schema-delta`.
+There is no release yet (Phase 5 pending); all of these land before the first release, gated by
+the contract delta (`make contract-delta`, formerly `make schema-delta`). They were acknowledged
+as bullets under `CHANGELOG ## [Unreleased] ### Breaking`; since 2026-11-30 the commits declare a
+breaking change (a `!` or a `BREAKING CHANGE:` footer, docs/RELEASING.md), semantic-release writes
+CHANGELOG.md, and the migration guidance is docs/site/migration.md.
 
 1. **Tokens and modules.** Every resource token moves to a domain module (§2.3). State migrates through
    aliases with no replace. Programs must use the new modules and classes: `pulumi_unifi.sites.v1`,
@@ -646,8 +650,14 @@ Each is a shape fix, not a backend leak, and each removes lines from the leak al
 
 The owner's other answers of 2026-11-29 (the decisions page, round 1):
 
-- **R1 Release:** PyPI project `pulumi-unifi` (import `pulumi_unifi`), first tag `v0.1.0`, trusted
-  publishing (OIDC) from the protected GitHub environment `pypi` (docs/RELEASING.md).
+- **R1 Release:** PyPI project `pulumi-unifi` (import `pulumi_unifi`), trusted publishing (OIDC)
+  from the GitHub environment `pypi` (docs/RELEASING.md). First tag `v0.1.0` was the plan.
+  **Superseded 2026-11-30:** releases are made by semantic-release on merge to `main`, with no
+  manual approval (owner: "i dont want to have to approve releases before they go to pypi -- if i
+  approve merges to main, thats equivalent to my approving an automated release"); this
+  supersedes the draft-release and required-reviewer flow. The version comes from the
+  Conventional Commits; with `v0.0.1` and breaking markers in the history the first release is
+  1.0.0 unless the owner chooses the 0.x option (docs/RELEASING.md, *The first release*).
 - **R2 Provenance:** GitHub artifact attestations on every release asset, with the checksums.
 - **S1 Old seed snapshot:** leave it in `main`'s history; no rewrite.
 - **Q2, Q3, Q5:** see [contract-first.md](contract-first.md) §10 (exact pin; YAML per module; the

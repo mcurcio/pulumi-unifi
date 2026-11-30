@@ -16,7 +16,8 @@ example, and an auto-generated API reference. Build it locally with `make docs`.
 
 ## Installation
 
-**From the first release** (planned `v0.1.0`; none is published yet): `pip install pulumi-unifi`,
+**From the first release** (none is published yet; releases are cut automatically on merge to
+`main`): `pip install pulumi-unifi`,
 and the first `pulumi up` downloads the matching plugin from the GitHub release through the
 schema's `pluginDownloadURL` (`github://api.github.com/mcurcio/pulumi-unifi`; linux, darwin and
 windows on amd64 and arm64, with SHA-256 checksums and artifact attestations). Until then, build
@@ -107,10 +108,13 @@ the authenticated edge
 ([test/e2e/README.md](test/e2e/README.md)).
 
 **In development / not yet proven:**
-- **Release (Phase 5).** The pipeline is built and dry-run (`make release-dryrun`: every plugin
-  target, the SDK sdist + wheel, and a clean offline install through the `pluginDownloadURL` from
-  a stand-in for GitHub's releases API), but nothing is released yet: the first tag waits on the
-  owner's one-time PyPI setup ([docs/RELEASING.md](docs/RELEASING.md)).
+- **Release (Phase 5).** semantic-release releases on every merge to `main` whose Conventional
+  Commits ask for one (CI's `release` job: the GitHub release with every plugin target, the
+  checksums and the SDK sdist + wheel, attested; then PyPI and the version's docs). Every pull
+  request runs the same build and a clean offline install through the `pluginDownloadURL` from a
+  stand-in for GitHub's releases API (`release-build`; locally `make release-dryrun`). Nothing is
+  released yet: the first release waits on the owner's one-time setup and the 1.0.0-or-0.x choice
+  ([docs/RELEASING.md](docs/RELEASING.md)).
 
 ## Why it exists
 
@@ -128,7 +132,8 @@ rules, the enforced-vs-convention split, and the version & deprecation policy ar
 documented in **[docs/api-standards.md](docs/api-standards.md)** (machine-checked
 against the golden via `docs/api-standards.yaml`). To move the surface
 deliberately, edit `contract/` and `bindings/`, run `make contract-delta` (it classifies the change;
-a breaking one needs a CHANGELOG `### Breaking` entry naming it), then `make schema` to record the
+the commits must declare it as Conventional Commits: a breaking one needs a `!` or a
+`BREAKING CHANGE:` footer, an additive one a `feat`), then `make schema` to record the
 new digests, review the diff, and commit. See
 [docs/design/api-contract.md](docs/design/api-contract.md) for the design.
 

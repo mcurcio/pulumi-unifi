@@ -5,6 +5,10 @@
 > document freezes (later the spec-stage golden), `tokens.txt` and `TestNoUnacknowledgedBreakingDelta`
 > (`make schema-delta`) are retired; `make contract-delta` classifies and gates every contract change,
 > and the contract is the token census. The taxonomy and the version policy below carry over.
+> **Since 2026-11-30** the `CHANGELOG.md` `### Breaking` acknowledgement described below is gone:
+> semantic-release writes CHANGELOG.md on merge to `main`, and a breaking change is acknowledged by
+> its Conventional Commits (a `!` or a `BREAKING CHANGE:` footer), which `make contract-delta` checks
+> (docs/RELEASING.md, docs/api-standards.md §4).
 
 Status: IMPLEMENTED on `contract/api-stability` (beads P1/P2/T/A/B/C/K/E/F/G/H).
 The design below is the frozen source of truth; §3.4 and §7 carry errata

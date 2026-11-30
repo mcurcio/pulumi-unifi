@@ -10,6 +10,11 @@
 > **Since [contract-first.md](contract-first.md) step 2** (§13) the committed contract names and
 > describes the model kinds and their bindings carry the wire facts, checked against the model by
 > `make conform`; `kinds.yaml` keeps source facts and stage tokens for the model-side generator.
+>
+> **Since 2026-11-30** a breaking change is acknowledged by its Conventional Commits (a `!` or a
+> `BREAKING CHANGE:` footer, checked by `make contract-delta`), not by CHANGELOG.md `### Breaking`
+> bullets: semantic-release writes CHANGELOG.md (docs/RELEASING.md). The slice-2 acknowledgement
+> recorded below is history; its migration guidance is docs/site/migration.md.
 > Where this document names `tokens.txt`, the spec-stage golden or `mappings.yaml publicSurface.names`,
 > read the contract.
 >
