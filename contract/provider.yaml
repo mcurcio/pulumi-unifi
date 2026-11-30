@@ -10,7 +10,36 @@ repository: https://github.com/mcurcio/pulumi-unifi
 pluginDownloadURL: github://api.github.com/mcurcio/pulumi-unifi
 publisher: Matt Curcio
 language:
-  python: {packageName: pulumi_unifi, requires: {pulumi: '>=3.278.0,<4.0.0'}, pyproject: {enabled: true}}
+  # respectSchemaVersion: a release's SDK (gen-sdk --version, make sdk-dist)
+  # carries its version and names the plugin version to download; a dev
+  # build's names none. readme: the package's README (PyPI's description).
+  python:
+    packageName: pulumi_unifi
+    requires: {pulumi: '>=3.278.0,<4.0.0'}
+    pyproject: {enabled: true}
+    respectSchemaVersion: true
+    readme: |
+      # pulumi-unifi
+
+      A native Pulumi provider for UniFi Network: networks, Wi-Fi, firewall,
+      ACLs, DNS, QoS and more, managed through a UniFi console's API key.
+
+      ```bash
+      pip install pulumi-unifi
+      ```
+
+      ```python
+      import pulumi_unifi as unifi
+
+      unifi.dns.ARecord("www", domain="www.example.lan", ipv4_address="10.0.0.10", ttl_seconds=300, enabled=True)
+      ```
+
+      The provider plugin matching this package's version is downloaded from
+      the GitHub release on the first `pulumi up`. Configure it with
+      `unifi:apiHost` and `unifi:apiKey` (or `UNIFI_API_HOST` and
+      `UNIFI_APIKEY`).
+
+      Documentation: https://mcurcio.github.io/pulumi-unifi/
 versions: {network: 10.4.57, uos: 5.1.15}
 providerDescription: The provider type for the unifi package.
 siteInput:

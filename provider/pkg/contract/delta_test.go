@@ -140,6 +140,26 @@ func deltaMini(t *testing.T) *Package {
 
 // TestContractRenameWithoutAliasAlwaysFails: a resource renamed with no
 // alias orphans its state; no CHANGELOG entry acknowledges it.
+func TestContractBump(t *testing.T) {
+	for _, tc := range []struct {
+		classes []string
+		want    string
+	}{
+		{nil, "none"},
+		{[]string{Compatible}, "patch"},
+		{[]string{Compatible, Additive}, "minor"},
+		{[]string{Additive, Breaking, Compatible}, "major"},
+	} {
+		var cs []Change
+		for _, c := range tc.classes {
+			cs = append(cs, Change{Class: c})
+		}
+		if got := Bump(cs); got != tc.want {
+			t.Errorf("Bump(%v) = %s, want %s", tc.classes, got, tc.want)
+		}
+	}
+}
+
 func TestContractRenameWithoutAliasAlwaysFails(t *testing.T) {
 	base, head := deltaMini(t), deltaMini(t)
 	m := head.Modules["dns"]
@@ -227,16 +247,7 @@ func TestContractDelta(t *testing.T) {
 		count[c.Class]++
 		t.Log(c)
 	}
-	bump := "none"
-	switch {
-	case count[Breaking] > 0:
-		bump = "major"
-	case count[Additive] > 0:
-		bump = "minor"
-	case count[Compatible] > 0:
-		bump = "patch"
-	}
-	t.Logf("contract delta: %d breaking, %d additive, %d compatible: a %s version bump", count[Breaking], count[Additive], count[Compatible], bump)
+	t.Logf("contract delta: %d breaking, %d additive, %d compatible: a %s version bump", count[Breaking], count[Additive], count[Compatible], Bump(cs))
 	cl, err := os.ReadFile(filepath.Join(repoRoot(t), "CHANGELOG.md"))
 	if err != nil {
 		t.Fatal(err)

@@ -39,6 +39,24 @@ func (d *delta) add(class, subject, f string, a ...any) {
 	d.out = append(d.out, Change{Class: class, Subject: subject, Detail: fmt.Sprintf(f, a...)})
 }
 
+// Bump is the version step a set of changes needs (§7.3): "major" for a
+// breaking change, "minor" for an additive one, "patch" for a compatible
+// (or binding-only) one, "none" for no change.
+func Bump(changes []Change) string {
+	bump := "none"
+	for _, c := range changes {
+		switch {
+		case c.Class == Breaking:
+			return "major"
+		case c.Class == Additive:
+			bump = "minor"
+		case c.Class == Compatible && bump == "none":
+			bump = "patch"
+		}
+	}
+	return bump
+}
+
 // Delta classifies every change from base to head, sorted by class, then
 // subject.
 func Delta(base, head *Package) []Change {

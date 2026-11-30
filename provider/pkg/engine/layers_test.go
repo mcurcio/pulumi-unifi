@@ -39,6 +39,9 @@ func TestLayerBoundaries(t *testing.T) {
 		// Conformance reads the contract and the pinned inputs, handed to it
 		// already loaded: no generator, no runtime layer (contract-first.md §6).
 		{"../conform", []string{"net/http", mod + "binding", mod + "controller", mod + "dispatch", mod + "engine", mod + "gen", mod + "uosmodel", mod + "unified", mod + "provider"}},
+		// The release rules (docs/BUILD-PLAN.md Phase 5) read versions, the
+		// changelog and, in their gate, the contract's delta: nothing else.
+		{"../release", []string{"net/http", "github.com/pulumi/", mod + "binding", mod + "controller", mod + "dispatch", mod + "engine", mod + "gen", mod + "uosmodel", mod + "unified", mod + "provider", mod + "conform", mod + "contract"}},
 	}
 	for _, r := range rules {
 		files, err := filepath.Glob(filepath.Join(r.dir, "*.go"))

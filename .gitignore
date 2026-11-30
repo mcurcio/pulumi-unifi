@@ -59,6 +59,7 @@ dist/
 .venv/
 venv/
 .sdkvenv/
+.relvenv/
 .mypy_cache/
 .pytest_cache/
 .ruff_cache/
