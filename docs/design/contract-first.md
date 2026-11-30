@@ -335,12 +335,13 @@ Gates:
   publishing the SDK.** Under §9.1 that also covers committing `contract/` and `bindings/` (names only,
   never Ubiquiti files or text). Redistributing Ubiquiti's binaries (the installer, the controller
   image) is a separate question: they stay unpublished.
-- **Q2, version policy:** exact pin (today) or a supported range with per-version conformance (§6.2)? It decides how much of `provider.yaml` and the bindings' `since:`/`until:` is built in step 1.
+- **Q2, version policy:** exact pin (today) or a supported range with per-version conformance (§6.2)? It decides how much of `provider.yaml` and the bindings' `since:`/`until:` is built in step 1. **Decided 2026-11-29: an exact pin** (every model kind `versionPolicy: exact`; no `since:`/`until:`).
 - **Q3, the contract format:** YAML per module (proposed) or the Pulumi schema JSON committed as is.
   - **Against JSON as the contract:** it would save the emitter. But it carries what the schema cannot express, in `x-` extensions: identity, ordering, families, refs, version policy. It also mixes public and wire facts.
   - **Recommended:** YAML, with `contract.schema.json` validating it.
+  - **Decided 2026-11-29: YAML per module** (built).
 - **Q4:** the API-shape items of §9.3 before v1 or as the first contract edits.
-- **Q5:** keep pulumi-provider-framework through step 4 (proposed) or move straight to step 5 on one branch. **Done as proposed:** the framework stayed as the transcript gates' reference through step 4 and was removed in step 5, after the last module moved (§17).
+- **Q5:** keep pulumi-provider-framework through step 4 (proposed) or move straight to step 5 on one branch. **Decided 2026-11-29: keep it until every module moves. Done as proposed:** the framework stayed as the transcript gates' reference through step 4 and was removed in step 5, after the last module moved (§17).
 
 ## 11. Risks
 

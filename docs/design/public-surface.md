@@ -644,6 +644,23 @@ Each is a shape fix, not a backend leak, and each removes lines from the leak al
   model-dependent steps are skipped and a `::notice::` says they run once a maintainer pushes the
   branch; the model-free contract jobs run).
 
+The owner's other answers of 2026-11-29 (the decisions page, round 1):
+
+- **R1 Release:** PyPI project `pulumi-unifi` (import `pulumi_unifi`), first tag `v0.1.0`, trusted
+  publishing (OIDC) from the protected GitHub environment `pypi` (docs/RELEASING.md).
+- **R2 Provenance:** GitHub artifact attestations on every release asset, with the checksums.
+- **S1 Old seed snapshot:** leave it in `main`'s history; no rewrite.
+- **Q2, Q3, Q5:** see [contract-first.md](contract-first.md) §10 (exact pin; YAML per module; the
+  framework kept until every module moved).
+- **N1 Names:** keep `device:State` and `index:FilterAction`; a list's items are `<X>Summary`, never
+  `<X>Result` (the `list-item` lint rule).
+- **N2 Getter secrets:** a getter returns a secret field, marked secret.
+- **C1 Live tests:** stay local (the OFFLINE tiers), run before each release; no live tier in CI.
+- **L1 SDK languages:** Python only. Pulumi requires no particular set; the Registry asks that each
+  published SDK has a matching release.
+- **V6 IPv6 ACL rules:** wait for a Network release that accepts them, then bump the pin and serve
+  `acl:Ipv6Rule`.
+
 ## 13. Corrections recorded
 
 - CLAUDE.md's "21 framework resources ... 22 resources in the golden" is stale: the golden and
