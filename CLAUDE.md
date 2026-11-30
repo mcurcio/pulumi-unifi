@@ -159,7 +159,8 @@ lints over the schema they emit, the convention linter and the docs-truth biject
 `provider/pkg/contract`), `make conform` (every binding against the pinned spec and model; blocking,
 and `make generate` runs it first), `make propose` (`build/conform/proposals.md` + `.json`: new
 endpoints, verbs, fields, enum values, variants, deprecations), `make contract-delta
-CONTRACT_BASE_REF=<ref>` (every contract change classified additive/compatible/breaking; a breaking
+CONTRACT_BASE_REF=<ref>` (every contract change classified additive/compatible/breaking, and the
+schema the base's own emitter emits against the head's, `tools/contract/base.sh`; a breaking
 one needs a CHANGELOG `### Breaking` bullet naming its token; a rename without an alias always
 fails; `schema-delta` is its former name), `make model-check` (model gate: schema/surface digests,
 unified leak lint, aliases, conformance on the real inputs, model digest, pin ties, `kinds.yaml`
