@@ -131,13 +131,14 @@ a failed `pypi` or `docs` job finds the version in the release job's outputs.
    missing). **No required reviewers** and no wait timer: the merge was the approval. To keep it
    to releases, under *Deployment branches and tags* choose *Selected branches and tags* and add
    the branch `main` (the job runs on a push to `main`, not on the tag). No secrets.
-3. **Pushing the CHANGELOG commit.** The `release` job pushes with the workflow's `GITHUB_TOKEN`
-   (`contents: write`; the push and the tag start no workflow, and `[skip ci]` guards it). That
-   works while `main` lets `GITHUB_TOKEN` push. If `main` gets a branch protection rule or a
-   ruleset that requires pull requests or status checks, `GITHUB_TOKEN` cannot bypass it: add a
-   bypass for a token the owner creates (a fine-grained token or GitHub App with contents
-   read/write on this repository), store it as a repository secret, and have the `release`
-   job's semantic-release step use it as `GITHUB_TOKEN`.
+3. **Pushing the CHANGELOG commit.** `main`'s ruleset requires pull requests and status checks,
+   and the workflow's own `GITHUB_TOKEN` cannot bypass it (measured on the first release run: the
+   push was declined with GH013, and nothing was tagged or published). So the `release` job's
+   semantic-release step uses the repository secret **`RELEASE_TOKEN`** when it is set
+   (`secrets.RELEASE_TOKEN || github.token`): a fine-grained token (or a GitHub App's) with
+   *Contents: read and write* on this repository only, whose owner the `main` ruleset lets
+   bypass (add them, or the app, to the ruleset's bypass list). Its pushes carry `[skip ci]`
+   and start no other workflow.
 4. **Required checks.** Mark `release-build` a required status check alongside the others.
 5. **Releases and attestations** need no setup: the job's token publishes the release
    (`contents: write`) and writes the attestations (`attestations: write`, `id-token: write`).

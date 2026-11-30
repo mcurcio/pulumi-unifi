@@ -435,10 +435,14 @@ jobs:
       # .github/release-build.sh with the version (the build and its install
       # proof), then the changelog commit, the tag, and the GitHub Release
       # with the plugin archives, the checksums and the SDK's sdist and wheel.
+      # RELEASE_TOKEN: a token whose owner the `main` ruleset lets bypass its
+      # pull-request and status-check rules, so the CHANGELOG commit and the
+      # tag can be pushed (docs/RELEASING.md, owner setup 3). Without it the
+      # job's own token is used, which a protected `main` refuses.
       - name: semantic-release
         id: semantic
         env:
-          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
           UOS_MODEL: build/uos/model.json
         run: npx semantic-release
       - name: attest the assets' provenance
