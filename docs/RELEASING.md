@@ -36,8 +36,10 @@ release is planned as `v0.1.0`.
    **draft** GitHub release holding them.
 5. Review the draft and **publish** it. Until it is published `pulumi up` cannot download the
    plugin: GitHub's API lists no draft's assets to an anonymous client.
-6. Approve the `pypi` deployment, when the environment exists (next section); the job then
-   uploads the sdist and wheel to PyPI as `pulumi-unifi`.
+6. Only after the draft is published, approve the `pypi` deployment, when the environment exists
+   (next section); the job then uploads the sdist and wheel to PyPI as `pulumi-unifi`. The publish
+   job does not wait for the draft, and a PyPI release cannot be replaced: an SDK published while
+   the release is still a draft names a plugin `pulumi up` cannot download yet.
 
 A `workflow_dispatch` run is a dry run of steps 4 and the install proof for the version given
 (default `0.0.0`): it drafts, uploads and publishes nothing.
@@ -46,7 +48,8 @@ A `workflow_dispatch` run is a dry run of steps 4 and the install proof for the 
 
 PyPI publishing uses [trusted publishing](https://docs.pypi.org/trusted-publishers/) (OIDC): no
 token is stored anywhere. The publish job runs only when the GitHub environment `pypi` exists and
-carries a protection rule; until then it is skipped with a notice and the release stops at the
+carries a **Required reviewers** rule naming at least one reviewer (a wait timer or a deployment
+branch rule alone does not count); until then it is skipped with a notice and the release stops at the
 draft.
 
 1. **GitHub environment.** Repository Settings → Environments → New environment, named exactly

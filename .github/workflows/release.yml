@@ -12,7 +12,7 @@ name: Release
 #   download a plugin only from a published release.
 #   The SDK goes to PyPI (trusted publishing, OIDC) only from the protected
 #   GitHub environment `pypi`: while that environment does not exist, or has
-#   no protection rule, the publish job is skipped with a notice. Once it
+#   no required reviewer, the publish job is skipped with a notice. Once it
 #   exists, the job waits for its reviewer's approval.
 # - manual dispatch: the same build and install proof as a dry run, for the
 #   version given (default 0.0.0). Nothing is tagged, drafted, uploaded or
@@ -158,9 +158,10 @@ jobs:
             build/release/plugin/*.tar.gz build/release/plugin/*-checksums.txt build/release/python/*
 
   # The publish gate: the `pypi` environment must exist and carry a
-  # protection rule (a required reviewer). A job naming an environment that
-  # does not exist would create it unprotected, so the publish job runs only
-  # when this one has seen it.
+  # required-reviewers rule with at least one reviewer (a wait timer or a
+  # branch policy alone is no human approval). A job naming an environment
+  # that does not exist would create it unprotected, so the publish job runs
+  # only when this one has seen it.
   pypi-gate:
     needs: draft
     runs-on: ubuntu-latest
@@ -174,11 +175,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if env=$(gh api "repos/$GITHUB_REPOSITORY/environments/pypi" 2>/dev/null) &&
-             [ "$(printf '%s' "$env" | jq '.protection_rules | length')" -gt 0 ]; then
+             [ "$(printf '%s' "$env" | jq '[.protection_rules[]? | select(.type == "required_reviewers" and ((.reviewers // []) | length) > 0)] | length')" -gt 0 ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::PyPI publish skipped: the protected GitHub environment 'pypi' is not set up (docs/site/installation.md, 'Release setup')."
+            echo "::notice::PyPI publish skipped: the GitHub environment 'pypi' is missing or has no required reviewer (docs/site/installation.md, 'Release setup')."
           fi
 
   pypi:
