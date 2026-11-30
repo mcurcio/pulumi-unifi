@@ -6,27 +6,61 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/contract"
+	"github.com/mcurcio/pulumi-unifi/provider/pkg/uosmodel"
+	uosgen "github.com/mcurcio/pulumi-unifi/provider/pkg/uosmodel/gen"
 )
 
 var modelTokens []string
 
-// modelKindTokens are the model kinds' tokens, public and former (the
-// contract's resources bound to a model-sourced backend, and their
-// aliases): a committed JSON file naming one would carry a generated
-// unified schema or surface.
+// modelKindTokens are the model kinds' tokens, public and former: the
+// contract's resources bound to a model-sourced backend and their aliases,
+// and every kind kinds.yaml exposes under its stage token (unifi:network:
+// <token>), served or not (acl:Ipv6Rule's is built by uosmodel/gen but is
+// in no contract). A committed JSON file naming one would carry a generated
+// unified schema or surface, or the model generator's output.
 func modelKindTokens(root string) []string {
 	if modelTokens == nil {
 		p, err := contract.Load(root)
 		if err != nil {
 			panic(err)
 		}
-		modelTokens = p.ModelKindTokens()
+		o, err := uosmodel.Load()
+		if err != nil {
+			panic(err)
+		}
+		seen := map[string]bool{}
+		for _, tok := range p.ModelKindTokens() {
+			seen[tok] = true
+		}
+		for _, e := range o.Expose {
+			seen[uosgen.StageToken(e.Token)] = true
+		}
+		for tok := range seen {
+			modelTokens = append(modelTokens, tok)
+		}
+		sort.Strings(modelTokens)
 	}
 	return modelTokens
+}
+
+// TestModelKindTokensCoverTheUnservedKinds: the licence gate's token list
+// holds every exposed kind, the one built but not served included.
+func TestModelKindTokensCoverTheUnservedKinds(t *testing.T) {
+	pin, err := FindRepoFile("uos/pin.env")
+	if err != nil {
+		t.Fatal(err)
+	}
+	toks := strings.Join(modelKindTokens(filepath.Dir(filepath.Dir(pin))), " ")
+	for _, want := range []string{"unifi:network:AclRuleIpv6", "unifi:qos:BandwidthProfile", "unifi:network:UserGroup"} {
+		if !strings.Contains(" "+toks+" ", " "+want+" ") {
+			t.Errorf("the licence gate does not look for %s: %s", want, toks)
+		}
+	}
 }
 
 // TestNoUbiquitiArtifacts fails if a tracked (or unignored) file looks like
@@ -34,9 +68,9 @@ func modelKindTokens(root string) []string {
 // than our own synthetic fixtures, which sit next to their sources), anything
 // under a fields/ directory, a JSON file shaped like api/fields (an object
 // whose leaves are all validation strings), an extracted model (kind.Model:
-// a top-level kinds list with pinned-source provenance), a generated private
-// schema or surface (any JSON naming a model-sourced token, public or legacy:
-// mappings.yaml publicSurface.names), an archive or
+// a top-level kinds list with pinned-source provenance), a generated
+// unified schema or surface (any JSON naming a model-sourced token, public
+// or legacy: modelKindTokens, from the contract and kinds.yaml), an archive or
 // ELF binary (the installer, image.tar), or any file over maxFileBytes. See
 // docs/design/private-binding.md §9.
 func TestNoUbiquitiArtifacts(t *testing.T) {
