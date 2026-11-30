@@ -209,7 +209,7 @@ func (p *Package) collectionKind(mn, rn string, r *Resource, kb *KindBinding) (*
 	names := p.wireNames()
 	k := &engine.Kind{Token: p.Token(mn, rn), API: kb.API, Collection: kb.Collection, ListPath: kb.Collection,
 		ItemPath: kb.ItemPath, ItemGet: true, ListGet: true, IDField: "id", VersionPolicy: kb.VersionPolicy,
-		Replace: true, Fields: map[string]*engine.Field{}}
+		Replace: true, DeleteQuery: kb.DeleteQuery, Fields: map[string]*engine.Field{}}
 	for _, v := range []string{VerbCreate, VerbRead, VerbUpdate, VerbDelete} {
 		if !contains(kb.Verbs, v) {
 			return nil, fmt.Errorf("an official collection needs the verbs create, read, update and delete (has %v)", kb.Verbs)

@@ -69,3 +69,33 @@ func TestCollectionCRUD(t *testing.T) {
 		}
 	}
 }
+
+// TestCollectionDeleteQuery: a kind's DELETE carries its delete query (the
+// wire's own parameters); its other requests carry none.
+func TestCollectionDeleteQuery(t *testing.T) {
+	srv := fakectl.NewObjects("k")
+	t.Cleanup(srv.Close)
+	srv.AddCollection("/v1/sites/" + collSite + "/things")
+	b := official.New(controller.New(controller.Config{APIHost: srv.Host(), APIKey: "k", AllowInsecure: true}))
+	ctx := engine.WithSite(context.Background(), collSite)
+	k := *thing
+	k.DeleteQuery = map[string]string{"force": "false"}
+	out, err := b.Create(ctx, &k, map[string]any{"name": "t"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := out.(map[string]any)["id"].(string)
+	if _, _, err := b.Get(ctx, &k, id); err != nil {
+		t.Fatal(err)
+	}
+	if found, err := b.Delete(ctx, &k, id); err != nil || !found {
+		t.Fatalf("delete: %v %v", found, err)
+	}
+	var got []string
+	for _, r := range srv.Requests() {
+		got = append(got, r.Method+" "+r.Query)
+	}
+	if want := []string{"POST ", "GET ", "DELETE force=false"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("sent %q, want %q", got, want)
+	}
+}

@@ -113,8 +113,12 @@ type Kind struct {
 	//   - an import resolves its id (by id or natural key, in the
 	//     collection) and then reads the item;
 	//   - a refresh keeps a managed input the console does not return.
-	Replace bool              `json:"replace,omitempty"`
-	Fields  map[string]*Field `json:"fields"` // by wire name; the id field is not here
+	Replace bool `json:"replace,omitempty"`
+	// DeleteQuery is the query a replace kind's DELETE carries (the wire's
+	// own parameters, at the values the framework sent: a broadcast's and a
+	// network's force=false).
+	DeleteQuery map[string]string `json:"deleteQuery,omitempty"`
+	Fields      map[string]*Field `json:"fields"` // by wire name; the id field is not here
 }
 
 // Shapes of a kind.
@@ -290,6 +294,9 @@ func checkKind(k *Kind) error {
 	}
 	if k.Replace && (k.API != APIOfficial || !k.ItemGet || !k.ListGet || k.CreateList || k.IsSingleton()) {
 		return fmt.Errorf("%s: a replace kind is a collection with an item GET and a list", k.Token)
+	}
+	if len(k.DeleteQuery) > 0 && !k.Replace {
+		return fmt.Errorf("%s: only a replace kind names a delete query", k.Token)
 	}
 	if v := k.Variant; v != nil {
 		// The discriminator is no field, or (a replace kind) the constant

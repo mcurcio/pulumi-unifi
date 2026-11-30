@@ -26,7 +26,8 @@ const spec = `{
       "get": {"responses": {"200": {"description": "ok"}}},
       "put": {"requestBody": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Body"}}}},
               "responses": {"200": {"description": "ok"}}},
-      "delete": {"responses": {"200": {"description": "ok"}}}
+      "delete": {"parameters": [{"name": "force", "in": "query", "schema": {"type": "boolean", "default": false}}],
+                 "responses": {"200": {"description": "ok"}}}
     },
     "/c/{id}/actions": {
       "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
@@ -209,6 +210,14 @@ func TestConformCatches(t *testing.T) {
 		{"model required not bound", `the model requires "name"`, func(p *contract.Package) {
 			delete(p.Bindings["dns"].Resources["Thing"].Fields, "name")
 		}},
+		{"delete query names no parameter", `the delete query parameter "cascade" is not a parameter of the wire's delete`, func(p *contract.Package) {
+			kb := p.Bindings["dns"].Resources["ARecord"]
+			kb.Runtime, kb.DeleteQuery = contract.RuntimeEngine, map[string]string{"force": "false", "cascade": "true"}
+		}},
+		{"delete query value", "the delete query force=maybe is not a value the wire's parameter admits", func(p *contract.Package) {
+			kb := p.Bindings["dns"].Resources["ARecord"]
+			kb.Runtime, kb.DeleteQuery = contract.RuntimeEngine, map[string]string{"force": "maybe"}
+		}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			p := pkg(t)
@@ -221,6 +230,26 @@ func TestConformCatches(t *testing.T) {
 			}
 			t.Errorf("no failure containing %q in %q", c.want, r.Failures)
 		})
+	}
+}
+
+// TestConformDeleteQuery: an engine-served official collection's DELETE
+// carries the wire's query parameters the binding names; one with a default
+// it leaves out (the framework sent it) is proposed.
+func TestConformDeleteQuery(t *testing.T) {
+	p := pkg(t)
+	kb := p.Bindings["dns"].Resources["ARecord"]
+	kb.Runtime = contract.RuntimeEngine
+	r := Run(p, inputs(t))
+	if len(r.Failures) > 0 {
+		t.Fatalf("failures: %q", r.Failures)
+	}
+	if !hasProposal(r, ClassField, `query parameter "force" (default false)`) {
+		t.Errorf("the left-out force is not proposed: %+v", r.Proposals)
+	}
+	kb.DeleteQuery = map[string]string{"force": "false"}
+	if r := Run(p, inputs(t)); len(r.Failures) > 0 || hasProposal(r, ClassField, "query parameter") {
+		t.Errorf("a named force: failures %q, proposals %+v", r.Failures, r.Proposals)
 	}
 }
 

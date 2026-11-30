@@ -173,6 +173,9 @@ func (p *Package) checkBindings() []string {
 				if kb.ContractTyped() && (kb.API != "official" || kb.Collection == "" || kb.ItemPath == "" || len(kb.Fields) > 0) {
 					bad("%s.%s: an engine binding with verbs is an official collection: it names its collection, item path and verbs, and no fields", mn, rn)
 				}
+				if len(kb.DeleteQuery) > 0 && !kb.ContractTyped() {
+					bad("%s.%s: only an official collection the engine serves names a delete query", mn, rn)
+				}
 				for _, fn := range sortedKeys(kb.Fields) {
 					if !kb.Fields[fn].Hidden && r.Fields.Get(fn) == nil {
 						bad("%s.%s: binding field %q is not a contract field", mn, rn, fn)

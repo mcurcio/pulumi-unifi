@@ -264,13 +264,16 @@ type KindBinding struct {
 	CreatePath string `yaml:"createPath,omitempty"`
 	// Verbs are the framework operations: create (POST on the collection),
 	// read, update (PUT), patch and delete (on the item).
-	Verbs        []string `yaml:"verbs,omitempty"`
-	ItemGet      bool     `yaml:"itemGet,omitempty"`
-	ListGet      bool     `yaml:"listGet,omitempty"`
-	CreateList   bool     `yaml:"createList,omitempty"`
-	IDField      string   `yaml:"idField,omitempty"`
-	Envelope     string   `yaml:"envelope,omitempty"`
-	SingletonKey string   `yaml:"singletonKey,omitempty"`
+	Verbs []string `yaml:"verbs,omitempty"`
+	// DeleteQuery is the query an official collection's DELETE carries (a
+	// parameter of the wire's delete, at the value the framework sent).
+	DeleteQuery  map[string]string `yaml:"deleteQuery,omitempty"`
+	ItemGet      bool              `yaml:"itemGet,omitempty"`
+	ListGet      bool              `yaml:"listGet,omitempty"`
+	CreateList   bool              `yaml:"createList,omitempty"`
+	IDField      string            `yaml:"idField,omitempty"`
+	Envelope     string            `yaml:"envelope,omitempty"`
+	SingletonKey string            `yaml:"singletonKey,omitempty"`
 	// Variant is the discriminator a variant kind pins on the wire.
 	Variant        *Variant              `yaml:"variant,omitempty"`
 	CreateDefaults map[string]any        `yaml:"createDefaults,omitempty"`

@@ -38,8 +38,18 @@ import (
 // variant: Delete reads the object first and checks its variant (an object
 // whose discriminator changed outside Pulumi is never deleted through another
 // variant's token), so the engine's delete is the framework's preceded by the
-// item's GET, and a delete of a gone object is that GET alone (404: gone, no
-// DELETE).
+// item's GET (without the DELETE's query), and a delete of a gone object is
+// that GET alone (404: gone, no DELETE).
+//
+// The framework crashes refreshing some live values: it reads a nested union's
+// discriminator from the outer object (FilterReadOnlyProperties), so a
+// broadcast whose mDNS proxy or multicast filter is set (discriminators mode
+// and action, which the broadcast does not have) panics its Read. Each
+// optional input the UI may set is first tried alone on the framework; one it
+// crashes on is left out of the compared lifecycles and checked on the engine
+// alone: the engine runs the lifecycle with the UI setting every optional
+// input, its update keeps each crashing input's UI value, and no refresh
+// adopts it (unmanaged).
 func TestResourceWireTranscripts(t *testing.T) {
 	schema, doc, meta, surf := artifact(t, "schema.json"), artifact(t, "openapi_generated.yml"),
 		artifact(t, "metadata.json"), artifact(t, "surface.json")
@@ -76,14 +86,14 @@ func TestResourceWireTranscripts(t *testing.T) {
 	}
 	for _, k := range kinds {
 		t.Run(k.Token, func(t *testing.T) {
-			fw := runLifecycle(t, k, func(cfg *pulumirpc.ConfigureRequest) pulumirpc.ResourceProviderServer {
+			framework := func(cfg *pulumirpc.ConfigureRequest) pulumirpc.ResourceProviderServer {
 				p, err := provider.New("unifi", "0.0.0-test", schema, doc, refMeta)
 				if err != nil {
 					t.Fatal(err)
 				}
 				return p
-			})
-			en := runLifecycle(t, k, func(cfg *pulumirpc.ConfigureRequest) pulumirpc.ResourceProviderServer {
+			}
+			plugin := func(cfg *pulumirpc.ConfigureRequest) pulumirpc.ResourceProviderServer {
 				p, err := provider.New("unifi", "0.0.0-test", schema, doc, meta)
 				if err != nil {
 					t.Fatal(err)
@@ -93,7 +103,20 @@ func TestResourceWireTranscripts(t *testing.T) {
 					t.Fatal(err)
 				}
 				return d
-			})
+			}
+			crashes := map[string]bool{}
+			for _, w := range uiFields(k, sampleInputs(k)) {
+				if _, crashed := tryLifecycle(t, k, framework, only(w)); crashed != nil {
+					t.Logf("the framework crashes refreshing %s: %v", w, crashed)
+					crashes[w] = true
+				}
+			}
+			compared := func(w string) bool { return !crashes[w] }
+			fw := runLifecycle(t, k, framework, compared)
+			en := runLifecycle(t, k, plugin, compared)
+			if len(crashes) > 0 {
+				engineAlone(t, k, runLifecycle(t, k, plugin, func(string) bool { return true }), crashes)
+			}
 			for i, st := range fw {
 				if i >= len(en) {
 					t.Fatalf("the engine stopped after %d steps", len(en))
@@ -101,7 +124,7 @@ func TestResourceWireTranscripts(t *testing.T) {
 				want := st.wire
 				t.Logf("%s: %q -> %v", st.name, st.wire, st.result)
 				if strings.HasPrefix(st.name, "delete") && len(want) > 0 {
-					get := "GET " + strings.TrimPrefix(want[0], "DELETE ")
+					get := "GET " + strings.Fields(strings.TrimPrefix(want[0], "DELETE "))[0]
 					if st.name == "delete gone" {
 						want = []string{get}
 					} else {
@@ -125,9 +148,67 @@ type step struct {
 	result any
 }
 
+// uiFields are the optional inputs the UI may set: every one the program's
+// inputs do not hold. Sorted.
+func uiFields(k *engine.Kind, inputs resource.PropertyMap) []string {
+	var out []string
+	for _, w := range sortedFieldKeys(k) {
+		f := k.Fields[w]
+		if !f.Required && f.Const == "" && !f.ReadOnly && !f.OutputOnly && inputs[resource.PropertyKey(f.Property)].IsNull() {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
+func only(w string) func(string) bool { return func(o string) bool { return o == w } }
+
+// tryLifecycle is runLifecycle that recovers a panic of the server under
+// test (the framework's), returning it.
+func tryLifecycle(t *testing.T, k *engine.Kind, mk func(*pulumirpc.ConfigureRequest) pulumirpc.ResourceProviderServer,
+	ui func(string) bool) (steps []step, crashed any) {
+	t.Helper()
+	defer func() { crashed = recover() }()
+	return runLifecycle(t, k, mk, ui), nil
+}
+
+// engineAlone checks the engine's lifecycle on the inputs the framework
+// crashes on: its update's PUT keeps each one at the UI's value, and no
+// refresh adopts one.
+func engineAlone(t *testing.T, k *engine.Kind, steps []step, crashes map[string]bool) {
+	t.Helper()
+	for _, st := range steps {
+		switch st.name {
+		case "update":
+			if len(st.wire) != 2 || !strings.HasPrefix(st.wire[1], "PUT ") {
+				t.Fatalf("engine alone: the update is %q, not a GET and a PUT", st.wire)
+			}
+			parts := strings.SplitN(st.wire[1], " ", 3)
+			var body map[string]any
+			if len(parts) < 3 || json.Unmarshal([]byte(parts[2]), &body) != nil {
+				t.Fatalf("engine alone: the update's PUT %q has no body", st.wire[1])
+			}
+			for _, w := range keysOf(crashes) {
+				if want := sampleWire(k.Fields[w], 7, "ui"); !reflect.DeepEqual(engine.Normalize(body[w]), engine.Normalize(want)) {
+					t.Errorf("engine alone: the update's PUT has %s = %v, not the UI's %v", w, body[w], want)
+				}
+			}
+		case "refresh after update", "import by id", "import by key":
+			ins := st.result.([]any)[1].(map[string]any)
+			for _, w := range keysOf(crashes) {
+				if p := k.Fields[w].Property; ins[p] != nil && st.name == "refresh after update" {
+					t.Errorf("engine alone: %s adopted the unmanaged %s", st.name, p)
+				}
+			}
+		}
+	}
+}
+
 // runLifecycle runs the lifecycle on the server mk builds, against a fresh
-// fake, and records each step's requests and answer.
-func runLifecycle(t *testing.T, k *engine.Kind, mk func(*pulumirpc.ConfigureRequest) pulumirpc.ResourceProviderServer) []step {
+// fake, and records each step's requests and answer. The UI sets the
+// optional inputs ui selects.
+func runLifecycle(t *testing.T, k *engine.Kind, mk func(*pulumirpc.ConfigureRequest) pulumirpc.ResourceProviderServer,
+	uiSet func(string) bool) []step {
 	t.Helper()
 	srv := fakectl.NewObjects("transcript-key")
 	defer srv.Close()
@@ -186,10 +267,9 @@ func runLifecycle(t *testing.T, k *engine.Kind, mk func(*pulumirpc.ConfigureRequ
 
 	// The UI sets every optional input the program does not manage.
 	ui := map[string]any{}
-	for _, w := range sortedFieldKeys(k) {
-		f := k.Fields[w]
-		if !f.Required && f.Const == "" && !f.ReadOnly && !f.OutputOnly && inputs[resource.PropertyKey(f.Property)].IsNull() {
-			ui[w] = sampleWire(f, 7, "ui")
+	for _, w := range uiFields(k, inputs) {
+		if uiSet(w) {
+			ui[w] = sampleWire(k.Fields[w], 7, "ui")
 		}
 	}
 	srv.Set(coll, id, ui)
@@ -309,9 +389,17 @@ func changed(k *engine.Kind, in resource.PropertyMap) resource.PropertyMap {
 func sampleWire(f *engine.Field, n int, id string) any {
 	switch f.Type {
 	case "object":
+		// The required subfields; an object with none holds its first
+		// settable one (a declared {} manages no path, so it would test
+		// nothing).
 		o := map[string]any{}
 		for _, w := range keysOf(f.Fields) {
 			if sf := f.Fields[w]; sf.Required {
+				o[w] = sampleWire(sf, n, id+"."+w)
+			}
+		}
+		for _, w := range keysOf(f.Fields) {
+			if sf := f.Fields[w]; len(o) == 0 && !sf.ReadOnly && !sf.OutputOnly {
 				o[w] = sampleWire(sf, n, id+"."+w)
 			}
 		}

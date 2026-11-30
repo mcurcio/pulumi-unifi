@@ -11,7 +11,9 @@ package conform
 
 import (
 	"fmt"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -180,6 +182,12 @@ func (c *checker) frameworkKind(mod, tok string, r *contract.Resource, kb *contr
 		if op != nil && (v == contract.VerbCreate || (v == contract.VerbUpdate && body == nil)) {
 			body = requestBody(op)
 		}
+		if op != nil && v == contract.VerbDelete && kb.ContractTyped() {
+			c.deleteQuery(tok, op, kb.DeleteQuery)
+		}
+	}
+	if len(kb.DeleteQuery) > 0 && !slices.Contains(kb.Verbs, contract.VerbDelete) {
+		c.fail("%s: a delete query without the delete verb", tok)
 	}
 	if body == nil || body.Value == nil {
 		c.fail("%s: no request body to bind its inputs to", tok)
@@ -231,6 +239,57 @@ func (c *checker) frameworkKind(mod, tok string, r *contract.Resource, kb *contr
 		}
 		if props[w].Value != nil && props[w].Value.Deprecated && inputs[w] {
 			c.propose(ClassDeprecation, tok, "the wire field %q is deprecated", w)
+		}
+	}
+}
+
+// deleteQuery: the query an engine-served official collection's DELETE
+// carries names parameters of the wire's delete, each at a value its schema
+// admits; a required one is always named, and one with a default (which the
+// framework sent) is proposed when the binding leaves it out.
+func (c *checker) deleteQuery(tok string, op *openapi3.Operation, q map[string]string) {
+	params := map[string]*openapi3.Parameter{}
+	for _, pr := range op.Parameters {
+		if pr == nil || pr.Value == nil || pr.Value.In != openapi3.ParameterInQuery {
+			continue
+		}
+		params[pr.Value.Name] = pr.Value
+		if _, named := q[pr.Value.Name]; named {
+			continue
+		}
+		switch {
+		case pr.Value.Required:
+			c.fail("%s: the wire's delete requires the query parameter %q, which the binding's deleteQuery does not name", tok, pr.Value.Name)
+		case pr.Value.Schema != nil && pr.Value.Schema.Value != nil && pr.Value.Schema.Value.Default != nil:
+			c.propose(ClassField, tok, "the wire's delete takes the query parameter %q (default %v), which the binding's deleteQuery does not name", pr.Value.Name, pr.Value.Schema.Value.Default)
+		}
+	}
+	for _, name := range sortedKeys(q) {
+		pr := params[name]
+		if pr == nil {
+			c.fail("%s: the delete query parameter %q is not a parameter of the wire's delete", tok, name)
+			continue
+		}
+		if pr.Schema == nil || pr.Schema.Value == nil {
+			continue
+		}
+		s, v := pr.Schema.Value, q[name]
+		ok := true
+		switch {
+		case s.Type.Is(openapi3.TypeBoolean):
+			ok = v == "true" || v == "false"
+		case s.Type.Is(openapi3.TypeInteger):
+			_, err := strconv.Atoi(v)
+			ok = err == nil
+		}
+		if len(s.Enum) > 0 {
+			ok = false
+			for _, e := range s.Enum {
+				ok = ok || fmt.Sprint(e) == v
+			}
+		}
+		if !ok {
+			c.fail("%s: the delete query %s=%s is not a value the wire's parameter admits", tok, name, v)
 		}
 	}
 }

@@ -125,11 +125,19 @@ func (b *Binding) replace(ctx context.Context, k *engine.Kind, id string, body m
 	return out, nil
 }
 
-// remove deletes the object; found is false on 404 (already gone).
+// remove deletes the object, with the kind's delete query; found is false
+// on 404 (already gone).
 func (b *Binding) remove(ctx context.Context, k *engine.Kind, id string) (bool, error) {
 	u, err := b.itemURL(ctx, k, id)
 	if err != nil {
 		return false, err
+	}
+	if len(k.DeleteQuery) > 0 {
+		q := url.Values{}
+		for name, v := range k.DeleteQuery {
+			q.Set(name, v)
+		}
+		u += "?" + q.Encode()
 	}
 	if err := b.C.Do(ctx, http.MethodDelete, u, nil, nil); err != nil {
 		if isStatus(err, http.StatusNotFound) {

@@ -58,6 +58,12 @@
         "itemGet": {"type": "boolean"},
         "listGet": {"type": "boolean"},
         "createList": {"type": "boolean"},
+        "deleteQuery": {
+          "type": "object",
+          "description": "The query an official collection's DELETE carries: parameters of the wire's delete, at the values the framework sent.",
+          "propertyNames": {"pattern": "^[a-zA-Z][A-Za-z0-9]*$"},
+          "additionalProperties": {"type": "string"}
+        },
         "idField": {"type": "string"},
         "envelope": {"enum": ["bare", "meta-data"]},
         "singletonKey": {"type": "string"},
