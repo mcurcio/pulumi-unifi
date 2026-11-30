@@ -308,13 +308,18 @@ type BindField struct {
 	Wire string `yaml:"wire,omitempty"`
 	// Type is the wire type (string|int|number|bool|uuid|enum|array|object|
 	// map|date|datetime|any).
-	Type        string                `yaml:"type"`
-	Enum        []string              `yaml:"enum,omitempty"`
-	Items       *BindField            `yaml:"items,omitempty"`
-	Values      *BindField            `yaml:"values,omitempty"`
-	Fields      map[string]*BindField `yaml:"fields,omitempty"`
-	Pattern     string                `yaml:"pattern,omitempty"`
-	Constraints *Constraints          `yaml:"constraints,omitempty"`
+	Type   string                `yaml:"type"`
+	Enum   []string              `yaml:"enum,omitempty"`
+	Items  *BindField            `yaml:"items,omitempty"`
+	Values *BindField            `yaml:"values,omitempty"`
+	Fields map[string]*BindField `yaml:"fields,omitempty"`
+	// Pattern is read from a contract written before modelPattern (a base
+	// make contract-delta loads); the binding schema no longer takes it.
+	Pattern string `yaml:"pattern,omitempty"`
+	// ModelPattern: the field's value check is the pinned model's
+	// validation pattern, taken at generate and never committed (licence).
+	ModelPattern bool         `yaml:"modelPattern,omitempty"`
+	Constraints  *Constraints `yaml:"constraints,omitempty"`
 	// Default is the wire value a dropped field resets to.
 	Default     any  `yaml:"default,omitempty"`
 	Nullable    bool `yaml:"nullable,omitempty"`

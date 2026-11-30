@@ -96,7 +96,7 @@
         "items": {"$ref": "#/$defs/field"},
         "values": {"$ref": "#/$defs/field"},
         "fields": {"type": "object", "additionalProperties": {"$ref": "#/$defs/field"}},
-        "pattern": {"type": "string"},
+        "modelPattern": {"type": "boolean", "description": "The field's value check is the pinned model's validation pattern for it, taken at generate; a pattern is never committed."},
         "constraints": {
           "type": "object",
           "additionalProperties": false,

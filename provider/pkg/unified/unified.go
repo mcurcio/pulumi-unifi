@@ -82,7 +82,7 @@ func Generate(p *contract.Package, specBytes []byte, m *kind.Model) (*Artifacts,
 	if a.Schema, err = p.Emit(docs); err != nil {
 		return nil, err
 	}
-	s, err := p.Surface()
+	s, err := p.Surface(m)
 	if err != nil {
 		return nil, err
 	}

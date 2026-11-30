@@ -1,9 +1,11 @@
 package contract
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/engine"
+	"github.com/mcurcio/pulumi-unifi/provider/pkg/kind"
 )
 
 // TestSurfaceCompilesFunctions (contract-first.md §5.1): an engine-bound read
@@ -29,7 +31,7 @@ func TestSurfaceCompilesFunctions(t *testing.T) {
 	m.Functions["listRecords"] = &Function{Description: "Lists the records.", SiteScoped: true, Returns: "RecordPage"}
 	b.Functions["listRecords"] = &FunctionBinding{API: "official", Path: "/s/{siteId}/c"}
 
-	s, err := p.Surface()
+	s, err := p.Surface(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,5 +62,44 @@ func TestSurfaceCompilesFunctions(t *testing.T) {
 	}
 	if _, err := engine.ParseSurface(raw); err != nil {
 		t.Errorf("the compiled surface parses: %v", err)
+	}
+}
+
+// TestModelPatterns: a binding field marked modelPattern takes its value
+// check from the model at generate (no pattern is committed), a model that
+// states none stops the compile, and no model leaves the field unchecked.
+func TestModelPatterns(t *testing.T) {
+	p := load(t)
+	kb := p.Bindings["qos"].Resources["BandwidthProfile"]
+	if kb == nil || !kb.Fields["name"].ModelPattern {
+		t.Fatal("qos:BandwidthProfile.name is not marked modelPattern")
+	}
+	wire := map[string]string{}
+	for prop, bf := range kb.Fields {
+		if bf.ModelPattern {
+			wire[wireOf(bf, prop)] = "p-" + prop
+		}
+	}
+	fields := map[string]*kind.Field{}
+	for w, pat := range wire {
+		fields[w] = &kind.Field{Type: "string", Pattern: pat}
+	}
+	m := &kind.Model{Kinds: []*kind.Kind{{API: kb.API, Name: kb.Kind, Fields: fields}}}
+	s, err := p.Surface(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	k := s.Find("unifi:qos:BandwidthProfile")
+	for w, pat := range wire {
+		if got := k.Fields[w].Pattern; got != pat {
+			t.Errorf("%s: pattern %q, want the model's %q", w, got, pat)
+		}
+	}
+	if s, err = p.Surface(nil); err != nil || s.Find("unifi:qos:BandwidthProfile").Fields["name"].Pattern != "" {
+		t.Errorf("no model: %v", err)
+	}
+	fields["name"] = &kind.Field{Type: "string"}
+	if _, err := p.Surface(m); err == nil || !strings.Contains(err.Error(), "no pattern") {
+		t.Errorf("a model with no pattern for a modelPattern field: %v", err)
 	}
 }

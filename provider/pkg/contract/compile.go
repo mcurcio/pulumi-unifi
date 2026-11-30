@@ -24,15 +24,18 @@ const (
 // every engine-served function that is not a kind's getter (functions), each kind
 // from its contract facts (token, getter, shape, natural key, and each
 // field's public name, requiredness, secrecy, ownership and ordering) and its
-// binding's wire facts.
-func (p *Package) Surface() (*engine.Surface, error) {
+// binding's wire facts. m is the pinned model: a bound field marked
+// modelPattern takes its value check (a validation pattern) from it, so no
+// such pattern is committed; a nil m leaves those fields unchecked (the
+// model-free gates).
+func (p *Package) Surface(m *kind.Model) (*engine.Surface, error) {
 	s := &engine.Surface{Source: engine.SurfaceSource{UOSVersion: p.Provider.Versions.UOS, NetworkVersion: p.Provider.Versions.Network}}
 	var errs []string
 	for _, mn := range sortedKeys(p.Bindings) {
-		b, m := p.Bindings[mn], p.Modules[mn]
+		b, mod := p.Bindings[mn], p.Modules[mn]
 		for _, rn := range sortedKeys(b.Resources) {
 			kb := b.Resources[rn]
-			r := m.Resources[rn]
+			r := mod.Resources[rn]
 			if kb.ContractTyped() {
 				k, err := p.collectionKind(mn, rn, r, kb)
 				if err != nil {
@@ -82,6 +85,11 @@ func (p *Package) Surface() (*engine.Surface, error) {
 				if _, dup := k.Fields[f.Wire]; dup {
 					return nil, fmt.Errorf("%s.%s: wire field %q is bound twice", mn, rn, f.Wire)
 				}
+				if bf.ModelPattern && m != nil {
+					if f.Pattern, err = modelPattern(m, kb, f.Wire); err != nil {
+						return nil, fmt.Errorf("%s.%s.%s: %w", mn, rn, prop, err)
+					}
+				}
 				k.Fields[f.Wire] = f
 			}
 			s.Kinds = append(s.Kinds, k)
@@ -97,6 +105,21 @@ func (p *Package) Surface() (*engine.Surface, error) {
 	}
 	s.Functions = fns
 	return s, nil
+}
+
+// modelPattern is the value check the pinned model states for a kind's
+// wire field (docs/design/contract-first.md §12: the binding names the
+// field, the model supplies the pattern at generate).
+func modelPattern(m *kind.Model, kb *KindBinding, wire string) (string, error) {
+	mk := m.Find(kb.API, kb.Kind)
+	if mk == nil {
+		return "", fmt.Errorf("modelPattern: the model has no %s kind %q", kb.API, kb.Kind)
+	}
+	mf := mk.Fields[wire]
+	if mf == nil || mf.Pattern == "" {
+		return "", fmt.Errorf("modelPattern: the model states no pattern for %s.%s", kb.Kind, wire)
+	}
+	return mf.Pattern, nil
 }
 
 // collectionKind compiles an official collection the engine serves with its
