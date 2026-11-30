@@ -24,16 +24,18 @@ typed parameters, request/response schemas via `$ref`, `oneOf`+`discriminator`, 
 regenerable Pulumi provider feasible.
 
 Kinds the official spec does not cover are generated from a second pinned codegen input: a kind
-model extracted from the pinned UniFi OS Server installer (never committed). Both feed **one** build
+model extracted from the pinned UniFi OS Server installer (never committed). The public API is a
+committed **contract** (`contract/`, `bindings/`;
+[docs/design/contract-first.md](docs/design/contract-first.md)); both pinned inputs are checked
+against it, and it is the only author of **one** build
 ([docs/design/public-surface.md](docs/design/public-surface.md)):
 
 ```
-beezly OpenAPI spec ─▶ FixOpenAPIDoc ─▶ pulschema + passes ─▶ spec stage ─┐
-UniFi OS Server model (from the pinned installer) ─▶ model kinds ─────────┤ merge
-                                                                          ▼
-               public surface (unifi:<module>:<Name>, aliases) ─▶ ONE schema + surface.json
-                                                                          ▼
-   plugin (framework for the spec CRUD, engine for the rest) ─▶ pulumi package gen-sdk ─▶ ONE SDK
+contract/ + bindings/ (committed) ─▶ conformance against the pinned inputs (a failure stops the build)
+   │                                     ▲ beezly OpenAPI spec   ▲ UniFi OS Server model (pinned installer)
+   └─▶ ONE schema (unifi:<module>:<Name>, aliases) + surface.json
+                                          ▼
+       plugin (dispatch → the one engine) ─▶ pulumi package gen-sdk ─▶ ONE SDK
 ```
 
 Which backend serves a kind (the official Integration API, or the Network application's own v2 and
@@ -45,51 +47,45 @@ classic APIs) is an internal routing fact of the plugin; nothing public names it
   domain modules (`index`, `network`, `wifi`, `firewall`, `acl`, `dns`, `qos`, `dpi`, `vpn`,
   `client`, `device`, `system`). The first build downloads the pinned 875 MB installer once to
   extract the model (or pass `UOS_INSTALLER=<path>` / `UOS_MODEL=<path>`). Publishing the
-  model-derived kinds is an open owner decision (public-surface.md §12, D1).
+  model-derived kinds is owner decision D1, decided: publish (public-surface.md §12).
 - **Self-scoping to write coverage.** The official API is partially writable today (Ubiquiti is
   rolling write endpoints out through 2026). The provider classifies each spec entity by the verbs
   the pinned spec exposes: entities with create/update/delete become managed **resources**, GET-only
   entities become **data sources**. The pinned 10.4.57 spec yields **19 resources + 52 data
   sources** (functions); with the engine-served kinds (the ACL rule
   order and six model kinds) that makes **26 resources and 59 functions**: every resource has a
-  getter, `get<Resource>`. Bumping the spec auto-promotes data sources to resources as Ubiquiti
-  ships writes.
+  getter, `get<Resource>`. A spec bump moves nothing public by itself: `make propose` (and the
+  scheduled spec-bump report in CI) lists what a newer spec offers, and taking a write that lands
+  is a contract and binding edit.
 
 ## Project scope (built vs. in development)
 
 The end goal is a regenerable, native Pulumi provider with full read + write coverage of the
 official API, released with a `PluginDownloadURL` and a published Python SDK. Where that stands:
 
-**Built (Phases 1–3 + Phase 4 at Tier-1):**
-- Deterministic codegen: pinned spec + pinned model → `schema.json` / `metadata.json` /
-  `openapi_generated.yml` / `surface.json` → Python SDK. Re-running `make generate` produces no diff.
+**Built (Phases 1–4, contract-first steps 1–6):**
+- Deterministic codegen: the committed contract (checked against the pinned spec + pinned model)
+  → `schema.json` / `surface.json` → Python SDK. Re-running `make generate` produces no diff.
 - Plugin binary (`make build`), provider config (`apiKey` / `apiHost` / `siteId` / `allowInsecure`),
-  and the read **and write** paths wired through the framework.
-- **Full CRUD for all 19 framework resources.** pulschema fragments each discriminated entity's verbs across
-  per-variant tokens (only `create` binds); `coalesceDiscriminatedCRUD` — a deterministic gen
-  post-process — fills the missing read/update/delete from the shared item path, so every resource
-  round-trips instead of dying on the second `pulumi up`.
-- **The dns, acl and firewall matching-list resources are served by the engine**
-  (docs/design/contract-first.md §8 step 4, first half): 12 of the 19 official resources, with
-  the framework's wire (a PUT carries the inputs, unmanaged ones at their live value); `wifi`,
-  `network` and the firewall zones and policies follow.
-- **Every function is served by the engine** (`Engine.Invoke`; docs/design/contract-first.md §8
-  step 3): a getter reads by id (or a resource's natural key), a list reads every page
-  (`offset`/`limit`, 200 a page), and each result holds the fields the schema declares, secrets
-  marked secret. **`allowInsecure`** swaps in a verification-skipping transport for self-signed
-  controllers.
+  and one runtime: **every resource and every function is served by the engine**
+  (`provider/pkg/engine` over `provider/pkg/binding/{official,v2,classic}`). The 19 official
+  resources round-trip full CRUD with the official API's own wire (a PUT carries the inputs,
+  unmanaged ones at their live value); a getter reads by id (or a resource's natural key), a list
+  reads every page, and each result holds the fields the schema declares, secrets marked secret.
+  **`allowInsecure`** swaps in a verification-skipping transport for self-signed controllers.
+- Change governance in CI: the contract delta and conformance as required jobs, and a scheduled
+  spec-bump report that bumps nothing.
 - Test harness: a no-Docker unit gate (`make test`), a Prism-TLS-mock read + write-dispatch
   test (`make test-mock`), and the live tiers (`make test-e2e`, `make test-e2e-edge`,
   `make test-live`).
 - **Model kinds.** A Go extractor reads the pinned UniFi OS Server installer into a gitignored kind
-  model; the one generator merges its kinds, and the engine (`provider/pkg/engine` over
-  `provider/pkg/binding/{official,v2,classic}`) serves them with the same lifecycle as the ACL rule
-  order. See [docs/design/private-binding.md](docs/design/private-binding.md) and
+  model; the contract names its kinds and conformance checks their bindings against it, and the
+  engine serves them with the same lifecycle as every other kind. See [docs/design/private-binding.md](docs/design/private-binding.md) and
   [docs/design/public-surface.md](docs/design/public-surface.md).
 
 **Proven (Tier-1):** against a **spec-driven Prism mock** over real TLS — URL composition, response
 decode, and `{siteId}` substitution for both a no-`siteId` and a site-scoped data source; create →
-update → delete **dispatch** for a managed resource (`FirewallZone`). The bare `X-API-Key` header and
+update → delete **dispatch** for a managed resource (`firewall:Zone`) through the plugin's stack. The bare `X-API-Key` header and
 the `siteId=default` default are asserted on the actual wire by an httptest unit test; codegen
 determinism and spec sanitization are unit-tested.
 
@@ -101,8 +97,6 @@ the authenticated edge
 ([test/e2e/README.md](test/e2e/README.md)).
 
 **In development / not yet proven:**
-- **Per-resource `siteId` override.** The framework already prioritizes resource-level over global; a
-  confirming test + docs line remain.
 - **CI / release (Phase 5).** No tagged release or `PluginDownloadURL` asset yet.
 
 ## Why it exists

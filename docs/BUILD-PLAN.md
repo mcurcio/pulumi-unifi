@@ -7,6 +7,13 @@ codegen, Python SDK, provider config + read path, and a two-tier test harness al
 (writes) is implemented at Tier-1** (codegen CRUD coalescing, `allowInsecure`, page aggregation,
 write-dispatch mock); its live Tier-2 round-trip and Phase 5 (CI/release) are the follow-on.
 
+> **Since then** the live Tier-2 round-trip is built (`make test-live`), and the provider moved to
+> a committed contract served by one engine ([design/contract-first.md](design/contract-first.md),
+> built): pulschema, pulumi-provider-framework, the CRUD coalescing, `metadata.json` and
+> `openapi_generated.yml` are gone (its §17), and CI governs the contract (the `contract-delta` and
+> `conform` jobs, the spec-bump report). Where the phases below name those tools, they record the
+> plan as it was executed then. Phase 5 (release) is the follow-on.
+
 The work happens **entirely in this repo** (`~/Code/pulumi-unifi`). Do not modify the separate
 `iac` repo — consuming the SDK from `iac` is a later, separate effort.
 

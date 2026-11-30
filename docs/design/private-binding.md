@@ -12,6 +12,12 @@
 > `make conform`; `kinds.yaml` keeps source facts and stage tokens for the model-side generator.
 > Where this document names `tokens.txt`, the spec-stage golden or `mappings.yaml publicSurface.names`,
 > read the contract.
+>
+> **Since contract-first.md step 5** (§17) the engine is the only runtime: dispatch serves every
+> kind through it and pulumi-provider-framework is gone (no "framework kind", no forwarding, no
+> `metadata.json`). Where this document routes a token "else to the framework", read "else
+> unknown". The layers of §S2.2 hold as written; `TestOneRuntime` adds that nothing imports a
+> second runtime.
 
 **Status:** Part 1 (§0-§14) is the decided and built design for the first private-API slice: built,
 measured and green (§14). Part 2 (§S2.0-§S2.14) is the **decided design for slice 2 and the official

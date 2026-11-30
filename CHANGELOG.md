@@ -2,12 +2,10 @@
 
 All notable changes to this provider are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The provider's public
-API surface is the one generated schema; its committed, reviewable record is the
-spec-stage golden `provider/pkg/gen/testdata/spec-stage.golden.json` and the
-token inventory `provider/pkg/gen/testdata/tokens.txt`
-([docs/design/public-surface.md](docs/design/public-surface.md) §7.2); the
-stability contract is described in
-[docs/design/api-contract.md](docs/design/api-contract.md).
+API surface is the one generated schema; its committed, reviewable author is
+the contract (`contract/`, `bindings/`;
+[docs/design/contract-first.md](docs/design/contract-first.md)), whose every
+change `make contract-delta` classifies (the CI job `contract-delta`).
 
 ## [Unreleased]
 
@@ -346,6 +344,15 @@ always fails. Leave this subsection empty when there is no breaking change.
   version show a warning naming both versions (once per run); the ones that do
   still fail with the guard's message. `docs/site/compatibility.md` names the
   supported version.
+
+- **One runtime** (docs/design/contract-first.md §8 steps 5 and 6). The plugin
+  no longer contains pulumi-provider-framework: the engine serves every resource
+  and function, as it already did since step 4, so programs and stacks see no
+  change. A resource type the provider does not have is refused as `unknown
+  resource type <module>:<Name>`. The generator no longer reads pulschema's
+  stage, `metadata.json` and `openapi_generated.yml` are no longer generated,
+  and the bindings lose their `runtime:` key. CI gains the `contract-delta` and
+  `conform` jobs and a scheduled spec-bump report (it bumps nothing).
 
 ### Fixed
 

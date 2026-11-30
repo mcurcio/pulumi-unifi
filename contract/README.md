@@ -15,7 +15,6 @@ names here. A location with no description here takes the pinned spec's text thr
 `docs:` pointer; that text is never committed, and the number of such locations only shrinks.
 
 `provider/pkg/contract` loads, validates and lints both directories, emits `schema.json` and
-compiles the engine surface and the framework CRUD map. Until step 2 the generator is still the
-author: `TestContractMatchesGenerated` (`make test`, `make model-check`) fails when the contract
-does not emit the generated `schema.json` byte for byte, naming the first differing line, so a
-change to the generated surface needs the same edit here.
+compiles `surface.json`, the engine's kinds and functions: the two files the plugin embeds. It is
+their only author (contract-first.md §8 step 2), and the engine is the only runtime (step 5), so
+moving the public API is an edit here, classified by `make contract-delta`.

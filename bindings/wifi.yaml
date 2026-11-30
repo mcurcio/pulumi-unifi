@@ -38,7 +38,7 @@ functions:
   getIotOptimizedBroadcast: {api: official, path: '/v1/sites/{siteId}/wifi/broadcasts/{wifiBroadcastId}'}
   getStandardBroadcast: {api: official, path: '/v1/sites/{siteId}/wifi/broadcasts/{wifiBroadcastId}'}
   listBroadcasts: {api: official, path: '/v1/sites/{siteId}/wifi/broadcasts'}
-# The framework's name map: a public property whose wire name differs, and the former names state is still read through.
+# The official wire's name map: a public property whose wire name differs, and the former names state is still read through.
 propertyNames:
   band2Point4Ghz: {wire: "2.4", legacy: ["24", band2Point4GHz]}
   band5Ghz: {wire: "5", legacy: ["5", band5GHz]}

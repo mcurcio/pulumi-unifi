@@ -1,7 +1,7 @@
 # TLS terminator + edge proxy in front of the Prism HTTP mock.
 #
-# The provider speaks https:// (the generated server URL scheme is fixed at
-# codegen time and the framework only swaps the host). Prism mock serves plain
+# The provider speaks https:// (the controller client always does; apiHost is
+# a bare host). Prism mock serves plain
 # HTTP, so Caddy terminates TLS with the locally-generated server cert and
 # reverse-proxies to Prism. Published on host port 8443 (see docker-compose).
 #

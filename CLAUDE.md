@@ -5,11 +5,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Status
 
 **Read path + write-path codegen complete AND the live Tier-2 round-trip works (BUILD-PLAN Phases
-1–4).** The Go module, deterministic codegen (`schema.json`/`metadata.json`/`openapi_generated.yml`),
-Python SDK, provider config, read path, and a test harness all exist. Phase 4 write enablement landed
-at Tier-1 (`coalesceDiscriminatedCRUD` — all 19 framework resources round-trip full CRUD — `allowInsecure`, and
-list-pagination auto-aggregation, verified by unit tests + the Prism write-dispatch test) AND is now
-proven live: `make test-e2e` runs a real authenticated Create→Read→Diff→Update→Delete round-trip
+1–4).** The Go module, deterministic codegen (`schema.json`/`surface.json`), Python SDK, provider
+config, the read and write paths, and a test harness all exist. Every resource (all 19 official ones
+round-trip full CRUD) and every function, with `allowInsecure` and list pagination, is verified by
+unit tests + the Prism write-dispatch test AND proven live: `make test-e2e` runs a real authenticated Create→Read→Diff→Update→Delete round-trip
 (`DnsARecord`) + a live data-source read against a **real UniFi OS Server**, booted fresh from the
 pinned installer's own image and set up headlessly (first-run setup + key mint over HTTP,
 `test/live/uosboot`). **Key finding:** the Integration API is UniFi-OS-coupled — the standalone
@@ -19,15 +18,15 @@ is therefore an **offline/local tier, not stock CI** (see `test/e2e/README.md`).
 **one build, one schema, one plugin, one SDK, one token scheme** (docs/design/public-surface.md, built;
 its §14 records the deviations and what is left). Step 6c (serving IPv6 ACL rules) waits for a Network
 version that accepts them. The public API is a committed **contract** (docs/design/contract-first.md,
-steps 1-3 and half of 4 built, §12-§15): `contract/` (public meaning, one YAML per module) + `bindings/` (wire
-facts) are the **only author** of `schema.json`, `surface.json` and `metadata.json`
-(`provider/pkg/contract`, `provider/pkg/unified`); the pinned spec and model feed conformance
-(`make conform`, blocking; `make propose`, advisory), the borrowed descriptions and the framework's
-runtime doc. To change the API, edit the contract; `make contract-delta` classifies the change.
-Every function is served by the engine (`Engine.Invoke`, step 3), and so is every resource (step 4,
-§15-§16: no resource or function reaches the framework, whose CRUD map is empty;
-`TestEngineServesEverything`). Remaining: contract-first steps 5-6 (5 removes the framework), Phase 5 (release; publishing the model-derived kinds
-is owner decision D1, decided: OK) and CI for Tier-1 only. Read [docs/DESIGN.md](docs/DESIGN.md) for architecture,
+**BUILT**, steps 1-6, §12-§17): `contract/` (public meaning, one YAML per module) + `bindings/` (wire
+facts) are the **only author** of `schema.json` and `surface.json` (`provider/pkg/contract`,
+`provider/pkg/unified`); the pinned spec and model feed conformance (`make conform`, blocking;
+`make propose`, advisory) and the borrowed descriptions. To change the API, edit the contract;
+`make contract-delta` classifies the change. There is **one runtime**: the engine serves every
+resource and every function (steps 3-4); pulumi-provider-framework and pulschema are gone (step 5,
+`TestOneRuntime`), and CI governs the contract (step 6: the `contract-delta` and `conform` jobs, the
+scheduled spec-bump report). Remaining: Phase 5 (release; publishing the model-derived kinds is
+owner decision D1, decided: OK) and CI for Tier-1 only. Read [docs/DESIGN.md](docs/DESIGN.md) for architecture,
 [docs/BUILD-PLAN.md](docs/BUILD-PLAN.md) for the sequence. All work happens in this repo; **do not
 modify the separate `iac` repo** — consuming the SDK there is a later, separate effort.
 
@@ -46,45 +45,48 @@ build flag and no second variant; if one appears, the design is broken. Not terr
 ## Codegen pipeline
 
 The provider is **generated, not hand-written** — the committed contract is the source of truth
-for the public API, and the pinned inputs are checked against it. Hand-written Go is confined to
-thin glue (auth callbacks, codegen entrypoint, spec fixes + an `ExcludedPaths` list).
+for the public API, and the pinned inputs are checked against it. There is no per-kind Go: the
+engine runs every kind from its surface data.
 
 ```
 contract/ + bindings/ (committed) ──▶ conform.Run against the pinned inputs (a failure stops the build)
    │                                     ▲ beezly spec (pinned SHA)   ▲ build/uos/model.json (pinned installer)
+   │                                     (provider/pkg/gen: sanitize + load the spec; excluded.yaml)
    ├─▶ contract.Emit (+ borrowed spec descriptions) ─▶ schema.json
-   ├─▶ contract.Surface ─▶ surface.json      ├─▶ contract.Metadata ─▶ metadata.json
-   └─ spec ─▶ FixOpenAPIDoc + pulschema + stage passes (gen.Stage) ─▶ openapi_generated.yml
+   └─▶ contract.Surface ─▶ surface.json
                        (provider/pkg/unified: the one generate path)
                                             ▼
-          plugin pulumi-resource-unifi (dispatch → framework | engine) ─▶ gen-sdk ─▶ sdk/python
+          plugin pulumi-resource-unifi (dispatch → the one engine) ─▶ gen-sdk ─▶ sdk/python
 ```
 
 **Nothing model-derived, generated or fetched is committed** except reviewable editorial facts
 and the contract (`contract/`, `bindings/`: names, paths, types and our own descriptions only,
 owner decision D1; a description still taken from the pinned spec is a `docs:` JSON pointer in
 the binding, never its text, and their count only shrinks). The
-spec, the model, `schema.json` (the ONE schema, served by GetSchema and handed to the framework),
-`surface.json`, `openapi_generated.yml` and `sdk/` are gitignored build artifacts; the plugin
-`//go:embed`s exactly those four files plus nothing else (`TestOneBuildOutput`). Committed:
-`metadata.json` (the framework's CRUD and name maps, compiled from `bindings/`, byte-checked by
-`TestContractCompilesMetadata`), `provider/pkg/contract/testdata/leak-allowlist.txt`, and
-`provider/pkg/uosmodel/testdata/digests.txt` (hashes of the model, schema.json, surface.json). The
-contract is the token census (the spec-stage golden and `tokens.txt` are retired). `make build`/`make test` fetch + regenerate on demand; the first build
+spec, the model, `schema.json` (the ONE schema, served by GetSchema), `surface.json` (the engine's
+kinds and functions), the Prism mock's doc (`build/mock/openapi.yml`) and `sdk/` are gitignored
+build artifacts; the plugin `//go:embed`s exactly `schema.json` and `surface.json`
+(`TestOneBuildOutput`). Committed: `provider/pkg/contract/testdata/leak-allowlist.txt`,
+`provider/pkg/uosmodel/testdata/digests.txt` (hashes of the model, schema.json, surface.json) and
+the frozen wire transcripts (`provider/pkg/dispatch/testdata/transcripts/`: official tokens, paths,
+field names and our own test values only). The contract is the token census (the spec-stage
+golden, `tokens.txt` and `metadata.json` are retired). `make build`/`make test` fetch + regenerate on demand; the first build
 on a machine downloads the 875 MB installer once unless `UOS_INSTALLER=` or `UOS_MODEL=` is given.
 
 Toolchain roles:
-- [pulschema](https://github.com/cloudy-sky-software/pulschema) — OpenAPI → Pulumi schema + CRUD endpoint map. Translates types/`$ref`, and **auto-derives resource grouping** from the path shape + verbs. A `oneOf`+`discriminator` body is split into **one resource per variant**, not a Pulumi tagged union.
-- [pulumi-provider-framework](https://github.com/cloudy-sky-software/pulumi-provider-framework) — generic Go HTTP CRUD runtime executing `metadata.json`. This is the plugin binary. It derives the **auth header name from the spec's security scheme** and swaps **only the server host** (`apiHost`) at runtime. It serves nothing since contract-first step 4 (no resource or function reaches it); it stays, until step 5, as the reference the wire transcript tests compare the engine with (its CRUD lifecycle, its `OnPostInvoke` page aggregation).
+- `provider/pkg/contract` — loads, validates and lints `contract/` + `bindings/`, emits the schema and
+  compiles the surface. `provider/pkg/conform` checks the bindings against the pinned inputs.
+- `provider/pkg/gen` — the spec reader conformance needs: `SanitizeSpecBytes` (the low-quality
+  capture, kept as verified), `ConformanceSpec`/`LoadSpec`, the excluded paths (`excluded.yaml`:
+  never proposed) and `MockSpec` (the Prism mock's doc). It emits no schema.
 - `pulumi package gen-sdk` — emits language SDKs (Python first).
 
 The pipeline is **deterministic**: same contract + same pinned inputs → identical `schema.json`,
-`metadata.json`, `surface.json` and SDK. A spec bump changes nothing public by itself: `make
-conform` says whether the bindings still resolve, `make propose` what the new spec offers, and a
-person accepts a proposal by editing the contract (docs/design/contract-first.md §6.1). (Determinism required `ensureSchemaTitles`: every component schema
-gets a unique title so discriminated-getter names don't collapse.) After pulschema runs, a
-deterministic gen-layer post-process `coalesceDiscriminatedCRUD` repairs the discriminated resources'
-CRUD bindings (see Gotchas).
+`surface.json` and SDK. A spec bump changes nothing public by itself: `make conform` says whether
+the bindings still resolve, `make propose` what the new spec offers (and the scheduled CI
+spec-bump report, `.github/workflows/spec-bump.yml`, says it of the newest beezly capture with
+`pulumi-gen-unifi -candidate`; it bumps nothing), and a person accepts a proposal by editing the
+contract (docs/design/contract-first.md §6.1).
 
 ## Two key design concepts
 
@@ -97,30 +99,30 @@ lints over the schema the contract emits (`provider/pkg/contract/lint_surface.go
 domain and leak rules, mutation-tested; `TestContractNoLeak`), never generator passes. A wire field
 whose name reads badly (a broadcast's per-band `2.4`/`5`/`6`, `durationSec`) takes a public name
 (`band2Point4Ghz`, `durationSeconds`) bound in `bindings/<module>.yaml propertyNames:` (wire name
-and former names), compiled into the framework's SDK↔API name map; every former SDK name stays
-readable from state (`provider/pkg/provider/legacy.go`; a bound field's `legacy:` for engine kinds).
+and former names), compiled into each official kind's surface fields; every former SDK name stays
+readable from state (the field's `legacy:` names in the surface; a model kind's bound field's
+`legacy:`).
 Every resource keeps its stage (legacy) token and its aliases, so state migrates in place; a
 removed alias or a rename without one fails `make contract-delta`. The leak lint fails on any
 backend word, URL version, wire detail or name the naming rules would not give (never
 allowlisted); only three shape defects may sit in its shrink-only allowlist.
 
-**Resource grouping (auto-derived; the editorial layer is exclusions)** — OpenAPI is operation-centric;
-Pulumi is resource-centric. **pulschema auto-derives** the grouping from the
-`/v1/sites/{siteId}/<entity>[/{id}]` path shape and the verbs present — there is **no hand-authored
-`grouping.{go,yaml}`**. The narrow editorial surface is `ExcludedPaths` (in `provider/pkg/gen/schema.go`,
-dropping non-CRUD RPC/ordering endpoints) plus `FixOpenAPIDoc` / `SanitizeSpecBytes` (making the
-low-quality spec consumable). The stage tokens are `sites/v1`-based (`unifi:sites/v1:DnsARecord`);
-they are internal and become aliases of the public tokens (`unifi:dns:ARecord`).
+**Resource grouping (in the bindings)** — OpenAPI is operation-centric; Pulumi is resource-centric.
+Each resource's binding names its collection, item path, verbs and (a discriminated body) its
+variant; a function's binding its path. `make propose` lists every spec path, verb, field, enum
+value and variant no binding takes, except the excluded paths (`provider/pkg/gen/excluded.yaml`:
+non-CRUD RPC/ordering endpoints). The former stage tokens (`unifi:sites/v1:DnsARecord`, from the
+pulschema stage before contract-first step 5) are aliases of the public tokens
+(`unifi:dns:ARecord`), so state migrates in place.
 
 **Self-scoping to write coverage** — the provider does not hardcode a resource list. Each entity is
 classified by the verbs the pinned spec exposes: create/update/delete → managed **resource**; GET-only
 → **data source**. The official API is **partially writable** today (Ubiquiti ships writes through 2026);
-the pinned 10.4.57 spec yields **19 official resources + 52 functions** (all engine-served since
-contract-first.md step 4); with the other engine-served kinds
-(`acl:RuleOrdering` from `mappings.yaml` `singletons:`, and six model kinds) the one schema holds
+the pinned 10.4.57 spec yields **19 official resources + 52 functions**; with the other kinds
+(the official singleton `acl:RuleOrdering`, and six model kinds) the one schema holds
 **26 resources and 59 functions** (`acl:Ipv6Rule` is built but not served): every resource has a
-getter `get<Resource>` keyed by `id` (an engine kind's is generated from its surface data,
-a contract function bound to the engine, served by `engine.Get`; `TestEveryResourceHasGetter`). Bumping the
+getter `get<Resource>` keyed by `id` (a model kind's or a singleton's is read as its resource is,
+`engine.Get`; an official collection's is a read on its item path; `TestEveryResourceHasGetter`). Bumping the
 pinned spec no longer moves the API by itself: a write that lands shows up in `make propose` as a
 new verb on a bound path, and taking it is a contract + binding edit. No per-resource Go code.
 
@@ -129,13 +131,13 @@ new verb on a bound path, and taking it is a contract + binding edit. No per-res
 One connection model (public-surface.md §4) for every kind: `apiKey` (env `UNIFI_APIKEY`, **secret**,
 **required for every resource and function**: one error, `unifi:apiKey (or UNIFI_APIKEY) is
 required`), `apiHost` (env `UNIFI_API_HOST`, host swap only), `siteId` (env `UNIFI_SITEID`, a site
-name or id, default `default`, resolved once at Configure by the one `controller.SiteResolver` and
-handed to the framework as the id; every resource and every site-scoped function also takes the
-same optional `siteId`, canonicalized to the site's id by dispatch through the same resolver),
-`allowInsecure` (env `UNIFI_ALLOW_INSECURE`). With it off, trust
-the console CA at the OS level or via `SSL_CERT_FILE`; with it on, the framework's transport is
-replaced by `controller.RetryTransport(controller.Transport(true))`, so 429 retry is kept on every
-kind. The engine kinds go through the authenticated edge `https://<apiHost>/proxy/network`.
+name or id, default `default`, resolved once at Configure by the one `controller.SiteResolver`; a
+name the console does not have fails every resource; every resource and every site-scoped function
+also takes the same optional `siteId`, canonicalized to the site's id by dispatch through the same
+resolver), `allowInsecure` (env `UNIFI_ALLOW_INSECURE`). With it off, trust the console CA at the
+OS level or via `SSL_CERT_FILE`; with it on, only verification is skipped (the controller client's
+429 retry holds either way). Every kind goes through `https://<apiHost>/proxy/network` (the
+official API under `/integration`); an `apiHost` with a scheme or a path is refused at Configure.
 `networkBaseUrl` and the keyless pre-wizard path are removed. The version guard fails only the kinds
 whose `versionPolicy` is `exact` (every model kind) when the console's Network version is not the
 pin's.
@@ -144,12 +146,12 @@ pin's.
 
 `make fetch` (the two pinned codegen inputs: the spec, and the model from the pinned 875 MB
 installer, downloaded once into a cache outside the repo; `UOS_INSTALLER=<path>` reuses a local
-installer, `UOS_MODEL=<path>` an extracted model), `make generate` (→ the four generated files + the
+installer, `UOS_MODEL=<path>` an extracted model), `make generate` (→ the two generated files + the
 Python SDK; deterministic), `make build` (→ `bin/pulumi-resource-unifi`), `make test` (Go unit gate,
 no Docker; runs the unified gates too when `build/uos/model.json` is present), `make schema-check`
 (model-free contract gate: `contract/` + `bindings/` load, validate, C2, the leak and naming
-lints over the schema they emit, metadata.json compiled byte for byte, the convention linter and
-docs-truth bijection), `make conform` (every binding against the pinned spec and model; blocking,
+lints over the schema they emit, the convention linter and the docs-truth bijection; all in
+`provider/pkg/contract`), `make conform` (every binding against the pinned spec and model; blocking,
 and `make generate` runs it first), `make propose` (`build/conform/proposals.md` + `.json`: new
 endpoints, verbs, fields, enum values, variants, deprecations), `make contract-delta
 CONTRACT_BASE_REF=<ref>` (every contract change classified additive/compatible/breaking; a breaking
@@ -157,7 +159,8 @@ one needs a CHANGELOG `### Breaking` bullet naming its token; a rename without a
 fails; `schema-delta` is its former name), `make model-check` (model gate: schema/surface digests,
 unified leak lint, aliases, conformance on the real inputs, model digest, pin ties, `kinds.yaml`
 resolution, extract-twice determinism; `private-check` is its former name), `make schema` (rebase
-the digests after a reviewed contract change), `make test-mock` (Prism TLS mock; Docker), `make install`,
+the digests after a reviewed contract change), `make test-mock` (Prism TLS mock; Docker; writes
+`build/mock/openapi.yml` with `pulumi-gen-unifi mock-spec`), `make install`,
 `make uos-fetch`, `make uos-model`, `make uos-parity` (Go extractor vs the `tools/uos-extract`
 prototype). There is **no `PRIVATE` switch**: one build, always with the model.
 
@@ -168,12 +171,16 @@ Server** with a minted `X-API-Key` (Network app → Settings → Integrations).
 
 ## Tests
 
-- **Tier 1 — `make test`** (no Docker): codegen determinism, spec sanitization, `FixOpenAPIDoc`, provider
-  callbacks, and the wire transcript gate (`TestFunctionWireTranscripts`: every function's requests
-  under the engine equal the framework's, on `provider/pkg/internal/fakectl`). Default gate.
-  **`make test-mock`** (Docker): reads a data source (through the plugin's stack) and dispatches
-  create/update/delete through the real provider over TLS against a Prism mock of
-  `openapi_generated.yml` behind a Caddy TLS front (cert trusted via `allowInsecure`).
+- **Tier 1 — `make test`** (no Docker): codegen determinism, spec sanitization, the contract's
+  lints, the lifecycle corrections on the plugin's stack (`provider/pkg/provider`), and the wire
+  transcript gates (`TestFunctionWireTranscripts`, `TestResourceWireTranscripts`: every function
+  and every official collection's lifecycle sends and answers exactly its frozen transcript, on
+  `provider/pkg/internal/fakectl`; the transcripts were the framework's, recorded while it still ran
+  as the reference; `UPDATE_GOLDEN=1 go test ./pkg/dispatch/` rebases them after a reviewed
+  change). Default gate.
+  **`make test-mock`** (Docker): reads functions and dispatches create/update/delete through the
+  plugin's stack over TLS against a Prism mock of the pinned spec (`build/mock/openapi.yml`) behind
+  a Caddy TLS front (cert trusted via `allowInsecure`).
 - **Tier 2 — `make test-e2e`** (Docker + caps + the pinned installer; OFFLINE/local, not stock CI):
   boots a **fresh** UniFi OS Server from the pinned installer's own image (`uosserver:uos-<ver>-<sha12>`,
   the only kind of image that authenticates the Integration API; no volume, no seed), completes
@@ -213,82 +220,74 @@ Server** with a minted `X-API-Key` (Network app → Settings → Integrations).
   commit SHA (recorded in `openapi/SOURCE` + `fetch.sh`, checksum-verified) and **not committed** —
   treated strictly as a codegen input. Re-extractable from an owned controller. Builds require network
   access to GitHub; bump the SHA + checksum to update.
-- **Low-quality capture:** the spec has invalid component keys, type-less schemas, and `null` items that
-  crash pulschema; `SanitizeSpecBytes` normalizes them.
-- **`oneOf` + `discriminator`** → a whole request body is split into **per-variant resources** (e.g. WiFi
-  broadcast → `Standard` / `IotOptimized`); every other use of a variant family is a **Pulumi union** of
-  its variant types (next gotcha).
-- **CRUD fragmentation (repaired in gen):** that same split scatters an entity's verbs across per-verb
-  tokens — pulschema binds only **create** to each variant, leaving 18 of the spec's resources as create-only
-  stubs that die on the next `pulumi up` (read endpoint unknown). `coalesceDiscriminatedCRUD`
-  (`provider/pkg/gen/schema.go`, deterministic, analogous to `FixOpenAPIDoc`) fills the missing
-  R/U/D/P from the shared item path (`P_coll + "/{param}"`; the discriminator rides in the request
-  body) and prunes orphan keys → all 19 framework resources round-trip full CRUD; the committed
-  `crudMap` (compiled from `bindings/`) holds exactly the framework-served resources: none since
-  contract-first step 4 (the transcript tests give each kind's entry back to build the reference).
-  Long-term fix is upstream.
-- **Framework lifecycle corrections:** the framework reads the discriminated body's base only and PUTs
-  the inputs alone, and an official PUT replaces the object. `provider/pkg/provider` (body.go, read.go,
-  update.go, diff.go, import.go) resolves the variant: refresh and import inputs (import = required
-  inputs), a detailed diff (an add at the live value is no change), an update that keeps unmanaged
-  fields, 404 = gone on read and delete, import by name. `make test-regression` measures each live.
-  The engine reproduces each for the official collections it serves (`engine.Kind.Replace`: a binding
-  with `runtime: engine`, the framework's facts and no `fields:`, typed by its contract); the
-  correction tests run on both runtimes and `TestResourceWireTranscripts` compares their wire
-  (contract-first.md §15-§16; where the framework itself crashes, on a firewall policy's or a
-  broadcast's nested unions, the steps it completed, and the engine's lifecycle alone from there).
-  Conformance fails an engine-served collection whose top-level wire `uniqueItems` input the
-  contract does not declare `set: true` (the framework compared those as sets).
+- **Low-quality capture:** the spec has invalid component keys, type-less schemas, and `null` items;
+  `SanitizeSpecBytes` normalizes them so it loads. Its other repairs (made for the removed stage
+  generator) are kept as verified, so conformance reads the document it was checked against.
+- **`oneOf` + `discriminator`** → a whole request body is **one resource per variant** (e.g. WiFi
+  broadcast → `StandardBroadcast` / `IotOptimizedBroadcast`; the binding's `variant:` pins the
+  discriminator on the wire); every other use of a variant family is a **Pulumi union** of its
+  variant types (the "Variant families" gotcha).
+- **Official collections (`engine.Kind.Replace`):** a binding with verbs and no `fields:`, typed by
+  its contract. The official PUT replaces the object, so an update reads it and PUTs the inputs
+  (the managed ones as declared, every other input at its live value, output-only fields never);
+  refresh and import read the variant's inputs (import = required inputs, by id or natural key); a
+  detailed diff (an add at the live value is no change; a set is order-free); 404 = gone on read and
+  delete; a variant kind's delete reads first and checks the variant. These corrections were
+  measured live on the framework that served the kinds before step 4 (`make test-regression`
+  measures each) and the engine's wire equals its frozen transcript (contract-first.md §15-§17).
+  Conformance fails an official collection whose top-level wire `uniqueItems` input the contract
+  does not declare `set: true`.
 - **ACL rules (slice 2):** `acl:Ipv4Rule`/`acl:MacRule` (stage `AclRuleIpv4`/`AclRuleMac`, formerly
   `TrafficMatchIpv4`/`TrafficMatchMac`; every former token is an alias, so state migrates in place).
   `index` is output only (`outputOnly:`); the order is `acl:RuleOrdering`, served
-  by `provider/pkg/engine` through `provider/pkg/binding/official` over `provider/pkg/controller`, not by
-  the framework; in `surface.json` it is Kind data (`shape: singleton`, `keyedBySite`, a field with
-  `merge: leadingBlock`), never a name check. A variant's own `required` list is lifted into `requiredInputs` (`pass_variant_required.go`).
+  by `provider/pkg/engine` through `provider/pkg/binding/official` over `provider/pkg/controller`;
+  in `surface.json` it is Kind data (`shape: singleton`, `keyedBySite`, a field with
+  `merge: leadingBlock`), never a name check. A variant's own required fields are the contract's.
   See docs/design/private-binding.md Part 2.
 - **Model kinds (slice 2):** 4 v2 kinds, the classic bandwidth profile (`qos:BandwidthProfile`, the
   model's `UserGroup`) and the settings singleton `system:NtpSettings` (`shape: singleton`).
   The contract names each and describes it in domain terms, its binding carries the wire facts
-  (checked against the model by `make conform`); `kinds.yaml` keeps source facts and each kind's
-  stage token (`token:`, an alias), which drive the model-side generator `uosmodel/gen` (it builds
-  `acl:Ipv6Rule` and the model checks), not the served schema. `acl:Ipv6Rule` (the G-Q4 variant exception: only
+  (checked against the model by `make conform`); `kinds.yaml` keeps source facts, each kind's
+  stage token (`token:`, an alias) and its stage description, which drive the model-side generator
+  `uosmodel/gen` (it builds the model kinds onto the contract's schema, `acl:Ipv6Rule` included, for
+  the model checks), not the served schema. `acl:Ipv6Rule` (the G-Q4 variant exception: only
   `type: IPV6`, which the official API does not serve) is built and Tier-1 tested but **NOT SERVED**:
   Network 10.4.57 and 10.5.67 both refuse IPv6 ACL rules, so `kinds.yaml` leaves `servedFrom` unset.
-  `CheckTwinVariants` (in `make test`) fails once the official API serves IPV6 itself. Classic kinds
+  `CheckTwinVariants` (in `make test`) fails once the pinned spec's ACL rule body offers IPV6 itself. Classic kinds
   need measured `verbs:`/`listPath:`/`itemGet:` entries (the model leaves them unknown).
 - **Contract (contract-first.md §4):** `contract/<module>.yaml` names no path, wire field,
   backend or envelope (C2, `LintSeparation`); a resource's fields are declared with its required
   inputs first, in their order; a union names its members and the discriminator field, and its
-  mapping is the members' own constants. `bindings/<module>.yaml` carries `runtime` (`engine` for
-  every kind and function since step 4: a function is a read on its `path`, or an engine kind's
-  getter with none), `api`, paths/verbs, the variant, an official collection's `deleteQuery`
-  (the wire delete's query, `force=false`), and an engine kind's wire fields;
-  `docs:` borrows spec text by pointer; `propertyNames:` binds a framework property's wire name.
+  mapping is the members' own constants. `bindings/<module>.yaml` carries `api`, paths/verbs, the
+  variant, an official collection's `deleteQuery` (the wire delete's query, `force=false`), and a
+  model kind's wire fields; a function is a read on its `path`, or (no path) a model kind's or a
+  singleton's getter. The former `runtime:` key is gone (one runtime); a contract that still has it
+  loads, so `make contract-delta` can compare with one. `docs:` borrows spec text by pointer;
+  `propertyNames:` binds an official property's wire name.
   `provider/pkg/contract` imports no generator or runtime layer (TestLayerBoundaries);
   `provider/pkg/conform` checks the bindings against the pinned inputs and imports only the
   contract and the model types.
-- **Layers (private-binding.md §S2.2):** `provider/pkg/dispatch` routes (a resource token in
-  `surface.json` → the engine, which since step 4 is every resource; else → the framework, until step 5; every function → the engine; no token prefix
-  means anything); `provider/pkg/engine` is the one
+- **Layers (private-binding.md §S2.2):** `provider/pkg/dispatch` is the plugin's gRPC server and
+  routes (a resource token in `surface.json` → the engine; every function → the engine; a token the
+  surface does not list is unknown; no token prefix means anything); `provider/pkg/provider`
+  assembles the plugin (`New`, `Serve`); `provider/pkg/engine` is the one
   lifecycle for every engine-served kind and knows Kinds, not wire formats; `provider/pkg/binding/
   {official,v2,classic}` know wire formats, not Pulumi; `provider/pkg/controller` is the one client (TLS
   policy, `X-API-Key`, 429 retry, the one site resolver). `provider/pkg/unified` is the one generate
-  path (gen + the model merge + public naming); `provider/pkg/uosmodel` keeps the overrides, the model
-  gen and the model checks. `TestLayerBoundaries` checks the imports, `TestNoBackendInMessages` the
+  path (conformance, then the contract's schema and surface); `provider/pkg/uosmodel` keeps the
+  overrides, the model gen and the model checks. `TestLayerBoundaries` checks the imports,
+  `TestOneRuntime` that nothing imports a second runtime, `TestNoBackendInMessages` the
   runtime messages; `TestNoWirePathInErrors` (dispatch) the values: no error names a URL, an API
   path or a backend (the request goes to `logging.V(3)`).
 - **Variant families are unions (contract-first.md §5.2):** the spec's 77 discriminated families
   (a base whose `discriminator.mapping` names variants that `allOf` it) are, wherever they are not a
   whole resource body (a nested property, a list item, a read result), a schema `oneOf` of the variant
-  types with a `discriminator` (property → type token). `openapi_variant_unions.go` rewrites the spec
-  before pulschema (every non-root use of a base → its family; a family of one variant → that variant;
-  the matching list's get-one, which pulschema took for a list because its operationId says "list", is
-  split by variant: `firewall:getIpv4MatchingList`/`getIpv6MatchingList`/`getPortMatchingList`; a base
-  whose type name equals a variant's yields: `_family`, `spec_sanitize.go`); `pass_variant_unions.go`
-  rebuilds each mapping from the spec, fixes each variant's discriminator (a `const` with that default,
-  or a closed enum for one variant many values share: the ~48 named protocols minus those with their own
-  variant), requires it, lifts the variant's own `required`, and points a per-variant getter at its
-  member type. So the members are wire-distinguishable and the SDK types both sides (Pulumi ≥ 3.270
+  types with a `discriminator` (property → type token), declared in the contract (a union names its
+  members and its discriminator; the matching list's get-one is split by variant:
+  `firewall:getIpv4MatchingList`/`getIpv6MatchingList`/`getPortMatchingList`). Each member fixes its
+  discriminator (a `const`, or a closed enum for one variant many values share: the ~48 named
+  protocols minus those with their own variant) and requires it; conformance checks that the
+  wire holds a family there. So the members are wire-distinguishable and the SDK types both sides (Pulumi ≥ 3.270
   codegen; the runtime reduces an output to the member its discriminator selects). A Python function
   result must be an object to be typed, so no getter returns a bare union. The `typed-inputs`
   regression step builds the variant Args its discriminator picks.
@@ -299,8 +298,8 @@ Server** with a minted `X-API-Key` (Network app → Settings → Integrations).
 - **Ids:** the canonical id, no prefix (the site id for the singletons `acl:RuleOrdering` and
   `system:NtpSettings`, the object id for the other model kinds). Legacy `private:<id>`/`official:<site>` ids are accepted everywhere and Read returns the
   canonical id, so `pulumi refresh` rewrites state. Import takes the id or the natural key.
-- **Determinism:** re-running `make generate` must produce no diff in `schema.json` / `metadata.json` /
-  `surface.json` / `sdk/`; keep `ensureSchemaTitles`.
+- **Determinism:** re-running `make generate` must produce no diff in `schema.json` /
+  `surface.json` / `sdk/`.
 - **Licence:** never commit the installer, extracted files, the model or the unified schema/surface;
   `TestNoUbiquitiArtifacts` fails on JSON naming a model kind's token (public or legacy).
 - Test write round-trips on a **throwaway test SSID** only; never commit a real `X-API-Key`.

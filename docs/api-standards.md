@@ -27,15 +27,15 @@ honestly:
 
 | Property | Enforcement rung | Mechanism |
 | --- | --- | --- |
-| Any surface change is a reviewed contract edit | **enforced (test)** | the contract is the only author; `TestContractCompilesMetadata`, the `schema.json`/`surface.json` digests (`make model-check`) |
-| Every binding resolves against the pinned inputs | **enforced (build)** | `make conform` (run first by `make generate`) |
-| A breaking change is not merged unacknowledged | **enforced (test)** | `TestContractDelta` (`make contract-delta`, CI supplies the base) |
+| Any surface change is a reviewed contract edit | **enforced (test)** | the contract is the only author; the `schema.json`/`surface.json` digests (`make model-check`) |
+| Every binding resolves against the pinned inputs | **enforced (build, CI)** | `make conform` (run first by `make generate`; CI job `conform`) |
+| A breaking change is not merged unacknowledged | **enforced (test, CI)** | `TestContractDelta` (`make contract-delta`; CI job `contract-delta` supplies the base) |
 | Naming / shape / secret / immutable invariants hold on the shipped artifact | **enforced (test)** | `TestContractLint` (`make lint-schema`), `TestContractNoLeak` |
 | Doc claims (module set, secret/immutable) match the contract | **enforced (test)** | `TestStandardsInventoryMatchesGolden` |
 | Additive / compatible / breaking *category* | **enforced (test)** | `contract.Delta` (`make contract-delta` logs the classes and the bump) |
 | The chosen **version bump** matches the classification | **convention** | policy prose in this doc (§4); a release-time gate is deferred |
 
-1. **One author.** `schema.json`, `surface.json` and `metadata.json` are emitted
+1. **One author.** `schema.json` and `surface.json` are emitted
    from the contract; moving the surface is a contract edit in a reviewed commit
    (then `make schema` records the new digests).
 2. **Breaking-delta acknowledgement.** `make contract-delta` diffs the contract
@@ -46,15 +46,15 @@ honestly:
    `CHANGELOG.md`. A rename without an alias always fails.
 3. **Convention conformance.** A Go linter binds the contract's schema and asserts the
    naming/shape invariants (token grammar, non-empty top-level descriptions,
-   secret config and secret type properties, immutable/replace flags, no leaked
-   excludes, enum canonicalization).
+   secret config and secret type properties, immutable/replace flags, enum
+   canonicalization).
 4. **Docs-truth.** This doc's machine-checkable inventory (`api-standards.yaml`)
    is bound to the contract's schema — a module bijection plus an assertion of every
    immutable and secret claim, config-level *and* type-level. The **per-token
    census is the contract itself**, not a hand-authored list.
 
 What the contract does **not** cover: runtime/wire CRUD behavior (owned by the
-mock and e2e tiers), the gitignored `openapi_generated.yml` internal artifact, and
+mock and e2e tiers, and the frozen wire transcripts), and
 SDK-surface stability across a Pulumi codegen-toolchain bump. See
 [`docs/design/api-contract.md`](design/api-contract.md) §1 and §7 for the full
 list of stated non-goals and residual risks.
@@ -68,7 +68,8 @@ Every resource, function and type token follows the grammar
   `dns`, `qos`, `dpi`, `vpn`, `client`, `device`, `system`), never an API version
   or a backend (the API version is the package semver). The closed set is
   declared in [`api-standards.yaml`](api-standards.yaml) `modules:`, equal to
-  `mappings.yaml publicSurface.modules` and bound to the surface by a bijection;
+  the naming lint's closed module list (`contract.ModuleWords`) and bound to the
+  surface by a bijection;
   a new module is a deliberate, reviewed event.
 - **Resources** use a `PascalCase` short name without its module word (e.g.
   `firewall:Policy`, `dns:ARecord`; variants are `<Variant><Concept>`).

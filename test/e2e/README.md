@@ -8,7 +8,7 @@ structurally cannot.
 
 | | Tier-1 (`make test-mock`) | Tier-2 (`make test-e2e`) |
 |---|---|---|
-| What it is | Prism mock of `openapi_generated.yml` behind a Caddy TLS front | a real UniFi OS Server, booted fresh from the pinned installer's own image |
+| What it is | Prism mock of the pinned spec (`build/mock/openapi.yml`) behind a Caddy TLS front | a real UniFi OS Server, booted fresh from the pinned installer's own image |
 | Proves | the API **shape** (paths, schemas, CRUD dispatch) — unauthenticated | real **auth**, real JSON decode, real persisted **CRUD round-trip** |
 | Privilege | none — portable, runs anywhere (incl. CI) | systemd + caps + cgroup — **offline / local only** |
 

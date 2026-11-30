@@ -1,6 +1,6 @@
 # Design: contract-first, one lifecycle
 
-**Status:** steps 1-4 BUILT (§12-§16 record each as built and its deviations; step 4 in two halves, §15 and §16: no resource or function is served by the framework); steps 5-6 PROPOSED, not built. D1 decided 2026-11-29 (§10, Q1).
+**Status:** BUILT, steps 1-6 (§12-§17 record each as built and its deviations; step 4 in two halves, §15 and §16; steps 5 and 6 in §17: the engine is the only runtime, and CI governs the contract). D1 decided 2026-11-29 (§10, Q1).
 
 **Basis:** branch `research/private-api-model-source` at `f657f86`. At that commit:
 - one build and one public surface ([public-surface.md](public-surface.md), built);
@@ -290,7 +290,7 @@ Gates per module:
 
 The variant-family union types (§5.2) land with the module that owns the family. If §9 adopted them before the baseline, the module only switches its serving path.
 
-**Step 5, remove the second runtime.** Delete:
+**Step 5, remove the second runtime. BUILT (§17).** Delete:
 - the framework, pulschema, the framework glue in `provider/pkg/provider`;
 - `metadata.json`, `openapi_generated.yml`;
 - `coalesceDiscriminatedCRUD`, `FixOpenAPIDoc` beyond what conformance needs to read the spec, and the 42 gen files they leave unused.
@@ -299,7 +299,7 @@ Gates:
 - `TestLayerBoundaries` gains "nothing imports a second runtime";
 - the plugin embeds the emitted schema and the compiled surface only (`TestOneBuildOutput`, updated).
 
-**Step 6, governance in CI.** `contract-delta`, `conform` and the scheduled spec-bump proposal job.
+**Step 6, governance in CI. BUILT (§17).** `contract-delta`, `conform` and the scheduled spec-bump proposal job.
 
 ## 9. Preconditions (before step 1)
 
@@ -338,7 +338,7 @@ Gates:
   - **Against JSON as the contract:** it would save the emitter. But it carries what the schema cannot express, in `x-` extensions: identity, ordering, families, refs, version policy. It also mixes public and wire facts.
   - **Recommended:** YAML, with `contract.schema.json` validating it.
 - **Q4:** the API-shape items of §9.3 before v1 or as the first contract edits.
-- **Q5:** keep pulumi-provider-framework through step 4 (proposed) or move straight to step 5 on one branch.
+- **Q5:** keep pulumi-provider-framework through step 4 (proposed) or move straight to step 5 on one branch. **Done as proposed:** the framework stayed as the transcript gates' reference through step 4 and was removed in step 5, after the last module moved (§17).
 
 ## 11. Risks
 
@@ -474,3 +474,25 @@ Landed on `research/private-api-model-source` as two engine and conformance comm
 4. **The live gates.** The regression suite ran after the `wifi` commit and after the last commit; the CLI migration proof once, after the last module. Its stack now holds an unmanaged network next to the DNS record, the ACL rule and two broadcasts, so it covers `dns`, `acl`, `wifi` and `network`; the firewall zones and policies and the gateway and switch networks cannot be created on the gateway-less test console (coverage.yaml `blocked`), so their continuity rests on the transcript gate alone.
 
 **Gates at this step.** `make test` on the delete-query commit, each module commit and the last (the resource transcript gate: 19 kinds; `TestEngineServesEverything`), `make schema-check`, `make model-check`, determinism (two `make generate` runs: the four artifacts and `sdk/` identical; `schema.json`'s digest unchanged, `surface.json`'s rebased per module), `make test-sdk`, `make test-mock` (the zone's create, update and delete and the ACL rules' posts, through the plugin's stack), `make contract-delta` per module (each a patch: one compatible binding change; `wifi` and `firewall` also a new set each), `make docs` (strict), `make test-regression` after `wifi` and on the last commit (98 entries: 91 passed, 0 failed, 7 blocked, unchanged) and `make test-live` on the last commit (gRPC, CLI with the migration proof, its stack holding the unmanaged network, edge: passed).
+
+## 17. As built: steps 5 and 6
+
+Landed on `research/private-api-model-source` as five commits: the frozen wire transcripts, recorded while the framework still ran as the reference (`e2f3ab6`); the plugin served by the engine alone (`3ae6043`); the stage generator's removal (`4f2a392`); the CI governance (`213bda6`); and the last framework glue in the controller (`50cfd5a`).
+
+**What exists.**
+- **One runtime.** `provider/pkg/dispatch.Dispatcher` is the plugin's `ResourceProviderServer` (its own plugin info, config check and diff, cancel, attach and mappings); a token the surface does not list is an `unknown resource type` (there is nothing to forward it to). `provider/pkg/provider` is the plugin's assembly (`New`, `Serve`: the dispatcher, the engine host's log for the warnings). The plugin embeds `schema.json` and `surface.json` only (`TestOneBuildOutput`). `apiHost` is validated by `controller.ValidateHost` at Configure, as the framework glue did.
+- **Removed.** pulumi-provider-framework and pulschema (go.mod), the framework glue in `provider/pkg/provider` (auth, config, body, read, update, diff, import, legacy names, pagination, transport, errors), `metadata.json` and its compiler (`contract.Metadata`, `CRUDMap`), `openapi_generated.yml`, `coalesceDiscriminatedCRUD`, `FixOpenAPIDoc`, the variant-union rewrite, `mappings.yaml` and the 15 stage passes, with their tests (`provider/pkg/gen`: 45 files to 10), and `controller.RetryTransport` (the 429 policy the framework's client lost under `allowInsecure`; the controller client retries itself).
+- **The spec reader conformance needs** (`provider/pkg/gen`): `SanitizeSpecBytes` (kept as verified, with its own type-name casing, equal to pulschema's on all 379 component keys), `ConformanceSpec` (pinned version), `LoadSpec` (any version: the spec-bump report), `ExcludedPaths` (`excluded.yaml`) and `MockSpec` (the Prism mock's doc, `build/mock/openapi.yml`, written by `pulumi-gen-unifi mock-spec`).
+- **The bindings' `runtime:` key is gone** (one runtime; the schema refuses it in a new binding). `KindBinding.Runtime` and `FunctionBinding.Runtime` are read and ignored, so a contract from before step 5 still loads as `make contract-delta`'s base. An official collection is a binding with verbs and no `fields:` (`ContractTyped`), a model kind or singleton getter a function binding with no path.
+- **The frozen transcripts** (`provider/pkg/dispatch/testdata/transcripts/`: `functions.json`, 52 functions; `resources.json`, 19 kinds, the compared lifecycle and the engine-alone lifecycle of the inputs the framework crashed on). `TestFunctionWireTranscripts` and `TestResourceWireTranscripts` compare the engine's requests and answers with them; `UPDATE_GOLDEN=1` rebases them after a reviewed change. They hold official tokens, paths, field names and our own sampled values only (`TestNoUbiquitiArtifacts` passes).
+- **Tests moved.** The convention lint, the standards bijection, the property-name and variant-union checks run in `provider/pkg/contract` over the schema the contract emits (`make schema-check`, `make lint-schema`); the standards bijections bind `docs/api-standards.yaml` to the contract (its secret config, and the inputs every carrier marks `replaceOnChanges`) instead of the deleted pipeline tables. The framework correction tests run on the plugin's stack (`provider/pkg/provider`). `TestLayerBoundaries` keeps `provider/pkg/gen` off the contract and every runtime layer, and **`TestOneRuntime`** fails on any import of, or go.mod requirement on, a module under `github.com/cloudy-sky-software/` in the provider module, tests included.
+- **The model-side generator** (`uosmodel/gen`) builds the model kinds onto the schema the contract emits (its base), takes their descriptions from `kinds.yaml` (`descriptions:`, moved from `mappings.yaml`), and no longer emits the official singleton (the contract compiles it). `CheckTwinVariants` checks the G-Q4 variant exception against the pinned spec: the ACL rule collection's create body offers exactly `IPV4` and `MAC` (`TestTwinVariantsMatchTheSpec`, with a mutation that adds `IPV6`).
+- **CI** (`.github/workflows/ci.yml`): `contract-delta` (on a pull request against its base, on a push against the commit before it) and `conform` (every binding against the pinned spec and model, the proposals in the job summary) are their own jobs, to be marked required. **`spec-bump.yml`**: weekly and on dispatch (a version may be given), it fetches the newest `unifi-network/<version>.json` of `beezly/unifi-apis` at its head commit, runs `pulumi-gen-unifi -candidate conform` and `-candidate propose` against it with the pinned model, and uploads the report (`proposals.md`, `proposals.json`, the conformance output, the candidate's repo, commit, version and SHA-256); read-only permissions, it never bumps, commits or opens a pull request.
+
+**Deviations.**
+1. **No CI job opens the bump PR.** §6.1 allowed a scheduled job to do the bump and open a PR; the job built reports only, and a person makes the bump PR (pin, contract, bindings), which the required jobs then check. The report's conformance always fails on another version (the version pins, `provider.yaml versions.network`); that failure is the report's news, never the job's.
+2. **The reference is frozen, not removed.** Step 5 removed the framework the transcript gates compared with; the gates now compare with its transcripts, recorded at `e2f3ab6` while the comparison with the framework still passed. A change to the engine's wire is a transcript diff to review.
+3. **The sanitizer keeps its stage-generator repairs.** Dropping a non-string enum or renaming a colliding family base would change what conformance reads, so they stay until a change of their own diffs conformance (`make propose`).
+4. **The live gates ran once, on the last commit** (the regression suite and `make test-live`; §17's gates below), not per commit: the commits before it change no wire behaviour (the transcript gates, `make test` and `make test-mock` ran on each).
+
+**Gates at this step.** See the step's report: `make test`, `make schema-check`, `make model-check`, determinism, `make test-sdk`, `make test-mock`, `make contract-delta`, `make docs` (strict), `make test-regression` and `make test-live`, run on the last commit.

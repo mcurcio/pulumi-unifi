@@ -17,7 +17,7 @@ functions:
   listPendingDevices: {api: official, path: /v1/pending-devices}
   listSwitchStacks: {api: official, path: '/v1/sites/{siteId}/switching/switch-stacks'}
   listTags: {api: official, path: '/v1/sites/{siteId}/device-tags'}
-# The framework's name map: a public property whose wire name differs, and the former names state is still read through.
+# The official wire's name map: a public property whose wire name differs, and the former names state is still read through.
 propertyNames:
   channelWidthMhz: {wire: channelWidthMHz, legacy: [channelWidthMHz]}
   frequencyGhz: {wire: frequencyGHz, legacy: [frequencyGHz]}

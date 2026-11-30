@@ -25,7 +25,7 @@ functions:
   getWiredClient: {api: official, path: '/v1/sites/{siteId}/clients/{clientId}'}
   getWirelessClient: {api: official, path: '/v1/sites/{siteId}/clients/{clientId}'}
   listClients: {api: official, path: '/v1/sites/{siteId}/clients'}
-# The framework's name map: a public property whose wire name differs, and the former names state is still read through.
+# The official wire's name map: a public property whose wire name differs, and the former names state is still read through.
 propertyNames:
   dataUsageLimitMegabytes: {wire: dataUsageLimitMBytes, legacy: [dataUsageLimitMBytes]}
   durationSeconds: {wire: durationSec, legacy: [durationSec]}

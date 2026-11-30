@@ -166,5 +166,5 @@ config:
     - {id: id, class: config, what: "a site id is used as it is", suite: config}
     - {id: unknown, class: config, what: "an unknown site fails with a message naming the site", suite: config}
   allowInsecure:
-    - {id: "on", class: config, what: "true accepts the console's self-signed certificate for framework and engine kinds", suite: config}
+    - {id: "on", class: config, what: "true accepts the console's self-signed certificate for every kind", suite: config}
     - {id: "off", class: config, what: "false (the default) refuses the self-signed certificate with a TLS error", suite: config}

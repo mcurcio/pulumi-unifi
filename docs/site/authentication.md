@@ -56,9 +56,7 @@ export UNIFI_ALLOW_INSECURE=true
 Most UniFi consoles present a self-signed certificate. Set `allowInsecure=true`
 to skip TLS verification on a trusted network.
 
-!!! warning
-    `allowInsecure=true` also **disables the HTTP 429 rate-limit retry
-    wrapper** (the framework's retrying transport is replaced by a
-    verification-skipping one). This is acceptable for single-controller use on a
-    trusted network. Leave it off (the default) when the controller presents a
-    CA-trusted certificate.
+!!! note
+    `allowInsecure=true` changes only certificate verification: the HTTP 429
+    rate-limit retry applies either way. Leave it off (the default) when the
+    controller presents a CA-trusted certificate.
