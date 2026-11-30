@@ -225,6 +225,11 @@ func (c *checker) frameworkKind(mod, tok string, r *contract.Resource, kb *contr
 		if f.Set && !ws.Value.UniqueItems {
 			c.fail("%s.%s: an order-free set, but the wire list %q is not uniqueItems", tok, fn, w)
 		}
+		if kb.ContractTyped() && ws.Value.UniqueItems && !f.Set {
+			// The framework compared a top-level uniqueItems input as a set;
+			// the engine compares order-free what the contract says is.
+			c.fail("%s.%s: the wire list %q is uniqueItems, which the contract does not declare a set", tok, fn, w)
+		}
 	}
 	for _, w := range sortedKeys(required) {
 		fn := c.publicOf(r, w)

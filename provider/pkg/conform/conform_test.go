@@ -41,7 +41,8 @@ const spec = `{
       "properties": {"type": {"type": "string"}, "enabled": {"type": "boolean"}},
       "required": ["type", "enabled"]},
     "BodyA": {"allOf": [{"$ref": "#/components/schemas/Body"}, {"type": "object",
-      "properties": {"domain": {"type": "string"}, "mode": {"type": "string", "enum": ["X", "Y"]}, "extra": {"type": "integer"}},
+      "properties": {"domain": {"type": "string"}, "mode": {"type": "string", "enum": ["X", "Y"]}, "extra": {"type": "integer"},
+        "tags": {"type": "array", "items": {"type": "string"}, "uniqueItems": true}},
       "required": ["domain"]}]},
     "BodyB": {"allOf": [{"$ref": "#/components/schemas/Body"}, {"type": "object", "properties": {"text": {"type": "string"}}}]}
   }}
@@ -209,6 +210,10 @@ func TestConformCatches(t *testing.T) {
 		}},
 		{"model required not bound", `the model requires "name"`, func(p *contract.Package) {
 			delete(p.Bindings["dns"].Resources["Thing"].Fields, "name")
+		}},
+		{"engine-served wire set not declared a set", `ARecord.tags: the wire list "tags" is uniqueItems, which the contract does not declare a set`, func(p *contract.Package) {
+			add(t, &p.Modules["dns"].Resources["ARecord"].Fields, "tags", &contract.Field{Type: "list", Items: &contract.Field{Type: "string"}})
+			p.Bindings["dns"].Resources["ARecord"].Runtime = contract.RuntimeEngine
 		}},
 		{"delete query names no parameter", `the delete query parameter "cascade" is not a parameter of the wire's delete`, func(p *contract.Package) {
 			kb := p.Bindings["dns"].Resources["ARecord"]
