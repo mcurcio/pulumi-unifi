@@ -1,4 +1,4 @@
-package gen
+package contract
 
 import (
 	"strings"
@@ -54,8 +54,7 @@ func TestVariantUnionsOnThePinnedSpec(t *testing.T) {
 		t.Errorf("the IPv4 named-protocol default variant admits %d names (ICMP %v, TCP %v); want the ~48 without ICMP", len(vals), vals["ICMP"], vals["TCP"])
 	}
 	n := 0
-	state := &GenState{Pkg: &pkg}
-	forEachTypeSpec(state, func(ts *pschema.TypeSpec) {
+	eachTypeSpec(&pkg, func(ts *pschema.TypeSpec) {
 		walkTypeSpec(ts, func(u *pschema.TypeSpec) {
 			if len(u.OneOf) == 0 {
 				return
@@ -92,50 +91,42 @@ func TestVariantUnionsOnThePinnedSpec(t *testing.T) {
 	}
 }
 
-// TestSharedGetterSplitByVariant: the matching list's read, a get-one whose
-// operationId says "list", is split by variant like every family root read,
-// and each getter returns its variant's type.
-func TestSharedGetterSplitByVariant(t *testing.T) {
-	pkg := publicPinned(t)
-	if _, ok := pkg.Functions["unifi:firewall:getMatchingList"]; ok {
-		t.Error("firewall:getMatchingList is still a shared getter")
-	}
-	for fn, typ := range map[string]string{
-		"unifi:firewall:getIpv4MatchingList": "unifi:firewall:Ipv4MatchingListResult",
-		"unifi:firewall:getIpv6MatchingList": "unifi:firewall:Ipv6MatchingListResult",
-		"unifi:firewall:getPortMatchingList": "unifi:firewall:PortMatchingListResult",
-	} {
-		f, ok := pkg.Functions[fn]
-		if !ok || f.ReturnType == nil || f.ReturnType.TypeSpec == nil || f.ReturnType.TypeSpec.Ref != "#/types/"+typ {
-			t.Errorf("%s: %+v, want it to return %s", fn, f.ReturnType, typ)
+// eachTypeSpec calls fn on every type spec of pkg's properties (resources,
+// functions, types), each walked into its items, map values and union
+// members.
+func eachTypeSpec(pkg *pschema.PackageSpec, fn func(*pschema.TypeSpec)) {
+	props := func(ps map[string]pschema.PropertySpec) {
+		for _, k := range sortedKeys(ps) {
+			p := ps[k]
+			fn(&p.TypeSpec)
 		}
+	}
+	for _, r := range pkg.Resources {
+		props(r.Properties)
+		props(r.InputProperties)
+	}
+	for _, f := range pkg.Functions {
+		if f.Inputs != nil {
+			props(f.Inputs.Properties)
+		}
+		if f.Outputs != nil {
+			props(f.Outputs.Properties)
+		}
+	}
+	for _, ct := range pkg.Types {
+		props(ct.Properties)
 	}
 }
 
-// TestYieldCollidingBases: a family base whose type name equals a variant's
-// ("IP address selector" / "IP Address selector") takes the family suffix;
-// any other collision is an error.
-func TestYieldCollidingBases(t *testing.T) {
-	base := map[string]any{"discriminator": map[string]any{"mapping": map[string]any{"IP_ADDRESS": "#/components/schemas/IP_Address_selector"}}}
-	schemas := map[string]any{"IP_address_selector": base, "IP_Address_selector": map[string]any{}}
-	refs := map[string]string{}
-	used := map[string]string{"IP_address_selector": "IP address selector", "IP_Address_selector": "IP Address selector"}
-	if err := yieldCollidingBases(schemas, used, refs); err != nil {
-		t.Fatal(err)
+// walkTypeSpec calls fn on ts and on every type spec nested in it.
+func walkTypeSpec(ts *pschema.TypeSpec, fn func(*pschema.TypeSpec)) {
+	if ts == nil {
+		return
 	}
-	if _, ok := schemas["IP_address_selector"+familySuffix]; !ok || refs[schemaRefPrefix+"IP address selector"] != schemaRefPrefix+"IP_address_selector"+familySuffix {
-		t.Errorf("schemas %v refs %v: want the base renamed", sortedKeys(schemas), refs)
+	fn(ts)
+	walkTypeSpec(ts.Items, fn)
+	walkTypeSpec(ts.AdditionalProperties, fn)
+	for i := range ts.OneOf {
+		walkTypeSpec(&ts.OneOf[i], fn)
 	}
-	if err := yieldCollidingBases(map[string]any{"A_b": map[string]any{}, "A_B": map[string]any{}}, map[string]string{}, map[string]string{}); err == nil {
-		t.Error("a collision of two plain schemas passed")
-	}
-}
-
-func contains(ss []string, s string) bool {
-	for _, x := range ss {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }

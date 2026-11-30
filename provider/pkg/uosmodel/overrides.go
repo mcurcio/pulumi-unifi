@@ -1,7 +1,8 @@
 // Package uosmodel holds the committed editorial facts about the kinds taken
 // from the UniFi OS Server model (kinds.yaml) and the model-backed checks; its
-// gen subpackage merges those kinds into the stage schema
-// (docs/design/private-binding.md, docs/design/public-surface.md section 6.1).
+// gen subpackage builds those kinds from the model, served or not, and checks
+// them (docs/design/private-binding.md, docs/design/public-surface.md section
+// 6.1). The served kinds' public API is the contract's.
 package uosmodel
 
 import (
@@ -47,6 +48,19 @@ type Overrides struct {
 	NotReturned []FieldList `yaml:"notReturned"`
 	NotSecret   []FieldList `yaml:"notSecret"`
 	Rename      []Rename    `yaml:"rename"`
+	// Descriptions are the model kinds' descriptions, our own text (the
+	// model carries none), for the model-side generator (gen).
+	Descriptions Descriptions `yaml:"descriptions"`
+}
+
+// Descriptions describe the model kinds in domain terms, by stage token.
+type Descriptions struct {
+	// SiteID describes every resource's siteId input.
+	SiteID string `yaml:"siteId"`
+	// Resources by stage token.
+	Resources map[string]string `yaml:"resources"`
+	// Properties by "<stage token>.<property>".
+	Properties map[string]string `yaml:"properties"`
 }
 
 // Ref names a kind of the model.

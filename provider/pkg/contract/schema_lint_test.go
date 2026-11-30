@@ -1,65 +1,12 @@
-package gen
+package contract
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
 	"testing"
-
-	pschema "github.com/pulumi/pulumi/pkg/v3/codegen/schema"
-
-	"github.com/mcurcio/pulumi-unifi/provider/pkg/contract"
 )
-
-// loadGoldenSchema is the one schema as the contract emits it (contract/ +
-// bindings/, the committed public API, with the descriptions it borrows
-// from the pinned spec): what make generate writes and the plugin serves
-// (docs/design/contract-first.md §8 step 2). The lints read the contract,
-// not a generator run.
-func loadGoldenSchema(t *testing.T) pschema.PackageSpec {
-	t.Helper()
-	specBytes, err := os.ReadFile(findSpec(t))
-	if err != nil {
-		t.Fatalf("read spec: %v", err)
-	}
-	root := repoRootDir(t)
-	p, err := contract.Load(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	docs, err := p.ResolveDocs(specBytes)
-	if err != nil {
-		t.Fatal(err)
-	}
-	pkg, err := p.Schema(docs)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return pkg
-}
-
-// repoRootDir walks up from the working directory to the repository root
-// (the directory holding contract/provider.yaml).
-func repoRootDir(t *testing.T) string {
-	t.Helper()
-	dir, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for {
-		if _, err := os.Stat(filepath.Join(dir, "contract", "provider.yaml")); err == nil {
-			return dir
-		}
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			t.Fatal("contract/provider.yaml not found walking up from the working directory")
-		}
-		dir = parent
-	}
-}
 
 // The allowed module set and the secret/immutable guarantee lists are NOT
 // hard-coded here: they are declared once in docs/api-standards.yaml (the single
@@ -95,8 +42,13 @@ func tokenModuleVersion(tok string) string {
 	return parts[1]
 }
 
-// tokenShortName (segment after the last ":") is defined in pass_discriminator.go
-// and reused here for the token-grammar and enum checks.
+// tokenShortName is the segment after a token's last ":".
+func tokenShortName(tok string) string {
+	if i := strings.LastIndex(tok, ":"); i >= 0 {
+		return tok[i+1:]
+	}
+	return tok
+}
 
 // TestContractLint loads the committed golden schema and runs each named
 // convention check as a subtest. Reads cmd/pulumi-resource-unifi/schema.json; no
@@ -206,16 +158,6 @@ func TestContractLint(t *testing.T) {
 	t.Run("ImmutableInputs", func(t *testing.T) {
 		for _, v := range immutableInputViolations(pkg, inv.Guarantees.ImmutableInputs) {
 			t.Error(v)
-		}
-	})
-
-	// 7. NoExcludedResourceLeaked — no token dropped via mappings.yaml
-	// excludeResources reappears in the golden's resources.
-	t.Run("NoExcludedResourceLeaked", func(t *testing.T) {
-		for _, tok := range mappingExcludeResources() {
-			if _, present := pkg.Resources[tok]; present {
-				t.Errorf("excluded resource token %q leaked into the golden's resources", tok)
-			}
 		}
 	})
 

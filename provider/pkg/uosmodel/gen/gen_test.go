@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	pschema "github.com/pulumi/pulumi/pkg/v3/codegen/schema"
 
+	"github.com/mcurcio/pulumi-unifi/provider/pkg/contract"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/engine"
 	officialgen "github.com/mcurcio/pulumi-unifi/provider/pkg/gen"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/kind"
@@ -16,9 +18,8 @@ import (
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/uosmodel"
 )
 
-// golden is the spec stage (the legacy names the model kinds are merged
-// into), generated in-process from the pinned spec.
-func golden(t *testing.T) []byte {
+// pinnedSpec is the pinned spec's bytes.
+func pinnedSpec(t *testing.T) []byte {
 	t.Helper()
 	p, err := uos.FindRepoFile("openapi/" + officialgen.SpecFileName())
 	if err != nil {
@@ -28,11 +29,33 @@ func golden(t *testing.T) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pkg, _, _, err := officialgen.Stage(b)
+	return b
+}
+
+// loadContract is the committed contract.
+func loadContract(t *testing.T) *contract.Package {
+	t.Helper()
+	cp, err := uos.FindRepoFile("contract/provider.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := officialgen.MarshalSchemaJSON(pkg)
+	p, err := contract.Load(filepath.Dir(filepath.Dir(cp)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// golden is the base the model kinds are merged into: the one schema the
+// contract emits (with the descriptions it borrows from the pinned spec).
+func golden(t *testing.T) []byte {
+	t.Helper()
+	p := loadContract(t)
+	docs, err := p.ResolveDocs(pinnedSpec(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := p.Emit(docs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,15 +64,15 @@ func golden(t *testing.T) []byte {
 
 func raw(s string) json.RawMessage { return json.RawMessage(s) }
 
-// The synthetic kinds have no mappings.yaml description; the real ones must.
+// The synthetic kinds have no kinds.yaml description; the real ones must.
 func init() {
 	real := describeResource
-	describeResource = func(tok string) (string, bool) {
-		if d, ok := real(tok); ok {
+	describeResource = func(o *uosmodel.Overrides, tok string) (string, bool) {
+		if d, ok := real(o, tok); ok {
 			return d, true
 		}
 		switch tok {
-		case "Widget", "Gadget", "Crew", "SettingTick", "Rule6", "Thing":
+		case "Widget", "Gadget", "Crew", "SettingTick", "Rule6", "Thing", "AclRuleIpv6":
 			return "A synthetic " + tok + ".", true
 		}
 		return "", false

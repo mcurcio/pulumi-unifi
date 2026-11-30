@@ -1,12 +1,12 @@
-package gen
+package contract
 
 import (
+	"fmt"
+	"sort"
 	"strings"
 	"testing"
 
 	pschema "github.com/pulumi/pulumi/pkg/v3/codegen/schema"
-
-	"github.com/mcurcio/pulumi-unifi/provider/pkg/contract"
 )
 
 // TestCheckPropertyNamesFindsDigitNames: a property name with no ASCII
@@ -31,7 +31,7 @@ func TestCheckPropertyNamesFindsDigitNames(t *testing.T) {
 // ones).
 func TestPropertyNamesOnThePinnedSpec(t *testing.T) {
 	pkg := loadGoldenSchema(t)
-	cp, err := contract.Load(repoRootDir(t))
+	cp, err := Load(repoRoot(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,21 +80,39 @@ func TestPropertyNamesOnThePinnedSpec(t *testing.T) {
 	}
 }
 
-// TestUnitWords: R6 for units turns a unit symbol into one Pascal word, and
-// only a whole one.
-func TestUnitWords(t *testing.T) {
-	for in, want := range map[string]string{
-		"frequencyGHz":                     "frequencyGhz",
-		"band5GHzRssiThreshold":            "band5GhzRssiThreshold",
-		"channelWidthMHz":                  "channelWidthMhz",
-		"dataUsageLimitMBytes":             "dataUsageLimitMegabytes",
-		"dtimPeriodByFrequencyGHzOverride": "dtimPeriodByFrequencyGhzOverride",
-		"maxSpeedMbps":                     "maxSpeedMbps",
-		"GHzX":                             "GhzX",
-		"someGHzzz":                        "someGHzzz", // the head of a longer word
-	} {
-		if got := unitWords(in); got != want {
-			t.Errorf("unitWords(%q) = %q, want %q", in, got, want)
+// checkPropertyNames fails on a property name with no ASCII letter (Pulumi
+// refuses one; the wire spells some with digits alone).
+func checkPropertyNames(pkg *pschema.PackageSpec) error {
+	var bad []string
+	check := func(owner string, ps map[string]pschema.PropertySpec) {
+		for k := range ps {
+			if !strings.ContainsFunc(k, func(r rune) bool { return r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' }) {
+				bad = append(bad, owner+"."+k)
+			}
 		}
 	}
+	check("config", pkg.Config.Variables)
+	if pkg.Provider != nil {
+		check("provider", pkg.Provider.InputProperties)
+	}
+	for tok, t := range pkg.Types {
+		check(tok, t.Properties)
+	}
+	for tok, r := range pkg.Resources {
+		check(tok, r.Properties)
+		check(tok, r.InputProperties)
+	}
+	for tok, f := range pkg.Functions {
+		if f.Inputs != nil {
+			check(tok, f.Inputs.Properties)
+		}
+		if f.Outputs != nil {
+			check(tok, f.Outputs.Properties)
+		}
+	}
+	if len(bad) == 0 {
+		return nil
+	}
+	sort.Strings(bad)
+	return fmt.Errorf("public-surface: property names with no ASCII letter (name them in bindings/<module>.yaml propertyNames): %s", strings.Join(bad, ", "))
 }

@@ -13,12 +13,13 @@ import (
 	pschema "github.com/pulumi/pulumi/pkg/v3/codegen/schema"
 
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/engine"
+	officialgen "github.com/mcurcio/pulumi-unifi/provider/pkg/gen"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/kind"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/uosmodel"
 )
 
 // slice2Model is synthModel plus a discriminated twin ("acl-rules", whose
-// official tokens in the real golden are AclRuleIpv4/AclRuleMac), a classic
+// official tokens are AclRuleIpv4/AclRuleMac), a classic
 // collection and a classic settings section.
 func slice2Model() *kind.Model {
 	m := synthModel()
@@ -197,29 +198,28 @@ func TestSlice2GenRejects(t *testing.T) {
 	}
 }
 
-// The committed kinds.yaml's officialVariants match the committed golden:
-// AclRuleIpv4/AclRuleMac pin IPV4/MAC. If the official API gains IPV6 (a new
-// golden token with that const), this fails, and the variant kind moves to
-// the official API (G-Q4 variant exception, rule 3).
-func TestTwinVariantsMatchTheGolden(t *testing.T) {
-	g := golden(t)
+// The committed kinds.yaml's officialVariants match the pinned spec: the ACL
+// rule collection offers IPV4 and MAC. If the official API gains IPV6 (a new
+// variant in the create body's mapping), this fails, and the variant kind
+// moves to the official API (G-Q4 variant exception, rule 3).
+func TestTwinVariantsMatchTheSpec(t *testing.T) {
 	o, err := uosmodel.Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := CheckTwinVariants(o, g); err != nil {
+	p := loadContract(t)
+	spec, err := officialgen.ConformanceSpec(pinnedSpec(t))
+	if err != nil {
 		t.Fatal(err)
 	}
-	// A synthetic golden whose official API also serves IPV6 fails.
-	var spec map[string]any
-	if err := json.Unmarshal(g, &spec); err != nil {
+	if err := CheckTwinVariants(o, p, spec); err != nil {
 		t.Fatal(err)
 	}
-	res := spec["resources"].(map[string]any)
-	mac := res["unifi:sites/v1:AclRuleMac"].(map[string]any)
-	mac["inputProperties"].(map[string]any)["type"].(map[string]any)["const"] = "IPV6"
-	b, _ := json.Marshal(spec)
-	if err := CheckTwinVariants(o, b); err == nil || !strings.Contains(err.Error(), "now serves type=IPV6") {
-		t.Errorf("an official IPV6 variant must fail gen: %v", err)
+	// A spec whose official API also serves IPV6 fails.
+	kb := p.Bindings["acl"].Resources["Ipv4Rule"]
+	body := spec.Paths.Value(kb.Collection).Post.RequestBody.Value.Content.Get("application/json").Schema.Value
+	body.Discriminator.Mapping["IPV6"] = body.Discriminator.Mapping["IPV4"]
+	if err := CheckTwinVariants(o, p, spec); err == nil || !strings.Contains(err.Error(), "now serves type=IPV6") {
+		t.Errorf("an official IPV6 variant must fail: %v", err)
 	}
 }

@@ -1,4 +1,4 @@
-package gen
+package contract
 
 import (
 	"fmt"
@@ -9,8 +9,6 @@ import (
 
 	pschema "github.com/pulumi/pulumi/pkg/v3/codegen/schema"
 	"gopkg.in/yaml.v3"
-
-	"github.com/mcurcio/pulumi-unifi/provider/pkg/contract"
 )
 
 // standardsInventoryPath is the committed machine-checked contract inventory,
@@ -50,7 +48,7 @@ type standardsGuarantees struct {
 // an empty inventory is a hard failure.
 func loadStandardsInventory(t *testing.T) standardsInventory {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(repoRootDir(t), standardsInventoryPath))
+	b, err := os.ReadFile(filepath.Join(repoRoot(t), standardsInventoryPath))
 	if err != nil {
 		t.Fatalf("read standards inventory %s: %v", standardsInventoryPath, err)
 	}
@@ -197,49 +195,71 @@ func secretPropertiesPipelineMismatch(declared, pipeline map[string][]string) []
 	return out
 }
 
-// secretConfigPipelineMismatch cross-checks the yaml-declared guarantees.secretConfig
-// against the pipeline source (gen.SecretConfigKeys, reading packagespec.go's
-// configKeys) in BOTH directions. Without this reverse binding, DELETING a config
-// name from guarantees.secretConfig would make the check vacuously pass while the
-// pipeline still ships it secret (or, worse, stops flagging a config that must be
-// secret). A declared name the pipeline does not mark secret, or a pipeline-secret
-// config the declaration omits, is reported.
-func secretConfigPipelineMismatch(inv standardsInventory) []string {
+// secretConfigMismatch cross-checks the yaml-declared guarantees.secretConfig
+// against the schema the contract emits (its secret config variables) in
+// BOTH directions. Without this reverse binding, DELETING a config name from
+// guarantees.secretConfig would make the check vacuously pass while the
+// schema still ships it secret.
+func secretConfigMismatch(inv standardsInventory, pkg pschema.PackageSpec) []string {
 	declared := namesSet(inv.Guarantees.SecretConfig)
-	pipeline := namesSet(SecretConfigKeys())
-	var out []string
-	for name := range declared {
-		if !pipeline[name] {
-			out = append(out, fmt.Sprintf("%s declares config %q secret which the pipeline (configKeys) does not mark secret", standardsInventoryPath, name))
+	emitted := map[string]bool{}
+	for name, v := range pkg.Config.Variables {
+		if v.Secret {
+			emitted[name] = true
 		}
 	}
-	for name := range pipeline {
+	var out []string
+	for name := range declared {
+		if !emitted[name] {
+			out = append(out, fmt.Sprintf("%s declares config %q secret which the contract does not mark secret", standardsInventoryPath, name))
+		}
+	}
+	for name := range emitted {
 		if !declared[name] {
-			out = append(out, fmt.Sprintf("pipeline (configKeys) marks config %q secret but %s does not declare it in guarantees.secretConfig", name, standardsInventoryPath))
+			out = append(out, fmt.Sprintf("the contract marks config %q secret but %s does not declare it in guarantees.secretConfig", name, standardsInventoryPath))
 		}
 	}
 	sort.Strings(out)
 	return out
 }
 
-// immutableInputsPipelineMismatch cross-checks the yaml-declared
-// guarantees.immutableInputs against the pipeline source (immutableFieldPins, from
-// mappings.yaml) in BOTH directions. Without this reverse binding, DELETING a name
-// from guarantees.immutableInputs would stop checking it with no signal, even
-// though the pipeline still pins it replaceOnChanges. A declared name the pipeline
-// does not pin, or a pipeline pin the declaration omits, is reported.
-func immutableInputsPipelineMismatch(inv standardsInventory) []string {
+// immutableInputsMismatch cross-checks the yaml-declared
+// guarantees.immutableInputs against the schema the contract emits in BOTH
+// directions: the names declared are exactly the inputs that every resource
+// carrying one marks replaceOnChanges, among the inputs more than one
+// resource carries and that are not a variant's constant (a resource's own
+// identity field and a variant's discriminator are their own facts, not a
+// guarantee across the API). Without the reverse binding, DELETING a name
+// from guarantees.immutableInputs would stop checking it with no signal.
+func immutableInputsMismatch(inv standardsInventory, pkg pschema.PackageSpec) []string {
 	declared := namesSet(inv.Guarantees.ImmutableInputs)
-	pipeline := namesSet(immutableFieldPins())
-	var out []string
-	for name := range declared {
-		if !pipeline[name] {
-			out = append(out, fmt.Sprintf("%s declares immutable input %q which the pipeline (immutableFieldPins/mappings.yaml) does not pin", standardsInventoryPath, name))
+	carriers, replaced, consts := map[string]int{}, map[string]int{}, map[string]int{}
+	for _, r := range pkg.Resources {
+		for name, p := range r.InputProperties {
+			carriers[name]++
+			if p.ReplaceOnChanges {
+				replaced[name]++
+			}
+			if p.Const != nil {
+				consts[name]++
+			}
 		}
 	}
-	for name := range pipeline {
+	emitted := map[string]bool{}
+	for name, n := range carriers {
+		if n > 1 && replaced[name] == n && consts[name] < n {
+			emitted[name] = true
+		}
+	}
+	var out []string
+	for name := range declared {
+		if !emitted[name] {
+			out = append(out, fmt.Sprintf("%s declares immutable input %q which not every resource carrying it marks replaceOnChanges", standardsInventoryPath, name))
+		}
+	}
+	for name := range emitted {
 		if !declared[name] {
-			out = append(out, fmt.Sprintf("pipeline (immutableFieldPins/mappings.yaml) pins immutable input %q but %s does not declare it in guarantees.immutableInputs", name, standardsInventoryPath))
+			out = append(out, fmt.Sprintf("every resource carrying input %q marks it replaceOnChanges, but %s does not declare it in guarantees.immutableInputs", name, standardsInventoryPath))
 		}
 	}
 	sort.Strings(out)
@@ -281,17 +301,17 @@ func TestStandardsInventoryMatchesGolden(t *testing.T) {
 		declared := inv.moduleSet()
 		golden := modulesInGolden(pkg)
 		// The schema is the contract's: every kind, the model kinds' too. The
-		// lint's closed module list (contract.ModuleWords) is the inventory's.
+		// lint's closed module list (ModuleWords) is the inventory's.
 		closed := map[string]bool{}
-		for m := range contract.ModuleWords {
+		for m := range ModuleWords {
 			closed[m] = true
 			if !declared[m] {
-				t.Errorf("the lint's closed module list (contract.ModuleWords) has %q, which %s does not", m, standardsInventoryPath)
+				t.Errorf("the lint's closed module list (ModuleWords) has %q, which %s does not", m, standardsInventoryPath)
 			}
 		}
 		for m := range declared {
 			if !closed[m] {
-				t.Errorf("%s lists module %q, which the lint's closed module list (contract.ModuleWords) does not", standardsInventoryPath, m)
+				t.Errorf("%s lists module %q, which the lint's closed module list (ModuleWords) does not", standardsInventoryPath, m)
 			}
 		}
 		for mv := range golden {
@@ -340,20 +360,20 @@ func TestStandardsInventoryMatchesGolden(t *testing.T) {
 		}
 	})
 
-	// (2c) secretConfig BIJECTION against the pipeline source (configKeys), so
-	// deleting a guarantees.secretConfig entry cannot vacuously pass while the
-	// pipeline still marks the config secret.
-	t.Run("SecretConfigMatchesPipeline", func(t *testing.T) {
-		for _, v := range secretConfigPipelineMismatch(inv) {
+	// (2c) secretConfig BIJECTION against the contract, so deleting a
+	// guarantees.secretConfig entry cannot vacuously pass while the schema
+	// still marks the config secret.
+	t.Run("SecretConfigMatchesContract", func(t *testing.T) {
+		for _, v := range secretConfigMismatch(inv, pkg) {
 			t.Error(v)
 		}
 	})
 
-	// (2d) immutableInputs BIJECTION against the pipeline source
-	// (immutableFieldPins/mappings.yaml), so deleting a guarantees.immutableInputs
-	// entry cannot vacuously pass while the pipeline still pins it replaceOnChanges.
-	t.Run("ImmutableInputsMatchPipeline", func(t *testing.T) {
-		for _, v := range immutableInputsPipelineMismatch(inv) {
+	// (2d) immutableInputs BIJECTION against the contract, so deleting a
+	// guarantees.immutableInputs entry cannot vacuously pass while the schema
+	// still marks it replaceOnChanges.
+	t.Run("ImmutableInputsMatchContract", func(t *testing.T) {
+		for _, v := range immutableInputsMismatch(inv, pkg) {
 			t.Error(v)
 		}
 	})

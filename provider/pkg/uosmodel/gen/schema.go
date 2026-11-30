@@ -8,15 +8,17 @@ import (
 	pschema "github.com/pulumi/pulumi/pkg/v3/codegen/schema"
 
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/engine"
-	officialgen "github.com/mcurcio/pulumi-unifi/provider/pkg/gen"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/kind"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/uosmodel"
 )
 
 // describeResource is the domain-terms description of a model kind, by its
-// stage name (mappings.yaml descriptions.resources). Tests of synthetic kinds
+// stage name (kinds.yaml descriptions.resources). Tests of synthetic kinds
 // replace it.
-var describeResource = officialgen.ResourceDescription
+var describeResource = func(o *uosmodel.Overrides, tok string) (string, bool) {
+	d, ok := o.Descriptions.Resources[tok]
+	return d, ok && d != ""
+}
 
 // resource builds the Pulumi resource spec of one kind.
 func (g *generator) resource(e uosmodel.Expose, k *engine.Kind) (pschema.ResourceSpec, error) {
@@ -24,12 +26,12 @@ func (g *generator) resource(e uosmodel.Expose, k *engine.Kind) (pschema.Resourc
 	for _, p := range k.NaturalKey {
 		keys = append(keys, "`"+propPath(k, p)+"`")
 	}
-	// The description is in domain terms (mappings.yaml descriptions.resources,
+	// The description is in domain terms (kinds.yaml descriptions.resources,
 	// keyed by the stage name); gen adds the shared paragraphs
 	// (docs/design/public-surface.md §6.6). Nothing names the backend.
-	what, ok := describeResource(e.Token)
+	what, ok := describeResource(g.o, e.Token)
 	if !ok {
-		return pschema.ResourceSpec{}, fmt.Errorf("%s: no descriptions.resources entry for %s in mappings.yaml (every resource is described in domain terms)", e.Ref, e.Token)
+		return pschema.ResourceSpec{}, fmt.Errorf("%s: no descriptions.resources entry for %s in kinds.yaml (every resource is described in domain terms)", e.Ref, e.Token)
 	}
 	desc := what + "\n\nImport it by its id or by its natural key (" + strings.Join(keys, ", ") + "). " +
 		"A managed property removed from the program is reset to its default on the next update."
@@ -72,9 +74,7 @@ func (g *generator) resource(e uosmodel.Expose, k *engine.Kind) (pschema.Resourc
 	// docs/design/public-surface.md §4, I6): optional, the provider's site by
 	// default, resolved by the one site resolver; a change is a replacement.
 	site := pschema.PropertySpec{TypeSpec: pschema.TypeSpec{Type: "string"}, ReplaceOnChanges: true}
-	if d, ok := officialgen.InputDescription(engine.PropSiteID); ok {
-		site.Description = d
-	}
+	site.Description = g.o.Descriptions.SiteID
 	res.InputProperties[engine.PropSiteID] = site
 	sort.Strings(res.RequiredInputs)
 	return res, nil
@@ -102,7 +102,7 @@ func (g *generator) prop(tok string, f *engine.Field, path string) (pschema.Prop
 		return pschema.PropertySpec{}, err
 	}
 	d := describe(f)
-	if what, ok := officialgen.PropertyDescription(tok, f.Property); ok {
+	if what, ok := g.o.Descriptions.Properties[tok+"."+f.Property]; ok {
 		d = strings.TrimSpace(what + " " + d)
 	}
 	ps := pschema.PropertySpec{TypeSpec: ts, Description: d, Secret: f.Secret}

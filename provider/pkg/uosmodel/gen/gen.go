@@ -1,10 +1,12 @@
-// Package gen merges the model kinds into the spec stage (docs/design/
-// private-binding.md §5, §S2.7, §S2.8; docs/design/public-surface.md §7): the
-// extracted model + kinds.yaml + the spec stage schema → the stage schema with
-// the model kinds' resources and types, and surface.json (the engine's kind
-// table: every engine-served kind, tagged with the backend that serves it).
-// provider/pkg/unified then names the whole schema publicly. The model is
-// required (there is one build); both outputs are gitignored build artifacts.
+// Package gen is the model-side generator (docs/design/private-binding.md §5,
+// §S2.7, §S2.8; docs/design/public-surface.md §7): the extracted model +
+// kinds.yaml → each exposed model kind's stage resource and types, merged into
+// a base schema, and its engine Kind. It builds and checks every exposed kind,
+// served or not (acl:Ipv6Rule is built and not served), and checks the G-Q4
+// variant exception against the pinned spec (CheckTwinVariants). The served
+// kinds' public API and surface are the contract's (contract/, bindings/,
+// provider/pkg/contract), never this package's output, which is not written
+// anywhere (tests and make model-check only).
 package gen
 
 import (
@@ -16,10 +18,11 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/getkin/kin-openapi/openapi3"
 	pschema "github.com/pulumi/pulumi/pkg/v3/codegen/schema"
 
+	"github.com/mcurcio/pulumi-unifi/provider/pkg/contract"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/engine"
-	officialgen "github.com/mcurcio/pulumi-unifi/provider/pkg/gen"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/kind"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/uosmodel"
 )
@@ -52,27 +55,6 @@ const StageTokenPrefix = "unifi:network:"
 // StageToken is a model kind's stage token for its kinds.yaml token.
 func StageToken(t string) string { return StageTokenPrefix + t }
 
-// officialKinds are the official engine-served kinds, sorted by token: each
-// mappings.yaml `singletons:` entry as Kind data (a singleton keyed by its
-// site whose one field, the PUT body's list of ids, has its merge strategy).
-// provider/pkg/gen builds the same entries' schema (pass_singletons.go).
-func officialKinds() []*engine.Kind {
-	out := []*engine.Kind{}
-	for _, sg := range officialgen.Singletons() {
-		// A public name other than the wire's keeps the wire-derived name
-		// readable from state (a former name, as a kinds.yaml rename does).
-		var legacy []string
-		if pub := sg.PublicProperty(); pub != sg.Property {
-			legacy = []string{sg.Property}
-		}
-		out = append(out, &engine.Kind{Token: sg.Token, API: engine.APIOfficial,
-			Shape: engine.ShapeSingleton, KeyedBySite: true, ItemPath: sg.Path, ItemGet: true,
-			Fields: map[string]*engine.Field{sg.Property: {Wire: sg.Property, Property: sg.PublicProperty(), Type: kind.TypeArray,
-				Items: &engine.Field{Type: kind.TypeString}, Required: true, Merge: sg.Merge, Legacy: legacy}}})
-	}
-	return out
-}
-
 // MarshalSurface writes surface.json canonically (kinds sorted by token).
 func MarshalSurface(s *engine.Surface) ([]byte, error) {
 	sort.SliceStable(s.Kinds, func(i, j int) bool { return s.Kinds[i].Token < s.Kinds[j].Token })
@@ -83,16 +65,14 @@ func MarshalSurface(s *engine.Surface) ([]byte, error) {
 	return kind.CanonicalJSON(raw)
 }
 
-// Generate merges the model kinds into the spec stage (golden: the stage
-// schema). The model is required: there is no build without it.
+// Generate merges the model kinds into the base schema (golden: the one
+// schema the contract emits, whose entries it leaves as they are). The model
+// is required: there is no build without it.
 func Generate(m *kind.Model, o *uosmodel.Overrides, golden []byte) (*Output, error) {
 	if m == nil {
 		return nil, errors.New("model gen: no model (the pinned UniFi OS Server model is required)")
 	}
 	if err := o.Resolve(m); err != nil {
-		return nil, err
-	}
-	if err := CheckTwinVariants(o, golden); err != nil {
 		return nil, err
 	}
 	var spec pschema.PackageSpec
@@ -136,7 +116,7 @@ func Generate(m *kind.Model, o *uosmodel.Overrides, golden []byte) (*Output, err
 		}
 		spec.Types[name] = t
 	}
-	sb, err := officialgen.MarshalSchemaJSON(spec)
+	sb, err := contract.MarshalSchema(spec)
 	if err != nil {
 		return nil, err
 	}
@@ -144,7 +124,6 @@ func Generate(m *kind.Model, o *uosmodel.Overrides, golden []byte) (*Output, err
 	for _, k := range surf.Kinds {
 		out.Tokens = append(out.Tokens, "resource:"+k.Token)
 	}
-	surf.Kinds = append(surf.Kinds, officialKinds()...)
 	if out.Surface, err = MarshalSurface(surf); err != nil {
 		return nil, err
 	}
@@ -202,49 +181,61 @@ func leadingInt(s string) int {
 }
 
 // CheckTwinVariants checks each official twin's officialVariants against the
-// golden: the discriminator consts of its official tokens must be exactly the
-// listed values. So a new official variant (an official IPV6 ACL rule) fails
-// generation, and the variant exception moves to the official API
-// (private-binding.md §S2.7, rule 3 of the exception).
-func CheckTwinVariants(o *uosmodel.Overrides, golden []byte) error {
-	var spec pschema.PackageSpec
-	if err := json.Unmarshal(golden, &spec); err != nil {
-		return fmt.Errorf("parsing the golden schema: %w", err)
+// pinned spec: the variants the wire's create body offers on the collection
+// of the twin's official resources (each named by the stage token the
+// contract keeps as its resource's alias) are exactly the listed values. So
+// a new official variant (an official IPV6 ACL rule) fails, and the variant
+// exception moves to the official API (private-binding.md §S2.7, rule 3 of
+// the exception). The contract's own variants are conformance's
+// (make conform).
+func CheckTwinVariants(o *uosmodel.Overrides, p *contract.Package, spec *openapi3.T) error {
+	owner := map[string][2]string{} // alias → module, resource
+	for mn, m := range p.Modules {
+		for rn, r := range m.Resources {
+			for _, a := range r.Aliases {
+				owner[a] = [2]string{mn, rn}
+			}
+		}
 	}
 	var errs []string
 	for _, t := range o.OfficialTwins {
 		if t.OfficialVariants == nil {
 			continue
 		}
-		prop := lowerCamel(t.OfficialVariants.Field)
 		got := map[string]bool{}
 		for _, tok := range t.Official {
-			name := strings.TrimPrefix(tok, "resource:")
-			r, ok := spec.Resources[name]
+			mr, ok := owner[strings.TrimPrefix(tok, "resource:")]
 			if !ok {
-				errs = append(errs, fmt.Sprintf("officialTwins %s: %s is not a golden resource", t.Ref, tok))
+				errs = append(errs, fmt.Sprintf("officialTwins %s: %s is no contract resource's alias", t.Ref, tok))
 				continue
 			}
-			c, _ := r.InputProperties[prop].Const.(string)
-			if c == "" {
-				errs = append(errs, fmt.Sprintf("officialTwins %s: %s has no %s discriminator const", t.Ref, tok, prop))
+			kb := p.Bindings[mr[0]].Resources[mr[1]]
+			if kb == nil || kb.Variant == nil || kb.Variant.Field != t.OfficialVariants.Field {
+				errs = append(errs, fmt.Sprintf("officialTwins %s: %s:%s pins no %s variant", t.Ref, mr[0], mr[1], t.OfficialVariants.Field))
 				continue
 			}
-			got[c] = true
+			offered, err := offeredVariants(spec, kb.Collection)
+			if err != nil {
+				errs = append(errs, fmt.Sprintf("officialTwins %s: %v", t.Ref, err))
+				continue
+			}
+			for _, v := range offered {
+				got[v] = true
+			}
 		}
 		want := map[string]bool{}
 		for _, v := range t.OfficialVariants.Values {
 			want[v] = true
 		}
-		for c := range got {
+		for _, c := range sortedTrue(got) {
 			if !want[c] {
 				errs = append(errs, fmt.Sprintf("officialTwins %s: the official API now serves %s=%s, which officialVariants does not list; "+
-					"a private variant of that value must move to the official token (G-Q4 variant exception)", t.Ref, t.OfficialVariants.Field, c))
+					"a private variant of that value must move to the official API (G-Q4 variant exception)", t.Ref, t.OfficialVariants.Field, c))
 			}
 		}
-		for v := range want {
+		for _, v := range sortedTrue(want) {
 			if !got[v] {
-				errs = append(errs, fmt.Sprintf("officialTwins %s: officialVariants lists %s=%s, but no official token serves it", t.Ref, t.OfficialVariants.Field, v))
+				errs = append(errs, fmt.Sprintf("officialTwins %s: officialVariants lists %s=%s, but the official API offers no such variant", t.Ref, t.OfficialVariants.Field, v))
 			}
 		}
 	}
@@ -253,6 +244,36 @@ func CheckTwinVariants(o *uosmodel.Overrides, golden []byte) error {
 		return errors.New("model gen:\n  " + strings.Join(errs, "\n  "))
 	}
 	return nil
+}
+
+// offeredVariants are the discriminator values a collection's create body
+// maps to a variant.
+func offeredVariants(spec *openapi3.T, collection string) ([]string, error) {
+	pi := spec.Paths.Value(collection)
+	if pi == nil || pi.Post == nil || pi.Post.RequestBody == nil || pi.Post.RequestBody.Value == nil {
+		return nil, fmt.Errorf("the spec has no create on %s", collection)
+	}
+	mt := pi.Post.RequestBody.Value.Content.Get("application/json")
+	if mt == nil || mt.Schema == nil || mt.Schema.Value == nil || mt.Schema.Value.Discriminator == nil {
+		return nil, fmt.Errorf("the create body on %s has no discriminator", collection)
+	}
+	var out []string
+	for v := range mt.Schema.Value.Discriminator.Mapping {
+		out = append(out, v)
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
+func sortedTrue(m map[string]bool) []string {
+	var out []string
+	for k, ok := range m {
+		if ok {
+			out = append(out, k)
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 type generator struct {

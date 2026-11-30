@@ -28,7 +28,9 @@ func TestLayerBoundaries(t *testing.T) {
 		{"../binding/internal/netapp", []string{"github.com/pulumi/", mod + "engine", mod + "dispatch"}},
 		{"../controller", []string{"github.com/pulumi/", mod + "engine", mod + "binding", mod + "dispatch"}},
 		{"../dispatch", []string{"net/http", mod + "gen", mod + "uosmodel"}},
-		{"../gen", []string{mod + "engine", mod + "binding", mod + "controller", mod + "dispatch"}},
+		// The spec reader knows the pinned spec only (contract-first.md §8
+		// step 5): no runtime layer, no contract.
+		{"../gen", []string{mod + "engine", mod + "binding", mod + "controller", mod + "dispatch", mod + "contract", mod + "unified", mod + "provider"}},
 		{"../uosmodel/gen", []string{mod + "binding", mod + "controller", mod + "dispatch"}},
 		{"../unified", []string{mod + "binding", mod + "controller", mod + "dispatch", mod + "provider"}},
 		// The contract outlives the generator (contract-first.md §8 step 5):
@@ -64,6 +66,45 @@ func TestLayerBoundaries(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// secondRuntime is the import prefix of the runtime and the stage generator
+// the engine replaced (pulumi-provider-framework, pulschema).
+const secondRuntime = "github.com/cloudy-sky-software/"
+
+// TestOneRuntime (docs/design/contract-first.md §8 step 5): nothing in the
+// provider module, tests included, imports a second runtime or the stage
+// generator it ran on, and go.mod requires neither. The engine is the only
+// lifecycle and the contract the only author of the schema.
+func TestOneRuntime(t *testing.T) {
+	root := filepath.Join("..", "..")
+	gomod, err := os.ReadFile(filepath.Join(root, "go.mod"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(gomod), secondRuntime) {
+		t.Errorf("go.mod requires a module under %s", secondRuntime)
+	}
+	n := 0
+	err = filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") {
+			return err
+		}
+		af, err := parser.ParseFile(token.NewFileSet(), p, nil, parser.ImportsOnly)
+		if err != nil {
+			return err
+		}
+		n++
+		for _, imp := range af.Imports {
+			if strings.HasPrefix(strings.Trim(imp.Path.Value, `"`), secondRuntime) {
+				t.Errorf("%s imports %s: there is one runtime", p, imp.Path.Value)
+			}
+		}
+		return nil
+	})
+	if err != nil || n < 100 {
+		t.Fatalf("walked %d sources: %v", n, err)
 	}
 }
 

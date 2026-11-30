@@ -27,7 +27,7 @@ version: 1
 
 # Allowlist: the model kinds the provider serves, with their stage token
 # (unifi:network:<Token>, kept as the public resource's alias; the public token
-# is mappings.yaml publicSurface.names) and natural key (rule 3: import by
+# is the contract's, contract/<module>.yaml) and natural key (rule 3: import by
 # natural key).
 expose:
   - kind: qos-rules
@@ -78,7 +78,7 @@ officialTwins:
   - kind: acl-rules
     official: ["resource:unifi:sites/v1:AclRuleIpv4", "resource:unifi:sites/v1:AclRuleMac"]
     officialVariants: {field: type, values: [IPV4, MAC]}
-    source: "official spec 10.4.57 serves ACL rules with full CRUD (/v1/sites/{siteId}/acl-rules); the provider names the IPV4/MAC variants AclRule* (provider/pkg/gen/mappings.yaml entityPrefixes; TrafficMatch* until slice 2, kept as aliases); design §5, §10, §S2.3"
+    source: "official spec 10.4.57 serves ACL rules with full CRUD (/v1/sites/{siteId}/acl-rules); the provider names the IPV4/MAC variants AclRule* (the stage generator's entity prefixes until contract-first step 5; TrafficMatch* until slice 2, kept as aliases); design §5, §10, §S2.3"
   - kind: firewall-policies
     official: ["resource:unifi:sites/v1:FirewallPolicy"]
     source: "official spec 10.4.57 serves firewall policies (/v1/sites/{siteId}/firewall/policies); design §5"
@@ -318,3 +318,53 @@ rename:
     field: external_id
     property: aclRuleId
     source: "probe e: the private external_id is the official rule id, which unifi:sites/v1:AclRuleOrdering takes (design §S2.7)"
+
+# The model kinds' descriptions, in domain terms and in our own words (the
+# model carries none), for the model-side generator (uosmodel/gen): keyed by
+# the stage token, a property by "<token>.<property>"; gen appends its own
+# sentences (default, enum). The served kinds' public descriptions are the
+# contract's (contract/<module>.yaml).
+descriptions:
+  siteId: The site (its name or id) this resource belongs to; defaults to the provider's site. Changing it moves the resource to another site (a replacement).
+  resources:
+    ApGroup: A group of access points that Wi-Fi broadcasts can be limited to.
+    FirewallAppBlock: An application block (blocks DPI applications or categories for the listed clients or networks).
+    NetworkMembersGroup: A named group of clients (by MAC address) that firewall and traffic rules can target.
+    QosRule: A QoS rule (prioritises or limits matching traffic).
+    UserGroup: A bandwidth profile (download and upload rate limits) that clients can be assigned to.
+    SettingNtp: The site's NTP settings (the time servers its devices use).
+    AclRuleIpv6: An IPv6 switch ACL rule. Its position in the site's rule order is set with `acl.RuleOrdering`.
+  properties:
+    ApGroup.name: The group's name (its natural key).
+    ApGroup.deviceMacAddresses: The MAC addresses of the access points in the group.
+    ApGroup.externalId: An id the controller assigns to the group for cross-references.
+    QosRule.name: The rule's name (its natural key).
+    QosRule.enabled: Whether the rule is applied.
+    QosRule.index: The rule's position among the site's QoS rules.
+    QosRule.objective: What the rule does to matching traffic.
+    QosRule.downloadLimitKbps: The download rate limit, in kbit/s.
+    QosRule.uploadLimitKbps: The upload rate limit, in kbit/s.
+    QosRule.downloadBurst: How much the download rate may burst above the limit.
+    QosRule.uploadBurst: How much the upload rate may burst above the limit.
+    QosRule.predefined: Whether the controller ships the rule.
+    QosRule.originId: The id of the object the controller derived the rule from.
+    QosRule.originType: The kind of object the controller derived the rule from.
+    QosRule.wanOrVpnNetwork: The WAN or VPN network the rule applies on.
+    UserGroup.name: The profile's name (its natural key).
+    UserGroup.downloadLimitKbps: The download rate limit, in kbit/s; -1 is no limit.
+    UserGroup.uploadLimitKbps: The upload rate limit, in kbit/s; -1 is no limit.
+    NetworkMembersGroup.name: The group's name (its natural key).
+    NetworkMembersGroup.members: The group's members.
+    NetworkMembersGroup.type: What the members are.
+    FirewallAppBlock.name: The block's name (its natural key).
+    FirewallAppBlock.targetType: Whether the block lists applications or application categories.
+    FirewallAppBlock.type: Whether the block applies to networks or to clients.
+    FirewallAppBlock.applicationIds: The DPI applications to block.
+    FirewallAppBlock.applicationCategoryIds: The DPI application categories to block.
+    FirewallAppBlock.clientMacAddresses: The MAC addresses of the clients the block applies to.
+    FirewallAppBlock.networkIds: The ids of the networks the block applies to.
+    SettingNtp.mode: Whether the devices use the default time servers (auto) or the listed ones (manual).
+    SettingNtp.ntpServer1: The first time server.
+    SettingNtp.ntpServer2: The second time server.
+    SettingNtp.ntpServer3: The third time server.
+    SettingNtp.ntpServer4: The fourth time server.

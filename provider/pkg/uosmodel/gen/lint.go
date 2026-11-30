@@ -11,8 +11,8 @@ import (
 
 	pschema "github.com/pulumi/pulumi/pkg/v3/codegen/schema"
 
+	"github.com/mcurcio/pulumi-unifi/provider/pkg/contract"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/engine"
-	officialgen "github.com/mcurcio/pulumi-unifi/provider/pkg/gen"
 )
 
 var (
@@ -100,7 +100,7 @@ func Lint(golden, merged, surface []byte) error {
 		}
 	}
 	if len(s.VersionCoupled()) > 0 {
-		if _, err := pschema.ImportSpec(m, nil, officialgen.SelfContainedLoader(), pschema.ValidationOptions{}); err != nil {
+		if _, err := pschema.ImportSpec(m, nil, contract.SelfContainedLoader(), pschema.ValidationOptions{}); err != nil {
 			add("the merged schema does not bind: %v", err)
 		}
 	}

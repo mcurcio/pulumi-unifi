@@ -3,23 +3,6 @@ module github.com/mcurcio/pulumi-unifi/provider
 go 1.26.10
 
 require (
-	// pulschema: OpenAPI→Pulumi schema + CRUD endpoint map; auto-derives resource
-	// grouping and splits oneOf+discriminator bodies into per-variant resources
-	// (binding only create per variant — see pass_coalesce_crud.go). Untagged
-	// pseudo-version: the grouping/splitting/getter-naming/CRUD-binding behavior
-	// this provider depends on can change between commits. On bump, re-run
-	// make conform (the bindings still resolve) and check that the coalesce pass is still
-	// needed (TestCoalesceStillNeeded). The long-term fix (full-CRUD discriminated
-	// binding) is upstream PR G-U1.
-	github.com/cloudy-sky-software/pulschema v0.0.0-20261009033357-6804330672ad
-	// pulumi-provider-framework: the generic Go HTTP CRUD runtime (the plugin
-	// binary) that executes metadata.json. Untagged pseudo-version: derives the
-	// auth header from the security scheme, swaps only the server host at runtime,
-	// and exposes GetHTTPClient() (used by transport.go/pagination.go). On bump,
-	// re-verify allowInsecure transport injection and the pagination
-	// CreateGetRequest path still work. Upstream PRs that shrink our surface:
-	// G-U2/U4/U5.
-	github.com/cloudy-sky-software/pulumi-provider-framework v0.0.0-20260425164420-ac1778da4c41
 	github.com/getkin/kin-openapi v0.153.0
 	github.com/pulumi/pulumi/pkg/v3 v3.278.0
 	github.com/pulumi/pulumi/sdk/v3 v3.278.0
@@ -30,8 +13,6 @@ require (
 require (
 	github.com/blang/semver v3.5.1+incompatible
 	github.com/golang/protobuf v1.5.4
-	github.com/pkg/errors v0.9.1
-	github.com/pulumi/inflector v0.2.1
 	github.com/santhosh-tekuri/jsonschema/v5 v5.3.1
 )
 
@@ -69,11 +50,11 @@ require (
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/go-openapi/jsonpointer v1.0.2 // indirect
 	github.com/godbus/dbus/v5 v5.2.2 // indirect
+	github.com/gofrs/uuid v4.4.0+incompatible // indirect
 	github.com/gogo/protobuf v1.3.2 // indirect
 	github.com/golang/glog v1.2.5 // indirect
 	github.com/google/go-tpm v0.9.8 // indirect
 	github.com/google/uuid v1.6.0 // indirect
-	github.com/gorilla/mux v1.8.1 // indirect
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.33.0 // indirect
 	github.com/grpc-ecosystem/grpc-opentracing v0.0.0-20180507213350-8e809c8a8645 // indirect
 	github.com/hashicorp/errwrap v1.1.0 // indirect
@@ -101,10 +82,10 @@ require (
 	github.com/pgavlin/fx v0.1.6 // indirect
 	github.com/pgavlin/goldmark v1.1.33-0.20200616210433-b5eb04559386 // indirect
 	github.com/pjbgf/sha1cd v0.7.0 // indirect
+	github.com/pkg/errors v0.9.1 // indirect
 	github.com/pkg/term v1.1.0 // indirect
 	github.com/pulumi/appdash v0.0.0-20231130102222-75f619a67231 // indirect
 	github.com/pulumi/pulumi-cloud-sdk/go v1.20261104.0 // indirect
-	github.com/pulumi/pulumi-dotnet/pulumi-language-dotnet/v3 v3.121.0 // indirect
 	github.com/rivo/uniseg v0.4.7 // indirect
 	github.com/rogpeppe/go-internal v1.14.1 // indirect
 	github.com/sabhiram/go-gitignore v0.0.0-20210923224102-525f6e181f06 // indirect
@@ -112,7 +93,6 @@ require (
 	github.com/segmentio/asm v1.2.0 // indirect
 	github.com/segmentio/encoding v0.4.1 // indirect
 	github.com/sergi/go-diff v1.4.0 // indirect
-	github.com/spf13/afero v1.15.0 // indirect
 	github.com/spf13/cobra v1.10.2 // indirect
 	github.com/spf13/pflag v1.0.10 // indirect
 	github.com/texttheater/golang-levenshtein v1.0.1 // indirect

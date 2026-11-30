@@ -159,7 +159,7 @@ func TestUnifiedSurface(t *testing.T) {
 			t.Errorf("%s sha256 %s, digests.txt says %s (review, then UPDATE_GOLDEN=1 make model-check)", name, got, d[name])
 		}
 	}
-	if _, diags, err := pschema.BindSpec(pkg, gen.SelfContainedLoader(), pschema.ValidationOptions{}); err != nil || diags.HasErrors() {
+	if _, diags, err := pschema.BindSpec(pkg, contract.SelfContainedLoader(), pschema.ValidationOptions{}); err != nil || diags.HasErrors() {
 		t.Errorf("the unified schema does not bind: %v %v", err, diags)
 	}
 	s, err := engine.ParseSurface(a.Surface)

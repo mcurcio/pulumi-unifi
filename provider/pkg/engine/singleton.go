@@ -25,8 +25,8 @@ const (
 )
 
 // Property names a site-keyed leadingBlock singleton has besides its list
-// (provider/pkg/gen/pass_singletons.go generates the same names): the
-// unlisted policy, the full live order, and the resource's own site.
+// (the contract names the same, contract/acl.yaml): the unlisted policy, the
+// full live order, and the resource's own site.
 const (
 	PropUnlisted       = "unlisted"
 	PropEffectiveOrder = "effectiveOrder"

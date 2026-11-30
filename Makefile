@@ -119,8 +119,7 @@ schema:: generate_schema
 # the contract's schema); the property names and variant unions on it; the
 # delta classifier's own tests. Never mutates committed files.
 schema-check:: $(SPEC)
-	cd provider && go test -count=1 -run 'TestContractLint|TestStandardsInventoryMatchesGolden|TestPropertyNamesOnThePinnedSpec|TestVariantUnionsOnThePinnedSpec' ./pkg/gen/
-	cd provider && go test -count=1 -run 'TestContract|TestLeakLintCatchesMutations' ./pkg/contract/
+	cd provider && go test -count=1 -run 'TestContract|TestLeakLintCatchesMutations|TestStandardsInventoryMatchesGolden|TestPropertyNamesOnThePinnedSpec|TestCheckPropertyNames|TestVariantUnionsOnThePinnedSpec' ./pkg/contract/
 
 # HARD contract delta gate (docs/design/contract-first.md §7.2): the
 # contract at CONTRACT_BASE_REF (CI: the PR's base) against the working tree,
@@ -152,11 +151,11 @@ schema-delta:: contract-delta
 schema-compare::
 	schema-tools compare -p unifi --old-path $(OLD_SCHEMA) --new-path $(SCHEMA_FILE) --summary
 
-# HARD convention-linter gate (subset of schema-check). Loads the COMMITTED
-# schema.json golden and asserts the naming/shape/secret/immutable invariants
-# (design §3.4). Kept as a named target for local use; reads only ./pkg/gen/.
-lint-schema::
-	cd provider && go test -count=1 -run 'TestContractLint' ./pkg/gen/
+# HARD convention-linter gate (subset of schema-check): the schema the
+# contract emits against the naming/shape/secret/immutable invariants
+# (design §3.4). Kept as a named target for local use.
+lint-schema:: $(SPEC)
+	cd provider && go test -count=1 -run 'TestContractLint' ./pkg/contract/
 
 # Build the provider plugin binary. Depends on generate_schema so the two
 # //go:embed inputs (schema.json, surface.json) exist at compile time.

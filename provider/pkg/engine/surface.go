@@ -25,10 +25,10 @@ const (
 )
 
 // Surface is surface.json: every kind the engine serves, each tagged with the
-// API that serves it: the engine-served spec kinds (mappings.yaml
-// `singletons:`) and the model kinds (the extracted model merged with
-// kinds.yaml). The one generate path writes it; the engine reads only this
-// (design §3). It is a gitignored build artifact.
+// API that serves it (the official collections and singletons, and the
+// model kinds), and every function. The contract compiles it
+// (provider/pkg/contract Surface, from contract/ and bindings/); the engine
+// reads only this (design §3). It is a gitignored build artifact.
 type Surface struct {
 	// Source records the pins the model kinds were built from.
 	Source SurfaceSource `json:"source"`
