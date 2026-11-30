@@ -144,10 +144,12 @@ func TestFunctionWireTranscripts(t *testing.T) {
 		}
 		return out, lines
 	}
+	frozen := map[string]any{}
 	for _, fn := range s.Functions {
 		t.Run(fn.Token, func(t *testing.T) {
 			want, wantWire := call(fw, fn)
 			got, gotWire := call(d, fn)
+			frozen[fn.Token] = map[string]any{"wire": gotWire, "result": goldenValue(resource.NewObjectProperty(got))}
 			if !reflect.DeepEqual(gotWire, wantWire) {
 				t.Errorf("wire transcript:\n engine    %q\n framework %q", gotWire, wantWire)
 			}
@@ -156,6 +158,32 @@ func TestFunctionWireTranscripts(t *testing.T) {
 			}
 			sameResult(t, fn.Result, resource.NewObjectProperty(want), resource.NewObjectProperty(got), "")
 		})
+	}
+	checkGolden(t, "functions.json", frozen)
+}
+
+// goldenValue is a result as the frozen transcript holds it: plain JSON, a
+// secret as {"secret": value}.
+func goldenValue(v resource.PropertyValue) any {
+	switch {
+	case v.IsSecret():
+		return map[string]any{"secret": goldenValue(v.SecretValue().Element)}
+	case v.IsObject():
+		o := map[string]any{}
+		for k, e := range v.ObjectValue() {
+			o[string(k)] = goldenValue(e)
+		}
+		return o
+	case v.IsArray():
+		a := []any{}
+		for _, e := range v.ArrayValue() {
+			a = append(a, goldenValue(e))
+		}
+		return a
+	case v.IsNull():
+		return nil
+	default:
+		return v.V
 	}
 }
 

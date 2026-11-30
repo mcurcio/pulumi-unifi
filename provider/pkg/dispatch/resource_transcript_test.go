@@ -91,6 +91,7 @@ func TestResourceWireTranscripts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	frozen := map[string]any{}
 	for _, k := range kinds {
 		t.Run(k.Token, func(t *testing.T) {
 			framework := func(cfg *pulumirpc.ConfigureRequest) pulumirpc.ResourceProviderServer {
@@ -141,9 +142,14 @@ func TestResourceWireTranscripts(t *testing.T) {
 				}
 				t.Logf("the framework crashes at its %s step (%v): the engine's lifecycle from there is checked alone", en[len(fw)].name, fwCrash)
 			}
+			entry := map[string]any{"compared": goldenSteps(en)}
 			if len(alone) > 0 || fwCrash != nil {
-				engineAlone(t, k, runLifecycle(t, k, plugin, all), alone)
+				enAll := runLifecycle(t, k, plugin, all)
+				engineAlone(t, k, enAll, alone)
+				entry["alone"] = keysOf(alone)
+				entry["engineAlone"] = goldenSteps(enAll)
 			}
+			frozen[k.Token] = entry
 			for i, st := range fw {
 				if i >= len(en) {
 					t.Fatalf("the engine stopped after %d steps", len(en))
@@ -167,6 +173,16 @@ func TestResourceWireTranscripts(t *testing.T) {
 			}
 		})
 	}
+	checkGolden(t, "resources.json", frozen)
+}
+
+// goldenSteps is a lifecycle as the frozen transcript holds it.
+func goldenSteps(steps []step) []any {
+	out := []any{}
+	for _, st := range steps {
+		out = append(out, map[string]any{"step": st.name, "wire": st.wire, "result": st.result})
+	}
+	return out
 }
 
 type step struct {
