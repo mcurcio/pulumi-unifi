@@ -269,6 +269,9 @@ always fails. Leave this subsection empty when there is no breaking change.
 
 ### Added
 
+- **Every request names the provider:** `User-Agent: pulumi-unifi/<version>`
+  (the plugin's build version), set by the one controller client every
+  backend sends through (a Pulumi Registry requirement).
 - **Release pipeline** ([docs/RELEASING.md](docs/RELEASING.md); built and
   dry-run, nothing released yet). `.github/workflows/release.yml` on a `vX.Y.Z`
   tag gates the tag (`make release-check`: the step from the previous release

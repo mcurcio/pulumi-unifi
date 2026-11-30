@@ -80,7 +80,7 @@ func (r *Reads) Requests() []Request {
 func (r *Reads) serve(w http.ResponseWriter, req *http.Request) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.reqs = append(r.reqs, Request{Method: req.Method, Path: req.URL.Path, APIKey: req.Header.Get("X-API-Key"), Query: req.URL.RawQuery})
+	r.reqs = append(r.reqs, Request{Method: req.Method, Path: req.URL.Path, APIKey: req.Header.Get("X-API-Key"), UserAgent: req.UserAgent(), Query: req.URL.RawQuery})
 	w.Header().Set("Content-Type", "application/json")
 	fail := func(status int, code string) {
 		w.WriteHeader(status)

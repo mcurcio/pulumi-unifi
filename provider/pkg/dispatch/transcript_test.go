@@ -15,6 +15,7 @@ import (
 	"github.com/pulumi/pulumi/sdk/v3/go/common/resource/plugin"
 	pulumirpc "github.com/pulumi/pulumi/sdk/v3/proto/go"
 
+	"github.com/mcurcio/pulumi-unifi/provider/pkg/controller"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/engine"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/internal/fakectl"
 )
@@ -113,6 +114,10 @@ func TestFunctionWireTranscripts(t *testing.T) {
 			for _, r := range srv.Requests() {
 				q, _ := url.ParseQuery(r.Query)
 				wire = append(wire, r.Method+" "+r.Path+" "+q.Encode())
+				// Not frozen: the version moves with every release.
+				if r.UserAgent != controller.UserAgent() {
+					t.Errorf("%s %s: User-Agent %q, want %q", r.Method, r.Path, r.UserAgent, controller.UserAgent())
+				}
 			}
 			if fn.List && len(wire) != 2 {
 				t.Errorf("a list of 30 rows is two pages: %q", wire)

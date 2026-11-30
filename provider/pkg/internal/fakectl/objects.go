@@ -80,7 +80,7 @@ func (o *Objects) serve(w http.ResponseWriter, req *http.Request) {
 	if raw, _ := io.ReadAll(req.Body); len(raw) > 0 {
 		_ = json.Unmarshal(raw, &body)
 	}
-	o.reqs = append(o.reqs, Request{Method: req.Method, Path: req.URL.Path, APIKey: req.Header.Get("X-API-Key"),
+	o.reqs = append(o.reqs, Request{Method: req.Method, Path: req.URL.Path, APIKey: req.Header.Get("X-API-Key"), UserAgent: req.UserAgent(),
 		Query: req.URL.RawQuery, Body: body})
 	w.Header().Set("Content-Type", "application/json")
 	fail := func(status int, code string) {

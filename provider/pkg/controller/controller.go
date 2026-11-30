@@ -19,6 +19,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/mcurcio/pulumi-unifi/provider/pkg/version"
 )
 
 // IntegrationBasePath is where the edge serves the official Integration API;
@@ -29,6 +31,11 @@ const IntegrationBasePath = "/proxy/network/integration"
 // the private v2 (/v2/api/site/{name}/...) and classic (/api/s/{name}/...)
 // APIs (docs/design/private-binding.md §S2.6).
 const NetworkBasePath = "/proxy/network"
+
+// UserAgent names the provider and its build version on every request, as
+// the Pulumi Registry asks of a provider's API client: pulumi-unifi/<version>
+// (the version the linker injects into pkg/version, as the plugin reports).
+func UserAgent() string { return "pulumi-unifi/" + version.Version }
 
 // Client calls one controller. The zero value is not usable; use New.
 type Client struct {
@@ -184,7 +191,8 @@ func NewError(method, url string, status int, raw []byte) *Error {
 // whatever the status: the caller maps statuses to outcomes. It sets the
 // X-API-Key header when a key is configured, and retries a 429 up to
 // MaxRetries times, honouring Retry-After (seconds, capped at 30 s). Only a
-// transport failure is an error; it never carries the key.
+// transport failure is an error; it never carries the key. Every request
+// names the provider (UserAgent): Send is the one way out to a controller.
 func (c *Client) Send(ctx context.Context, method, url string, body any) (int, []byte, error) {
 	var payload []byte
 	if body != nil {
@@ -204,6 +212,7 @@ func (c *Client) Send(ctx context.Context, method, url string, body any) (int, [
 			return 0, nil, err
 		}
 		req.Header.Set("Accept", "application/json")
+		req.Header.Set("User-Agent", UserAgent())
 		if body != nil {
 			req.Header.Set("Content-Type", "application/json")
 		}

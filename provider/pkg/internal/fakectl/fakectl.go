@@ -48,6 +48,8 @@ type Coll struct {
 // Request is one recorded request.
 type Request struct {
 	Method, Path, APIKey string
+	// UserAgent is the request's User-Agent header.
+	UserAgent string
 	// Query is the raw query string ("" when there is none).
 	Query string
 	Body  any
@@ -147,7 +149,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	if len(raw) > 0 {
 		_ = json.Unmarshal(raw, &logged)
 	}
-	s.reqs = append(s.reqs, Request{Method: r.Method, Path: r.URL.Path, APIKey: r.Header.Get("X-API-Key"), Query: r.URL.RawQuery, Body: logged})
+	s.reqs = append(s.reqs, Request{Method: r.Method, Path: r.URL.Path, APIKey: r.Header.Get("X-API-Key"), UserAgent: r.UserAgent(), Query: r.URL.RawQuery, Body: logged})
 	if s.RequireKey != "" && r.Header.Get("X-API-Key") != s.RequireKey {
 		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "unauthorized"})
 		return
@@ -433,7 +435,7 @@ func StartEdge(site string) *Server {
 		}
 		if rest == "/integration/v1/sites" {
 			s.mu.Lock()
-			s.reqs = append(s.reqs, Request{Method: r.Method, Path: rest, APIKey: r.Header.Get("X-API-Key")})
+			s.reqs = append(s.reqs, Request{Method: r.Method, Path: rest, APIKey: r.Header.Get("X-API-Key"), UserAgent: r.UserAgent()})
 			s.mu.Unlock()
 			if r.Header.Get("X-API-Key") != EdgeKey {
 				writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "unauthorized"})
@@ -445,7 +447,7 @@ func StartEdge(site string) *Server {
 		}
 		if rest == "/integration/v1/sites/"+EdgeSiteUUID+"/spots" || rest == "/integration/v1/info" {
 			s.mu.Lock()
-			s.reqs = append(s.reqs, Request{Method: r.Method, Path: rest, APIKey: r.Header.Get("X-API-Key"), Query: r.URL.RawQuery})
+			s.reqs = append(s.reqs, Request{Method: r.Method, Path: rest, APIKey: r.Header.Get("X-API-Key"), UserAgent: r.UserAgent(), Query: r.URL.RawQuery})
 			s.mu.Unlock()
 			if r.Header.Get("X-API-Key") != EdgeKey {
 				writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "unauthorized"})

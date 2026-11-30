@@ -16,6 +16,7 @@ import (
 	pulumirpc "github.com/pulumi/pulumi/sdk/v3/proto/go"
 	"google.golang.org/protobuf/types/known/structpb"
 
+	"github.com/mcurcio/pulumi-unifi/provider/pkg/controller"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/engine"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/internal/fakectl"
 )
@@ -184,6 +185,10 @@ func runLifecycle(t *testing.T, k *engine.Kind, mk func(*pulumirpc.ConfigureRequ
 	record := func(name string, result any) {
 		var lines []string
 		for _, r := range srv.Requests() {
+			// Not frozen: the version moves with every release.
+			if r.UserAgent != controller.UserAgent() {
+				t.Errorf("%s %s: User-Agent %q, want %q", r.Method, r.Path, r.UserAgent, controller.UserAgent())
+			}
 			q, _ := url.ParseQuery(r.Query)
 			b := ""
 			if r.Body != nil {
