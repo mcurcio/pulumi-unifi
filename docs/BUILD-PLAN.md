@@ -13,8 +13,8 @@ write-dispatch mock); its live Tier-2 round-trip and Phase 5 (CI/release) are th
 > `openapi_generated.yml` are gone (its §17), and CI governs the contract (the `contract-delta` and
 > `conform` jobs, the spec-bump report). Where the phases below name those tools, they record the
 > plan as it was executed then. Phase 5's releases are semantic-release on merge to `main` (no
-> manual approval); the first release waits on the owner's one-time setup and the 1.0.0-or-0.x
-> choice ([RELEASING.md](RELEASING.md)).
+> manual approval); the first release (0.1.0; the project stays on 0.x) waits on the owner's one-time
+> setup ([RELEASING.md](RELEASING.md)).
 
 The work happens **entirely in this repo** (`~/Code/pulumi-unifi`). Do not modify the separate
 `iac` repo — consuming the SDK from `iac` is a later, separate effort.

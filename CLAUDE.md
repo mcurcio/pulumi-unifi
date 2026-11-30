@@ -32,7 +32,8 @@ only CHANGELOG.md (`chore(release): <v> [skip ci]`), tags `v<v>` and publishes t
 `pypi` and `docs` follow from its outputs; every PR runs the release build (`release-build`).
 Never hand-tag, hand-edit a version or write CHANGELOG.md by hand. Publishing the model-derived
 kinds is owner decision D1, decided: OK. Remaining: the first release (waits on the owner's
-one-time setup, the trusted publisher's workflow now `ci.yml`, and the 1.0.0-or-0.x choice) and CI
+one-time setup: the trusted publisher's workflow now `ci.yml`; it will be 0.1.0, the project stays
+on 0.x: a breaking marker bumps the minor, `.releaserc.json`) and CI
 for Tier-1 only. Read [docs/DESIGN.md](docs/DESIGN.md) for architecture,
 [docs/BUILD-PLAN.md](docs/BUILD-PLAN.md) for the sequence. All work happens in this repo; **do not
 modify the separate `iac` repo** — consuming the SDK there is a later, separate effort.

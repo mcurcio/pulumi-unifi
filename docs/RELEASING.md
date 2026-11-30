@@ -60,7 +60,7 @@ Every commit in the merged range counts, so a merge commit keeps its pull reques
 |---|---|
 | `fix:`, `perf:`, a git revert, `build(deps):` (a dependency or pinned-input bump: the spec, the installer, a tool) | patch |
 | `feat:` | minor |
-| any type with `!` (`feat!:`, `refactor(acl)!:`), or a `BREAKING CHANGE:` footer | major |
+| any type with `!` (`feat!:`, `refactor(acl)!:`), or a `BREAKING CHANGE:` footer | major; **minor while on 0.x** (below) |
 | `chore`, `docs`, `ci`, `test`, `refactor`, `build`, `style`, and anything not a Conventional Commit | none |
 
 A change that should ship needs `fix` or `feat`; a change users must act on needs the breaking
@@ -75,7 +75,7 @@ and its title against its base, and the push's range on `main`; the `release` jo
 everything since the previous release tag before semantic-release runs. A rename without an alias
 always fails, whatever the commits say. The rule lives in `provider/pkg/release` (its tests tie it
 to `.releaserc.json`). The marker is what the gate requires, not the version number: how a marker
-maps to a version is semantic-release's (and the 0.x choice below), so the gate holds either way.
+maps to a version is semantic-release's (and the 0.x rule below), so the gate holds either way.
 
 ## The release build on every pull request
 
@@ -94,21 +94,18 @@ its schema). What it cannot prove before a real release is that GitHub itself se
 `npx semantic-release --dry-run --no-ci` (after `npm ci`, with a GitHub token in `GITHUB_TOKEN`
 that can read the repository) prints the next version and its notes without changing anything.
 
-## The first release
+## The first release, and 0.x
 
 The tag `v0.0.1` (a pre-release from before the contract existed) is reachable from `main`, so
-semantic-release starts from it, and the history since holds breaking markers (`feat!:` and a
-`BREAKING CHANGE:` footer). As configured, the first release is therefore **1.0.0**.
-semantic-release has no 0.x mode, so staying on 0.x (the earlier plan was `v0.1.0`, owner answer
-R1) is an owner decision; the options:
+semantic-release starts from it. **The project stays on 0.x** (owner, 2026-11-30): semantic-release
+has no 0.x mode, so `.releaserc.json` carries the release rule `{ "breaking": true, "release":
+"minor" }`, and a breaking marker bumps the minor, as SemVer §4 allows below 1.0.0. The history
+since `v0.0.1` holds breaking markers, so the first release is **0.1.0**. On 0.x a `feat` and a
+breaking marker both bump the minor (0.1.0 → 0.2.0), a `fix` the patch (0.1.0 → 0.1.1).
 
-- **Accept 1.0.0.** Nothing to change. From then on a breaking marker makes the next major.
-- **Stay on 0.x.** A seed tag does not help here (`v0.0.1` already exists, and a breaking marker
-  makes 1.0.0 from any 0.x tag). The commit analyzer needs one more release rule in
-  `.releaserc.json`, `{ "breaking": true, "release": "minor" }`, so a breaking marker bumps the
-  minor (the first release would be 0.1.0, as SemVer §4 allows on 0.x); removing that rule later
-  is the step to 1.0.0. The contract gate is unchanged either way (it requires the marker, not a
-  version number), and `TestReleaseRulesMatchReleaserc` accepts such a type-less rule.
+**Going to 1.0.0** is a reviewed PR that removes that rule and carries a breaking marker. The
+contract gate is the same either way: it requires the marker, not a version number, and
+`TestReleaseRulesMatchReleaserc` accepts the type-less rule.
 
 If the `release` job fails after `@semantic-release/git` pushed the `CHANGELOG.md` commit and the
 tag, no rerun recovers it: make the GitHub Release by hand from that version's `CHANGELOG.md`

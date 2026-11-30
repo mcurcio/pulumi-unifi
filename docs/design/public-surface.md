@@ -656,8 +656,8 @@ The owner's other answers of 2026-11-29 (the decisions page, round 1):
   manual approval (owner: "i dont want to have to approve releases before they go to pypi -- if i
   approve merges to main, thats equivalent to my approving an automated release"); this
   supersedes the draft-release and required-reviewer flow. The version comes from the
-  Conventional Commits; with `v0.0.1` and breaking markers in the history the first release is
-  1.0.0 unless the owner chooses the 0.x option (docs/RELEASING.md, *The first release*).
+  Conventional Commits. **Stay on 0.x** (owner, 2026-11-30): a breaking marker bumps the minor
+  until 1.0.0, so the first release is 0.1.0 (docs/RELEASING.md, *The first release, and 0.x*).
 - **R2 Provenance:** GitHub artifact attestations on every release asset, with the checksums.
 - **S1 Old seed snapshot:** leave it in `main`'s history; no rewrite.
 - **Q2, Q3, Q5:** see [contract-first.md](contract-first.md) §10 (exact pin; YAML per module; the
