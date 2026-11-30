@@ -2,7 +2,7 @@ package regression
 
 import "testing"
 
-// The network group: the unmanaged network (official, framework-served).
+// The network group: the unmanaged network (official, engine-served since contract-first.md §8 step 4).
 // Gateway and switch networks are blocked (coverage.yaml).
 
 func init() {

@@ -33,7 +33,7 @@ func init() {
 	}))
 }
 
-// The WiFi broadcasts (official, framework-served): a throwaway SSID each,
+// The WiFi broadcasts (official, engine-served since contract-first.md §8 step 4): a throwaway SSID each,
 // WPA2 personal on the native network (the controller requires a network
 // with a passphrase), on a controller with no AP to broadcast it.
 

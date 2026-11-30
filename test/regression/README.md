@@ -66,7 +66,7 @@ three generic lifecycles (`lifecycle.go`) and a fixture:
   change of a managed field (`Drift`), an out-of-band change of inputs the
   program never declares (`Unmanaged`, which the update must keep; a kind
   whose inputs are all required says so in `NoUnmanaged`), the raw delete
-  (`Remove`) and a sweep of leftovers. An official kind (framework- or engine-served) is
+  (`Remove`) and a sweep of leftovers. An official kind (engine-served, as every kind since contract-first.md §8 step 4) is
   data: `officialSuite(name, OfficialKind{...})` derives its fixture from the
   collection path, the variant's discriminator and the inputs, since the
   official API's wire names are the schema's. A model kind (private v2 or

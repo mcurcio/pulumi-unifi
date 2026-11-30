@@ -8,8 +8,7 @@ import (
 	"testing"
 )
 
-// OfficialKind is an official (Integration API) crud kind, framework- or
-// engine-served, as
+// OfficialKind is an official (Integration API) crud kind, engine-served, as
 // data. The official API's wire names are the schema's, so the expected wire
 // values are the inputs plus the variant's discriminator, and every wire
 // check is the kind's item path under the run's site. officialSuite derives
