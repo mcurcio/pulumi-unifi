@@ -221,11 +221,11 @@ func engineAlone(t *testing.T, k *engine.Kind, steps []step, crashes map[string]
 					t.Errorf("engine alone: the update's PUT has %s = %v, not the UI's %v", w, body[w], want)
 				}
 			}
-		case "refresh after update", "import by id", "import by key":
+		case "refresh after update":
 			ins := st.result.([]any)[1].(map[string]any)
 			for _, w := range keysOf(crashes) {
-				if p := k.Fields[w].Property; ins[p] != nil && st.name == "refresh after update" {
-					t.Errorf("engine alone: %s adopted the unmanaged %s", st.name, p)
+				if p := k.Fields[w].Property; ins[p] != nil {
+					t.Errorf("engine alone: the refresh adopted the unmanaged %s", p)
 				}
 			}
 		}
