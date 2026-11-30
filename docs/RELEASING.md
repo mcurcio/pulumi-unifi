@@ -18,16 +18,15 @@ yet; the first release's version is an owner decision (below, *The first release
    - **analyze:** the Conventional Commits since the last `v*` tag decide the step (next section).
      None that asks for a release: the job ends, nothing is released.
    - **verify:** the version and tag go to the job's outputs (`version`, `tag`).
-   - **prepare:** `@semantic-release/changelog` prepends the release notes to `CHANGELOG.md`;
-     `@semantic-release/exec` runs `.github/release-build.sh <version>`: the plugin for linux,
+   - **prepare:** `@semantic-release/exec` runs `.github/release-build.sh <version>`: the plugin for linux,
      darwin and windows on amd64 and arm64 (`pulumi-resource-unifi-v<V>-<os>-<arch>.tar.gz`, the
      binary at the archive's root) plus `pulumi-resource-unifi-v<V>-checksums.txt` (`make dist`),
      the SDK's sdist and wheel (`make sdk-dist`), and the clean offline install proof
      (`make release-verify`, below). The version is handed to the build (the linker's `-X`,
      `gen-sdk --version`) and never written into a tracked file; the script fails if the build
-     changed any tracked file but `CHANGELOG.md`. Then `@semantic-release/git` commits
-     `CHANGELOG.md` alone as `chore(release): <version> [skip ci]` and pushes it to `main`.
-   - **publish:** the tag `v<version>` on that commit, and the GitHub Release (published, not a
+     changed any tracked file. A release commits nothing to the repository.
+   - **publish:** the tag `v<version>` on the merged commit (the only push; `main`'s ruleset
+     governs the branch, not tags, so the job's own token suffices), and the GitHub Release (published, not a
      draft) with the notes and the assets: the plugin archives, the checksums, the sdist and the
      wheel. Comments, labels and failure issues are off.
    - Then the job attests the assets' provenance (GitHub artifact attestations:
@@ -45,7 +44,15 @@ The live tiers stay local (owner answer C1, "run before each release"): with a r
 merge, that means before merging a pull request whose commits ask for a release (`make test-live`,
 `make test-regression`; test/e2e/README.md).
 
-The version lives only in the tag, the GitHub Release and `CHANGELOG.md`. A build without
+**Release notes live on the GitHub Releases page**, not in the repository (owner, 2026-11-30):
+semantic-release writes each release's notes from its Conventional Commits onto its GitHub Release,
+and `CHANGELOG.md` only points there. This departs from the owner's general semantic-release rule
+(`@semantic-release/changelog` + `@semantic-release/git` committing `CHANGELOG.md`): `main`'s
+ruleset requires pull requests and status checks, the first release run's push of that commit was
+declined (GH013; nothing was tagged or published), and the owner chose notes on the Releases page
+over a token that bypasses the ruleset.
+
+The version lives only in the tag and the GitHub Release. A build without
 `VERSION=` takes it from the tag on HEAD (`tools/release/version.sh`: `X.Y.Z` on a commit tagged
 `vX.Y.Z`, else the unreleased `0.0.0-dev`). A dev build's SDK names no plugin version; a release's
 SDK names its own version and the schema's `pluginDownloadURL`
@@ -107,9 +114,9 @@ breaking marker both bump the minor (0.1.0 → 0.2.0), a `fix` the patch (0.1.0 
 contract gate is the same either way: it requires the marker, not a version number, and
 `TestReleaseRulesMatchReleaserc` accepts the type-less rule.
 
-If the `release` job fails after `@semantic-release/git` pushed the `CHANGELOG.md` commit and the
-tag, no rerun recovers it: make the GitHub Release by hand from that version's `CHANGELOG.md`
-section (`gh release create v<version> --verify-tag`), attach the assets
+If the `release` job fails after the tag was pushed but before the GitHub Release was made, no
+rerun recovers it (semantic-release sees the tag and releases nothing): make the GitHub Release by
+hand on that tag (`gh release create v<version> --verify-tag --generate-notes`), attach the assets
 (`.github/release-build.sh <version>` on the tag) and run the `pypi` job's steps. A rerun of only
 a failed `pypi` or `docs` job finds the version in the release job's outputs.
 
@@ -131,14 +138,9 @@ a failed `pypi` or `docs` job finds the version in the release job's outputs.
    missing). **No required reviewers** and no wait timer: the merge was the approval. To keep it
    to releases, under *Deployment branches and tags* choose *Selected branches and tags* and add
    the branch `main` (the job runs on a push to `main`, not on the tag). No secrets.
-3. **Pushing the CHANGELOG commit.** `main`'s ruleset requires pull requests and status checks,
-   and the workflow's own `GITHUB_TOKEN` cannot bypass it (measured on the first release run: the
-   push was declined with GH013, and nothing was tagged or published). So the `release` job's
-   semantic-release step uses the repository secret **`RELEASE_TOKEN`** when it is set
-   (`secrets.RELEASE_TOKEN || github.token`): a fine-grained token (or a GitHub App's) with
-   *Contents: read and write* on this repository only, whose owner the `main` ruleset lets
-   bypass (add them, or the app, to the ruleset's bypass list). Its pushes carry `[skip ci]`
-   and start no other workflow.
+3. **No bypass token.** A release pushes only its tag, never a commit to `main`, so `main`'s
+   ruleset needs no bypass. A **tag** ruleset covering `v*` would need one for the workflow;
+   keep tags unprotected, or let GitHub Actions bypass that ruleset.
 4. **Required checks.** Mark `release-build` a required status check alongside the others.
 5. **Releases and attestations** need no setup: the job's token publishes the release
    (`contents: write`) and writes the attestations (`attestations: write`, `id-token: write`).

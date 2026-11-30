@@ -5,9 +5,7 @@
 #   .github/release-build.sh VERSION
 #
 # semantic-release runs it as @semantic-release/exec's prepareCmd with the
-# version it computed (after the changelog plugin has written CHANGELOG.md,
-# which the plugin archives carry, and before the git plugin commits and
-# pushes it). CI's release-build job runs it on every pull request with a
+# version it computed, before the tag and the GitHub Release are made. CI's release-build job runs it on every pull request with a
 # made-up version, so a broken release build fails on the PR, not on main.
 #
 # It builds the plugin for every target plus the checksums (make dist), the
@@ -17,8 +15,8 @@
 #
 # The version is handed to the build (the linker's -X and gen-sdk --version),
 # never written into a tracked file: the check at the end fails if the build
-# left any tracked file other than CHANGELOG.md changed, so nothing but the
-# changelog can ride along in the release commit.
+# left any tracked file changed. A release commits nothing to the repository:
+# its notes live on the GitHub Release (owner, 2026-11-30).
 set -euo pipefail
 
 VERSION=${1:?usage: release-build.sh VERSION (X.Y.Z)}
@@ -33,7 +31,7 @@ if [ "${RELEASE_VERIFY:-1}" != 0 ]; then
   make release-verify VERSION="$VERSION" PULUMI="${PULUMI:-pulumi}"
 fi
 
-changed=$(git status --porcelain --untracked-files=no -- . ':(exclude)CHANGELOG.md')
+changed=$(git status --porcelain --untracked-files=no)
 if [ -n "$changed" ]; then
   echo "release-build: the build changed tracked files (the version is handed to builds, never stamped):" >&2
   echo "$changed" >&2

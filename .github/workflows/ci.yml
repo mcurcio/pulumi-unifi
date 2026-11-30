@@ -21,9 +21,11 @@ name: CI
 # is approving its release): on a push to main, once every check passed, the
 # `release` job runs semantic-release. The Conventional Commits of the merged
 # range decide the step (none, patch, minor, major); it builds the versioned
-# assets (.github/release-build.sh), commits CHANGELOG.md as
-# `chore(release): <v> [skip ci]`, tags it v<v>, publishes the GitHub
-# Release with the assets and attests their provenance. The jobs after it
+# assets (.github/release-build.sh), tags the merged commit v<v>, publishes
+# the GitHub Release with the assets and the notes, and attests the assets'
+# provenance. It commits nothing to main (owner, 2026-11-30: the release
+# notes live on the GitHub Release, not in a CHANGELOG.md commit), so the
+# ruleset on main needs no bypass; only the tag is pushed. The jobs after it
 # read its outputs: `pypi` uploads the release's SDK to PyPI (trusted
 # publishing, environment `pypi`, no reviewer) and `docs` publishes the
 # version's docs (docs.yml, called). A release made with the job's token
@@ -368,8 +370,8 @@ jobs:
 
   # The release (docs/RELEASING.md): semantic-release on a push to main once
   # every check passed. Its outputs (empty when the push released nothing)
-  # drive the jobs after it. Never cancelled: a half-done release (the
-  # CHANGELOG commit pushed, the GitHub Release not yet made) has no rerun.
+  # drive the jobs after it. Never cancelled: a half-done release (the tag
+  # pushed, the GitHub Release not yet made) has no rerun.
   release:
     needs: [test, determinism, sdk-smoke, contract, contract-delta, conform, test-mock]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -378,8 +380,8 @@ jobs:
       group: release
       cancel-in-progress: false
     permissions:
-      # The CHANGELOG commit, the tag and the GitHub Release (and
-      # semantic-release's push-access check).
+      # The tag and the GitHub Release (and semantic-release's push-access
+      # check).
       contents: write
       # The assets' provenance (GitHub artifact attestations).
       id-token: write
@@ -433,16 +435,12 @@ jobs:
       - run: npm ci
       # verifyRelease writes version/tag to this step's outputs; prepare runs
       # .github/release-build.sh with the version (the build and its install
-      # proof), then the changelog commit, the tag, and the GitHub Release
-      # with the plugin archives, the checksums and the SDK's sdist and wheel.
-      # RELEASE_TOKEN: a token whose owner the `main` ruleset lets bypass its
-      # pull-request and status-check rules, so the CHANGELOG commit and the
-      # tag can be pushed (docs/RELEASING.md, owner setup 3). Without it the
-      # job's own token is used, which a protected `main` refuses.
+      # proof), then the tag, and the GitHub Release with the notes, the
+      # plugin archives, the checksums and the SDK's sdist and wheel.
       - name: semantic-release
         id: semantic
         env:
-          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
           UOS_MODEL: build/uos/model.json
         run: npx semantic-release
       - name: attest the assets' provenance

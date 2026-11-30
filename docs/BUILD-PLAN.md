@@ -139,9 +139,9 @@ Nothing is released yet:
 
 - **Versions from Conventional Commits.** On a push to `main`, CI's `release` job (after every
   check) runs semantic-release (`.releaserc.json`, `package.json` + lockfile, `.nvmrc`): `fix` a
-  patch, `feat` a minor, a breaking marker a major. The version lives in the tag `v<V>`, the
-  GitHub Release and CHANGELOG.md (written by `@semantic-release/changelog`, committed alone as
-  `chore(release): <V> [skip ci]`); it is handed to the build (`.github/release-build.sh <V>`:
+  patch, `feat` a minor, a breaking marker a major (a minor while on 0.x). The version lives in the
+  tag `v<V>` and the GitHub Release, which also holds the release notes (nothing is committed;
+  CHANGELOG.md points to the Releases page); it is handed to the build (`.github/release-build.sh <V>`:
   the Makefile's `VERSION`, the plugin's `-X` and `gen-sdk --version`, the contract's
   `respectSchemaVersion`), never written into a file. `tools/release/version.sh` still gives a
   build without `VERSION=` the tag on HEAD, else `0.0.0-dev`.

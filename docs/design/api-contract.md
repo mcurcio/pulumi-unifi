@@ -6,7 +6,7 @@
 > (`make schema-delta`) are retired; `make contract-delta` classifies and gates every contract change,
 > and the contract is the token census. The taxonomy and the version policy below carry over.
 > **Since 2026-11-30** the `CHANGELOG.md` `### Breaking` acknowledgement described below is gone:
-> semantic-release writes CHANGELOG.md on merge to `main`, and a breaking change is acknowledged by
+> semantic-release writes the release notes onto the GitHub Release on merge to `main`, and a breaking change is acknowledged by
 > its Conventional Commits (a `!` or a `BREAKING CHANGE:` footer), which `make contract-delta` checks
 > (docs/RELEASING.md, docs/api-standards.md §4).
 
