@@ -1,9 +1,10 @@
 """Every Python sample in the published docs runs against the one SDK.
 
 Each ```python block of docs/site/*.md (the reference page excepted: it is
-generated) is executed under Pulumi's mock runtime, so a renamed resource,
-function, property or enum in a sample fails here, before the site is
-published. The mocks echo inputs back and answer every function with an empty
+generated) and of docs/_index.md (the Pulumi Registry's overview page) is
+executed under Pulumi's mock runtime, so a renamed resource, function,
+property or enum in a sample fails here, before the site or the Registry
+page is published. The mocks echo inputs back and answer every function with an empty
 result: the check is that the program resolves and type-checks its calls
 against the generated SDK, not what a controller would answer.
 
@@ -23,12 +24,13 @@ pytest.importorskip(
     reason="pulumi_unifi not importable; run `make test-sdk`",
 )
 
-SITE = pathlib.Path(__file__).resolve().parents[2] / "docs/site"
+DOCS = pathlib.Path(__file__).resolve().parents[2] / "docs"
+SITE = DOCS / "site"
 BLOCK = re.compile(r"```python\n(.*?)```", re.S)
 
 
 def _samples():
-    for page in sorted(SITE.glob("*.md")):
+    for page in sorted(SITE.glob("*.md")) + [DOCS / "_index.md"]:
         if page.name == "reference.md":
             continue
         for i, code in enumerate(BLOCK.findall(page.read_text(encoding="utf-8"))):
