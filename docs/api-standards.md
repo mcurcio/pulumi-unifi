@@ -124,8 +124,8 @@ least what the changes need, or the required `contract-delta` CI job fails: a
 breaking change a breaking marker (`feat!:`, `fix(acl)!:`, any type with `!`, or a
 `BREAKING CHANGE:` footer), an additive one a `feat`, a compatible one a `fix`. On a
 pull request its title must too, since a squash-merge releases by the title alone.
-The commits are what semantic-release releases by and what the release notes and
-`CHANGELOG.md` are written from, so the breaking change reaches users' notes. A
+The commits are what semantic-release releases by and what the release notes on
+the GitHub Release are written from, so the breaking change reaches users' notes. A
 resource renamed without an alias fails whatever the commits say: its existing
 state would be orphaned. (Until 2026-11-30 the acknowledgement was a `### Breaking`
 bullet in a hand-written `CHANGELOG.md`.)

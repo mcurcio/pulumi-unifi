@@ -45,8 +45,7 @@ jobs:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
-      # A release's docs are its tag's (the tag sits on the CHANGELOG commit,
-      # not on the pushed commit); otherwise the event's ref.
+      # A release's docs are its tag's; otherwise the event's ref.
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.release_tag }}

@@ -27,10 +27,11 @@ resource and every function (steps 3-4); pulumi-provider-framework and pulschema
 `TestOneRuntime`), and CI governs the contract (step 6: the `contract-delta` and `conform` jobs, the
 scheduled spec-bump report). Phase 5's releases are **semantic-release on merge to `main`**, no
 manual approval (owner, 2026-11-30; docs/RELEASING.md): `ci.yml`'s `release` job, after every
-check, takes the version from the Conventional Commits, builds and attests the assets, commits
-only CHANGELOG.md (`chore(release): <v> [skip ci]`), tags `v<v>` and publishes the GitHub Release;
+check, takes the version from the Conventional Commits, builds and attests the assets, tags the
+merged commit `v<v>` and publishes the GitHub Release with the notes (nothing is committed; release
+notes live on the Releases page, and CHANGELOG.md only points there);
 `pypi` and `docs` follow from its outputs; every PR runs the release build (`release-build`).
-Never hand-tag, hand-edit a version or write CHANGELOG.md by hand. Publishing the model-derived
+Never hand-tag or hand-edit a version. Publishing the model-derived
 kinds is owner decision D1, decided: OK. Remaining: the first release (waits on the owner's
 one-time setup: the trusted publisher's workflow now `ci.yml`; it will be 0.1.0, the project stays
 on 0.x: a breaking marker bumps the minor, `.releaserc.json`) and CI

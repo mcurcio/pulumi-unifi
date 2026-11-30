@@ -4,9 +4,8 @@ This page is for programs and stacks written against the provider before its
 one public API: the changes since the pre-release `v0.0.1`, which the first
 release built by the current release flow carries. Release notes for every
 release after that are on the
-[GitHub releases](https://github.com/mcurcio/pulumi-unifi/releases) page and in
-[CHANGELOG.md](https://github.com/mcurcio/pulumi-unifi/blob/main/CHANGELOG.md),
-both written from the commits by the release flow.
+[GitHub releases](https://github.com/mcurcio/pulumi-unifi/releases) page,
+written from the commits by the release flow.
 
 Existing state moves in place: every resource keeps its former tokens as
 aliases, and legacy ids are still accepted (run `pulumi refresh` once to

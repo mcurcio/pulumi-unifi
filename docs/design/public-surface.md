@@ -599,7 +599,7 @@ There is no release yet (Phase 5 pending); all of these land before the first re
 the contract delta (`make contract-delta`, formerly `make schema-delta`). They were acknowledged
 as bullets under `CHANGELOG ## [Unreleased] ### Breaking`; since 2026-11-30 the commits declare a
 breaking change (a `!` or a `BREAKING CHANGE:` footer, docs/RELEASING.md), semantic-release writes
-CHANGELOG.md, and the migration guidance is docs/site/migration.md.
+the release notes onto the GitHub Release, and the migration guidance is docs/site/migration.md.
 
 1. **Tokens and modules.** Every resource token moves to a domain module (§2.3). State migrates through
    aliases with no replace. Programs must use the new modules and classes: `pulumi_unifi.sites.v1`,
@@ -658,6 +658,8 @@ The owner's other answers of 2026-11-29 (the decisions page, round 1):
   supersedes the draft-release and required-reviewer flow. The version comes from the
   Conventional Commits. **Stay on 0.x** (owner, 2026-11-30): a breaking marker bumps the minor
   until 1.0.0, so the first release is 0.1.0 (docs/RELEASING.md, *The first release, and 0.x*).
+  **Release notes on the GitHub Releases page** (owner, 2026-11-30): a release commits nothing to
+  `main` (no CHANGELOG.md commit), so `main`'s ruleset needs no bypass; only the tag is pushed.
 - **R2 Provenance:** GitHub artifact attestations on every release asset, with the checksums.
 - **S1 Old seed snapshot:** leave it in `main`'s history; no rewrite.
 - **Q2, Q3, Q5:** see [contract-first.md](contract-first.md) §10 (exact pin; YAML per module; the
