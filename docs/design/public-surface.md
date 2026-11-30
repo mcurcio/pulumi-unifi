@@ -172,7 +172,7 @@ functions the same with `[a-z][A-Za-z0-9]*`. Python: `import pulumi_unifi as uni
 | `network:UserGroup` | `qos:BandwidthProfile` (D2) |
 | `network:SettingNtp` | `system:NtpSettings` |
 
-26 served resources (19 framework, 7 engine) plus the unserved `acl:Ipv6Rule`. The old module name
+26 served resources (19 framework, 7 engine when built; all 26 engine-served since contract-first.md §8 step 4) plus the unserved `acl:Ipv6Rule`. The old module name
 `network` is reused for the networks domain, so `TestAliasesNeverShadow` (§9) forbids any live token
 from equalling any alias: `unifi:network:ApGroup` can never come back as a live token.
 

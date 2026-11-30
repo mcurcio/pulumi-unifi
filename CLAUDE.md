@@ -24,9 +24,9 @@ facts) are the **only author** of `schema.json`, `surface.json` and `metadata.js
 (`provider/pkg/contract`, `provider/pkg/unified`); the pinned spec and model feed conformance
 (`make conform`, blocking; `make propose`, advisory), the borrowed descriptions and the framework's
 runtime doc. To change the API, edit the contract; `make contract-delta` classifies the change.
-Every function is served by the engine (`Engine.Invoke`, step 3), and so are the `dns`, `acl` and
-`firewall` matching-list resources (step 4's first half, §15). Remaining: contract-first step 4's
-second half (`wifi`, `network`, the firewall zones and policies), steps 5-6, Phase 5 (release; publishing the model-derived kinds
+Every function is served by the engine (`Engine.Invoke`, step 3), and so is every resource (step 4,
+§15-§16: no resource or function reaches the framework, whose CRUD map is empty;
+`TestEngineServesEverything`). Remaining: contract-first steps 5-6 (5 removes the framework), Phase 5 (release; publishing the model-derived kinds
 is owner decision D1, decided: OK) and CI for Tier-1 only. Read [docs/DESIGN.md](docs/DESIGN.md) for architecture,
 [docs/BUILD-PLAN.md](docs/BUILD-PLAN.md) for the sequence. All work happens in this repo; **do not
 modify the separate `iac` repo** — consuming the SDK there is a later, separate effort.
@@ -75,7 +75,7 @@ on a machine downloads the 875 MB installer once unless `UOS_INSTALLER=` or `UOS
 
 Toolchain roles:
 - [pulschema](https://github.com/cloudy-sky-software/pulschema) — OpenAPI → Pulumi schema + CRUD endpoint map. Translates types/`$ref`, and **auto-derives resource grouping** from the path shape + verbs. A `oneOf`+`discriminator` body is split into **one resource per variant**, not a Pulumi tagged union.
-- [pulumi-provider-framework](https://github.com/cloudy-sky-software/pulumi-provider-framework) — generic Go HTTP CRUD runtime executing `metadata.json`. This is the plugin binary. It derives the **auth header name from the spec's security scheme** and swaps **only the server host** (`apiHost`) at runtime. It serves the official resources only (until contract-first step 4); no function reaches it. Its `OnPostInvoke` page aggregation stays as the reference the wire transcript test compares the engine with (until step 5).
+- [pulumi-provider-framework](https://github.com/cloudy-sky-software/pulumi-provider-framework) — generic Go HTTP CRUD runtime executing `metadata.json`. This is the plugin binary. It derives the **auth header name from the spec's security scheme** and swaps **only the server host** (`apiHost`) at runtime. It serves nothing since contract-first step 4 (no resource or function reaches it); it stays, until step 5, as the reference the wire transcript tests compare the engine with (its CRUD lifecycle, its `OnPostInvoke` page aggregation).
 - `pulumi package gen-sdk` — emits language SDKs (Python first).
 
 The pipeline is **deterministic**: same contract + same pinned inputs → identical `schema.json`,
@@ -115,8 +115,8 @@ they are internal and become aliases of the public tokens (`unifi:dns:ARecord`).
 **Self-scoping to write coverage** — the provider does not hardcode a resource list. Each entity is
 classified by the verbs the pinned spec exposes: create/update/delete → managed **resource**; GET-only
 → **data source**. The official API is **partially writable** today (Ubiquiti ships writes through 2026);
-the pinned 10.4.57 spec yields **19 official resources + 52 functions** (12 engine-served since
-contract-first.md step 4, 7 still framework-served); with the engine-served kinds
+the pinned 10.4.57 spec yields **19 official resources + 52 functions** (all engine-served since
+contract-first.md step 4); with the other engine-served kinds
 (`acl:RuleOrdering` from `mappings.yaml` `singletons:`, and six model kinds) the one schema holds
 **26 resources and 59 functions** (`acl:Ipv6Rule` is built but not served): every resource has a
 getter `get<Resource>` keyed by `id` (an engine kind's is generated from its surface data,
@@ -224,8 +224,8 @@ Server** with a minted `X-API-Key` (Network app → Settings → Integrations).
   (`provider/pkg/gen/schema.go`, deterministic, analogous to `FixOpenAPIDoc`) fills the missing
   R/U/D/P from the shared item path (`P_coll + "/{param}"`; the discriminator rides in the request
   body) and prunes orphan keys → all 19 framework resources round-trip full CRUD; the committed
-  `crudMap` (compiled from `bindings/`) holds exactly the framework-served resources (no function:
-  every function is the engine's).
+  `crudMap` (compiled from `bindings/`) holds exactly the framework-served resources: none since
+  contract-first step 4 (the transcript tests give each kind's entry back to build the reference).
   Long-term fix is upstream.
 - **Framework lifecycle corrections:** the framework reads the discriminated body's base only and PUTs
   the inputs alone, and an official PUT replaces the object. `provider/pkg/provider` (body.go, read.go,
@@ -235,7 +235,10 @@ Server** with a minted `X-API-Key` (Network app → Settings → Integrations).
   The engine reproduces each for the official collections it serves (`engine.Kind.Replace`: a binding
   with `runtime: engine`, the framework's facts and no `fields:`, typed by its contract); the
   correction tests run on both runtimes and `TestResourceWireTranscripts` compares their wire
-  (contract-first.md §15).
+  (contract-first.md §15-§16; where the framework itself crashes, on a firewall policy's or a
+  broadcast's nested unions, the steps it completed, and the engine's lifecycle alone from there).
+  Conformance fails an engine-served collection whose top-level wire `uniqueItems` input the
+  contract does not declare `set: true` (the framework compared those as sets).
 - **ACL rules (slice 2):** `acl:Ipv4Rule`/`acl:MacRule` (stage `AclRuleIpv4`/`AclRuleMac`, formerly
   `TrafficMatchIpv4`/`TrafficMatchMac`; every former token is an alias, so state migrates in place).
   `index` is output only (`outputOnly:`); the order is `acl:RuleOrdering`, served
@@ -256,15 +259,16 @@ Server** with a minted `X-API-Key` (Network app → Settings → Integrations).
 - **Contract (contract-first.md §4):** `contract/<module>.yaml` names no path, wire field,
   backend or envelope (C2, `LintSeparation`); a resource's fields are declared with its required
   inputs first, in their order; a union names its members and the discriminator field, and its
-  mapping is the members' own constants. `bindings/<module>.yaml` carries `runtime` (framework |
-  engine, until step 4; every function is `engine`: a read on its `path`, or an engine kind's
-  getter with none), `api`, paths/verbs, the variant, and an engine kind's wire fields;
+  mapping is the members' own constants. `bindings/<module>.yaml` carries `runtime` (`engine` for
+  every kind and function since step 4: a function is a read on its `path`, or an engine kind's
+  getter with none), `api`, paths/verbs, the variant, an official collection's `deleteQuery`
+  (the wire delete's query, `force=false`), and an engine kind's wire fields;
   `docs:` borrows spec text by pointer; `propertyNames:` binds a framework property's wire name.
   `provider/pkg/contract` imports no generator or runtime layer (TestLayerBoundaries);
   `provider/pkg/conform` checks the bindings against the pinned inputs and imports only the
   contract and the model types.
 - **Layers (private-binding.md §S2.2):** `provider/pkg/dispatch` routes (a resource token in
-  `surface.json` → the engine; else → the framework; every function → the engine; no token prefix
+  `surface.json` → the engine, which since step 4 is every resource; else → the framework, until step 5; every function → the engine; no token prefix
   means anything); `provider/pkg/engine` is the one
   lifecycle for every engine-served kind and knows Kinds, not wire formats; `provider/pkg/binding/
   {official,v2,classic}` know wire formats, not Pulumi; `provider/pkg/controller` is the one client (TLS

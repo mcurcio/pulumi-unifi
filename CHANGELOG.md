@@ -323,6 +323,19 @@ always fails. Leave this subsection empty when there is no breaking change.
   instead of the console refusing it at `up`, and `protocolFilter` and a device
   filter's `deviceIds` are order-free (another order is no change), nested too.
 
+- **The `wifi` broadcasts, the `network` networks and the `firewall` zones and
+  policies are served by the engine too** (contract-first.md §8 step 4, second
+  half): no resource or function is served by the framework now. The requests
+  are the framework's (a broadcast's and a network's delete still send
+  `force=false`) and the differences are the first half's (a variant kind's
+  delete reads first; typed outputs; `pulumi preview` validates), with two
+  more. A firewall policy updates in place with the spec's PUT: the framework
+  used the policy's PATCH, which takes `loggingEnabled` only, so changing any
+  other input (its name, its action, ...) replaced the policy. A standard
+  broadcast's `broadcastingFrequenciesGhz` and a policy's
+  `connectionStateFilter` are order-free in the contract, as the framework
+  already compared them. No public change; existing stacks see no change.
+
 - Every function's description names its domain ("Reads one QoS rule.",
   "Lists the DNS records.", "Reads one Wi-Fi AP group."), where it read
   "Reads one rule." for `qos:getRule`.
@@ -335,6 +348,14 @@ always fails. Leave this subsection empty when there is no breaking change.
   supported version.
 
 ### Fixed
+
+- A refresh (or an import) of a firewall policy, and of a Wi-Fi broadcast whose
+  mDNS proxy or multicast filtering policy is set, crashed the provider: the
+  framework's read took a nested union's discriminator (`type`, `ipVersion`,
+  `mode`, `action`) from the resource itself, which does not have it. The
+  engine serves them now and reads them by their own discriminators (found
+  by the resource transcript gate on the in-process console; firewall
+  policies need a gateway, so not measured live).
 
 - A variant getter given the id of another variant's object answers not found
   (`dns:getARecord` with a CNAME record's id returned that record, which the
