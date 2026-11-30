@@ -2,8 +2,6 @@ package contract
 
 import (
 	"encoding/json"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -141,8 +139,6 @@ func deltaMini(t *testing.T) *Package {
 	return p
 }
 
-// TestContractRenameWithoutAliasAlwaysFails: a resource renamed with no
-// alias orphans its state; no CHANGELOG entry acknowledges it.
 func TestContractBump(t *testing.T) {
 	for _, tc := range []struct {
 		classes []string
@@ -163,6 +159,9 @@ func TestContractBump(t *testing.T) {
 	}
 }
 
+// TestContractRenameWithoutAliasAlwaysFails: a resource renamed with no
+// alias orphans its state; no breaking marker acknowledges it (make
+// contract-delta fails on it whatever the commits declare: package release).
 func TestContractRenameWithoutAliasAlwaysFails(t *testing.T) {
 	base, head := deltaMini(t), deltaMini(t)
 	m := head.Modules["dns"]
@@ -173,120 +172,6 @@ func TestContractRenameWithoutAliasAlwaysFails(t *testing.T) {
 	if c == nil || !c.Unacknowledgeable {
 		t.Fatalf("a rename without an alias is not an unacknowledgeable break: %v", cs)
 	}
-	if u := Unacknowledged(cs, []string{"`unifi:dns:ARecord` is now `unifi:dns:AddressRecord`."}); len(u) != 1 {
-		t.Errorf("a CHANGELOG entry acknowledged a rename without an alias: %v", u)
-	}
-}
-
-// TestContractAcknowledgement: a breaking change passes only when a
-// `### Breaking` bullet of `## [Unreleased]` names its token.
-func TestContractAcknowledgement(t *testing.T) {
-	changelog := []byte(`# Changelog
-
-## [Unreleased]
-
-### Breaking
-
-<!--
-- a commented bullet naming unifi:dns:Gone does not count
--->
-
-- **Records.** ` + "`dns:ARecord`" + ` lost its
-  natural key.
-
-### Added
-
-- unifi:dns:Other is new.
-
-## [0.1.0]
-
-### Breaking
-
-- unifi:dns:Old was removed.
-`)
-	ack := BreakingBullets(changelog)
-	if len(ack) != 1 || !strings.Contains(ack[0], "natural key") {
-		t.Fatalf("bullets %q", ack)
-	}
-	cs := []Change{
-		{Class: Breaking, Subject: "unifi:dns:ARecord", Detail: "natural key"},
-		{Class: Breaking, Subject: "unifi:dns:ARecordResult.domain", Detail: "no longer secret"},
-		{Class: Breaking, Subject: "unifi:dns:Other", Detail: "removed"},
-		{Class: Breaking, Subject: "unifi:dns:Old", Detail: "removed"},
-		{Class: Breaking, Subject: "unifi:dns:Gone", Detail: "removed"},
-		{Class: Additive, Subject: "unifi:dns:New", Detail: "new resource"},
-	}
-	var got []string
-	for _, c := range Unacknowledged(cs, ack) {
-		got = append(got, c.Subject)
-	}
-	if want := "unifi:dns:ARecordResult.domain unifi:dns:Other unifi:dns:Old unifi:dns:Gone"; strings.Join(got, " ") != want {
-		t.Errorf("unacknowledged %q, want %q", got, want)
-	}
-}
-
-// TestContractDelta is make contract-delta: the contract at the base
-// (CONTRACT_BASE, a directory holding the base's contract/ and bindings/)
-// against the working tree's. It logs every change by class (the version
-// bump they need, §7.3) and fails on a breaking change CHANGELOG.md does
-// not acknowledge. Skips without a base (local dev) or when the base has no
-// contract (first introduction).
-func TestContractDelta(t *testing.T) {
-	dir := os.Getenv("CONTRACT_BASE")
-	if dir == "" {
-		t.Skip("CONTRACT_BASE unset: make contract-delta CONTRACT_BASE_REF=<ref> supplies the base")
-	}
-	if _, err := os.Stat(filepath.Join(dir, ContractDir, ProviderFile)); err != nil {
-		t.Skipf("the base has no contract (first introduction): %v", err)
-	}
-	base, err := Load(dir)
-	if err != nil {
-		t.Fatalf("the base contract: %v", err)
-	}
-	head := load(t)
-	cs := Delta(base, head)
-	cs = append(cs, schemaDeltaFromBase(t, head)...)
-	count := map[string]int{}
-	for _, c := range cs {
-		count[c.Class]++
-		t.Log(c)
-	}
-	t.Logf("contract delta: %d breaking, %d additive, %d compatible: a %s version bump", count[Breaking], count[Additive], count[Compatible], Bump(cs))
-	cl, err := os.ReadFile(filepath.Join(repoRoot(t), "CHANGELOG.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, c := range Unacknowledged(cs, BreakingBullets(cl)) {
-		if c.Unacknowledgeable {
-			t.Errorf("%s (no CHANGELOG entry makes this pass)", c)
-		} else {
-			t.Errorf("%s: not acknowledged (name %s in a `### Breaking` bullet under `## [Unreleased]` in CHANGELOG.md, or revert it)", c, c.Subject)
-		}
-	}
-}
-
-// schemaDeltaFromBase compares the schema the base's own emitter emitted
-// (CONTRACT_BASE_SCHEMA, written by make contract-delta from an archive of
-// the base ref) with the schema the working tree emits: a change to the
-// emitter, or to a borrowed description's source, moves the schema with no
-// contract edit, so Delta alone would not see it.
-func schemaDeltaFromBase(t *testing.T, head *Package) []Change {
-	t.Helper()
-	path := os.Getenv("CONTRACT_BASE_SCHEMA")
-	if path == "" {
-		t.Log("CONTRACT_BASE_SCHEMA unset: the emitted schemas are not compared")
-		return nil
-	}
-	b, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("the base schema: %v", err)
-	}
-	docs, _ := specDocs(t, head)
-	cs, err := EmittedDelta(b, head, docs)
-	if err != nil {
-		t.Fatalf("%s: %v", path, err)
-	}
-	return cs
 }
 
 // TestSchemaDeltaClasses mutates the emitted schema once per schema-level
@@ -371,9 +256,6 @@ func TestSchemaDeltaClasses(t *testing.T) {
 			cs := SchemaDelta(fresh(), head)
 			if findChange(cs, Breaking, c.subject, c.detail) == nil {
 				t.Errorf("no breaking %q on %s: %v", c.detail, c.subject, cs)
-			}
-			if u := Unacknowledged(cs, []string{"`" + strings.SplitN(c.subject, ".", 2)[0] + "` changed."}); len(u) != 0 {
-				t.Errorf("a bullet naming the token did not acknowledge it: %v", u)
 			}
 		})
 	}

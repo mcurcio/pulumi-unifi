@@ -1,8 +1,10 @@
 package release
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
@@ -10,78 +12,112 @@ import (
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/contract"
 )
 
-func mustParse(t *testing.T, tag string) Version {
-	t.Helper()
-	v, err := Parse(tag)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return v
-}
-
-func TestParse(t *testing.T) {
-	if v := mustParse(t, "v1.20.3"); v != (Version{1, 20, 3}) || v.Tag() != "v1.20.3" {
-		t.Errorf("Parse(v1.20.3) = %v", v)
-	}
-	for _, bad := range []string{"1.2.3", "v1.2", "v01.2.3", "v1.2.3-rc.1", "v1.2.3+b", "v1.2.3 ", ""} {
-		if _, err := Parse(bad); err == nil {
-			t.Errorf("Parse(%q) accepted", bad)
+func TestParseCommit(t *testing.T) {
+	for _, tc := range []struct {
+		msg  string
+		want Commit
+	}{
+		{"feat: a new kind", Commit{Type: "feat"}},
+		{"fix(dns): a record's ttl", Commit{Type: "fix", Scope: "dns"}},
+		{"feat(acl)!: rules move to the acl module", Commit{Type: "feat", Scope: "acl", Breaking: true}},
+		{"refactor!: drop the PRIVATE switch", Commit{Type: "refactor", Breaking: true}},
+		{"feat: x\n\nbody\n\nBREAKING CHANGE: the token moved", Commit{Type: "feat", Breaking: true}},
+		{"fix: x\n\nBREAKING-CHANGE: ids lose their prefix", Commit{Type: "fix", Breaking: true}},
+		{"fix: x\r\n\r\nBREAKING CHANGE: CRLF line ends", Commit{Type: "fix", Breaking: true}},
+		// A squash-merge's commit is its pull request title, (#n) appended.
+		{"feat(qos)!: one provider, one API (#6)", Commit{Type: "feat", Scope: "qos", Breaking: true}},
+		{"build(deps): bump the pinned spec to 10.5.67", Commit{Type: "build", Scope: "deps"}},
+		// Not a Conventional Commit header: no type; a breaking note still counts.
+		{"Merge pull request #4 from mcurcio/contract/api-stability", Commit{}},
+		{"Merge pull request #6\n\nBREAKING CHANGE: tokens moved", Commit{Breaking: true}},
+		{"feat:no space after the colon", Commit{}},
+		{"Feat: capitalised", Commit{Type: "Feat"}},
+		// The header only: a `!` in the body is no marker, nor is the word in the subject.
+		{"docs: say BREAKING CHANGE: in a subject", Commit{Type: "docs"}},
+		{"Revert \"feat: a new kind\"\n\nThis reverts commit 1f0f1a1.", Commit{Revert: true}},
+	} {
+		if got := ParseCommit(tc.msg); got != tc.want {
+			t.Errorf("ParseCommit(%q) = %+v, want %+v", tc.msg, got, tc.want)
 		}
 	}
 }
 
+// TestCommitDeclares: the step each kind of commit declares, as
+// semantic-release's analyzer reads it with .releaserc.json's rules.
+func TestCommitDeclares(t *testing.T) {
+	for msg, want := range map[string]string{
+		"feat: a new kind":                             Minor,
+		"feat(dns): a new record type":                 Minor,
+		"fix: a crash":                                 Patch,
+		"perf: fewer reads":                            Patch,
+		"build(deps): bump the pinned installer":       Patch,
+		"build: a Makefile target":                     None,
+		"chore: tidy":                                  None,
+		"docs: the migration page":                     None,
+		"ci: semantic-release":                         None,
+		"test: a gate":                                 None,
+		"refactor: one runtime":                        None,
+		"style: gofmt":                                 None,
+		"feat!: tokens move to domain modules":         Major,
+		"chore!: drop a config key":                    Major,
+		"docs: x\n\nBREAKING CHANGE: a footer counts":  Major,
+		"feat(dns)!: rename ARecord (#12)":             Major,
+		"Revert \"fix: x\"\n\nThis reverts commit ab.": Patch,
+		"Merge pull request #1 from mcurcio/docs":      None,
+		"Feat: capitalised types are no type":          None,
+		"chore(release): 1.0.0 [skip ci]\n\nnotes":     None,
+		"build(deps)!: drop a pinned input":            Major,
+	} {
+		if got := ParseCommit(msg).Declares(); got != want {
+			t.Errorf("%q releases %s, want %s", msg, got, want)
+		}
+	}
+}
+
+// TestCheck: the range's declared step must cover the contract's bump for
+// every class (contract.Bump: major for breaking, minor for additive, patch
+// for compatible, none for no change).
 func TestCheck(t *testing.T) {
 	for _, tc := range []struct {
-		prev, next, bump string
-		ok               bool
+		need string
+		msgs []string
+		ok   bool
 	}{
-		// From 1.0.0: breaking needs a major, additive a minor, any release a patch.
-		{"v1.2.3", "v2.0.0", Major, true},
-		{"v1.2.3", "v1.3.0", Major, false},
-		{"v1.2.3", "v1.3.0", Minor, true},
-		{"v1.2.3", "v1.2.4", Minor, false},
-		{"v1.2.3", "v1.2.4", Patch, true},
-		{"v1.2.3", "v1.2.4", None, true},
-		{"v1.2.3", "v2.0.0", None, true}, // a larger step than needed is allowed
-		// Before 1.0.0 the minor number is the compatibility boundary.
-		{"v0.1.0", "v0.2.0", Major, true},
-		{"v0.1.0", "v0.1.1", Major, false},
-		{"v0.1.0", "v0.1.1", Minor, true},
-		{"v0.1.0", "v1.0.0", Major, true},
-		// The next release must follow the previous one.
-		{"v1.2.3", "v1.2.3", None, false},
-		{"v1.2.3", "v1.2.2", None, false},
+		{None, nil, true},
+		{None, []string{"chore: x"}, true},
+		{Patch, []string{"chore: x"}, false},
+		{Patch, []string{"docs: x", "fix: y"}, true},
+		{Patch, []string{"feat: y"}, true},
+		{Minor, []string{"fix: y"}, false},
+		{Minor, []string{"chore: a", "feat(dns): b"}, true},
+		{Minor, []string{"refactor!: c"}, true},
+		{Major, []string{"feat: a", "fix: b"}, false},
+		{Major, []string{"feat: a", "fix!: b"}, true},
+		{Major, []string{"feat: a\n\nBREAKING CHANGE: b"}, true},
+		{Major, nil, false},
+		// A squash-merge: the title alone.
+		{Major, []string{"feat(acl)!: one API (#6)"}, true},
+		{Major, []string{"feat(acl): one API (#6)"}, false},
+		{Minor, []string{"Merge pull request #6 from mcurcio/x"}, false},
 	} {
-		err := Check(mustParse(t, tc.prev), mustParse(t, tc.next), tc.bump)
+		err := Check(tc.need, "the commits", tc.msgs)
 		if (err == nil) != tc.ok {
-			t.Errorf("Check(%s → %s, %s) = %v, want ok=%v", tc.prev, tc.next, tc.bump, err, tc.ok)
+			t.Errorf("Check(%s, %q) = %v, want ok=%v", tc.need, tc.msgs, err, tc.ok)
 		}
 	}
 }
 
-func TestPrevious(t *testing.T) {
-	tags := []string{"v0.0.1", "v0.2.0", "v0.10.0", "v1.0.0-rc.1", "latest", "v0.3.0"}
-	if p, ok := Previous(tags, mustParse(t, "v0.3.0")); !ok || p.Tag() != "v0.2.0" {
-		t.Errorf("Previous(v0.3.0) = %v %v, want v0.2.0", p, ok)
-	}
-	if p, ok := Previous(tags, mustParse(t, "v1.0.0")); !ok || p.Tag() != "v0.10.0" {
-		t.Errorf("Previous(v1.0.0) = %v %v, want v0.10.0", p, ok)
-	}
-	if _, ok := Previous(tags, mustParse(t, "v0.0.1")); ok {
-		t.Error("Previous(v0.0.1): want none")
-	}
-}
-
-func TestNotes(t *testing.T) {
-	cl := []byte("# Changelog\n\n## [Unreleased]\n\n- next\n\n## [0.2.0] - 2026-12-01\n\n### Added\n\n- a\n\n## [0.1.0]\n\n- b\n")
-	if n, ok := Notes(cl, Version{0, 2, 0}); !ok || n != "### Added\n\n- a" {
-		t.Errorf("Notes(0.2.0) = %q %v", n, ok)
-	}
-	if n, ok := Notes(cl, Version{0, 1, 0}); !ok || n != "- b" {
-		t.Errorf("Notes(0.1.0) = %q %v", n, ok)
-	}
-	if _, ok := Notes(cl, Version{0, 3, 0}); ok {
-		t.Error("Notes(0.3.0): want no section")
+// TestContractBumpsAreSteps: contract.Bump speaks this package's steps, so
+// its answer can be compared with a range's.
+func TestContractBumpsAreSteps(t *testing.T) {
+	for class, want := range map[string]string{"": None, contract.Compatible: Patch, contract.Additive: Minor, contract.Breaking: Major} {
+		var cs []contract.Change
+		if class != "" {
+			cs = []contract.Change{{Class: class}}
+		}
+		if got := contract.Bump(cs); got != want {
+			t.Errorf("contract.Bump(%s) = %q, want %q", class, got, want)
+		}
 	}
 }
 
@@ -94,102 +130,162 @@ func repoRoot(t *testing.T) string {
 	return filepath.Join(filepath.Dir(f), "..", "..", "..")
 }
 
-// TestReleaseTag is make release-check: RELEASE_TAG (vX.Y.Z) against the
-// previous release tag RELEASE_PREV (unset: the first release) and the
-// contract at it (RELEASE_BASE, a directory holding its contract/ and
-// bindings/, and RELEASE_BASE_SCHEMA, the schema its own emitter emitted,
-// compared with this tree's under the borrowed descriptions of RELEASE_SPEC;
-// RELEASE_TAGS, the merged tags, checks RELEASE_PREV is Previous's; a base with no contract is the contract's first introduction,
-// which needs no particular step). It fails when the tag steps less than the
-// contract changes since the previous release need, or when CHANGELOG.md has
-// no section for the version (the release's notes). Skips without
-// RELEASE_TAG.
-func TestReleaseTag(t *testing.T) {
-	tag := os.Getenv("RELEASE_TAG")
-	if tag == "" {
-		t.Skip("RELEASE_TAG unset: make release-check RELEASE_TAG=vX.Y.Z supplies it")
-	}
-	next, err := Parse(tag)
+// TestReleaseRulesMatchReleaserc: what Declares reads is what
+// semantic-release runs with: .releaserc.json's analyzer takes the
+// conventionalcommits preset, and each of its releaseRules for a commit type
+// releases what Declares says that type declares (a rule with no type, such
+// as a 0.x line's `{breaking: true, release: minor}`, maps a declaration to
+// a version and is not compared: docs/RELEASING.md).
+func TestReleaseRulesMatchReleaserc(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join(repoRoot(t), ".releaserc.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	root := repoRoot(t)
-	cl, err := os.ReadFile(filepath.Join(root, "CHANGELOG.md"))
-	if err != nil {
+	var rc struct {
+		Branches []string          `json:"branches"`
+		Plugins  []json.RawMessage `json:"plugins"`
+	}
+	if err := json.Unmarshal(b, &rc); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := Notes(cl, next); !ok {
-		t.Errorf("CHANGELOG.md has no `## [%s]` section: move the `## [Unreleased]` entries under it before tagging", next)
+	if !reflect.DeepEqual(rc.Branches, []string{"main"}) {
+		t.Errorf("branches = %v, want [main]", rc.Branches)
 	}
-	prevTag := os.Getenv("RELEASE_PREV")
-	// The tested selection decides: the previous release is the greatest
-	// merged release tag below this one (Previous); the Makefile's pick,
-	// which chose the base it extracted, must agree.
-	if tags, set := os.LookupEnv("RELEASE_TAGS"); set {
-		want := ""
-		if p, ok := Previous(strings.Fields(tags), next); ok {
-			want = p.Tag()
+	var found bool
+	for _, raw := range rc.Plugins {
+		var entry []json.RawMessage
+		if json.Unmarshal(raw, &entry) != nil || len(entry) != 2 {
+			continue
 		}
-		if prevTag != want {
-			t.Fatalf("the previous release is %q (the greatest merged release tag below %s), but the base was taken at %q", want, next.Tag(), prevTag)
+		var name string
+		_ = json.Unmarshal(entry[0], &name)
+		if name != "@semantic-release/commit-analyzer" {
+			continue
 		}
-	}
-	if prevTag == "" {
-		t.Logf("%s is the first release", next.Tag())
-		return
-	}
-	prev, err := Parse(prevTag)
-	if err != nil {
-		t.Fatal(err)
-	}
-	bump := None
-	base := os.Getenv("RELEASE_BASE")
-	if _, err := os.Stat(filepath.Join(base, contract.ContractDir, contract.ProviderFile)); base == "" || err != nil {
-		t.Logf("%s has no contract (its first introduction): no contract step needed", prev.Tag())
-	} else {
-		b, err := contract.Load(base)
-		if err != nil {
-			t.Fatalf("the contract at %s: %v", prev.Tag(), err)
+		found = true
+		var cfg struct {
+			Preset       string `json:"preset"`
+			ReleaseRules []struct {
+				Type, Scope, Release string
+				Breaking, Revert     bool
+			} `json:"releaseRules"`
 		}
-		h, err := contract.Load(root)
-		if err != nil {
-			t.Fatalf("the contract: %v", err)
+		if err := json.Unmarshal(entry[1], &cfg); err != nil {
+			t.Fatal(err)
 		}
-		cs := contract.Delta(b, h)
-		// The schema the previous release's own emitter emitted, against
-		// this tree's: an emitter change moves the schema with no
-		// contract edit (contract-first.md §7.2).
-		if sp := os.Getenv("RELEASE_BASE_SCHEMA"); sp != "" {
-			bs, err := os.ReadFile(sp)
-			if err != nil {
-				t.Fatalf("the schema at %s: %v", prev.Tag(), err)
+		if cfg.Preset != "conventionalcommits" {
+			t.Errorf("the analyzer's preset is %q, want conventionalcommits (the patterns ParseCommit uses)", cfg.Preset)
+		}
+		deps := false
+		for _, r := range cfg.ReleaseRules {
+			if r.Type == "" {
+				t.Logf("releaseRules %+v maps a declaration to a version: not compared", r)
+				continue
 			}
-			var docs contract.Docs
-			if spec := os.Getenv("RELEASE_SPEC"); spec != "" {
-				sb, err := os.ReadFile(spec)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if docs, err = h.ResolveDocs(sb); err != nil {
-					t.Fatal(err)
-				}
+			c := Commit{Type: r.Type, Scope: r.Scope, Breaking: r.Breaking, Revert: r.Revert}
+			if got := c.Declares(); got != r.Release {
+				t.Errorf(".releaserc.json releases %+v as %s, but Declares says %s: change both", r, r.Release, got)
 			}
-			sc, err := contract.EmittedDelta(bs, h, docs)
+			deps = deps || r.Type == "build" && r.Scope == "deps" && r.Release == Patch
+		}
+		if !deps {
+			t.Error(".releaserc.json has no `build(deps)` patch rule, but Declares counts one as a patch")
+		}
+	}
+	if !found {
+		t.Error(".releaserc.json configures no @semantic-release/commit-analyzer")
+	}
+}
+
+// TestContractDelta is make contract-delta (docs/design/contract-first.md
+// §7.2): the contract at the base (CONTRACT_BASE, a directory holding the
+// base's contract/ and bindings/; CONTRACT_BASE_SCHEMA, the schema the
+// base's own emitter emitted, compared with this tree's under the borrowed
+// descriptions of CONTRACT_SPEC) against the working tree's, every change
+// logged by class. It fails on a rename without an alias (always), and when
+// the Conventional Commits of the range (CONTRACT_COMMITS, a file of
+// NUL-separated messages, base..HEAD) declare a smaller release than the
+// changes need; with CONTRACT_PR_TITLE (a pull request), when its title
+// does, since a squash-merge releases by its title alone. Skips without a
+// base (local dev) or when the base has no contract (first introduction).
+// The release job runs it against the previous release tag before
+// semantic-release does (docs/RELEASING.md).
+func TestContractDelta(t *testing.T) {
+	dir := os.Getenv("CONTRACT_BASE")
+	if dir == "" {
+		t.Skip("CONTRACT_BASE unset: make contract-delta CONTRACT_BASE_REF=<ref> supplies the base")
+	}
+	if _, err := os.Stat(filepath.Join(dir, contract.ContractDir, contract.ProviderFile)); err != nil {
+		t.Skipf("the base has no contract (first introduction): %v", err)
+	}
+	base, err := contract.Load(dir)
+	if err != nil {
+		t.Fatalf("the base contract: %v", err)
+	}
+	head, err := contract.Load(repoRoot(t))
+	if err != nil {
+		t.Fatalf("the contract: %v", err)
+	}
+	cs := contract.Delta(base, head)
+	// The schema the base's own emitter emitted, against this tree's: an
+	// emitter change moves the schema with no contract edit.
+	if sp := os.Getenv("CONTRACT_BASE_SCHEMA"); sp != "" {
+		bs, err := os.ReadFile(sp)
+		if err != nil {
+			t.Fatalf("the base schema: %v", err)
+		}
+		var docs contract.Docs
+		if spec := os.Getenv("CONTRACT_SPEC"); spec != "" {
+			sb, err := os.ReadFile(spec)
 			if err != nil {
 				t.Fatal(err)
 			}
-			cs = append(cs, sc...)
+			if docs, err = head.ResolveDocs(sb); err != nil {
+				t.Fatal(err)
+			}
 		}
-		var lines []string
-		for _, c := range cs {
-			lines = append(lines, c.String())
+		sc, err := contract.EmittedDelta(bs, head, docs)
+		if err != nil {
+			t.Fatal(err)
 		}
-		bump = contract.Bump(cs)
-		t.Logf("contract changes since %s (%d):\n%s", prev.Tag(), len(cs), strings.Join(lines, "\n"))
+		cs = append(cs, sc...)
+	} else {
+		t.Log("CONTRACT_BASE_SCHEMA unset: the emitted schemas are not compared")
 	}
-	if err := Check(prev, next, bump); err != nil {
+	count := map[string]int{}
+	for _, c := range cs {
+		count[c.Class]++
+		t.Log(c)
+		if c.Unacknowledgeable {
+			t.Errorf("%s (no commit makes this pass)", c)
+		}
+	}
+	need := contract.Bump(cs)
+	t.Logf("contract delta: %d breaking, %d additive, %d compatible: needs %s", count[contract.Breaking], count[contract.Additive], count[contract.Compatible], describe(need))
+
+	path := os.Getenv("CONTRACT_COMMITS")
+	if path == "" {
+		t.Fatal("CONTRACT_COMMITS unset: make contract-delta writes the range's commit messages")
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var msgs []string
+	for _, m := range strings.Split(string(raw), "\x00") {
+		if m = strings.TrimSpace(m); m != "" {
+			msgs = append(msgs, m)
+		}
+	}
+	rng := os.Getenv("CONTRACT_RANGE")
+	t.Logf("the %d commits of %s declare %s", len(msgs), rng, describe(Declared(msgs)))
+	if err := Check(need, "the commits of "+rng, msgs); err != nil {
 		t.Error(err)
-		return
 	}
-	t.Logf("%s: a %s step from %s, the contract changes need %s", next.Tag(), Step(prev, next), prev.Tag(), Needed(prev, bump))
+	if title, ok := os.LookupEnv("CONTRACT_PR_TITLE"); ok {
+		t.Logf("the pull request title %q declares %s", title, describe(Declared([]string{title})))
+		if err := Check(need, "the pull request title (a squash-merge releases by it alone)", []string{title}); err != nil {
+			t.Error(err)
+		}
+	}
 }

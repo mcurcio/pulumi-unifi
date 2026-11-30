@@ -30,8 +30,8 @@ func TestPulumiPinsAgree(t *testing.T) {
 	add("go.mod pulumi/pkg", gomod, `(?m)^\s*github\.com/pulumi/pulumi/pkg/v3 v(\S+)`)
 	add("go.mod pulumi/sdk", gomod, `(?m)^\s*github\.com/pulumi/pulumi/sdk/v3 v(\S+)`)
 	add("Makefile PULUMI_VERSION", read("Makefile"), `(?m)^PULUMI_VERSION\s*:=\s*(\S+)`)
+	// ci.yml: determinism, sdk-smoke and the release build and release jobs.
 	add("ci.yml pulumi-version", read(".github/workflows/ci.yml"), `(?m)^\s*pulumi-version:\s*(\S+)`)
-	add("release.yml pulumi-version", read(".github/workflows/release.yml"), `(?m)^\s*pulumi-version:\s*(\S+)`)
 	n := 0
 	for _, w := range pins {
 		n += len(w)

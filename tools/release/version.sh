@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# The provider's version (docs/BUILD-PLAN.md Phase 5): the plugin and the
-# Python SDK carry the same one, taken from a git tag.
+# The provider's version when make runs without VERSION= (docs/RELEASING.md;
+# a release build is handed the version semantic-release computed): the
+# plugin and the Python SDK carry the same one, taken from a git tag.
 #
 #   version.sh          the version of HEAD: X.Y.Z when HEAD carries exactly
 #                       one release tag vX.Y.Z, else the unreleased dev

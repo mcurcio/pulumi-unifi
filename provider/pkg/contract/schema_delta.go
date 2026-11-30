@@ -16,9 +16,8 @@ import (
 // (a resource is compared through its alias when renamed), a removed input
 // or output, a new required input, a changed property type (an enum's
 // removed value included), a removed secret and an added replaceOnChanges.
-// Each change's subject is a token or token.property, so Unacknowledged
-// reads the same CHANGELOG bullets. Additions are not listed: Delta
-// classifies them from the contract.
+// Each change's subject is a token or token.property, as Delta's are.
+// Additions are not listed: Delta classifies them from the contract.
 func SchemaDelta(base, head pschema.PackageSpec) []Change {
 	s := &schemaDelta{base: base, head: head}
 	s.resources()

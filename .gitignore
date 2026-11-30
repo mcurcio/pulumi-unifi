@@ -85,6 +85,9 @@ test/e2e/restore/
 test/e2e/.scratch/
 test/e2e/*.tmp
 
+# --- Release tooling (package.json: semantic-release, installed by npm ci) ---
+/node_modules/
+
 # --- Editor / OS ---
 .DS_Store
 .idea/

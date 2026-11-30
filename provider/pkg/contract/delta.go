@@ -3,14 +3,14 @@ package contract
 import (
 	"fmt"
 	"reflect"
-	"regexp"
 	"sort"
 	"strings"
 )
 
 // The delta classes (docs/design/contract-first.md §7.2, §7.3): additive
 // needs a minor version, compatible (and binding-only) a patch, breaking a
-// major and an acknowledgement in CHANGELOG.md.
+// major. The commits that make the change declare it (a breaking marker, a
+// feat, a fix): make contract-delta checks them (package release).
 const (
 	Additive   = "additive"
 	Compatible = "compatible"
@@ -23,7 +23,7 @@ type Change struct {
 	// Subject is what changed: a public token, or token.field.
 	Subject string
 	Detail  string
-	// Unacknowledgeable: no CHANGELOG entry makes it pass (a rename without
+	// Unacknowledgeable: no breaking marker makes it pass (a rename without
 	// an alias: existing state would be orphaned).
 	Unacknowledgeable bool
 }
@@ -493,87 +493,4 @@ func (d *delta) bindings() {
 			d.add(Compatible, "bindings/"+mn+".yaml", "removed")
 		}
 	}
-}
-
-// Unacknowledged lists the breaking changes the acknowledgement does not
-// cover: one whose subject's token no `### Breaking` bullet names, and
-// every unacknowledgeable one. ack is the text of the bullets.
-func Unacknowledged(changes []Change, ack []string) []Change {
-	var out []Change
-	for _, c := range changes {
-		if c.Class != Breaking {
-			continue
-		}
-		if c.Unacknowledgeable || !named(c.Subject, ack) {
-			out = append(out, c)
-		}
-	}
-	return out
-}
-
-// named: some bullet names the subject's token, as unifi:<module>:<Name>,
-// <module>:<Name>, or the bare subject (config:<key>, a binding file).
-func named(subject string, ack []string) bool {
-	tok := subject
-	if i := strings.Index(subject, "."); i >= 0 && strings.Count(subject[:i], ":") == 2 {
-		tok = subject[:i]
-	}
-	short := tok
-	if mod, name := splitToken(tok); mod != "" {
-		short = mod + ":" + name
-	}
-	re := regexp.MustCompile(`(^|[^A-Za-z0-9])(` + regexp.QuoteMeta(tok) + `|` + regexp.QuoteMeta(short) + `)($|[^A-Za-z0-9])`)
-	for _, b := range ack {
-		if re.MatchString(b) {
-			return true
-		}
-	}
-	return false
-}
-
-// BreakingBullets is the text of each bullet of CHANGELOG.md's
-// `## [Unreleased]` / `### Breaking` section, continuation lines included
-// (an HTML comment is not a bullet).
-func BreakingBullets(changelog []byte) []string {
-	var out []string
-	inUnreleased, inBreaking, inComment := false, false, false
-	cur := -1
-	for _, raw := range strings.Split(string(changelog), "\n") {
-		line := strings.TrimSpace(raw)
-		switch {
-		case inComment:
-			inComment = !strings.Contains(line, "-->")
-			continue
-		case strings.HasPrefix(line, "<!--"):
-			inComment = !strings.Contains(line, "-->")
-			continue
-		case strings.HasPrefix(line, "## "):
-			inUnreleased, inBreaking, cur = strings.Contains(strings.ToLower(line), "unreleased"), false, -1
-			continue
-		case strings.HasPrefix(line, "### "):
-			inBreaking, cur = inUnreleased && strings.EqualFold(line, "### Breaking"), -1
-			continue
-		}
-		if !inBreaking {
-			continue
-		}
-		if b, ok := bullet(line); ok {
-			out = append(out, b)
-			cur = len(out) - 1
-		} else if line != "" && cur >= 0 {
-			out[cur] += " " + line
-		} else if line == "" {
-			cur = -1
-		}
-	}
-	return out
-}
-
-func bullet(line string) (string, bool) {
-	for _, m := range []string{"- ", "* ", "+ "} {
-		if rest, ok := strings.CutPrefix(line, m); ok && strings.TrimSpace(rest) != "" {
-			return rest, true
-		}
-	}
-	return "", false
 }

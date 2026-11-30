@@ -7,16 +7,31 @@ name: CI
 # governance of §7 (step 6). Mark `test`, `determinism`, `sdk-smoke`,
 # `contract`, `contract-delta` and `conform` as required status checks:
 #   - contract:       the contract's own lints, model-free (make schema-check);
-#   - contract-delta: every contract change classified against the base, a
-#                     breaking one acknowledged in CHANGELOG.md (§7.2);
+#   - contract-delta: every contract change classified against the base, and
+#                     the Conventional Commits (and a PR's title) declare
+#                     the release step it needs (§7.2, §7.3);
 #   - conform:        every binding resolves against the pinned spec and model
 #                     (§6; make generate runs it too, this job names it).
+# Mark `release-build` required too: the release build and its install proof
+# with a made-up version, so a broken release build fails on the PR.
 # The scheduled spec-bump report (what a newer spec would offer) is its own
 # workflow, spec-bump.yml: it bumps nothing.
 #
+# Releases (docs/RELEASING.md; owner, 2026-11-30: approving a merge to main
+# is approving its release): on a push to main, once every check passed, the
+# `release` job runs semantic-release. The Conventional Commits of the merged
+# range decide the step (none, patch, minor, major); it builds the versioned
+# assets (.github/release-build.sh), commits CHANGELOG.md as
+# `chore(release): <v> [skip ci]`, tags it v<v>, publishes the GitHub
+# Release with the assets and attests their provenance. The jobs after it
+# read its outputs: `pypi` uploads the release's SDK to PyPI (trusted
+# publishing, environment `pypi`, no reviewer) and `docs` publishes the
+# version's docs (docs.yml, called). A release made with the job's token
+# starts no other workflow, so nothing listens for the tag.
+#
 # Fork pull requests (owner decision D3, docs/design/public-surface.md §12):
 # the jobs that need the pinned model (test, determinism, sdk-smoke, conform,
-# test-mock; and docs.yml's build) do not run on a pull request from a fork,
+# test-mock, release-build; and docs.yml's build) do not run on a pull request from a fork,
 # because a cache miss there would download the vendor installer. Each such
 # job's `if:` skips it (a skipped required check does not block), and the
 # fork-pr-notice job says so with a ::notice::. They run once a maintainer
@@ -44,7 +59,7 @@ jobs:
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     steps:
-      - run: echo "::notice title=Model-dependent checks skipped::This pull request comes from a fork, so the checks that need the pinned UniFi OS Server model (test, determinism, sdk-smoke, conform, test-mock, docs build) were skipped. They run after a maintainer pushes the branch to this repository. The model-free contract checks (contract, contract-delta) ran."
+      - run: echo "::notice title=Model-dependent checks skipped::This pull request comes from a fork, so the checks that need the pinned UniFi OS Server model (test, determinism, sdk-smoke, conform, test-mock, release-build, docs build) were skipped. They run after a maintainer pushes the branch to this repository. The model-free contract checks (contract, contract-delta) ran."
 
   # No-Docker default gate: codegen determinism + sanitization + fix-layer guards
   # + provider callbacks + token-set drift, plus vet and gofmt.
@@ -198,11 +213,15 @@ jobs:
   # Contract delta gate (required; docs/design/contract-first.md §7.2),
   # model-free. On a pull request, the contract at the base branch against
   # the PR's; on a push, the contract before the push against after it. Every
-  # change is classified additive / compatible / breaking (and the version
-  # bump it needs, §7.3); a breaking change fails unless a `### Breaking`
-  # bullet under `## [Unreleased]` in CHANGELOG.md names its token, and a
-  # rename without an alias always fails. A base with no contract (its first
-  # introduction) passes with that said.
+  # change is classified additive / compatible / breaking (and the release
+  # step it needs, §7.3), and the Conventional Commits of the range must
+  # declare that step (semantic-release releases by them): a breaking change
+  # needs a breaking marker (`type!:` or a `BREAKING CHANGE:` footer), an
+  # additive one a feat, a compatible one a fix. On a pull request its title
+  # must too, since a squash-merge releases by the title alone (retitling
+  # does not re-run the job: push again or re-run it). A rename without an
+  # alias always fails. A base with no contract (its first introduction)
+  # passes with that said.
   contract-delta:
     runs-on: ubuntu-latest
     steps:
@@ -229,8 +248,12 @@ jobs:
           fi
       - name: make contract-delta
         env:
+          EVENT: ${{ github.event_name }}
           BASE: ${{ steps.base.outputs.ref }}
-        run: make contract-delta CONTRACT_BASE_REF="$BASE"
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then export CONTRACT_PR_TITLE="$PR_TITLE"; fi
+          make contract-delta CONTRACT_BASE_REF="$BASE"
 
   # Conformance gate (required; docs/design/contract-first.md §6): every
   # binding resolves against the pinned spec and the pinned model (endpoints
@@ -298,3 +321,176 @@ jobs:
         run: make uos-model
       - name: make test-mock
         run: make test-mock $UOS_MODEL_ARG
+
+  # The release build on every pull request (required; docs/RELEASING.md):
+  # exactly what semantic-release runs on main (.github/release-build.sh:
+  # the plugin for every target + checksums, the SDK's sdist and wheel, and
+  # the clean offline install proof through the pluginDownloadURL), with a
+  # made-up version, so a broken release build fails here and not after a
+  # merge. Nothing is tagged, uploaded or published.
+  release-build:
+    # Model-dependent: not on a fork's pull request (D3; see the header).
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      # The release tooling installs from its lockfile (what the release job runs).
+      - run: npm ci
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: provider/go.sum
+      - uses: pulumi/actions@v6
+        with:
+          # The pinned CLI (TestPulumiPinsAgree): it generates the SDK.
+          pulumi-version: 3.278.0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      # The pinned UniFi OS Server model (the same cache entry as above).
+      - name: restore the pinned model
+        id: uos-model
+        uses: actions/cache@v4
+        with:
+          path: build/uos/model.json
+          key: uos-model-${{ hashFiles('uos/pin.env', 'openapi/pin.env', 'provider/pkg/uos/*.go', 'provider/pkg/kind/*.go') }}
+      - name: extract the model (cache miss)
+        if: steps.uos-model.outputs.cache-hit != 'true'
+        run: make uos-model
+      - name: the release build with a made-up version
+        env:
+          UOS_MODEL: build/uos/model.json
+        run: ./.github/release-build.sh 0.0.0
+
+  # The release (docs/RELEASING.md): semantic-release on a push to main once
+  # every check passed. Its outputs (empty when the push released nothing)
+  # drive the jobs after it. Never cancelled: a half-done release (the
+  # CHANGELOG commit pushed, the GitHub Release not yet made) has no rerun.
+  release:
+    needs: [test, determinism, sdk-smoke, contract, contract-delta, conform, test-mock]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    permissions:
+      # The CHANGELOG commit, the tag and the GitHub Release (and
+      # semantic-release's push-access check).
+      contents: write
+      # The assets' provenance (GitHub artifact attestations).
+      id-token: write
+      attestations: write
+    outputs:
+      version: ${{ steps.semantic.outputs.version }}
+      tag: ${{ steps.semantic.outputs.tag }}
+    steps:
+      # The whole history and tags (semantic-release reads every commit since
+      # the last v* tag); no persisted credentials: semantic-release pushes
+      # with GITHUB_TOKEN from its step's env.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: provider/go.sum
+      - uses: pulumi/actions@v6
+        with:
+          # The pinned CLI (TestPulumiPinsAgree): it generates the SDK.
+          pulumi-version: 3.278.0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: restore the pinned model
+        id: uos-model
+        uses: actions/cache@v4
+        with:
+          path: build/uos/model.json
+          key: uos-model-${{ hashFiles('uos/pin.env', 'openapi/pin.env', 'provider/pkg/uos/*.go', 'provider/pkg/kind/*.go') }}
+      - name: extract the model (cache miss)
+        if: steps.uos-model.outputs.cache-hit != 'true'
+        run: make uos-model
+      # Defence in depth: the contract-delta job checked this push's range;
+      # this checks everything since the previous release, the range
+      # semantic-release is about to release (make contract-delta).
+      - name: the contract changes since the previous release are declared
+        run: |
+          prev=$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' HEAD 2>/dev/null || true)
+          if [ -z "$prev" ]; then
+            echo "no previous release tag: the first release reads the whole history"
+          else
+            make contract-delta CONTRACT_BASE_REF="$prev"
+          fi
+      - run: npm ci
+      # verifyRelease writes version/tag to this step's outputs; prepare runs
+      # .github/release-build.sh with the version (the build and its install
+      # proof), then the changelog commit, the tag, and the GitHub Release
+      # with the plugin archives, the checksums and the SDK's sdist and wheel.
+      - name: semantic-release
+        id: semantic
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          UOS_MODEL: build/uos/model.json
+        run: npx semantic-release
+      - name: attest the assets' provenance
+        if: steps.semantic.outputs.version != ''
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            build/release/plugin/*.tar.gz
+            build/release/plugin/*-checksums.txt
+            build/release/python/*
+
+  # The SDK to PyPI (trusted publishing: the OIDC token is the only
+  # credential; the publisher names this workflow, ci.yml, and the
+  # environment `pypi`, which has no reviewer: the merge was the approval).
+  # It uploads the very sdist and wheel the GitHub Release holds, checked
+  # against their attestations, so a rerun after a failure finds them by the
+  # release job's output, not by rebuilding.
+  pypi:
+    needs: release
+    if: needs.release.outputs.version != ''
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/pulumi-unifi/${{ needs.release.outputs.version }}/
+    permissions:
+      contents: read
+      attestations: read
+      id-token: write
+    steps:
+      - name: the release's sdist and wheel
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release.outputs.tag }}
+          VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          mkdir -p dist
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -D dist \
+            -p "pulumi_unifi-$VERSION.tar.gz" -p "pulumi_unifi-$VERSION-*.whl"
+          [ "$(ls dist | wc -l)" -eq 2 ] || { echo "::error::$TAG holds no sdist and wheel for $VERSION"; ls -l dist; exit 1; }
+          for f in dist/*; do gh attestation verify "$f" -R "$GITHUB_REPOSITORY"; done
+          ls -l dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/
+
+  # The released version's docs (docs.yml, called: the tag starts no
+  # workflow of its own): published as that version, `latest` moved onto it.
+  docs:
+    needs: release
+    if: needs.release.outputs.tag != ''
+    permissions:
+      contents: write
+    uses: ./.github/workflows/docs.yml
+    with:
+      release_tag: ${{ needs.release.outputs.tag }}

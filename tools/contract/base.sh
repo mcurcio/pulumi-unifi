@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The base a contract comparison starts from (docs/design/contract-first.md
-# §7.2), for make contract-delta and make release-check:
+# §7.2), for make contract-delta (on a PR, a push, and the release job):
 #
 #   base.sh REF DIR
 #

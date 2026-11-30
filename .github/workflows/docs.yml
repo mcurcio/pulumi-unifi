@@ -6,7 +6,11 @@ name: Docs
 # - pull requests: build only (`mkdocs build --strict`), so a broken page or
 #   reference fails the PR before it reaches the site;
 # - push to main: publish the `dev` version (the docs of the unreleased head);
-# - a `v*` tag: publish that version, move `latest` onto it, make it the default;
+# - a release: ci.yml's `docs` job calls this workflow with the release's tag
+#   (release_tag) once semantic-release has made it: publish that version,
+#   move `latest` onto it, make it the default. A tag made by the release
+#   job's token starts no workflow, so nothing here listens for tags
+#   (docs/RELEASING.md);
 # - manual dispatch: publish `dev`.
 #
 # The API reference is generated from the provider's one schema (docs/design/
@@ -20,8 +24,13 @@ on:
   pull_request:
   push:
     branches: [main]
-    tags: ["v*"]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      release_tag:
+        description: "The release tag (vX.Y.Z) whose docs to publish as that version and `latest`."
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -36,7 +45,11 @@ jobs:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
+      # A release's docs are its tag's (the tag sits on the CHANGELOG commit,
+      # not on the pushed commit); otherwise the event's ref.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag }}
       - uses: actions/setup-go@v5
         with:
           go-version: ${{ env.GO_VERSION }}
@@ -84,6 +97,7 @@ jobs:
       # tracks no LFS objects, so skip LFS.
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.release_tag }}
           fetch-depth: 0
           lfs: false
       - name: fetch gh-pages for mike
@@ -103,11 +117,13 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
       - name: deploy with mike
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
-          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
-            # Tagged release: publish the version, move the public `latest`
+          if [ -n "$RELEASE_TAG" ]; then
+            # A release: publish the version, move the public `latest`
             # alias onto it, and make it the site default.
-            mike deploy --push --update-aliases "${GITHUB_REF_NAME}" latest
+            mike deploy --push --update-aliases "$RELEASE_TAG" latest
             mike set-default --push latest
           else
             # main or a manual dispatch: publish only the `dev` version. Never

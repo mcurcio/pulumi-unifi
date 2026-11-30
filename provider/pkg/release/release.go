@@ -1,61 +1,30 @@
-// Package release holds the release rules (docs/BUILD-PLAN.md Phase 5): a
-// release tag is vX.Y.Z, and its step from the previous release tag must be
-// at least the step the contract changes since then need
-// (docs/design/contract-first.md §7.3, classified by contract.Delta).
+// Package release holds the release rule (docs/RELEASING.md): semantic-release
+// cuts a release on every merge to main, and the Conventional Commits of the
+// merged range decide its step. This package reads a commit message the way
+// semantic-release's parser does (.releaserc.json: the conventionalcommits
+// preset) and says whether what a range declares covers what its contract
+// changes need (docs/design/contract-first.md §7.3, classified by
+// contract.Delta and contract.Bump): a breaking change needs a breaking
+// marker, an additive one at least a feat, a compatible one at least a fix.
 //
-// It knows versions and the changelog's layout, never a generator or a
-// runtime layer (TestLayerBoundaries).
+// The rule is on the declaration, not on the version number: how
+// semantic-release maps a breaking marker to a version (a major, or a minor
+// if the owner keeps the 0.x line, docs/RELEASING.md) does not change what
+// the commits must declare.
+//
+// It knows commit messages and steps, never git, a generator, the contract
+// or a runtime layer (TestLayerBoundaries); its gate test (make
+// contract-delta) hands it the contract's bump and the range's messages.
 package release
 
 import (
-	"bufio"
-	"bytes"
 	"fmt"
 	"regexp"
-	"strconv"
 	"strings"
 )
 
-// Version is a release version, major.minor.patch.
-type Version struct{ Major, Minor, Patch int }
-
-var tagRe = regexp.MustCompile(`^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
-
-// Parse reads a release tag, vX.Y.Z (tools/release/version.sh accepts the
-// same form): no leading zeros, no pre-release or build suffix.
-func Parse(tag string) (Version, error) {
-	m := tagRe.FindStringSubmatch(tag)
-	if m == nil {
-		return Version{}, fmt.Errorf("%q is not a release tag (vX.Y.Z, e.g. v0.1.0)", tag)
-	}
-	var n [3]int
-	for i := range n {
-		v, err := strconv.Atoi(m[i+1])
-		if err != nil {
-			return Version{}, fmt.Errorf("%q: %w", tag, err)
-		}
-		n[i] = v
-	}
-	return Version{n[0], n[1], n[2]}, nil
-}
-
-func (v Version) String() string { return fmt.Sprintf("%d.%d.%d", v.Major, v.Minor, v.Patch) }
-
-// Tag is the version's release tag.
-func (v Version) Tag() string { return "v" + v.String() }
-
-// Less orders versions.
-func (v Version) Less(w Version) bool {
-	if v.Major != w.Major {
-		return v.Major < w.Major
-	}
-	if v.Minor != w.Minor {
-		return v.Minor < w.Minor
-	}
-	return v.Patch < w.Patch
-}
-
-// The steps, smallest first.
+// The steps, smallest first: the strings contract.Bump returns and
+// semantic-release's release types.
 const (
 	None  = "none"
 	Patch = "patch"
@@ -65,96 +34,110 @@ const (
 
 var rank = map[string]int{None: 0, Patch: 1, Minor: 2, Major: 3}
 
-// Step is the step from prev to next: Major, Minor or Patch; None when next
-// is not greater than prev.
-func Step(prev, next Version) string {
-	switch {
-	case !prev.Less(next):
-		return None
-	case next.Major != prev.Major:
-		return Major
-	case next.Minor != prev.Minor:
-		return Minor
-	default:
-		return Patch
+// Max is the larger of two steps.
+func Max(a, b string) string {
+	if rank[b] > rank[a] {
+		return b
 	}
+	return a
 }
 
-// Needed is the step a release after prev needs for changes of the given
-// bump (contract.Bump: major, minor, patch, none). Every release steps by at
-// least a patch. Before 1.0.0 (SemVer §4) the minor number is the
-// compatibility boundary: a breaking change needs a minor step, an additive
-// one a patch; from 1.0.0, breaking needs a major and additive a minor.
-func Needed(prev Version, bump string) string {
-	need := bump
-	if prev.Major == 0 {
-		switch bump {
-		case Major:
-			need = Minor
-		case Minor:
-			need = Patch
+// Commit is a commit message as the conventionalcommits preset parses it.
+type Commit struct {
+	// Type and Scope are the header's (`type(scope)!: subject`); empty when
+	// the header is not a Conventional Commit.
+	Type, Scope string
+	// Breaking: the header's `!`, or a `BREAKING CHANGE` / `BREAKING-CHANGE`
+	// note in the body or footer (counted even under a header that is not a
+	// Conventional Commit, as the parser does).
+	Breaking bool
+	// Revert: git's `Revert "<header>"` ... `This reverts commit <sha>.`
+	Revert bool
+}
+
+var (
+	// The preset's headerPattern and breakingHeaderPattern, its note
+	// keywords and its revertPattern (conventional-changelog-
+	// conventionalcommits 9, conventional-commits-parser 6).
+	headerRe   = regexp.MustCompile(`^(\w*)(?:\((.*)\))?(!?): (.*)$`)
+	noteRe     = regexp.MustCompile(`^[\s|*]*(BREAKING CHANGE|BREAKING-CHANGE)[:\s]+`)
+	revertRe   = regexp.MustCompile(`(?i)^(?:Revert|revert:)\s"?([\s\S]+?)"?\s*This reverts commit (\w*)\.`)
+	newlinesRe = regexp.MustCompile(`\r\n?`)
+)
+
+// ParseCommit reads one commit message (header, then an optional body and
+// footer), or a squash-merge's pull request title alone.
+func ParseCommit(msg string) Commit {
+	msg = strings.TrimSpace(newlinesRe.ReplaceAllString(msg, "\n"))
+	header, body, _ := strings.Cut(msg, "\n")
+	var c Commit
+	if m := headerRe.FindStringSubmatch(header); m != nil {
+		c.Type, c.Scope, c.Breaking = m[1], m[2], m[3] == "!"
+	}
+	for _, line := range strings.Split(body, "\n") {
+		if noteRe.MatchString(line) {
+			c.Breaking = true
 		}
 	}
-	if rank[need] < rank[Patch] {
-		need = Patch
-	}
-	return need
+	c.Revert = revertRe.MatchString(msg)
+	return c
 }
 
-// Check fails when next is not greater than prev, or steps less than the
-// changes since prev need.
-func Check(prev, next Version, bump string) error {
-	step := Step(prev, next)
-	if step == None {
-		return fmt.Errorf("%s does not follow the previous release %s", next.Tag(), prev.Tag())
+// Declares is the step one commit declares, as the commit analyzer reads it
+// (its default rules, and .releaserc.json's `build(deps)`, a dependency or
+// pin bump, as a patch; TestReleaseRulesMatchReleaserc ties the two): a
+// breaking marker a major, a feat a minor, a fix, a perf, a revert or a
+// build(deps) a patch. `chore`, `docs`, `ci`, `test`, `refactor`, `build`
+// and any message that is not a Conventional Commit (a merge commit's
+// "Merge pull request ...") declare nothing.
+func (c Commit) Declares() string {
+	switch {
+	case c.Breaking:
+		return Major
+	case c.Type == "feat":
+		return Minor
+	case c.Type == "fix", c.Type == "perf", c.Revert, c.Type == "build" && c.Scope == "deps":
+		return Patch
 	}
-	if need := Needed(prev, bump); rank[step] < rank[need] {
-		return fmt.Errorf("%s is a %s step from %s, but the contract changes since then are %s and need a %s step at least",
-			next.Tag(), step, prev.Tag(), bump, need)
+	return None
+}
+
+// Declared is the step a range of commit messages declares: the largest any
+// one does. (semantic-release also drops a commit reverted inside the same
+// range; Declared counts both, which only matters when the revert undoes
+// the contract change too.)
+func Declared(msgs []string) string {
+	step := None
+	for _, m := range msgs {
+		step = Max(step, ParseCommit(m).Declares())
+	}
+	return step
+}
+
+// What a step's marker is, for the messages.
+var marker = map[string]string{
+	Major: "a breaking marker (`type!:` or a `BREAKING CHANGE:` footer)",
+	Minor: "a `feat` (or a breaking marker)",
+	Patch: "a `fix` or `perf` (or a `feat`, or a breaking marker)",
+}
+
+// Check fails when what declares the release (the range's commits, or a
+// squash-merge's title) declares a smaller step than need, the step the
+// contract changes in that range need (contract.Bump).
+func Check(need string, what string, msgs []string) error {
+	if rank[need] <= rank[None] {
+		return nil
+	}
+	if got := Declared(msgs); rank[got] < rank[need] {
+		return fmt.Errorf("%s: %s, but the contract changes need %s: add %s, or revert the change",
+			what, describe(got), describe(need), marker[need])
 	}
 	return nil
 }
 
-// Previous is the greatest release tag in tags below next; ok is false when
-// there is none (the first release). Tags that are not release tags are
-// ignored.
-func Previous(tags []string, next Version) (prev Version, ok bool) {
-	for _, t := range tags {
-		v, err := Parse(strings.TrimSpace(t))
-		if err != nil || !v.Less(next) {
-			continue
-		}
-		if !ok || prev.Less(v) {
-			prev, ok = v, true
-		}
+func describe(step string) string {
+	if step == None {
+		return "no release"
 	}
-	return prev, ok
-}
-
-// Notes is the body of the changelog's section for v (the lines under its
-// `## [X.Y.Z]` heading, up to the next `## ` heading); ok is false when the
-// changelog has no such section.
-func Notes(changelog []byte, v Version) (notes string, ok bool) {
-	head := "## [" + v.String() + "]"
-	var b strings.Builder
-	in := false
-	sc := bufio.NewScanner(bytes.NewReader(changelog))
-	sc.Buffer(make([]byte, 0, 64*1024), 1<<20)
-	for sc.Scan() {
-		line := sc.Text()
-		if strings.HasPrefix(line, "## ") {
-			if in {
-				break
-			}
-			if line == head || strings.HasPrefix(line, head+" ") {
-				in, ok = true, true
-			}
-			continue
-		}
-		if in {
-			b.WriteString(line)
-			b.WriteByte('\n')
-		}
-	}
-	return strings.TrimSpace(b.String()), ok
+	return "a " + step + " release"
 }

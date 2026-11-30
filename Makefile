@@ -3,10 +3,12 @@ PACK         := unifi
 PROVIDER     := pulumi-resource-$(PACK)
 CODEGEN      := pulumi-gen-$(PACK)
 
-# The version, from git tags (tools/release/version.sh; docs/BUILD-PLAN.md
-# Phase 5): X.Y.Z when HEAD carries the release tag vX.Y.Z, else the
-# unreleased 0.0.0-dev. The plugin (linker -X) and, for a release, the Python
-# SDK (gen-sdk --version) carry it. Override on the CLI: make VERSION=1.2.3
+# The version (docs/RELEASING.md): semantic-release computes it from the
+# Conventional Commits on a merge to main and hands it to the release build
+# (.github/release-build.sh runs make VERSION=X.Y.Z); it lives in the git tag,
+# never in a file. Otherwise tools/release/version.sh: X.Y.Z when HEAD carries
+# the tag vX.Y.Z, else the unreleased 0.0.0-dev. The plugin (linker -X) and,
+# for a release, the Python SDK (gen-sdk --version) carry it.
 VERSION      ?= $(shell ./tools/release/version.sh)
 # A dev build's SDK names no version (its plugin comes from PATH or `make
 # install`, never a download); a release's names its own, so `pulumi up`
@@ -42,7 +44,7 @@ BIN          := $(WORKING_DIR)/bin
 
 LDFLAGS      := -ldflags "-X $(VERSION_PATH)=$(VERSION)"
 
-.PHONY: release-check dist sdk-dist release-verify release-dryrun conform propose uos-fetch uos-model uos-prune model-check private-check uos-parity test-e2e-private test-e2e-edge test-live test-regression ensure fetch gen generate_schema python_sdk generate schema schema-check contract-delta schema-delta schema-compare lint-schema build install test test-mock test-sdk test-e2e docs-gen docs docs-serve clean
+.PHONY: dist sdk-dist release-verify release-dryrun conform propose uos-fetch uos-model uos-prune model-check private-check uos-parity test-e2e-private test-e2e-edge test-live test-regression ensure fetch gen generate_schema python_sdk generate schema schema-check contract-delta schema-delta schema-compare lint-schema build install test test-mock test-sdk test-e2e docs-gen docs docs-serve clean
 
 DOCSVENV     := $(WORKING_DIR)/.docsvenv
 
@@ -129,25 +131,32 @@ schema-check:: $(SPEC)
 	cd provider && go test -count=1 -run 'TestContract|TestLeakLintCatchesMutations|TestStandardsInventoryMatchesGolden|TestPropertyNamesOnThePinnedSpec|TestCheckPropertyNames|TestVariantUnionsOnThePinnedSpec' ./pkg/contract/
 
 # HARD contract delta gate (docs/design/contract-first.md §7.2): the
-# contract at CONTRACT_BASE_REF (CI: the PR's base) against the working tree,
-# every change classified additive / compatible / breaking (and the version
-# bump they need, §7.3), AND the schema the base's own emitter emits against
-# the schema this tree emits (contract.SchemaDelta, tools/contract/base.sh):
-# a change to the emitter, or to a borrowed description's source, moves the
-# schema with no contract edit. A breaking change fails unless a
-# `### Breaking` bullet under `## [Unreleased]` in CHANGELOG.md names its
-# token; a rename without an alias always fails. Skips without
-# CONTRACT_BASE_REF (local dev) or when the base has no contract (first
-# introduction). Model-free.
+# contract at CONTRACT_BASE_REF (CI: the PR's base, the push's before, or in
+# the release job the previous release tag) against the working tree, every
+# change classified additive / compatible / breaking (the release step they
+# need, §7.3), AND the schema the base's own emitter emits against the schema
+# this tree emits (contract.SchemaDelta, tools/contract/base.sh): a change to
+# the emitter, or to a borrowed description's source, moves the schema with
+# no contract edit. The Conventional Commits of CONTRACT_BASE_REF..HEAD must
+# declare at least that step (package release; semantic-release releases by
+# them): a breaking change needs a breaking marker (`type!:` or a
+# `BREAKING CHANGE:` footer), an additive one a feat, a compatible one a fix.
+# With CONTRACT_PR_TITLE set (CI, on a pull request) the title must too: a
+# squash-merge releases by its title alone. A rename without an alias always
+# fails. Skips without CONTRACT_BASE_REF (local dev) or when the base has no
+# contract (first introduction). Model-free.
 CONTRACT_BASE_REF ?=
 CONTRACT_BASE_DIR := build/contract-base
 contract-delta:: $(SPEC)
 	@if [ -z "$(CONTRACT_BASE_REF)" ]; then \
 	  echo "contract-delta: CONTRACT_BASE_REF unset (CI sets the PR's base): nothing to compare"; exit 0; fi; \
 	./tools/contract/base.sh "$(CONTRACT_BASE_REF)" $(CONTRACT_BASE_DIR) || exit 1; \
+	git log --format='%B%x00' "$(CONTRACT_BASE_REF)..HEAD" > $(CONTRACT_BASE_DIR)/commits || exit 1; \
 	schema=$$([ -f $(CONTRACT_BASE_DIR)/schema.json ] && echo $(abspath $(CONTRACT_BASE_DIR))/schema.json); \
 	cd provider && CONTRACT_BASE=$(abspath $(CONTRACT_BASE_DIR)) CONTRACT_BASE_SCHEMA=$$schema \
-	  go test -count=1 -v -run 'TestContractDelta$$' ./pkg/contract/
+	  CONTRACT_SPEC=$(abspath $(SPEC)) CONTRACT_COMMITS=$(abspath $(CONTRACT_BASE_DIR))/commits \
+	  CONTRACT_RANGE="$(CONTRACT_BASE_REF)..HEAD" \
+	  go test -count=1 -v -run 'TestContractDelta$$' ./pkg/release/
 
 # The former name of contract-delta (one release). OLD_SCHEMA is ignored:
 # the contract, not a schema, is compared.
@@ -172,9 +181,9 @@ lint-schema:: $(SPEC)
 build:: generate_schema
 	cd provider && go build $(LDFLAGS) -o $(BIN)/$(PROVIDER) ./cmd/pulumi-resource-$(PACK)
 
-# --- Release (docs/BUILD-PLAN.md Phase 5; .github/workflows/release.yml) ---
-# Nothing here publishes: the workflow drafts the GitHub release and, once the
-# owner has set up the protected `pypi` environment, uploads the SDK.
+# --- Release (docs/RELEASING.md; .github/workflows/ci.yml, job release) ---
+# Nothing here publishes: semantic-release (on a merge to main) runs
+# .github/release-build.sh, which runs these with the version it computed.
 RELEASE_DIR  := build/release
 # The plugin targets: every pair has a release asset named the way Pulumi's
 # github:// plugin source looks it up (pulumi-resource-<name>-v<version>-
@@ -183,27 +192,6 @@ RELEASE_TARGETS := linux-amd64 linux-arm64 darwin-amd64 darwin-arm64 windows-amd
 # Reproducible archives: fixed order, owner and mtime (the commit's time).
 SOURCE_DATE_EPOCH ?= $(shell git log -1 --format=%ct 2>/dev/null || echo 0)
 REL_LDFLAGS  := -ldflags "-s -w -X $(VERSION_PATH)=$(VERSION)"
-RELEASE_TAG_RE := ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$$
-
-# Gate a release tag (RELEASE_TAG=vX.Y.Z): its step from the previous release
-# tag reachable from HEAD must be at least what the contract changes since
-# then need (contract-first.md §7.3: breaking → major, additive → minor,
-# else patch; before 1.0.0 one step smaller, the minor number being the
-# compatibility boundary), and CHANGELOG.md must have its `## [X.Y.Z]`
-# section (the release notes). Model-free.
-RELEASE_TAG  ?=
-RELEASE_BASE_DIR := build/release-base
-release-check:: $(SPEC)
-	@[ -n "$(RELEASE_TAG)" ] || { echo "release-check: RELEASE_TAG=vX.Y.Z is required" >&2; exit 2; }
-	@./tools/release/version.sh $(RELEASE_TAG) >/dev/null
-	@tags=$$(git tag --merged HEAD | grep -E '$(RELEASE_TAG_RE)' | grep -vx '$(RELEASE_TAG)' || true); \
-	prev=$$(printf '%s\n' $$tags '$(RELEASE_TAG)' | sort -V | grep -B1 -x '$(RELEASE_TAG)' | grep -vx '$(RELEASE_TAG)' || true); \
-	./tools/contract/base.sh "$${prev:-none}" $(RELEASE_BASE_DIR) || exit 1; \
-	schema=$$([ -f $(RELEASE_BASE_DIR)/schema.json ] && echo $(abspath $(RELEASE_BASE_DIR))/schema.json); \
-	echo "release-check: $(RELEASE_TAG) after $${prev:-(no previous release)}"; \
-	cd provider && RELEASE_TAG=$(RELEASE_TAG) RELEASE_PREV=$$prev RELEASE_TAGS="$$tags" \
-	  RELEASE_BASE=$(abspath $(RELEASE_BASE_DIR)) RELEASE_BASE_SCHEMA=$$schema RELEASE_SPEC=$(abspath $(SPEC)) \
-	  go test -count=1 -v -run 'TestReleaseTag$$' ./pkg/release/
 
 # Build the plugin for every target and archive each as its release asset,
 # plus a SHA-256 checksums file: build/release/plugin/.
