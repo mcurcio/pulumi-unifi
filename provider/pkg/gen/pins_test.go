@@ -31,11 +31,12 @@ func TestPulumiPinsAgree(t *testing.T) {
 	add("go.mod pulumi/sdk", gomod, `(?m)^\s*github\.com/pulumi/pulumi/sdk/v3 v(\S+)`)
 	add("Makefile PULUMI_VERSION", read("Makefile"), `(?m)^PULUMI_VERSION\s*:=\s*(\S+)`)
 	add("ci.yml pulumi-version", read(".github/workflows/ci.yml"), `(?m)^\s*pulumi-version:\s*(\S+)`)
+	add("release.yml pulumi-version", read(".github/workflows/release.yml"), `(?m)^\s*pulumi-version:\s*(\S+)`)
 	n := 0
 	for _, w := range pins {
 		n += len(w)
 	}
-	if len(pins) != 1 || n < 4 {
-		t.Errorf("the Pulumi pins disagree or are missing (want one version, at least 4 pins): %v", pins)
+	if len(pins) != 1 || n < 5 {
+		t.Errorf("the Pulumi pins disagree or are missing (want one version, at least 5 pins): %v", pins)
 	}
 }
