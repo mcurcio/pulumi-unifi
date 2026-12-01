@@ -1,0 +1,1245 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A code-generated, native Pulumi provider for Ubiquiti's official UniFi Network Integration API.">
+      
+      
+      
+        <link rel="canonical" href="https://mcurcio.github.io/pulumi-unifi/v0.2.0/migration/">
+      
+      
+        <link rel="prev" href="../compatibility/">
+      
+      
+        <link rel="next" href="../reference/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Migration - pulumi-unifi</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#migration" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="pulumi-unifi" class="md-header__button md-logo" aria-label="pulumi-unifi" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            pulumi-unifi
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Migration
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/mcurcio/pulumi-unifi" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    mcurcio/pulumi-unifi
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="pulumi-unifi" class="md-nav__button md-logo" aria-label="pulumi-unifi" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    pulumi-unifi
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/mcurcio/pulumi-unifi" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    mcurcio/pulumi-unifi
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../authentication/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Authentication
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Examples
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibility
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migration
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#02-a-list-returns-its-items" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.2: a list returns its items
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#breaking-changes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Breaking changes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#added" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Added
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#changed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changed
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fixed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fixed
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#02-a-list-returns-its-items" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.2: a list returns its items
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#breaking-changes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Breaking changes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#added" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Added
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#changed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changed
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fixed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fixed
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="migration">Migration<a class="headerlink" href="#migration" title="Permanent link">&para;</a></h1>
+<p>This page is for programs and stacks written against the provider before its
+one public API: the changes since the pre-release <code>v0.0.1</code>, which the first
+release built by the current release flow carries. Release notes for every
+release after that are on the
+<a href="https://github.com/mcurcio/pulumi-unifi/releases">GitHub releases</a> page,
+written from the commits by the release flow.</p>
+<p>Existing state moves in place: every resource keeps its former tokens as
+aliases, and legacy ids are still accepted (run <code>pulumi refresh</code> once to
+normalize them). What a program has to change is under
+<a href="#breaking-changes">Breaking changes</a>; the rest is what changed underneath.
+A later release that breaks a program says what to change in its own section,
+first below.</p>
+<h2 id="02-a-list-returns-its-items">0.2: a list returns its items<a class="headerlink" href="#02-a-list-returns-its-items" title="Permanent link">&para;</a></h2>
+<p>Every list function (<code>list&lt;Plural&gt;</code>) reads the whole collection, every page,
+so the <code>count</code> and <code>totalCount</code> its result carried only repeated the length of
+its list, and five of them (<code>dpi:listApplicationCategories</code>,
+<code>dpi:listApplications</code>, <code>firewall:listMatchingLists</code>, <code>firewall:listPolicies</code>,
+<code>index:listCountries</code>) also carried an <code>offset</code> and <code>limit</code> that described no
+page. From 0.2 every list result has
+exactly one property, <strong><code>items</code></strong> (formerly <code>data</code>): the list of every item,
+typed as before (<code>&lt;X&gt;Summary</code>, a variant union, or the getter's type). This is
+the case for all 21 lists of 0.1: <code>acl:listRules</code>, <code>client:listClients</code>,
+<code>device:listDevices</code>, <code>device:listLags</code>, <code>device:listMcLagDomains</code>,
+<code>device:listPendingDevices</code>, <code>device:listSwitchStacks</code>, <code>device:listTags</code>,
+<code>dns:listRecords</code>, <code>dpi:listApplicationCategories</code>, <code>dpi:listApplications</code>,
+<code>firewall:listMatchingLists</code>, <code>firewall:listPolicies</code>, <code>index:listCountries</code>,
+<code>index:listSites</code>, <code>network:listNetworks</code>, <code>network:listWans</code>,
+<code>system:listRadiusProfiles</code>, <code>vpn:listServers</code>, <code>vpn:listSiteToSiteTunnels</code>,
+<code>wifi:listBroadcasts</code>. The result types keep their names (<code>dns:RecordPage</code>,
+...). No resource and no state changes.</p>
+<p>The change in a program:</p>
+<pre><code class="language-diff"> records = unifi.dns.list_records()
+-pulumi.export(&quot;record_count&quot;, records.count)        # or records.total_count
+-pulumi.export(&quot;domains&quot;, [r.domain for r in records.data])
++pulumi.export(&quot;record_count&quot;, len(records.items))
++pulumi.export(&quot;domains&quot;, [r.domain for r in records.items])
+</code></pre>
+<p>After (0.2), whole:</p>
+<pre><code class="language-python">import pulumi
+import pulumi_unifi as unifi
+
+records = unifi.dns.list_records()
+pulumi.export(&quot;record_count&quot;, len(records.items))
+pulumi.export(&quot;domains&quot;, [r.domain for r in records.items])
+</code></pre>
+<p>Added in 0.2: <code>firewall:listZones</code> (every firewall zone, as <code>ZoneSummary</code>) and
+<code>client:listVouchers</code> (every hotspot voucher, as <code>Voucher</code>; its <code>code</code> is a
+secret), the two collections the API pages that no list read before.</p>
+<h2 id="breaking-changes">Breaking changes<a class="headerlink" href="#breaking-changes" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>One provider, one API</strong> (<a href="https://github.com/mcurcio/pulumi-unifi/blob/main/docs/design/public-surface.md">docs/design/public-surface.md</a>).
+  There is one build: one schema, one plugin, one SDK, with every kind, whichever
+  backend serves it. The <code>PRIVATE=0/1</code> switch, <code>schema.merged.json</code> and the
+  opt-in private build are gone; the UniFi OS Server model is now a required
+  codegen input next to the spec (<code>make fetch</code>; the first build downloads the
+  pinned installer once unless <code>UOS_INSTALLER=</code> or <code>UOS_MODEL=</code> is given).</li>
+<li><strong>Tokens and modules.</strong> Every resource moved to a domain module,
+  <code>unifi:&lt;module&gt;:&lt;Name&gt;</code>, over <code>index</code>, <code>network</code>, <code>wifi</code>, <code>firewall</code>, <code>acl</code>,
+  <code>dns</code>, <code>qos</code>, <code>dpi</code>, <code>vpn</code>, <code>client</code>, <code>device</code>, <code>system</code> (the table is in
+  public-surface.md §2.3: e.g. <code>unifi:sites/v1:DnsARecord</code> → <code>unifi:dns:ARecord</code>,
+  <code>unifi:sites/v1:AclRuleOrdering</code> → <code>unifi:acl:RuleOrdering</code>,
+  <code>unifi:network:QosRule</code> → <code>unifi:qos:Rule</code>). Each resource carries its former
+  token (and that token's own aliases) as an alias, so existing state moves in
+  place with no replace. Programs must use the new modules and classes:
+  <code>pulumi_unifi.sites.v1</code>, <code>pulumi_unifi.pending_devices.v1</code> and the other
+  versioned packages are gone.</li>
+<li><strong><code>pulumi_unifi.network</code> changes meaning:</strong> it now holds networks
+  (<code>GatewayNetwork</code>, <code>SwitchNetwork</code>, <code>UnmanagedNetwork</code>, <code>list_networks</code>,
+  <code>list_wans</code>), not the former model kinds, which moved to <code>wifi.ApGroup</code>,
+  <code>firewall.AppBlock</code>, <code>client.MemberGroup</code>, <code>qos.Rule</code>, <code>qos.BandwidthProfile</code>
+  and <code>system.NtpSettings</code>.</li>
+<li><strong>Functions renamed</strong> (public-surface.md §2.4): e.g. <code>getDnsARecord</code> →
+  <code>dns:getARecord</code>, <code>listSiteOverviews</code> → <code>index:listSites</code>; the many-item
+  <code>getCountry</code>/<code>getDpiApplication</code>/<code>getDpiApplicationCategory</code> become
+  <code>index:listCountries</code>/<code>dpi:listApplications</code>/<code>dpi:listApplicationCategories</code>.
+  Pulumi has no function aliases: programs must use the new names.</li>
+<li><strong>Types renamed and moved</strong> (rule R7): the <code>GetIntegration</code>/<code>Integration</code>/<code>Get</code>
+  prefixes and <code>Dto</code> are gone, acronyms are Pascal case, and each type lives in
+  the module its users share (e.g. <code>unifi:sites/v1:IPv4Matching</code> →
+  <code>unifi:firewall:Ipv4Matching</code>). The <code>type:</code> lines of <code>tokens.txt</code> list them all.</li>
+<li><strong>Ids lose their backend prefix.</strong> The engine-served kinds store the canonical
+  id: <code>acl:RuleOrdering</code> its site's id (was <code>official:&lt;site id&gt;</code>), the model
+  kinds their object id (was <code>private:&lt;id&gt;</code>), and <code>system:NtpSettings</code>, a
+  singleton like <code>acl:RuleOrdering</code>, its site's id (was the settings
+  document's id); it is imported by the site's name or id (<code>ntp</code> and the
+  document id are still accepted). Legacy ids are still accepted everywhere;
+  run <code>pulumi refresh</code> once to normalize them in state.</li>
+<li><strong>Model kinds' fields in domain terms</strong> (public-surface.md §6.2):
+  <code>qos:BandwidthProfile.qosRateMaxDown</code>/<code>qosRateMaxUp</code> are
+  <code>downloadLimitKbps</code>/<code>uploadLimitKbps</code> (as on <code>qos:Rule</code>; a stack written
+  with the old names diffs as no change); <code>wifi:ApGroup</code> loses the internal
+  <code>attrHiddenId</code>/<code>attrNoDelete</code> outputs and the <code>forWlanconf</code> input, and its
+  <code>externalId</code> is an output only; <code>qos:Rule.predefined</code>, <code>originId</code> and
+  <code>originType</code> are outputs only; closed value sets of the model kinds are
+  enum types (<code>qos:RuleObjective</code>, <code>qos:RuleBurst</code>, ...), not strings.</li>
+<li><strong>One site concept</strong> (public-surface.md §4): every resource, the model
+  kinds included, takes the same optional <code>siteId</code> (a site name or id; a
+  change replaces the resource), and every site-scoped function's <code>siteId</code> is
+  optional (the provider's site by default). Every value goes through the one
+  site resolver, so state holds the site's id. A resource's outputs record the
+  site it was written to, so adding a <code>siteId</code> that names another site than
+  that one (the provider's <code>siteId</code> having changed since) is a move.</li>
+<li><strong>Config: one connection model.</strong> <code>networkBaseUrl</code> (and its env var
+  <code>UNIFI_NETWORK_BASE_URL</code>) is removed with the keyless pre-wizard path;
+  <code>apiKey</code> is required for every resource and function (one error:
+  <code>unifi:apiKey (or UNIFI_APIKEY) is required</code>). <code>allowInsecure</code> now keeps the
+  429 retry on every kind.</li>
+<li><strong><code>name</code> is required</strong> on <code>firewall:Policy</code> and <code>firewall:Zone</code> (no
+  autonaming: one naming rule for every kind).</li>
+<li><strong>Messages name the resource, never a backend:</strong> the version guard reads
+  "This provider release supports UniFi Network 10.4.57; the console runs X.
+  These resources are unavailable on it: ...", and import, id and variant errors
+  name the resource type. Every error of a resource or function names the
+  operation and the type (<code>create dns:ARecord: HTTP 400: ...</code>) and never a
+  request URL or API path.</li>
+<li><strong>ACL rule resources renamed.</strong> <code>unifi:sites/v1:TrafficMatchIpv4</code> and
+  <code>unifi:sites/v1:TrafficMatchMac</code> are now <code>unifi:sites/v1:AclRuleIpv4</code> and
+  <code>unifi:sites/v1:AclRuleMac</code> (Python: <code>pulumi_unifi.sites.v1.AclRuleIpv4</code> /
+  <code>AclRuleMac</code>; the <code>TrafficMatchIpv4</code>/<code>TrafficMatchMac</code> classes are gone). Each
+  new token carries the old one as a type alias, so existing state moves to the
+  new token in place, with no replace; programs must use the new class names.
+  The traffic-matching-list resources keep their <code>TrafficMatch*</code> names.</li>
+<li><strong><code>AclRuleMac.networkIdFilter</code> is required.</strong> The spec requires it and the
+  server answers 400 "networkIdFilter must not be null" without it; it was
+  optional by a codegen loss (the variant's <code>allOf</code> required list was dropped).</li>
+<li><strong><code>index</code> is no longer an input</strong> of <code>AclRuleIpv4</code>/<code>AclRuleMac</code> (it stays an
+  output). The spec marks it deprecated with no effect, and the server ignores
+  it; the order of a site's rules is set with the new <code>AclRuleOrdering</code>.</li>
+<li><strong>Variant required inputs restored from the spec</strong> (the same <code>allOf</code> codegen
+  fix): <code>DnsARecord</code> (<code>domain</code>, <code>ipv4Address</code>, <code>ttlSeconds</code>), <code>DnsAaaaRecord</code>
+  (<code>domain</code>, <code>ipv6Address</code>, <code>ttlSeconds</code>), <code>DnsCnameRecord</code> (<code>domain</code>,
+  <code>targetDomain</code>, <code>ttlSeconds</code>), <code>DnsForwardDomain</code> (<code>domain</code>, <code>ipAddress</code>),
+  <code>DnsMxRecord</code> (<code>domain</code>, <code>mailServerDomain</code>, <code>priority</code>), <code>DnsSrvRecord</code>
+  (<code>domain</code>, <code>port</code>, <code>priority</code>, <code>protocol</code>, <code>serverDomain</code>, <code>service</code>,
+  <code>weight</code>), <code>DnsTxtRecord</code> (<code>domain</code>, <code>text</code>).</li>
+<li><strong>Variant required inputs restored from the spec:</strong> <code>ManagedNetworkGateway</code>
+  (<code>cellularBackupEnabled</code>, <code>internetAccessEnabled</code>, <code>ipv4Configuration</code>,
+  <code>isolationEnabled</code>), <code>ManagedNetworkSwitch</code> (<code>cellularBackupEnabled</code>,
+  <code>deviceId</code>, <code>ipv4Configuration</code>, <code>isolationEnabled</code>).</li>
+<li><strong>Variant required inputs restored from the spec:</strong> <code>TrafficMatchIpv4Addresses</code>,
+  <code>TrafficMatchIpv6Addresses</code> and <code>TrafficMatchPorts</code> (<code>items</code>);
+  <code>WifiBroadcastStandard</code> (<code>advertiseDeviceName</code>, <code>arpProxyEnabled</code>,
+  <code>broadcastingFrequenciesGHz</code>, <code>bssTransitionEnabled</code>).</li>
+<li><strong>Per-band broadcast settings renamed.</strong> The properties of
+  <code>wifi:WifiBasicDataRateConfiguration</code> (<code>basicDataRateKbpsByFrequencyGHz</code>) and
+  <code>wifi:WifiDtimPeriodConfiguration</code> (<code>dtimPeriodByFrequencyGHzOverride</code>) were
+  the wire's band names with the dot dropped, <code>24</code>, <code>5</code> and <code>6</code> (Python <code>_24</code>,
+  <code>_5</code>, <code>_6</code>), which no SDK can spell well and newer Pulumi schema binding
+  refuses. They are <code>band2Point4GHz</code>, <code>band5GHz</code> and <code>band6GHz</code> now (the
+  spec's own <code>band5GHzRssiThreshold</code> style); the wire is unchanged. Programs
+  must use the new names; existing state keyed by the former names diffs as
+  no change, and a refresh writes the new names. A property name with no
+  letter now fails the build.</li>
+<li><strong>The SDK is generated by Pulumi 3.278.0</strong> (was 3.230.0; the CLI, CI and
+  <code>provider/go.mod</code>'s <code>pulumi/pkg</code> and <code>pulumi/sdk</code> move together, kept equal
+  by <code>TestPulumiPinsAgree</code>). The Python SDK's annotations change throughout
+  (e.g. <code>Optional[pulumi.Input[str]]</code> → <code>pulumi.Input[Optional[str]]</code>; a
+  fixed discriminator such as <code>type</code> is <code>Literal['A_RECORD']</code>), and it requires
+  <code>pulumi&gt;=3.278.0</code> at run time. Code that only calls the SDK is unaffected;
+  code that inspects its type annotations sees the new forms. The generator's
+  pulschema moves to the first commit that builds against Pulumi 3.278
+  (<code>6804330</code>); the spec stage and <code>metadata.json</code> it produces are byte-identical.</li>
+<li><strong>Variant families are unions</strong> (<a href="https://github.com/mcurcio/pulumi-unifi/blob/main/docs/design/contract-first.md">contract-first.md</a>
+  §5.2). Wherever the spec's 77 discriminated objects are used other than as a
+  whole resource body (a nested property, a list item, a read result), the
+  schema no longer types them as their base alone (which dropped every variant
+  field: a broadcast's <code>securityConfiguration.passphrase</code>, a matching list's
+  <code>items[].value</code>, <code>dns:listPolicies</code> items' <code>ipv4Address</code>/<code>ttlSeconds</code>,
+  <code>acl:listRules</code> filters, a network's DHCP details, <code>metadata.configurable</code>)
+  but as a union of the variant types with a discriminator. In the Python SDK
+  an input takes one of the variants' Args classes (e.g.
+  <code>wifi.WifiWpa2PersonalSecurityConfigurationDetailArgs(passphrase=...)</code>,
+  <code>firewall.AddressIpv4MatchingArgs(value=...)</code>; each fixes its discriminator,
+  so <code>type=</code> may be left out), and an output is the variant's class. Code that
+  used the 44 base types (<code>wifi.WifiSecurityConfigurationDetailObject</code>,
+  <code>firewall.Ipv4Matching</code>, <code>firewall.PolicyAction</code>, <code>dns.DnsPolicy</code>, every
+  <code>*EntityMetadata</code> union base, ... — the <code>type:</code> lines removed from
+  <code>tokens.txt</code>) must use the variant types (172 <code>type:</code> lines added). A
+  broadcast's and a preshared key's <code>passphrase</code> is secret.</li>
+<li><strong><code>firewall:getMatchingList</code> is split by variant</strong> into
+  <code>firewall:getIpv4MatchingList</code>, <code>getIpv6MatchingList</code> and
+  <code>getPortMatchingList</code>, each returning its variant (a function result must be
+  an object to be typed; this matches the other variant reads, e.g.
+  <code>wifi:getStandardBroadcast</code>). Pulumi has no function aliases: programs must
+  call the getter of their list's variant.</li>
+<li>The per-variant getters return the variant types (<code>dns:getARecord</code> →
+  <code>dns:DnsARecord</code>, as before by name), now with every field the variant has.
+  Existing state needs no change: resource tokens, ids and wire bodies are the
+  same (proven by the migration proof).</li>
+<li><strong>API naming review</strong> (<a href="https://github.com/mcurcio/pulumi-unifi/blob/main/docs/design/public-surface.md">public-surface.md</a>
+  §2.4, §2.6, §14.1). Every public name now follows the naming rules, which the
+  leak lint enforces (<code>module-word</code>, <code>noise-word</code>, <code>repeated-word</code>,
+  <code>acronym-case</code>, <code>getter-result</code>, <code>getter-id</code>, <code>list-result</code>,
+  <code>function-verb</code>, <code>enum-value-name</code>; none may be allowlisted). No resource
+  token changes. Types and functions have no aliases in Pulumi, so programs
+  that name a renamed function, type or input must use the new name; state
+  needs no change (the renamed resource properties below read from existing
+  state, proven by the migration proof).</li>
+<li><strong>Functions renamed:</strong> <code>index:getInfo</code> → <code>index:getApplicationInfo</code> (it reads
+  the Network application's info), <code>dns:listPolicies</code> → <code>dns:listRecords</code> (it
+  lists the DNS records and forward domains).</li>
+<li><strong>Every getter is keyed by <code>id</code></strong> (public-surface.md §2.4): the 25 getters'
+  <code>aclRuleId</code>, <code>clientId</code>, <code>deviceId</code>, <code>dnsPolicyId</code>, <code>firewallPolicyId</code>,
+  <code>firewallZoneId</code>, <code>lagId</code>, <code>mcLagDomainId</code>, <code>networkId</code>, <code>switchStackId</code>,
+  <code>trafficMatchingListId</code>, <code>voucherId</code> and <code>wifiBroadcastId</code> inputs are <code>id</code>
+  (Python <code>get_a_record(id=...)</code>). The wire path is unchanged.</li>
+<li><strong>Types renamed</strong> (226, plus 2 removed): the module word is gone from type
+  names (R2, as for resources: <code>wifi:WifiDevicesFilter</code> → <code>wifi:DevicesFilter</code>,
+  <code>firewall:FirewallPolicyActionAllow</code> → <code>firewall:PolicyActionAllow</code>); so are
+  the spec's <code>Detail</code>/<code>Details</code>/<code>Properties</code>/<code>Item</code> words; a getter's result is
+  <code>&lt;X&gt;Result</code> where a resource <code>&lt;X&gt;</code> exists (<code>dns:DnsARecord</code> →
+  <code>dns:ARecordResult</code>), else <code>&lt;X&gt;</code> (<code>device:AdoptedDeviceDetails</code> →
+  <code>device:Device</code>); a list item that summarizes a fuller shape is
+  <code>&lt;X&gt;Summary</code> (<code>wifi:StandardWifiBroadcastOverview</code> →
+  <code>wifi:StandardBroadcastSummary</code>), else <code>&lt;X&gt;</code> (<code>index:SiteOverview</code> →
+  <code>index:Site</code>); a list's page is <code>&lt;Singular&gt;Page</code>; enums are named for what
+  they hold (<code>firewall:...RepeatOnDaysItem</code> → <code>firewall:Weekday</code>,
+  <code>index:AclRuleAction</code> → <code>index:FilterAction</code>); acronyms are Pascal case
+  (<code>network:PXEConfiguration</code> → <code>network:PxeConfiguration</code>). The complete
+  table (old → new, by module; the <code>type:</code> lines of <code>tokens.txt</code> list the
+  result):</li>
+<li><code>acl</code>: <code>AclRuleDevicesFilter</code> → <code>RuleDevicesFilter</code>, <code>AclRulePage</code> → <code>RulePage</code>, <code>IpAclRule</code> → <code>Ipv4RuleResult</code>, <code>IpAclRuleNetworkEndpointFilter</code> → <code>Ipv4RuleNetworkEndpointFilter</code>, <code>IpAclRulePortEndpointFilter</code> → <code>Ipv4RulePortEndpointFilter</code>, <code>IpAclRuleSubnetEndpointFilter</code> → <code>Ipv4RuleSubnetEndpointFilter</code>, <code>MacAclRule</code> → <code>MacRuleResult</code>, <code>MacAclRuleMacAddressEndpointFilter</code> → <code>MacRuleMacAddressEndpointFilter</code>, <code>ProtocolFilterItem</code> → <code>Protocol</code>.</li>
+<li><code>client</code>: <code>ClientOverviewPage</code> → <code>ClientPage</code>, <code>DefaultClientAccessDetails</code> → <code>DefaultClientAccess</code>, <code>DefaultClientAccessOverview</code> → <code>DefaultClientAccessSummary</code>, <code>GuestAccessDetails</code> → <code>GuestAccess</code>, <code>GuestAccessOverview</code> → <code>GuestAccessSummary</code>, <code>GuestAuthorizationDetails</code> → <code>GuestAuthorization</code>, <code>GuestAuthorizationDetailsAuthorizationMethod</code> → <code>GuestAuthorizationMethod</code>, <code>GuestAuthorizationUsageDetails</code> → <code>GuestAuthorizationUsage</code>, <code>HotspotVoucherDetails</code> → <code>Voucher</code>, <code>TeleportClientConnectionDetailsProperties</code> → <code>TeleportClient</code>, <code>TeleportClientConnectionOverview</code> → <code>TeleportClientSummary</code>, <code>VpnClientConnectionDetails</code> → <code>VpnClient</code>, <code>VpnClientConnectionOverview</code> → <code>VpnClientSummary</code>, <code>WiredClientDetails</code> → <code>WiredClient</code>, <code>WiredClientOverview</code> → <code>WiredClientSummary</code>, <code>WirelessClientDetails</code> → <code>WirelessClient</code>, <code>WirelessClientOverview</code> → <code>WirelessClientSummary</code>.</li>
+<li><code>device</code>: <code>AccessPointFeatureOverview</code> → <code>AccessPointFeature</code>, <code>AdoptedDeviceDetails</code> → <code>Device</code>, <code>AdoptedDeviceOverview</code> → <code>DeviceSummary</code>, <code>AdoptedDeviceOverviewFeaturesItem</code> → <code>Feature</code>, <code>AdoptedDeviceOverviewInterfacesItem</code> → <code>InterfaceKind</code>, <code>AdoptedDeviceOverviewPage</code> → <code>DevicePage</code>, <code>DeviceFeatures</code> → <code>Features</code>, <code>DevicePendingAdoption</code> → <code>PendingDevice</code>, <code>DevicePendingAdoptionPage</code> → <code>PendingDevicePage</code>, <code>DevicePhysicalInterfaces</code> → <code>PhysicalInterfaces</code>, <code>DeviceState</code> → <code>State</code>, <code>DeviceTag</code> → <code>Tag</code>, <code>DeviceTagPage</code> → <code>TagPage</code>, <code>DeviceUplinkInterfaceOverview</code> → <code>UplinkInterface</code>, <code>LocalLagGlobal</code> → <code>LocalLag</code>, <code>LocalLagLocal</code> → <code>LocalLagSummary</code>, <code>McLagGlobal</code> → <code>McLag</code>, <code>McLagLocal</code> → <code>McLagSummary</code>, <code>PortOverview</code> → <code>Port</code>, <code>PortOverviewConnector</code> → <code>PortConnector</code>, <code>PortOverviewState</code> → <code>PortState</code>, <code>PortPoeOverview</code> → <code>PortPoe</code>, <code>PortPoeOverviewStandard</code> → <code>PoeStandard</code>, <code>PortPoeOverviewState</code> → <code>PoeState</code>, <code>SwitchStackLagGlobal</code> → <code>SwitchStackLag</code>, <code>SwitchStackLagLocal</code> → <code>SwitchStackLagSummary</code>, <code>SwitchingFeatureOverview</code> → <code>SwitchingFeature</code>, <code>WirelessRadioOverview</code> → <code>WirelessRadio</code>, <code>WirelessRadioOverviewWlanStandard</code> → <code>WlanStandard</code>.</li>
+<li><code>dns</code>: <code>DnsARecord</code> → <code>ARecordResult</code>, <code>DnsAaaaRecord</code> → <code>AaaaRecordResult</code>, <code>DnsCnameRecord</code> → <code>CnameRecordResult</code>, <code>DnsForwardDomainPolicy</code> → <code>ForwardDomainResult</code>, <code>DnsMxRecord</code> → <code>MxRecordResult</code>, <code>DnsPolicyPage</code> → <code>RecordPage</code>, <code>DnsSrvRecord</code> → <code>SrvRecordResult</code>, <code>DnsTxtRecord</code> → <code>TxtRecordResult</code>.</li>
+<li><code>dpi</code>: <code>DpiApplication</code> → <code>Application</code>, <code>DpiApplicationPage</code> → <code>ApplicationPage</code>, <code>DpiCategory</code> → <code>ApplicationCategory</code>, <code>DpiCategoryPage</code> → <code>ApplicationCategoryPage</code>.</li>
+<li><code>firewall</code>: <code>AppBlockScheduleRepeatOnDays</code> → <code>AppBlockWeekday</code>, <code>ConnectionStateFilterItem</code> → <code>ConnectionState</code>, <code>FirewallPolicy</code> → <code>PolicyResult</code>, <code>FirewallPolicyActionAllow</code> → <code>PolicyActionAllow</code>, <code>FirewallPolicyActionBlock</code> → <code>PolicyActionBlock</code>, <code>FirewallPolicyActionReject</code> → <code>PolicyActionReject</code>, <code>FirewallPolicyDestinationApplicationCategoryFilter</code> → <code>PolicyDestinationApplicationCategoryFilter</code>, <code>FirewallPolicyDestinationApplicationFilter</code> → <code>PolicyDestinationApplicationFilter</code>, <code>FirewallPolicyDestinationDomainFilter</code> → <code>PolicyDestinationDomainFilter</code>, <code>FirewallPolicyDestinationIpAddressFilter</code> → <code>PolicyDestinationIpAddressFilter</code>, <code>FirewallPolicyDestinationIpv6IidFilter</code> → <code>PolicyDestinationIpv6IidFilter</code>, <code>FirewallPolicyDestinationNetworkFilter</code> → <code>PolicyDestinationNetworkFilter</code>, <code>FirewallPolicyDestinationPortFilter</code> → <code>PolicyDestinationPortFilter</code>, <code>FirewallPolicyDestinationRegionFilter</code> → <code>PolicyDestinationRegionFilter</code>, <code>FirewallPolicyDestinationSiteToSiteVpnTunnelFilter</code> → <code>PolicyDestinationSiteToSiteVpnTunnelFilter</code>, <code>FirewallPolicyDestinationVpnServerFilter</code> → <code>PolicyDestinationVpnServerFilter</code>, <code>FirewallPolicyIpAddressTrafficMatchingListFilter</code> → <code>PolicyIpAddressTrafficMatchingListFilter</code>, <code>FirewallPolicyIpMatchingIpAddress</code> → <code>PolicyIpMatchingIpAddress</code>, <code>FirewallPolicyIpMatchingRange</code> → <code>PolicyIpMatchingRange</code>, <code>FirewallPolicyIpMatchingSubnet</code> → <code>PolicyIpMatchingSubnet</code>, <code>FirewallPolicyIpv4AndIpv6NamedProtocolDefault</code> → <code>PolicyIpv4AndIpv6NamedProtocolDefault</code>, <code>FirewallPolicyIpv4AndIpv6NamedProtocolDefaultName</code> → <code>Ipv4AndIpv6ProtocolName</code>, <code>FirewallPolicyIpv4AndIpv6NamedProtocolFilter</code> → <code>PolicyIpv4AndIpv6NamedProtocolFilter</code>, <code>FirewallPolicyIpv4AndIpv6ProtocolPresetFilter</code> → <code>PolicyIpv4AndIpv6ProtocolPresetFilter</code>, <code>FirewallPolicyIpv4AndIpv6ProtocolPresetTcpUdp</code> → <code>PolicyIpv4AndIpv6ProtocolPresetTcpUdp</code>, <code>FirewallPolicyIpv4AndIpv6ProtocolScope</code> → <code>PolicyIpv4AndIpv6ProtocolScope</code>, <code>FirewallPolicyIpv4NamedProtocolDefault</code> → <code>PolicyIpv4NamedProtocolDefault</code>, <code>FirewallPolicyIpv4NamedProtocolDefaultName</code> → <code>Ipv4ProtocolName</code>, <code>FirewallPolicyIpv4NamedProtocolFilter</code> → <code>PolicyIpv4NamedProtocolFilter</code>, <code>FirewallPolicyIpv4NamedProtocolIcmp</code> → <code>PolicyIpv4NamedProtocolIcmp</code>, <code>FirewallPolicyIpv4NamedProtocolIcmpPropertiesTypenameFilter</code> → <code>IcmpTypeName</code>, <code>FirewallPolicyIpv4ProtocolPresetFilter</code> → <code>PolicyIpv4ProtocolPresetFilter</code>, <code>FirewallPolicyIpv4ProtocolPresetTcpUdp</code> → <code>PolicyIpv4ProtocolPresetTcpUdp</code>, <code>FirewallPolicyIpv4ProtocolScope</code> → <code>PolicyIpv4ProtocolScope</code>, <code>FirewallPolicyIpv6NamedProtocolDefault</code> → <code>PolicyIpv6NamedProtocolDefault</code>, <code>FirewallPolicyIpv6NamedProtocolDefaultName</code> → <code>Ipv6ProtocolName</code>, <code>FirewallPolicyIpv6NamedProtocolFilter</code> → <code>PolicyIpv6NamedProtocolFilter</code>, <code>FirewallPolicyIpv6NamedProtocolIcmpv6</code> → <code>PolicyIpv6NamedProtocolIcmpv6</code>, <code>FirewallPolicyIpv6NamedProtocolIcmpv6PropertiesTypenameFilter</code> → <code>Icmpv6TypeName</code>, <code>FirewallPolicyIpv6ProtocolPresetFilter</code> → <code>PolicyIpv6ProtocolPresetFilter</code>, <code>FirewallPolicyIpv6ProtocolPresetTcpUdp</code> → <code>PolicyIpv6ProtocolPresetTcpUdp</code>, <code>FirewallPolicyIpv6ProtocolScope</code> → <code>PolicyIpv6ProtocolScope</code>, <code>FirewallPolicyPage</code> → <code>PolicyPage</code>, <code>FirewallPolicyPortReferenceFilter</code> → <code>PolicyPortReferenceFilter</code>, <code>FirewallPolicyPortValueFilter</code> → <code>PolicyPortValueFilter</code>, <code>FirewallPolicySourceIpAddressFilter</code> → <code>PolicySourceIpAddressFilter</code>, <code>FirewallPolicySourceIpv6IidFilter</code> → <code>PolicySourceIpv6IidFilter</code>, <code>FirewallPolicySourceMacAddressFilter</code> → <code>PolicySourceMacAddressFilter</code>, <code>FirewallPolicySourceNetworkFilter</code> → <code>PolicySourceNetworkFilter</code>, <code>FirewallPolicySourcePortFilter</code> → <code>PolicySourcePortFilter</code>, <code>FirewallPolicySourceRegionFilter</code> → <code>PolicySourceRegionFilter</code>, <code>FirewallPolicySourceSiteToSiteVpnTunnelFilter</code> → <code>PolicySourceSiteToSiteVpnTunnelFilter</code>, <code>FirewallPolicySourceVpnServerFilter</code> → <code>PolicySourceVpnServerFilter</code>, <code>FirewallPolicySpecificDomainFilter</code> → <code>PolicySpecificDomainFilter</code>, <code>FirewallPolicySpecificIpAddressFilter</code> → <code>PolicySpecificIpAddressFilter</code>, <code>FirewallScheduleCustom</code> → <code>ScheduleCustom</code>, <code>FirewallScheduleCustomPropertiesRepeatOnDaysItem</code> → <code>Weekday</code>, <code>FirewallScheduleEveryDay</code> → <code>ScheduleEveryDay</code>, <code>FirewallScheduleEveryWeek</code> → <code>ScheduleEveryWeek</code>, <code>FirewallScheduleOneTimeOnly</code> → <code>ScheduleOneTimeOnly</code>, <code>FirewallScheduleTime</code> → <code>ScheduleTime</code>, <code>FirewallZone</code> → <code>ZoneResult</code>, <code>Ipv4TrafficMatchingList</code> → <code>Ipv4MatchingListResult</code>, <code>Ipv6TrafficMatchingList</code> → <code>Ipv6MatchingListResult</code>, <code>PolicyRegionFilterRegionsItem</code> → <code>Region</code>, <code>PortTrafficMatchingList</code> → <code>PortMatchingListResult</code>, <code>TrafficMatchingListsPage</code> → <code>MatchingListPage</code>.</li>
+<li><code>index</code>: <code>AclRuleAction</code> → <code>FilterAction</code>, <code>CountryDefinition</code> → <code>Country</code>, <code>CountryDefinitionPage</code> → <code>CountryPage</code>, <code>SiteOverview</code> → <code>Site</code>, <code>SiteOverviewPage</code> → <code>SitePage</code>.</li>
+<li><code>network</code>: <code>DhcpConfigurationForIpv6Network</code> → <code>Ipv6DhcpConfiguration</code>, <code>GatewayManagedNetworkDetails</code> → <code>GatewayNetworkResult</code>, <code>GatewayManagedNetworkOverview</code> → <code>GatewayNetworkSummary</code>, <code>NatOutboundAutoConfigurationPropertiesIpAddressSelectionMode</code> → <code>IpAddressSelectionMode</code>, <code>NetworkDhcpGuarding</code> → <code>DhcpGuarding</code>, <code>NetworkOverviewPage</code> → <code>NetworkPage</code>, <code>PXEConfiguration</code> → <code>PxeConfiguration</code>, <code>RouterAdvertisementConfigurationPriority</code> → <code>RouterAdvertisementPriority</code>, <code>SwitchManagedNetworkDetails</code> → <code>SwitchNetworkResult</code>, <code>SwitchManagedNetworkOverview</code> → <code>SwitchNetworkSummary</code>, <code>UnmanagedNetworkDetails</code> → <code>UnmanagedNetworkResult</code>, <code>UnmanagedNetworkOverview</code> → <code>UnmanagedNetworkSummary</code>, <code>WanOverview</code> → <code>Wan</code>, <code>WanOverviewPage</code> → <code>WanPage</code>.</li>
+<li><code>qos</code>: <code>RuleScheduleRepeatOnDays</code> → <code>Weekday</code>.</li>
+<li><code>system</code>: <code>NtpSettingsSettingPreference</code> → <code>NtpSettingsMode</code>, <code>RadiusProfileOverview</code> → <code>RadiusProfile</code>, <code>RadiusProfileOverviewPage</code> → <code>RadiusProfilePage</code>.</li>
+<li><code>vpn</code>: <code>DerivedSiteToSiteTunnelMetadataPropertiesSource</code> → <code>DerivedSiteToSiteTunnelMetadataSource</code>, <code>L2tpServerOverview</code> → <code>L2tpServer</code>, <code>OpenVpnServerOverview</code> → <code>OpenVpnServer</code>, <code>PptpServerOverview</code> → <code>PptpServer</code>, <code>SiteToSiteIpsecTunnelOverview</code> → <code>SiteToSiteIpsecTunnel</code>, <code>SiteToSiteOpenVpnTunnelOverview</code> → <code>SiteToSiteOpenVpnTunnel</code>, <code>SiteToSiteVpnTunnelOverviewPage</code> → <code>SiteToSiteTunnelPage</code>, <code>SiteToSiteWireguardTunnelOverview</code> → <code>SiteToSiteWireguardTunnel</code>, <code>UidVpnServerOverview</code> → <code>UidVpnServer</code>, <code>VpnServerOverviewPage</code> → <code>ServerPage</code>, <code>WireguardServerOverview</code> → <code>WireguardServer</code>.</li>
+<li><code>wifi</code>: <code>BlackoutScheduleConfigurationPerDayDay</code> → <code>Weekday</code>, <code>IotOptimizedWifiBroadcastDetail</code> → <code>IotOptimizedBroadcastResult</code>, <code>IotOptimizedWifiBroadcastOverview</code> → <code>IotOptimizedBroadcastSummary</code>, <code>StandardWifiBroadcastDetail</code> → <code>StandardBroadcastResult</code>, <code>StandardWifiBroadcastOverview</code> → <code>StandardBroadcastSummary</code>, <code>WifiBasicDataRateConfiguration</code> → <code>BasicDataRateConfiguration</code>, <code>WifiBlackoutScheduleConfigurationPerAllDay</code> → <code>BlackoutScheduleConfigurationPerAllDay</code>, <code>WifiBlackoutScheduleConfigurationPerDayWithTimeRange</code> → <code>BlackoutScheduleConfigurationPerDayWithTimeRange</code>, <code>WifiBlackoutScheduleConfigurationTimeRange</code> → <code>BlackoutScheduleConfigurationTimeRange</code>, <code>WifiBroadcastPage</code> → <code>BroadcastPage</code>, <code>WifiCaptivePortalConfigurationDetail</code> → <code>CaptivePortalConfiguration</code>, <code>WifiClientFilteringPolicy</code> → <code>ClientFilteringPolicy</code>, <code>WifiDerivedNasId</code> → <code>DerivedNasId</code>, <code>WifiDerivedNasIdPropertiesSource</code> → <code>DerivedNasIdSource</code>, <code>WifiDeviceTagsFilter</code> → <code>DeviceTagsFilter</code>, <code>WifiDevicesFilter</code> → <code>DevicesFilter</code>, <code>WifiDnsAssistanceAutoConfiguration</code> → <code>DnsAssistanceAutoConfiguration</code>, <code>WifiDnsAssistanceManualConfiguration</code> → <code>DnsAssistanceManualConfiguration</code>, <code>WifiDtimPeriodConfiguration</code> → <code>DtimPeriodConfiguration</code>, <code>WifiEnterpriseRadiusConfiguration</code> → <code>EnterpriseRadiusConfiguration</code>, <code>WifiHandoffSuggestionsConfiguration</code> → <code>HandoffSuggestionsConfiguration</code>, <code>WifiHotspotConfigurationOverview</code> → <code>HotspotConfigurationSummary</code>, <code>WifiHotspotConfigurationOverviewType</code> → <code>HotspotType</code>, <code>WifiMdnsProxyAllowPolicy</code> → <code>MdnsProxyAllowPolicy</code>, <code>WifiMdnsProxyAutoConfiguration</code> → <code>MdnsProxyAutoConfiguration</code>, <code>WifiMdnsProxyBlockPolicy</code> → <code>MdnsProxyBlockPolicy</code>, <code>WifiMdnsProxyCustomConfiguration</code> → <code>MdnsProxyCustomConfiguration</code>, <code>WifiMdnsProxyCustomService</code> → <code>MdnsProxyCustomService</code>, <code>WifiMdnsProxyPredefinedService</code> → <code>MdnsProxyPredefinedService</code>, <code>WifiMdnsProxyPredefinedServicePropertiesName</code> → <code>MdnsProxyPredefinedServiceName</code>, <code>WifiMulticastFilteringAllowPolicy</code> → <code>MulticastFilteringAllowPolicy</code>, <code>WifiMulticastFilteringBlockPolicy</code> → <code>MulticastFilteringBlockPolicy</code>, <code>WifiNativeNetwork</code> → <code>NativeNetwork</code>, <code>WifiNonEnterpriseRadiusConfiguration</code> → <code>NonEnterpriseRadiusConfiguration</code>, <code>WifiOpenSecurityConfigurationDetail</code> → <code>OpenSecurityConfiguration</code>, <code>WifiOpenSecurityConfigurationDetailPropertiesEncryption</code> → <code>OpenEncryption</code>, <code>WifiOpenSecurityConfigurationOverview</code> → <code>OpenSecurityConfigurationSummary</code>, <code>WifiPasspointConfigurationDetail</code> → <code>PasspointConfiguration</code>, <code>WifiPresharedKey</code> → <code>PresharedKey</code>, <code>WifiRadiusMacAuthenticationConfiguration</code> → <code>RadiusMacAuthenticationConfiguration</code>, <code>WifiRadiusMacAuthenticationConfigurationMacAddressFormat</code> → <code>MacAddressFormat</code>, <code>WifiSaeConfiguration</code> → <code>SaeConfiguration</code>, <code>WifiSpecificNetwork</code> → <code>SpecificNetwork</code>, <code>WifiUserDefinedNasId</code> → <code>UserDefinedNasId</code>, <code>WifiWpa2EnterpriseSecurityConfigurationDetail</code> → <code>Wpa2EnterpriseSecurityConfiguration</code>, <code>WifiWpa2EnterpriseSecurityConfigurationOverview</code> → <code>Wpa2EnterpriseSecurityConfigurationSummary</code>, <code>WifiWpa2PersonalSecurityConfigurationDetail</code> → <code>Wpa2PersonalSecurityConfiguration</code>, <code>WifiWpa2PersonalSecurityConfigurationDetailPropertiesPmfMode</code> → <code>PmfMode</code>, <code>WifiWpa2PersonalSecurityConfigurationOverview</code> → <code>Wpa2PersonalSecurityConfigurationSummary</code>, <code>WifiWpa2Wpa3EnterpriseSecurityConfigurationDetail</code> → <code>Wpa2Wpa3EnterpriseSecurityConfiguration</code>, <code>WifiWpa2Wpa3EnterpriseSecurityConfigurationOverview</code> → <code>Wpa2Wpa3EnterpriseSecurityConfigurationSummary</code>, <code>WifiWpa2Wpa3PersonalSecurityConfigurationDetail</code> → <code>Wpa2Wpa3PersonalSecurityConfiguration</code>, <code>WifiWpa2Wpa3PersonalSecurityConfigurationOverview</code> → <code>Wpa2Wpa3PersonalSecurityConfigurationSummary</code>, <code>WifiWpa3EnterpriseSecurityConfigurationDetail</code> → <code>Wpa3EnterpriseSecurityConfiguration</code>, <code>WifiWpa3EnterpriseSecurityConfigurationDetailPropertiesSecurityMode</code> → <code>Wpa3EnterpriseSecurityMode</code>, <code>WifiWpa3EnterpriseSecurityConfigurationOverview</code> → <code>Wpa3EnterpriseSecurityConfigurationSummary</code>, <code>WifiWpa3PersonalSecurityConfigurationDetail</code> → <code>Wpa3PersonalSecurityConfiguration</code>, <code>WifiWpa3PersonalSecurityConfigurationOverview</code> → <code>Wpa3PersonalSecurityConfigurationSummary</code>.</li>
+<li>removed (no resource or function used them): <code>index:FirewallZonesPage</code>, <code>index:HotspotVoucherDetailPage</code>.</li>
+<li><strong>Enum values that started with a digit are named:</strong> <code>device:PoeStandard</code>
+  (<code>802.3af</code>, ...) and <code>device:WlanStandard</code> (<code>802.11a</code>, ...) values are
+  <code>Ieee8023af</code>, ..., <code>Ieee80211be</code> (Python <code>IEEE8023AF</code>, was
+  <code>PORT_POE_OVERVIEW_STANDARD_8023AF</code>); the wire values are unchanged.</li>
+<li><strong>Units are one Pascal word in property names</strong> (R6 for units): <code>GHz</code> →
+  <code>Ghz</code>, <code>MHz</code> → <code>Mhz</code>, <code>MBytes</code> → <code>Megabytes</code>, so every SDK splits them as
+  one word (Python <code>broadcasting_frequencies_ghz</code>, was
+  <code>broadcasting_frequencies_g_hz</code>). Resources: <code>wifi:StandardBroadcast</code> and
+  <code>wifi:IotOptimizedBroadcast</code> <code>basicDataRateKbpsByFrequencyGHz</code> →
+  <code>basicDataRateKbpsByFrequencyGhz</code>; <code>wifi:StandardBroadcast</code>
+  <code>dtimPeriodByFrequencyGHzOverride</code> →
+  <code>dtimPeriodByFrequencyGhzOverride</code>, <code>broadcastingFrequenciesGHz</code> →
+  <code>broadcastingFrequenciesGhz</code>, the per-band <code>band2Point4GHz</code>/<code>band5GHz</code>/
+  <code>band6GHz</code> → <code>band2Point4Ghz</code>/<code>band5Ghz</code>/<code>band6Ghz</code>, and
+  <code>handoffSuggestionsConfiguration.band5GHzRssiThreshold</code>/<code>band6GHzRssiThreshold</code>
+  → <code>band5GhzRssiThreshold</code>/<code>band6GhzRssiThreshold</code>. Function results:
+  <code>frequencyGHz</code> → <code>frequencyGhz</code>, <code>channelWidthMHz</code> → <code>channelWidthMhz</code>,
+  <code>dataUsageLimitMBytes</code> → <code>dataUsageLimitMegabytes</code>.</li>
+<li><strong>Abbreviations spelled out:</strong> function results <code>durationSec</code> →
+  <code>durationSeconds</code>, <code>portIdxs</code> → <code>portIndexes</code>, <code>linkPortIdxs</code> →
+  <code>linkPortIndexes</code>. Resources: <code>acl:RuleOrdering.orderedAclRuleIds</code> →
+  <code>orderedRuleIds</code> (the module already says ACL); <code>wifi:ApGroup.deviceMacs</code> →
+  <code>deviceMacAddresses</code>; <code>firewall:AppBlock</code> <code>appIds</code>/<code>appCategoryIds</code>/<code>clientMacs</code>
+  → <code>applicationIds</code>/<code>applicationCategoryIds</code>/<code>clientMacAddresses</code> (as
+  <code>firewall:Policy</code> and the spec name them); <code>qos:Rule</code> <code>source.clientMacs</code> →
+  <code>source.clientMacAddresses</code>, <code>destination.appIds</code>/<code>appCategoryIds</code>/<code>ips</code> →
+  <code>destination.applicationIds</code>/<code>applicationCategoryIds</code>/<code>ipAddresses</code>.</li>
+<li><strong>Schedules name their bounds as <code>firewall:Policy</code>'s do:</strong> the
+  <code>firewall:AppBlock</code> and <code>qos:Rule</code> <code>schedule</code> <code>dateStart</code>/<code>dateEnd</code>/
+  <code>timeRangeStart</code>/<code>timeRangeEnd</code>/<code>timeAllDay</code> are
+  <code>startDate</code>/<code>stopDate</code>/<code>startTime</code>/<code>stopTime</code>/<code>allDay</code>.</li>
+<li><strong><code>system:NtpSettings.settingPreference</code> is <code>mode</code></strong> (auto or manual; its
+  enum <code>system:NtpSettingsSettingPreference</code> is <code>system:NtpSettingsMode</code>).</li>
+<li>Every renamed resource property's former name stays readable from state (a
+  stack written before diffs as no change; a refresh writes the new names):
+  the framework kinds through the name map (<code>metadata.json</code> <code>sdkToApiNameMap</code>),
+  the engine kinds through <code>Field.Legacy</code> (now also for the ordering
+  singleton, and for every engine kind's old inputs and outputs on Diff,
+  Read and Update).</li>
+<li><strong>A list's items are <code>&lt;X&gt;Summary</code>, never <code>&lt;X&gt;Result</code></strong> (owner decision N1:
+  <code>&lt;X&gt;Result</code> is only a getter's answer). Four lists returned the getter's
+  result type as their item; their items are now a <code>&lt;X&gt;Summary</code> type with the
+  same fields (the contract's <code>fieldsOf:</code>), so a program that names the item
+  class must use the new name. The getters are unchanged (in Python each
+  returns its <code>Get&lt;X&gt;Result</code>); with no list item left on them, the Python SDK
+  no longer has the <code>&lt;module&gt;.outputs.&lt;X&gt;Result</code> classes below:</li>
+<li><code>acl:listRules</code> (<code>unifi:acl:RulePage.data</code>): <code>acl:Ipv4RuleResult</code> →
+    <code>acl:Ipv4RuleSummary</code>, <code>acl:MacRuleResult</code> → <code>acl:MacRuleSummary</code>.</li>
+<li><code>dns:listRecords</code> (<code>unifi:dns:RecordPage.data</code>): <code>dns:ARecordResult</code> →
+    <code>dns:ARecordSummary</code>, <code>dns:AaaaRecordResult</code> → <code>dns:AaaaRecordSummary</code>,
+    <code>dns:CnameRecordResult</code> → <code>dns:CnameRecordSummary</code>,
+    <code>dns:ForwardDomainResult</code> → <code>dns:ForwardDomainSummary</code>,
+    <code>dns:MxRecordResult</code> → <code>dns:MxRecordSummary</code>, <code>dns:SrvRecordResult</code> →
+    <code>dns:SrvRecordSummary</code>, <code>dns:TxtRecordResult</code> → <code>dns:TxtRecordSummary</code>.</li>
+<li><code>firewall:listMatchingLists</code> (<code>unifi:firewall:MatchingListPage.data</code>):
+    <code>firewall:Ipv4MatchingListResult</code> → <code>firewall:Ipv4MatchingListSummary</code>,
+    <code>firewall:Ipv6MatchingListResult</code> → <code>firewall:Ipv6MatchingListSummary</code>,
+    <code>firewall:PortMatchingListResult</code> → <code>firewall:PortMatchingListSummary</code>.</li>
+<li><code>firewall:listPolicies</code> (<code>unifi:firewall:PolicyPage.data</code>):
+    <code>firewall:PolicyResult</code> → <code>firewall:PolicySummary</code>.</li>
+</ul>
+<p>The naming lint's new <code>list-item</code> rule (never allowlisted) fails a list
+  whose item is named <code>&lt;X&gt;Result</code> or as a resource.</p>
+<h2 id="added">Added<a class="headerlink" href="#added" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Every request names the provider:</strong> <code>User-Agent: pulumi-unifi/&lt;version&gt;</code>
+  (the plugin's build version), set by the one controller client every
+  backend sends through (a Pulumi Registry requirement).</li>
+<li><strong>Release pipeline</strong> (<a href="https://github.com/mcurcio/pulumi-unifi/blob/main/docs/RELEASING.md">docs/RELEASING.md</a>).
+  semantic-release releases on every merge to <code>main</code> whose Conventional
+  Commits ask for one: it builds the plugin for linux/darwin/windows ×
+  amd64/arm64 as <code>pulumi-resource-unifi-v&lt;V&gt;-&lt;os&gt;-&lt;arch&gt;.tar.gz</code> (the names
+  the schema's <code>pluginDownloadURL</code> resolves) with a checksums file and the
+  Python SDK's sdist and wheel, proves a clean offline install through the
+  <code>pluginDownloadURL</code> (<code>make release-verify</code>), publishes the GitHub Release
+  with the assets, attests them, and uploads the SDK to PyPI
+  (<code>pulumi-unifi</code>) by trusted publishing. Every pull request runs the same
+  build with a made-up version; <code>make release-dryrun</code> runs it locally.</li>
+<li>
+<p>The Python package has a README (PyPI's description), from the contract's
+  <code>language.python.readme</code>.</p>
+</li>
+<li>
+<p><strong>The public API is committed as a contract</strong>
+  (<a href="https://github.com/mcurcio/pulumi-unifi/blob/main/docs/design/contract-first.md">docs/design/contract-first.md</a> §8 step 1):
+  <code>contract/</code> holds the package (<code>provider.yaml</code>) and one hand-reviewed YAML
+  file per domain module, public meaning only; <code>bindings/</code> holds each module's
+  wire facts, keyed by the public names; <code>contract.schema.json</code> and
+  <code>bindings.schema.json</code> validate them. <code>provider/pkg/contract</code> loads, lints
+  (C2 separation; the leak and naming lints over the schema it emits), emits
+  <code>schema.json</code> and compiles the engine surface and the framework CRUD map.
+  No behaviour change: the gate <code>TestContractMatchesGenerated</code> proves the
+  emitted schema byte-identical to the generated one and the compiled surface
+  and CRUD map equal to the generated ones. No description text of the pinned
+  spec is committed: 353 locations borrow theirs by JSON pointer until we
+  write them in our own words.</p>
+</li>
+<li>
+<p><strong>The contract is the only author of the schema</strong> (contract-first.md §8
+  step 2): <code>make generate</code> emits <code>schema.json</code>, <code>surface.json</code> and
+  <code>metadata.json</code> from <code>contract/</code> and <code>bindings/</code> (the bytes did not change).
+  The pinned spec and model now feed <strong><code>make conform</code></strong> (every binding must
+  resolve against them, or the build stops: endpoints and verbs, fields and
+  their types, required fields, enums, variants, the version pins) and
+  <strong><code>make propose</code></strong> (<code>build/conform/proposals.md</code> and <code>proposals.json</code>: what a
+  new spec or model offers, for a person to take as a contract edit). A spec
+  bump no longer changes the API by itself.</p>
+</li>
+<li>
+<p><strong><code>make contract-delta</code></strong> replaces <code>make schema-delta</code> (its former name, kept
+  one release): every change to the contract against the base is classified
+  additive, compatible or breaking, with the version bump it needs, and the
+  Conventional Commits of the range must declare that bump (a breaking change
+  a <code>!</code> or a <code>BREAKING CHANGE:</code> footer); a rename without an alias always
+  fails. The spec-stage golden and <code>tokens.txt</code> are retired: the contract is
+  the census. It also compares the schema the base's own emitter emits with
+  the head's, so a change to the emitter that moves the schema with no
+  contract edit is classified too (the release job does the same against the
+  previous release).</p>
+</li>
+<li>
+<p><strong>A getter for every engine-served resource</strong>, as every framework resource
+  has: <code>acl:getRuleOrdering</code>, <code>client:getMemberGroup</code>, <code>firewall:getAppBlock</code>,
+  <code>qos:getRule</code>, <code>qos:getBandwidthProfile</code>, <code>system:getNtpSettings</code> and
+  <code>wifi:getApGroup</code> (Python <code>pulumi_unifi.qos.get_rule(id=...)</code> and the
+  <code>_output</code> forms). Each takes <code>id</code> (the id, a legacy prefixed id, or the name,
+  as import does; for <code>acl:getRuleOrdering</code> and <code>system:getNtpSettings</code> the
+  site's name or id) and the optional <code>siteId</code>, and returns <code>&lt;Name&gt;Result</code>: the
+  resource's outputs and its <code>id</code>. A getter only reads: it never adopts or
+  changes the object. Every resource now has a getter (59 functions); a test
+  fails for a resource without one.</p>
+</li>
+<li>
+<p><code>unifi:sites/v1:AclRuleOrdering</code>: the order of a site's ACL rules (first match
+  wins), one per site, on the official <code>acl-rules/ordering</code> endpoint. The listed
+  rules lead the order, in the declared order; unlisted rules follow (<code>LAST</code>,
+  the default) or fail the update (<code>REJECT</code>). Destroy leaves the order as it is.</p>
+</li>
+<li>
+<p>The live regression suite (<code>make test-regression</code>, <code>test/regression</code>): a
+  coverage manifest of every resource and function token and every config
+  behaviour, gated in <code>make test</code>, and suites over one data-driven program
+  that report, per token, passed / failed / blocked (with the measured reason)
+  / pending. The shared live harness (<code>test/live/harness</code>) now serves the CLI,
+  edge and regression drivers.</p>
+</li>
+</ul>
+<h2 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h2>
+<ul>
+<li>
+<p><strong>Versions come from git tags</strong> (<code>tools/release/version.sh</code>): a build of a
+  commit tagged <code>vX.Y.Z</code> is <code>X.Y.Z</code>, plugin and SDK alike; any other build is
+  the unreleased <code>0.0.0-dev</code> (was a fixed <code>0.0.1</code>). A release's SDK carries its
+  version and names the plugin version to download (the contract's
+  <code>respectSchemaVersion</code>); a dev build's SDK still names none.</p>
+</li>
+<li>
+<p><strong>Every function is served by the engine</strong> (docs/design/contract-first.md
+  §8 step 3), with the requests the framework sent (a list still reads every
+  page). A function's result now holds exactly the fields its type declares
+  (undeclared wire fields, such as a page's <code>offset</code> and <code>limit</code>, which the SDK
+  already dropped, are gone), and the secrets the controller sends are marked
+  secret, as the schema declares: the Wi-Fi broadcast getters' passphrases and
+  <code>client:getVoucher</code>'s code. A getter of a resource with a required name
+  (<code>dns:getARecord</code>, <code>firewall:getPolicy</code>, ...) also takes the name as its
+  <code>id</code>, as that resource's import does.</p>
+</li>
+<li>
+<p><strong>The <code>dns</code> records, the <code>acl</code> IPv4 and MAC rules and the <code>firewall</code> matching
+  lists are served by the engine</strong> (docs/design/contract-first.md §8 step 4, first
+  half), with the requests the framework sent: an update still PUTs the inputs,
+  keeping the ones the program does not manage at their live value, and a dropped
+  input goes back to the console's default. No public change; existing stacks see
+  no change. What differs: a delete reads the object first (to check its type), a
+  resource's outputs hold the fields its schema declares, <code>pulumi preview</code> refuses
+  an input the schema does not allow (a value outside an enum, an unknown variant)
+  instead of the console refusing it at <code>up</code>, and <code>protocolFilter</code> and a device
+  filter's <code>deviceIds</code> are order-free (another order is no change), nested too.</p>
+</li>
+<li>
+<p><strong>The <code>wifi</code> broadcasts, the <code>network</code> networks and the <code>firewall</code> zones and
+  policies are served by the engine too</strong> (contract-first.md §8 step 4, second
+  half): no resource or function is served by the framework now. The requests
+  are the framework's (a broadcast's and a network's delete still send
+  <code>force=false</code>) and the differences are the first half's (a variant kind's
+  delete reads first; typed outputs; <code>pulumi preview</code> validates), with two
+  more. A firewall policy updates in place with the spec's PUT: the framework
+  used the policy's PATCH, which takes <code>loggingEnabled</code> only, so changing any
+  other input (its name, its action, ...) replaced the policy. A standard
+  broadcast's <code>broadcastingFrequenciesGhz</code> and a policy's
+  <code>connectionStateFilter</code> are order-free in the contract, as the framework
+  already compared them. No public change; existing stacks see no change.</p>
+</li>
+<li>
+<p>Every function's description names its domain ("Reads one QoS rule.",
+  "Lists the DNS records.", "Reads one Wi-Fi AP group."), where it read
+  "Reads one rule." for <code>qos:getRule</code>.</p>
+</li>
+<li>
+<p>Every resource's description ends with "Supported on UniFi Network 10.4.57."
+  (the model kinds had it; now every kind). On a console that runs another
+  Network version, the resources and functions that do not depend on the exact
+  version show a warning naming both versions (once per run); the ones that do
+  still fail with the guard's message. <code>docs/site/compatibility.md</code> names the
+  supported version.</p>
+</li>
+<li>
+<p><strong>One runtime</strong> (docs/design/contract-first.md §8 steps 5 and 6). The plugin
+  no longer contains pulumi-provider-framework: the engine serves every resource
+  and function, as it already did since step 4, so programs and stacks see no
+  change. A resource type the provider does not have is refused as <code>unknown
+  resource type &lt;module&gt;:&lt;Name&gt;</code>. The generator no longer reads pulschema's
+  stage, <code>metadata.json</code> and <code>openapi_generated.yml</code> are no longer generated,
+  and the bindings lose their <code>runtime:</code> key. CI gains the <code>contract-delta</code> and
+  <code>conform</code> jobs and a scheduled spec-bump report (it bumps nothing).</p>
+</li>
+</ul>
+<h2 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h2>
+<ul>
+<li>
+<p>A refresh (or an import) of a firewall policy, and of a Wi-Fi broadcast whose
+  mDNS proxy or multicast filtering policy is set, crashed the provider: the
+  framework's read took a nested union's discriminator (<code>type</code>, <code>ipVersion</code>,
+  <code>mode</code>, <code>action</code>) from the resource itself, which does not have it. The
+  engine serves them now and reads them by their own discriminators (found
+  by the resource transcript gate on the in-process console; firewall
+  policies need a gateway, so not measured live).</p>
+</li>
+<li>
+<p>A variant getter given the id of another variant's object answers not found
+  (<code>dns:getARecord</code> with a CNAME record's id returned that record, which the
+  SDK could not type), as the engine kinds' getters do.</p>
+</li>
+<li>
+<p>Setting <code>siteId</code> to the provider's own site (its name or id) on a resource
+  that had none, or removing such a <code>siteId</code>, is no change: it previewed as a
+  move to another site (a replacement). For every resource; a real change of
+  site is still a replacement.</p>
+</li>
+<li>
+<p>System-defined and orchestrated <code>metadata</code> declare <code>configurable</code>, which
+  the controller returns and the spec omits (measured on 10.4.57); without it
+  a listed network did not reduce to its variant type.</p>
+</li>
+<li>
+<p>The headless bootstrap (<code>test/live/uosboot</code>) retries a login the console
+  refuses with 403 right after first-run setup (seen on a fresh 5.1.15 boot).</p>
+</li>
+<li>
+<p>A value of a closed set that the controller answers in another case reads
+  as the declared value. A QoS rule's or app block's <code>schedule.repeatOnDays</code>
+  goes in as <code>MON</code> and comes back as <code>mon</code> (measured on 10.4.57), which the
+  Python SDK refused as an output, so a program with such a schedule failed
+  after its create. A stack whose state holds such lower-case days needs a
+  <code>pulumi refresh</code> with this provider (not measured for state this provider
+  wrote; state from the provider before the one public surface cannot move
+  that way: test/e2e/README.md step 9).</p>
+</li>
+<li>
+<p>Creating a <code>firewall:AppBlock</code> no longer deletes the site's other app
+  blocks. The controller's create replaces the whole collection, keeping the
+  ids it is sent (measured on 10.4.57: a create of one app block left only
+  that one); the provider sent the new block alone. It now sends the live
+  blocks plus the new one, and serializes the kind's creates, updates and
+  deletes, so parallel creates in one stack keep each other.</p>
+</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.instant", "navigation.top", "navigation.tracking", "search.suggest", "search.highlight", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
