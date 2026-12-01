@@ -100,8 +100,14 @@ func Run(p *contract.Package, in Inputs) *Report {
 		}
 		for _, fn := range sortedKeys(b.Functions) {
 			fb := b.Functions[fn]
-			if fb.Path != "" {
-				c.operation(p.Token(mn, fn), "GET", fb.Path)
+			if fb.Path == "" {
+				continue
+			}
+			op := c.operation(p.Token(mn, fn), "GET", fb.Path)
+			if op != nil && strings.HasPrefix(fn, "list") && !IsPage(op) {
+				// A list returns its items: the binding reads them from
+				// the pages of a collection.
+				c.fail("%s: a list reads a collection's pages, but GET %s answers no page of rows", p.Token(mn, fn), fb.Path)
 			}
 		}
 	}
@@ -593,6 +599,44 @@ func (c *checker) unboundOperations() {
 			}
 		}
 	}
+}
+
+// IsPage says whether a read answers a page of a collection: its 200 answer
+// is an object whose data is a list (the envelope the official binding pages
+// through: offset, limit, count, totalCount, data).
+func IsPage(op *openapi3.Operation) bool {
+	if op == nil || op.Responses == nil {
+		return false
+	}
+	r := op.Responses.Status(200)
+	if r == nil || r.Value == nil {
+		return false
+	}
+	mt := r.Value.Content.Get("application/json")
+	if mt == nil || mt.Schema == nil || mt.Schema.Value == nil {
+		return false
+	}
+	props, _ := flatten(mt.Schema.Value)
+	data := props["data"]
+	return data != nil && data.Value != nil && data.Value.Type.Is("array")
+}
+
+// PagedReads are the paths of the spec's collection reads, the paths not
+// excluded whose GET answers a page of rows, sorted: each is what a list
+// function reads.
+func PagedReads(spec *openapi3.T, excluded []string) []string {
+	skip := map[string]bool{}
+	for _, p := range excluded {
+		skip[p] = true
+	}
+	var out []string
+	for _, path := range spec.Paths.InMatchingOrder() {
+		if pi := spec.Paths.Value(path); !skip[path] && pi != nil && IsPage(pi.Get) {
+			out = append(out, path)
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // requestBody is an operation's JSON request body schema.

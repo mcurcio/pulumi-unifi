@@ -79,8 +79,9 @@ functions:
   unifi:client:getWiredClient: {class: read, checks: [not-found], limit: "no client can connect: the clients list is empty on a device-less controller", suite: client-read}
   unifi:client:getWirelessClient: {class: read, checks: [not-found], limit: "no client can connect: the clients list is empty on a device-less controller", suite: client-read}
   unifi:client:listClients: {class: read, checks: [empty], limit: "no client can connect: the clients list is empty on a device-less controller", suite: client-read}
-  # client: vouchers (fixture: POST /hotspot/vouchers answers 201)
+  # client: vouchers (fixture: POST /hotspot/vouchers answers 201; the list holds it)
   unifi:client:getVoucher: {class: read, checks: [get, not-found], suite: client-read}
+  unifi:client:listVouchers: {class: read, checks: [list], suite: client-read}
   # client: the members group (fixture: a group made through the provider)
   unifi:client:getMemberGroup: {class: read, checks: [get, not-found], suite: client-read}
   # device: nothing can be adopted (measured: devices, pending devices, lags,
@@ -124,6 +125,9 @@ functions:
   unifi:firewall:listPolicies:
     class: blocked
     reason: "GET /firewall/policies answers 400 api.firewall.zone-based-firewall-not-configured on a controller without a gateway"
+  unifi:firewall:listZones:
+    class: blocked
+    reason: "GET /firewall/zones answers 400 api.firewall.zone-based-firewall-not-configured on a controller without a gateway"
   # index (site-less)
   unifi:index:getApplicationInfo: {class: read, checks: [get], suite: index-read}
   unifi:index:listCountries: {class: read, checks: [list], suite: index-read}

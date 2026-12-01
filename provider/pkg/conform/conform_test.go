@@ -11,13 +11,14 @@ import (
 )
 
 // The synthetic pinned spec: one discriminated collection (variant A and
-// B), one excluded action, one unbound endpoint.
+// B, read in pages), one excluded action, one unbound endpoint.
 const spec = `{
   "openapi": "3.1.0",
   "info": {"title": "t", "version": "1"},
   "paths": {
     "/c": {
-      "get": {"responses": {"200": {"description": "ok"}}},
+      "get": {"responses": {"200": {"description": "ok",
+               "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Page"}}}}}},
       "post": {"requestBody": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Body"}}}},
                "responses": {"200": {"description": "ok"}}}
     },
@@ -36,6 +37,8 @@ const spec = `{
     "/new": {"get": {"responses": {"200": {"description": "ok"}}}}
   },
   "components": {"schemas": {
+    "Page": {"type": "object", "properties": {"totalCount": {"type": "integer"},
+      "data": {"type": "array", "items": {"$ref": "#/components/schemas/Body"}}}},
     "Body": {"type": "object",
       "discriminator": {"propertyName": "type", "mapping": {"A": "#/components/schemas/BodyA", "B": "#/components/schemas/BodyB"}},
       "properties": {"type": {"type": "string"}, "enabled": {"type": "boolean"}},
@@ -153,6 +156,9 @@ func TestConformCatches(t *testing.T) {
 		name, want string
 		mutate     func(p *contract.Package)
 	}{
+		{"list of no page", "dns:listItems: a list reads a collection's pages, but GET /new answers no page", func(p *contract.Package) {
+			p.Bindings["dns"].Functions["listItems"].Path = "/new"
+		}},
 		{"missing path", "the spec has no path /gone", func(p *contract.Package) {
 			p.Bindings["dns"].Functions["getARecord"].Path = "/gone"
 		}},
@@ -249,6 +255,18 @@ func TestConformDeleteQuery(t *testing.T) {
 	kb.DeleteQuery = map[string]string{"force": "false"}
 	if r := Run(p, inputs(t)); len(r.Failures) > 0 || hasProposal(r, ClassField, "query parameter") {
 		t.Errorf("a named force: failures %q, proposals %+v", r.Failures, r.Proposals)
+	}
+}
+
+// TestPagedReads: a collection read is a GET answering a page of rows; an
+// item read, a read with no page and an excluded path are not.
+func TestPagedReads(t *testing.T) {
+	in := inputs(t)
+	if got := PagedReads(in.Spec, in.Excluded); len(got) != 1 || got[0] != "/c" {
+		t.Errorf("paged reads: %q", got)
+	}
+	if got := PagedReads(in.Spec, []string{"/c"}); len(got) != 0 {
+		t.Errorf("an excluded paged read: %q", got)
 	}
 }
 

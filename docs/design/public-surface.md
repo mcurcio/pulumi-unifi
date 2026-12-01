@@ -632,7 +632,8 @@ Each is a shape fix, not a backend leak, and each removes lines from the leak al
 - unwrap page envelopes into `{items}`, then list functions for engine kinds. **Envelopes done
   (owner decision P1, option a, 2026-12-01):** every list returns its `<Singular>Page` with one
   field, `items` (formerly `data`; `count`, `totalCount`, `offset` and `limit` removed), the 21
-  `page-envelope` allowlist lines are gone and the rule can no longer be allowlisted. A breaking
+  `page-envelope` allowlist lines are gone and the rule can no longer be allowlisted; the missing
+  official lists landed with it (`firewall:listZones`, `client:listVouchers`, §14.2). A breaking
   change, released as 0.2.0 (docs/site/migration.md). List functions for the engine kinds remain;
 - collapse the seven `*EntityMetadata` types into one `EntityMetadata {origin: Origin}`;
 - `qos:RuleOrdering` once the model shows the route (§6.2);
@@ -916,8 +917,10 @@ build, one schema, one plugin, one SDK and one token scheme.
 
 ### 14.2 Not done in this step (follow-ups)
 
-- List functions for `firewall` zones and `client` vouchers: the spec has their list paths, but
-  no list function is generated (the naming review dropped their orphan page types).
+- ~~List functions for `firewall` zones and `client` vouchers~~: done with the envelope fix (§11):
+  `firewall:listZones` (`ZonePage` of `ZoneSummary`) and `client:listVouchers` (`VoucherPage` of
+  `Voucher`, the getter's type), and `TestEveryPagedReadHasList` keeps every paged read of the
+  pinned spec (not excluded) bound to a list.
 - `idRefs`/`opaque` and `TestReferenceFieldsClassified` (§3.5); `TestIdentityClaimsMeasured`;
   `TestBackendMoveKeepsSurface` (§9.2).
 - Model-kind property descriptions beyond the kinds' own fields (`mappings.yaml

@@ -110,8 +110,8 @@ state migrates in place.
 
 As of mid-2026 the official API key is **partially writable** — Ubiquiti is rolling write endpoints
 out through 2026. The pinned 10.4.57 spec's writable endpoints give **19 official resources**
-(one per variant), alongside **52 functions**; with the official ACL rule ordering and six model
-kinds, the one schema holds **26 resources and 59 functions**. Reads cover effectively all
+(one per variant), alongside **54 functions**; with the official ACL rule ordering and six model
+kinds, the one schema holds **26 resources and 61 functions**. Reads cover effectively all
 entities.
 
 The contract takes what the pinned spec serves: an entity with create/update/delete is a managed

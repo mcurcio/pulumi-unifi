@@ -55,6 +55,10 @@ pulumi.export("record_count", len(records.items))
 pulumi.export("domains", [r.domain for r in records.items])
 ```
 
+Added in 0.2: `firewall:listZones` (every firewall zone, as `ZoneSummary`) and
+`client:listVouchers` (every hotspot voucher, as `Voucher`; its `code` is a
+secret), the two collections the API pages that no list read before.
+
 ## Breaking changes
 
 - **One provider, one API** ([docs/design/public-surface.md](https://github.com/mcurcio/pulumi-unifi/blob/main/docs/design/public-surface.md)).
