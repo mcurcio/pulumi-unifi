@@ -36,7 +36,7 @@ same = unifi.dns.get_a_record_output(id=web.id)
 records = unifi.dns.list_records()
 
 pulumi.export("address", same.ipv4_address)
-pulumi.export("record_count", records.count)
+pulumi.export("record_count", len(records.items))
 ```
 
 ## Installation

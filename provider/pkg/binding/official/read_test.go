@@ -31,12 +31,12 @@ func TestReadAllPages(t *testing.T) {
 		rows = append(rows, map[string]any{"id": fmt.Sprintf("t%03d", i)})
 	}
 	srv.PutCollection("/v1/sites/s1/things", rows)
-	page, err := b.ReadAll(context.Background(), fn, "/v1/sites/{siteId}/things", "s1")
+	all, err := b.ReadAll(context.Background(), fn, "/v1/sites/{siteId}/things", "s1")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := len(page["data"].([]any)); got != 230 || page["count"] != 230 || page["totalCount"] != 230.0 {
-		t.Errorf("rows %d, page %v %v", got, page["count"], page["totalCount"])
+	if len(all) != 230 || all[0].(map[string]any)["id"] != "t000" || all[229].(map[string]any)["id"] != "t229" {
+		t.Errorf("rows %d", len(all))
 	}
 	var got []string
 	for _, r := range srv.Requests() {
@@ -47,6 +47,28 @@ func TestReadAllPages(t *testing.T) {
 		"GET /proxy/network/integration/v1/sites/s1/things?limit=200&offset=225"}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Errorf("requests:\n got %v\nwant %v", got, want)
+	}
+}
+
+// TestReadAllAnswers: a first page with no totalCount is the whole
+// collection (one request), "data": null is no rows, and an answer that is
+// no page of rows is an error naming the function, not the path.
+func TestReadAllAnswers(t *testing.T) {
+	b, srv := reader(t)
+	ctx := context.Background()
+	srv.PutObject("/v1/sites/s1/one", map[string]any{"data": []any{map[string]any{"id": "a"}}})
+	srv.PutObject("/v1/sites/s1/none", map[string]any{"data": nil, "totalCount": 0})
+	srv.PutObject("/v1/sites/s1/odd", map[string]any{"id": "x"})
+	srv.Requests()
+	if rows, err := b.ReadAll(ctx, fn, "/v1/sites/{siteId}/one", "s1"); err != nil || len(rows) != 1 || len(srv.Requests()) != 1 {
+		t.Errorf("no total: %v %v", rows, err)
+	}
+	if rows, err := b.ReadAll(ctx, fn, "/v1/sites/{siteId}/none", "s1"); err != nil || len(rows) != 0 {
+		t.Errorf("null data: %v %v", rows, err)
+	}
+	_, err := b.ReadAll(ctx, fn, "/v1/sites/{siteId}/odd", "s1")
+	if err == nil || !strings.Contains(err.Error(), "unifi:fake:listThings") || strings.Contains(err.Error(), "/odd") {
+		t.Errorf("no page: %v", err)
 	}
 }
 
@@ -93,13 +115,13 @@ func TestAggregateBounded(t *testing.T) {
 		return out
 	}
 	calls := 0
-	page, err := official.Aggregate(ctx, map[string]any{"data": full(200), "totalCount": 400.0},
+	rows, err := official.Aggregate(ctx, map[string]any{"data": full(200), "totalCount": 400.0},
 		func(int, int) (map[string]any, error) { calls++; return map[string]any{"data": full(200)}, nil })
-	if err != nil || calls != 1 || page["count"] != 400 {
-		t.Errorf("bounded by total: calls %d count %v %v", calls, page["count"], err)
+	if err != nil || calls != 1 || len(rows) != 400 {
+		t.Errorf("bounded by total: calls %d rows %d %v", calls, len(rows), err)
 	}
 	calls = 0
-	page, err = official.Aggregate(ctx, map[string]any{"data": full(3)},
+	rows, err = official.Aggregate(ctx, map[string]any{"data": full(3)},
 		func(off, _ int) (map[string]any, error) {
 			calls++
 			if off >= 5 {
@@ -107,8 +129,8 @@ func TestAggregateBounded(t *testing.T) {
 			}
 			return map[string]any{"data": full(2)}, nil
 		})
-	if err != nil || page["totalCount"] != 5 || calls != 2 {
-		t.Errorf("no total: calls %d page %v %v", calls, page["totalCount"], err)
+	if err != nil || len(rows) != 5 || calls != 2 {
+		t.Errorf("no total: calls %d rows %d %v", calls, len(rows), err)
 	}
 	cctx, cancel := context.WithCancel(ctx)
 	cancel()

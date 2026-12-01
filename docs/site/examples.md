@@ -7,7 +7,8 @@ source.
 ## Read a data source
 
 Data sources are Pulumi functions (GET-only entities). This reads the list of
-countries known to the controller:
+countries known to the controller. A list function returns its `items`: every
+item, however many pages the controller answers them in.
 
 ```python
 import pulumi
@@ -15,8 +16,8 @@ import pulumi_unifi as unifi
 
 result = unifi.list_countries()
 
-pulumi.export("country_count", result.count)
-pulumi.export("countries", result.data)
+pulumi.export("country_count", len(result.items))
+pulumi.export("countries", result.items)
 ```
 
 ## Create a managed resource
@@ -62,7 +63,7 @@ same = unifi.dns.get_a_record_output(id=api.id)
 records = unifi.dns.list_records()
 
 pulumi.export("read_back", same.ipv4_address)
-pulumi.export("record_count", records.count)
+pulumi.export("record_count", len(records.items))
 ```
 
 ## Order ACL rules

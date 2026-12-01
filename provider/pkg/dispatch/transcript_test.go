@@ -61,9 +61,9 @@ func TestFunctionWireTranscripts(t *testing.T) {
 		id := fmt.Sprintf("id-%02d", i)
 		path := strings.ReplaceAll(fn.Path, "{siteId}", transcriptSite)
 		if fn.List {
-			items := fn.Result.Fields["data"]
+			items := fn.Items()
 			if items == nil || items.Items == nil {
-				t.Fatalf("%s: a list's result has no data", fn.Token)
+				t.Fatalf("%s: a list's result has no items", fn.Token)
 			}
 			var rows []any
 			for r := 0; r < 30; r++ { // more than the first page (25)

@@ -11,7 +11,9 @@ The provider's public API, committed and hand-reviewed
 - `contract.schema.json`: the format of both. A type with `fieldsOf: <Type>` has that type's
   fields (same order and text) under its own name: a list's `<X>Summary` item where the list
   answers what the getter's `<X>Result` does (a list item is never `<X>Result`; the `list-item`
-  lint).
+  lint). A list function (`list<Plural>`) returns a `<Singular>Page` whose one field is `items`, a
+  required list of its item type: every item of the collection, nothing of how the API pages it
+  (the `page-envelope` lint; the binding reads the pages).
 
 The wire mapping of each module is [`../bindings/<module>.yaml`](../bindings), keyed by the public
 names here. A location with no description here takes the pinned spec's text through that file's

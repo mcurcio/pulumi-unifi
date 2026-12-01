@@ -42,14 +42,12 @@ types:
       type: {type: string, required: true, const: PPTP, default: PPTP}
   ServerPage:
     fields:
-      count: {type: integer, required: true}
-      data:
+      items:
         type: list
         items:
           oneOf: [L2tpServer, OpenVpnServer, PptpServer, UidVpnServer, WireguardServer]
           discriminator: type
         required: true
-      totalCount: {type: integer, required: true}
   SiteToSiteIpsecTunnel:
     fields:
       id: {type: string, required: true}
@@ -70,14 +68,12 @@ types:
       type: {type: string, required: true, const: OPENVPN, default: OPENVPN}
   SiteToSiteTunnelPage:
     fields:
-      count: {type: integer, required: true}
-      data:
+      items:
         type: list
         items:
           oneOf: [SiteToSiteIpsecTunnel, SiteToSiteOpenVpnTunnel, SiteToSiteWireguardTunnel]
           discriminator: type
         required: true
-      totalCount: {type: integer, required: true}
   SiteToSiteWireguardTunnel:
     fields:
       id: {type: string, required: true}

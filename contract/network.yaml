@@ -214,14 +214,12 @@ types:
       wanInterfaceId: {type: string, required: true}
   NetworkPage:
     fields:
-      count: {type: integer, required: true}
-      data:
+      items:
         type: list
         items:
           oneOf: [GatewayNetworkSummary, SwitchNetworkSummary, UnmanagedNetworkSummary]
           discriminator: management
         required: true
-      totalCount: {type: integer, required: true}
   PrefixDelegationIpv6Configuration:
     fields:
       additionalHostIpSubnets: {type: list, items: {type: string}}
@@ -313,6 +311,4 @@ types:
   Wan: {fields: {id: {type: string, required: true}, name: {type: string, required: true}}}
   WanPage:
     fields:
-      count: {type: integer, required: true}
-      data: {type: list, items: {type: Wan}, required: true}
-      totalCount: {type: integer, required: true}
+      items: {type: list, items: {type: Wan}, required: true}

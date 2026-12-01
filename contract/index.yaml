@@ -10,11 +10,7 @@ types:
   Country: {fields: {code: {type: string, required: true}, name: {type: string, required: true}}}
   CountryPage:
     fields:
-      count: {type: integer, required: true}
-      data: {type: list, items: {type: Country}, required: true}
-      limit: {type: integer, required: true}
-      offset: {type: integer, required: true}
-      totalCount: {type: integer, required: true}
+      items: {type: list, items: {type: Country}, required: true}
   DerivedEntityMetadata: {fields: {origin: {type: string, required: true, const: DERIVED, default: DERIVED}}}
   FilterAction: {enum: string, values: [{name: Allow, value: ALLOW}, {name: Block, value: BLOCK}]}
   OrchestratedEntityMetadata:
@@ -28,9 +24,7 @@ types:
       name: {type: string, required: true}
   SitePage:
     fields:
-      count: {type: integer, required: true}
-      data: {type: list, items: {type: Site}, required: true}
-      totalCount: {type: integer, required: true}
+      items: {type: list, items: {type: Site}, required: true}
   SystemDefinedEntityMetadata:
     fields:
       configurable: {type: boolean, description: Whether the system-defined object can be changed.}

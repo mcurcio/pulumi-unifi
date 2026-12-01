@@ -177,8 +177,7 @@ types:
   MxRecordSummary: {description: A DNS MX record as a list answers it., fieldsOf: MxRecordResult}
   RecordPage:
     fields:
-      count: {type: integer, required: true}
-      data:
+      items:
         type: list
         items:
           oneOf:
@@ -191,7 +190,6 @@ types:
             - TxtRecordSummary
           discriminator: type
         required: true
-      totalCount: {type: integer, required: true}
   SrvRecordResult:
     fields:
       domain: {type: string, required: true}

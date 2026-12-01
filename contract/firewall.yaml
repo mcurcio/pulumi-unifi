@@ -392,16 +392,12 @@ types:
       - {name: Vrrp, value: VRRP}
   MatchingListPage:
     fields:
-      count: {type: integer, required: true}
-      data:
+      items:
         type: list
         items:
           oneOf: [Ipv4MatchingListSummary, Ipv6MatchingListSummary, PortMatchingListSummary]
           discriminator: type
         required: true
-      limit: {type: integer, required: true}
-      offset: {type: integer, required: true}
-      totalCount: {type: integer, required: true}
   NumberPortMatching:
     fields:
       type: {type: string, required: true, const: PORT_NUMBER, default: PORT_NUMBER}
@@ -591,11 +587,7 @@ types:
       networkIds: {type: list, items: {type: string}, required: true}
   PolicyPage:
     fields:
-      count: {type: integer, required: true}
-      data: {type: list, items: {type: PolicySummary}, required: true}
-      limit: {type: integer, required: true}
-      offset: {type: integer, required: true}
-      totalCount: {type: integer, required: true}
+      items: {type: list, items: {type: PolicySummary}, required: true}
   PolicyPortReferenceFilter:
     fields:
       matchOpposite: {type: boolean, required: true}

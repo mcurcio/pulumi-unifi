@@ -122,6 +122,37 @@ func TestLeakLintCatchesMutations(t *testing.T) {
 				items.Ref = "#/types/unifi:firewall:Policy"
 			})
 		},
+		// A list returns its items alone (owner decision P1): the page
+		// envelope, or items under another name, is a leak.
+		"list page count": func(p *pschema.PackageSpec) {
+			pageEdit(p, "unifi:dns:RecordPage", func(props map[string]pschema.PropertySpec, req *[]string) {
+				props["count"] = pschema.PropertySpec{TypeSpec: pschema.TypeSpec{Type: "integer"}}
+				*req = append(*req, "count")
+			})
+		},
+		"list page totalCount": func(p *pschema.PackageSpec) {
+			pageEdit(p, "unifi:firewall:PolicyPage", func(props map[string]pschema.PropertySpec, _ *[]string) {
+				props["totalCount"] = pschema.PropertySpec{TypeSpec: pschema.TypeSpec{Type: "integer"}}
+			})
+		},
+		"list page offset and limit": func(p *pschema.PackageSpec) {
+			pageEdit(p, "unifi:dpi:ApplicationPage", func(props map[string]pschema.PropertySpec, _ *[]string) {
+				props["offset"] = pschema.PropertySpec{TypeSpec: pschema.TypeSpec{Type: "integer"}}
+				props["limit"] = pschema.PropertySpec{TypeSpec: pschema.TypeSpec{Type: "integer"}}
+			})
+		},
+		"list items named data": func(p *pschema.PackageSpec) {
+			pageEdit(p, "unifi:firewall:PolicyPage", func(props map[string]pschema.PropertySpec, req *[]string) {
+				props["data"] = props[ItemsField]
+				delete(props, ItemsField)
+				*req = []string{"data"}
+			})
+		},
+		"list items optional": func(p *pschema.PackageSpec) {
+			pageEdit(p, "unifi:firewall:PolicyPage", func(_ map[string]pschema.PropertySpec, req *[]string) {
+				*req = nil
+			})
+		},
 		"list not plural":  renameFn("unifi:dns:listRecords", "unifi:dns:listRecord"),
 		"no function verb": renameFn("unifi:dns:listRecords", "unifi:dns:records"),
 		"digit enum value": func(p *pschema.PackageSpec) {
@@ -134,6 +165,9 @@ func TestLeakLintCatchesMutations(t *testing.T) {
 	// Each list mutation must be caught by the list-item rule itself, not
 	// only by some other rule a type change happens to trip.
 	listItemCases := map[string]bool{"list union item named Result": true, "list item named Result": true, "list item named as its resource": true}
+	// Each page mutation must be caught by the page-envelope rule itself.
+	pageCases := map[string]bool{"list page count": true, "list page totalCount": true, "list page offset and limit": true,
+		"list items named data": true, "list items optional": true}
 	if errs := LeakAllowlistErrors(loadGoldenSchema(t), allow, false); len(errs) != 0 {
 		t.Fatalf("the baseline is not clean: %s", strings.Join(errs, "; "))
 	}
@@ -153,6 +187,9 @@ func TestLeakLintCatchesMutations(t *testing.T) {
 			if listItemCases[name] && !strings.Contains(strings.Join(errs, "\n"), "leak: "+RuleListItem+" ") {
 				t.Errorf("not reported under %s: %s", RuleListItem, strings.Join(errs, "; "))
 			}
+			if pageCases[name] && !strings.Contains(strings.Join(errs, "\n"), "leak: "+RulePageEnvelope+" ") {
+				t.Errorf("not reported under %s: %s", RulePageEnvelope, strings.Join(errs, "; "))
+			}
 		})
 	}
 }
@@ -164,11 +201,48 @@ func pageItems(p *pschema.PackageSpec, page string, edit func(*pschema.TypeSpec)
 	for k, v := range ct.Properties {
 		props[k] = v
 	}
-	data := props["data"]
+	data := props[ItemsField]
 	items := *data.Items
 	edit(&items)
 	data.Items = &items
-	props["data"] = data
+	props[ItemsField] = data
 	ct.Properties = props
 	p.Types[page] = ct
+}
+
+// pageEdit edits a list page's properties (a copy) and required names.
+func pageEdit(p *pschema.PackageSpec, page string, edit func(props map[string]pschema.PropertySpec, required *[]string)) {
+	ct := p.Types[page]
+	props := map[string]pschema.PropertySpec{}
+	for k, v := range ct.Properties {
+		props[k] = v
+	}
+	required := append([]string{}, ct.Required...)
+	edit(props, &required)
+	ct.Properties, ct.Required = props, required
+	p.Types[page] = ct
+}
+
+// TestPageEnvelopeNeverAllowlisted: a list returns its items alone, and the
+// page-envelope class is fixed, so the allowlist may not hold it again: a
+// page that brings back the envelope fails even when its line is listed.
+func TestPageEnvelopeNeverAllowlisted(t *testing.T) {
+	allow, err := os.ReadFile("testdata/leak-allowlist.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pkg := loadGoldenSchema(t)
+	pageEdit(&pkg, "unifi:dns:RecordPage", func(props map[string]pschema.PropertySpec, _ *[]string) {
+		props["totalCount"] = pschema.PropertySpec{TypeSpec: pschema.TypeSpec{Type: "integer"}}
+	})
+	listed := append(append([]byte{}, allow...), []byte("\npage-envelope unifi:dns:listRecords\n")...)
+	errs := strings.Join(LeakAllowlistErrors(pkg, listed, false), "\n")
+	if !strings.Contains(errs, `rule page-envelope may not be allowlisted`) {
+		t.Errorf("a page-envelope line is allowlisted: %s", errs)
+	}
+	for _, rule := range []string{RuleDiscOnly, RulePageEnvelope} {
+		if AllowlistableRules[rule] {
+			t.Errorf("%s is a fixed class, never allowlisted", rule)
+		}
+	}
 }

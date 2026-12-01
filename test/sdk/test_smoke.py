@@ -113,11 +113,22 @@ def test_variant_union_outputs_reduce_to_their_variant():
     assert sc.fast_roaming_enabled is True and sc.passphrase == "x" * 8
     lists = importlib.import_module("pulumi_unifi.dns.list_records")
     page = rpc.translate_output_properties(
-        {"data": [{"type": "A_RECORD", "id": "1", "domain": "a.test", "ipv4Address": "192.0.2.1", "ttlSeconds": 60, "enabled": True,
-                   "metadata": {"origin": "USER_DEFINED"}}], "count": 1, "offset": 0, "limit": 25, "totalCount": 1},
+        {"items": [{"type": "A_RECORD", "id": "1", "domain": "a.test", "ipv4Address": "192.0.2.1", "ttlSeconds": 60, "enabled": True,
+                    "metadata": {"origin": "USER_DEFINED"}}]},
         lambda k: k, lists.ListRecordsResult)
-    item = page.data[0]
+    item = page.items[0]
     assert type(item).__name__ == "ARecordSummary" and item.ipv4_address == "192.0.2.1", (type(item), item)
+
+
+@pytest.mark.parametrize("module,name", [t for t in _tokens("function") if t[1].startswith("list")])
+def test_list_returns_its_items(module, name):
+    """Every list returns its items alone (owner decision P1): a result with
+    one property, `items`, and nothing of the API's paging."""
+    fn = importlib.import_module(f"{_module(module).__name__}.{_snake(name)}")
+    result = getattr(fn, name[0].upper() + name[1:] + "Result")
+    props = sorted(n for n, v in vars(result).items() if isinstance(v, property))
+    assert props == ["items"], (name, props)
+    assert list(inspect.signature(result.__init__).parameters) == ["__self__", "items"], name
 
 
 def test_getters_take_id():

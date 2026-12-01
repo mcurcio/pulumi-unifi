@@ -171,12 +171,10 @@ types:
   BlackoutScheduleConfigurationTimeRange: {fields: {endTime: {type: string, required: true}, startTime: {type: string, required: true}}}
   BroadcastPage:
     fields:
-      count: {type: integer, required: true}
-      data:
+      items:
         type: list
         items: {oneOf: [IotOptimizedBroadcastSummary, StandardBroadcastSummary], discriminator: type}
         required: true
-      totalCount: {type: integer, required: true}
   CaptivePortalConfiguration: {fields: {type: {type: string, required: true, const: CAPTIVE_PORTAL, default: CAPTIVE_PORTAL}}}
   ClientFilteringPolicy:
     fields:

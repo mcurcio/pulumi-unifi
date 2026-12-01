@@ -175,7 +175,7 @@ func (g *guarded) Read(ctx context.Context, fn *engine.Function, path, siteID, i
 }
 
 // ReadAll is Read for a collection.
-func (g *guarded) ReadAll(ctx context.Context, fn *engine.Function, path, siteID string) (map[string]any, error) {
+func (g *guarded) ReadAll(ctx context.Context, fn *engine.Function, path, siteID string) ([]any, error) {
 	r, ok := g.Binding.(engine.Reader)
 	if !ok {
 		return nil, fmt.Errorf("internal error: %s cannot be served (no reader for it)", fn.Token)

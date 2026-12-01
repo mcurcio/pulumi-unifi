@@ -38,7 +38,7 @@ func TestVariantUnionsOnThePinnedSpec(t *testing.T) {
 	if p := wpa2.Properties["passphrase"]; !p.Secret {
 		t.Errorf("the WPA2 personal passphrase is not secret: %+v", p)
 	}
-	data := pkg.Types["unifi:dns:RecordPage"].Properties["data"].TypeSpec
+	data := pkg.Types["unifi:dns:RecordPage"].Properties[ItemsField].TypeSpec
 	if data.Items == nil || len(data.Items.OneOf) != 7 {
 		t.Errorf("dns:listRecords items are not a union of the 7 record variants: %+v", data)
 	}
