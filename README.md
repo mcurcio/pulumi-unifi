@@ -62,9 +62,9 @@ classic APIs) is an internal routing fact of the plugin; nothing public names it
 - **Self-scoping to write coverage.** The official API is partially writable today (Ubiquiti is
   rolling write endpoints out through 2026). The provider classifies each spec entity by the verbs
   the pinned spec exposes: entities with create/update/delete become managed **resources**, GET-only
-  entities become **data sources**. The pinned 10.4.57 spec yields **19 resources + 52 data
+  entities become **data sources**. The pinned 10.4.57 spec yields **19 resources + 54 data
   sources** (functions); with the engine-served kinds (the ACL rule
-  order and six model kinds) that makes **26 resources and 59 functions**: every resource has a
+  order and six model kinds) that makes **26 resources and 61 functions**: every resource has a
   getter, `get<Resource>`. A spec bump moves nothing public by itself: `make propose` (and the
   scheduled spec-bump report in CI) lists what a newer spec offers, and taking a write that lands
   is a contract and binding edit.

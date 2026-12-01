@@ -146,6 +146,7 @@ functions:
     returns: ZoneResult
   listMatchingLists: {description: Lists the firewall matching lists., siteScoped: true, returns: MatchingListPage}
   listPolicies: {description: Lists the firewall policies., siteScoped: true, returns: PolicyPage}
+  listZones: {description: Lists the firewall zones., siteScoped: true, returns: ZonePage}
 types:
   AddressIpv4Matching:
     fields:
@@ -1012,6 +1013,7 @@ types:
       - {name: Friday, value: FRIDAY}
       - {name: Saturday, value: SATURDAY}
       - {name: Sunday, value: SUNDAY}
+  ZonePage: {fields: {items: {type: list, items: {type: ZoneSummary}, required: true}}}
   ZoneResult:
     fields:
       id: {type: string, required: true}
@@ -1021,3 +1023,4 @@ types:
         required: true
       name: {type: string, required: true}
       networkIds: {type: list, items: {type: string}, required: true}
+  ZoneSummary: {description: A firewall zone as a list answers it., fieldsOf: ZoneResult}

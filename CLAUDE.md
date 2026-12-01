@@ -131,10 +131,10 @@ pulschema stage before contract-first step 5) are aliases of the public tokens
 function; conformance checks each binding's verbs against the pinned spec and model (`make
 conform`), and `make propose` reports what the spec offers that the contract does not take (a new
 endpoint, or a new verb on a bound path). The official API is **partially writable** today (Ubiquiti
-ships writes through 2026); the contract binds **19 official resources + 52 functions** on the
+ships writes through 2026); the contract binds **19 official resources + 54 functions** on the
 pinned 10.4.57 spec; with the other kinds
 (the official singleton `acl:RuleOrdering`, and six model kinds) the one schema holds
-**26 resources and 59 functions** (`acl:Ipv6Rule` is built but not served): every resource has a
+**26 resources and 61 functions** (`acl:Ipv6Rule` is built but not served): every resource has a
 getter `get<Resource>` keyed by `id` (a model kind's or a singleton's is read as its resource is,
 `engine.Get`; an official collection's is a read on its item path; `TestEveryResourceHasGetter`). Bumping the
 pinned spec no longer moves the API by itself: a write that lands shows up in `make propose` as a
@@ -321,6 +321,9 @@ Server** with a minted `X-API-Key` (Network app → Settings → Integrations).
   allowlisted). The paging is the binding's: the official binding reads every page
   (`offset`/`limit`, the first at 25, then 200 until `totalCount`) and answers the rows
   (`engine.Reader.ReadAll`), and the engine puts them in `items` (`engine.Function.Items`).
+  Conformance fails a list bound to a read that answers no page of rows, and
+  `TestEveryPagedReadHasList` (`provider/pkg/unified`) every collection read the pinned spec pages
+  (not excluded) that no list reads.
 - **Collection-replacing create:** `Kind.CreateList` (only `firewall:AppBlock`) means the POST body is
   the whole collection (measured: a post of one app block deleted the others); the engine posts the
   live list plus the new object and serializes the kind's writes. The controller answers some enum

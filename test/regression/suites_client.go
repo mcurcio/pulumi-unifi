@@ -39,7 +39,8 @@ func init() {
 // The client functions. No client can connect to a device-less controller
 // (the clients list is empty), so the per-type client reads are checked
 // not-found only. A voucher is made raw (no resource makes one: POST
-// /hotspot/vouchers answers 201 with the vouchers made). The members group's
+// /hotspot/vouchers answers 201 with the vouchers made); the vouchers list
+// must hold it. The members group's
 // getter reads one group made through the provider.
 func init() {
 	nmgName := func(l *Live) string { return l.Prefix + "-read-nmg" }
@@ -75,6 +76,7 @@ func init() {
 			ReadCheck{Token: "unifi:client:getVoucher", Check: "get", Args: siteArgs(nil),
 				RawRefs: map[string]string{"id": "voucher"}, Wire: at("/hotspot/vouchers/%s", "voucher")},
 			missingOf("unifi:client:getVoucher", "id"),
+			listOf("unifi:client:listVouchers", "/hotspot/vouchers", "voucher"),
 			emptyOf("unifi:client:listClients", "/clients"),
 			missingOf("unifi:client:getTeleportClient", "id"),
 			missingOf("unifi:client:getVpnClient", "id"),

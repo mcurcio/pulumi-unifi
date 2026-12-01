@@ -22,6 +22,7 @@ import (
 
 	pschema "github.com/pulumi/pulumi/pkg/v3/codegen/schema"
 
+	"github.com/mcurcio/pulumi-unifi/provider/pkg/conform"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/contract"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/engine"
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/gen"
@@ -121,6 +122,41 @@ func TestConformsToThePinnedInputs(t *testing.T) {
 	}
 	if err := r.Err(); err != nil {
 		t.Error(err)
+	}
+}
+
+// TestEveryPagedReadHasList: every collection read the pinned spec serves
+// (a GET answering a page of rows, on a path not excluded) is a list
+// function's, and each list returns its items alone: a collection is never
+// left out of the API (firewall zones and client vouchers were, until their
+// lists were bound), and no list says how the console pages it. Model-free.
+func TestEveryPagedReadHasList(t *testing.T) {
+	doc, err := gen.ConformanceSpec(spec(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := load(t)
+	listed := map[string]string{}
+	for mn, b := range p.Bindings {
+		for fn, fb := range b.Functions {
+			if !strings.HasPrefix(fn, "list") {
+				continue
+			}
+			listed[fb.Path] = p.Token(mn, fn)
+			_, t2 := p.TypeOf(mn, p.Modules[mn].Functions[fn].Returns)
+			if !contract.IsItemsPage(t2) {
+				t.Errorf("%s returns %s, not its items alone", p.Token(mn, fn), p.Modules[mn].Functions[fn].Returns)
+			}
+		}
+	}
+	paged := conform.PagedReads(doc, gen.ExcludedPaths())
+	if len(paged) == 0 {
+		t.Fatal("the pinned spec has no paged read")
+	}
+	for _, path := range paged {
+		if listed[path] == "" {
+			t.Errorf("the spec pages GET %s, which no list function reads", path)
+		}
 	}
 }
 

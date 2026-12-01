@@ -77,6 +77,7 @@ functions:
   getZone: {api: official, path: '/v1/sites/{siteId}/firewall/zones/{firewallZoneId}'}
   listMatchingLists: {api: official, path: '/v1/sites/{siteId}/traffic-matching-lists'}
   listPolicies: {api: official, path: '/v1/sites/{siteId}/firewall/policies'}
+  listZones: {api: official, path: '/v1/sites/{siteId}/firewall/zones'}
 docs:
   resources.Policy.action: /components/schemas/Firewall policy action/description
   resources.Policy.connectionStateFilter: /components/schemas/Create or update firewall policy/properties/connectionStateFilter/description

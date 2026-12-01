@@ -57,6 +57,7 @@ functions:
     inputs: {id: {type: string, description: The id of the wireless client to read., required: true}}
     returns: WirelessClient
   listClients: {description: Lists the clients., siteScoped: true, returns: ClientPage}
+  listVouchers: {description: Lists the client vouchers., siteScoped: true, returns: VoucherPage}
 types:
   ClientPage:
     fields:
@@ -132,6 +133,7 @@ types:
       rxRateLimitKbps: {type: integer}
       timeLimitMinutes: {type: integer, required: true}
       txRateLimitKbps: {type: integer}
+  VoucherPage: {fields: {items: {type: list, items: {type: Voucher}, required: true}}}
   VpnClient:
     fields:
       access: {type: DefaultClientAccess, required: true}
