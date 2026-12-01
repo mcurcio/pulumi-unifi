@@ -16,7 +16,7 @@ import (
 type reads struct {
 	engine.Binding
 	objs  map[string]map[string]any // by path with the site and id filled in
-	pages map[string]map[string]any
+	lists map[string][]any          // a collection's rows, by path with the site filled in
 	log   []string
 }
 
@@ -41,11 +41,11 @@ func (r *reads) Read(_ context.Context, _ *engine.Function, path, site, id strin
 	return o, ok, nil
 }
 
-func (r *reads) ReadAll(_ context.Context, _ *engine.Function, path, site string) (map[string]any, error) {
+func (r *reads) ReadAll(_ context.Context, _ *engine.Function, path, site string) ([]any, error) {
 	p := fill(path, site, "")
 	r.log = append(r.log, "list "+p)
-	if pg, ok := r.pages[p]; ok {
-		return pg, nil
+	if rows, ok := r.lists[p]; ok {
+		return rows, nil
 	}
 	return nil, errors.New("HTTP 404: no route")
 }
@@ -73,7 +73,7 @@ func TestInvokeGetter(t *testing.T) {
 	c := map[string]any{"id": "r2", "type": "CNAME", "domain": "c.example"}
 	r := &reads{objs: map[string]map[string]any{"/s/uuid-default/r/r1": a, "/s/uuid-default/r/r2": c,
 		"/s/uuid-other/r/r1": a},
-		pages: map[string]map[string]any{"/s/uuid-default/r": {"data": []any{a, c}, "totalCount": 2.0}}}
+		lists: map[string][]any{"/s/uuid-default/r": {a, c}}}
 	e := fnEngine(r)
 	fn := &engine.Function{Token: "unifi:dns:getARecord", API: engine.APIOfficial, Path: "/s/{siteId}/r/{policyId}",
 		SiteScoped: true, Variant: &engine.Variant{Field: "type", Value: "A"}, NaturalKey: []string{"domain"},
@@ -129,8 +129,8 @@ func TestInvokeList(t *testing.T) {
 	row := func(id, typ string) map[string]any {
 		return map[string]any{"id": id, "type": typ, "domain": id + ".example", "key": "k", "mx": 10.0}
 	}
-	r := &reads{pages: map[string]map[string]any{"/s/uuid-default/r": {"count": 3.0, "totalCount": 3.0, "offset": 0.0,
-		"data": []any{row("a", "A"), row("m", "MX"), row("z", "OTHER")}}}}
+	r := &reads{lists: map[string][]any{"/s/uuid-default/r": {row("a", "A"), row("m", "MX"), row("z", "OTHER")},
+		"/s/uuid-empty/r": nil}}
 	e := fnEngine(r)
 	aShape := &engine.Field{Type: "object", Fields: map[string]*engine.Field{"id": {Property: "id", Type: "string"},
 		"type": {Property: "type", Type: "string"}, "key": {Property: "key", Type: "string", Secret: true}}}
@@ -138,21 +138,24 @@ func TestInvokeList(t *testing.T) {
 		"type": {Property: "type", Type: "string"}, "mx": {Property: "priority", Type: "int"}}}
 	fn := &engine.Function{Token: "unifi:dns:listRecords", API: engine.APIOfficial, Path: "/s/{siteId}/r", List: true,
 		SiteScoped: true, Result: &engine.Field{Type: "object", Fields: map[string]*engine.Field{
-			"count":      {Property: "count", Type: "int"},
-			"totalCount": {Property: "totalCount", Type: "int"},
-			"data": {Property: "data", Type: "array", Items: &engine.Field{Type: engine.TypeUnion, Discriminator: "type",
-				Variants: map[string]*engine.Field{"A": aShape, "MX": mxShape}}},
+			"items": {Wire: "items", Property: "items", Type: "array", Items: &engine.Field{Type: engine.TypeUnion,
+				Discriminator: "type", Variants: map[string]*engine.Field{"A": aShape, "MX": mxShape}}},
 		}}}
 	out, err := e.Invoke(ctx, fn, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := out["offset"]; ok || out["count"].NumberValue() != 3 {
-		t.Errorf("the page: %v", out)
+	if len(out) != 1 {
+		t.Errorf("a list's result is its items only: %v", out)
 	}
-	rows := out["data"].ArrayValue()
+	rows := out["items"].ArrayValue()
 	if len(rows) != 3 {
 		t.Fatalf("rows: %v", rows)
+	}
+	// An empty collection is an empty list, not a missing one.
+	empty, err := e.Invoke(ctx, fn, resource.PropertyMap{"siteId": resource.NewStringProperty("empty")})
+	if err != nil || !empty["items"].IsArray() || len(empty["items"].ArrayValue()) != 0 {
+		t.Errorf("an empty list: %v %v", empty, err)
 	}
 	a, m, z := rows[0].ObjectValue(), rows[1].ObjectValue(), rows[2].ObjectValue()
 	if !a["key"].IsSecret() || a["domain"].HasValue() {
@@ -174,6 +177,11 @@ func TestParseSurfaceChecksFunctions(t *testing.T) {
 		"site not in path": `{"functions":[{"token":"t","api":"official","path":"/x","siteScoped":true,"result":{"type":"object"}}]}`,
 		"list by id":       `{"functions":[{"token":"t","api":"official","path":"/x/{id}","list":true,"result":{"type":"object"}}]}`,
 		"key of a list":    `{"functions":[{"token":"t","api":"official","path":"/x","list":true,"naturalKey":["name"],"listPath":"/x","result":{"type":"object"}}]}`,
+		"list of no items": `{"functions":[{"token":"t","api":"official","path":"/x","list":true,"result":{"type":"object"}}]}`,
+		"a page, not items": `{"functions":[{"token":"t","api":"official","path":"/x","list":true,"result":{"type":"object","fields":` +
+			`{"items":{"type":"array","items":{"type":"string"}},"count":{"type":"int"}}}}]}`,
+		"items not a list": `{"functions":[{"token":"t","api":"official","path":"/x","list":true,"result":{"type":"object","fields":` +
+			`{"items":{"type":"string"}}}}]}`,
 		"empty union": `{"functions":[{"token":"t","api":"official","path":"/x","result":{"type":"object","fields":` +
 			`{"u":{"type":"union"}}}}]}`,
 	} {

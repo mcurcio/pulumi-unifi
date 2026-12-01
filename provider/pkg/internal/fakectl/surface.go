@@ -129,8 +129,7 @@ func Surface() *engine.Surface {
 	s.Functions = []*engine.Function{
 		{Token: SpotsToken, API: engine.APIOfficial, Path: "/v1/sites/{siteId}/spots", List: true, SiteScoped: true,
 			Result: &engine.Field{Type: "object", Fields: map[string]*engine.Field{
-				"data":       {Wire: "data", Property: "data", Type: "array", Items: spot},
-				"totalCount": {Wire: "totalCount", Property: "totalCount", Type: "int"},
+				"items": {Wire: "items", Property: "items", Type: "array", Items: spot},
 			}}},
 		{Token: InfoToken, API: engine.APIOfficial, Path: "/v1/info",
 			Result: &engine.Field{Type: "object", Fields: map[string]*engine.Field{

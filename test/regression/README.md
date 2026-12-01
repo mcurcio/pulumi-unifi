@@ -83,7 +83,8 @@ three generic lifecycles (`lifecycle.go`) and a fixture:
   `Wire`, the raw path that answers the same read: a `get` must equal the raw
   object field by field (in the SDK's names; a field the result drops is a
   failure), a `list` must hold exactly the raw list's items, every page of
-  it, in order and field by field, an `empty` list must be empty there too,
+  it, in order and field by field, and nothing beside them (a list result is
+  its `items` alone: no count or total), an `empty` list must be empty there too,
   and a `not-found` read must fail saying so. An engine-served kind's getter
   (whose wire names are the model's own) is checked by `engineGets` /
   `siteGets`: a get by id and by name must equal the fixture resource's own

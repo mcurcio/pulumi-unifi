@@ -60,14 +60,12 @@ functions:
 types:
   ClientPage:
     fields:
-      count: {type: integer, required: true}
-      data:
+      items:
         type: list
         items:
           oneOf: [TeleportClientSummary, VpnClientSummary, WiredClientSummary, WirelessClientSummary]
           discriminator: type
         required: true
-      totalCount: {type: integer, required: true}
   DefaultClientAccess: {fields: {type: {type: string, required: true, const: DEFAULT, default: DEFAULT}}}
   DefaultClientAccessSummary: {fields: {type: {type: string, required: true, const: DEFAULT, default: DEFAULT}}}
   GuestAccess:

@@ -11,6 +11,49 @@ Existing state moves in place: every resource keeps its former tokens as
 aliases, and legacy ids are still accepted (run `pulumi refresh` once to
 normalize them). What a program has to change is under
 [Breaking changes](#breaking-changes); the rest is what changed underneath.
+A later release that breaks a program says what to change in its own section,
+first below.
+
+## 0.2: a list returns its items
+
+Every list function (`list<Plural>`) reads the whole collection, every page,
+so the `count` and `totalCount` its result carried only repeated the length of
+its list, and five of them (`dpi:listApplicationCategories`,
+`dpi:listApplications`, `firewall:listMatchingLists`, `firewall:listPolicies`,
+`index:listCountries`) also carried an `offset` and `limit` that described no
+page. From 0.2 every list result has
+exactly one property, **`items`** (formerly `data`): the list of every item,
+typed as before (`<X>Summary`, a variant union, or the getter's type). This is
+the case for all 21 lists of 0.1: `acl:listRules`, `client:listClients`,
+`device:listDevices`, `device:listLags`, `device:listMcLagDomains`,
+`device:listPendingDevices`, `device:listSwitchStacks`, `device:listTags`,
+`dns:listRecords`, `dpi:listApplicationCategories`, `dpi:listApplications`,
+`firewall:listMatchingLists`, `firewall:listPolicies`, `index:listCountries`,
+`index:listSites`, `network:listNetworks`, `network:listWans`,
+`system:listRadiusProfiles`, `vpn:listServers`, `vpn:listSiteToSiteTunnels`,
+`wifi:listBroadcasts`. The result types keep their names (`dns:RecordPage`,
+...). No resource and no state changes.
+
+The change in a program:
+
+```diff
+ records = unifi.dns.list_records()
+-pulumi.export("record_count", records.count)        # or records.total_count
+-pulumi.export("domains", [r.domain for r in records.data])
++pulumi.export("record_count", len(records.items))
++pulumi.export("domains", [r.domain for r in records.items])
+```
+
+After (0.2), whole:
+
+```python
+import pulumi
+import pulumi_unifi as unifi
+
+records = unifi.dns.list_records()
+pulumi.export("record_count", len(records.items))
+pulumi.export("domains", [r.domain for r in records.items])
+```
 
 ## Breaking changes
 

@@ -5,7 +5,9 @@ package engine
 // of the surface, a pure read the engine serves through the binding of its
 // API. A function reads one object (a getter, by id or natural key, or a
 // document such as the application's info) or a whole collection (a list,
-// every page). Its result is typed by the contract: Result is the shape the
+// every page, answered as its items: a list's result holds one field, the
+// list of every row, and nothing of how the console pages it). Its result is
+// typed by the contract: Result is the shape the
 // wire answer is read through (fields by wire name, each with its public
 // property name and secrecy; a union by its discriminator), so a result holds
 // exactly the fields the schema declares, each controller-sent secret marked
@@ -28,7 +30,8 @@ type Function struct {
 	// Path is the read's path relative to the API's root: "{siteId}" is the
 	// call's site, any other "{...}" parameter the id.
 	Path string `json:"path"`
-	// List: Path is a collection, read whole (every page); else one object.
+	// List: Path is a collection, read whole (every page), and Result holds
+	// one field, the list of its rows (Items); else one object.
 	List bool `json:"list,omitempty"`
 	// SiteScoped: Path names a site (the call's siteId, else the provider's).
 	SiteScoped bool `json:"siteScoped,omitempty"`
@@ -73,9 +76,10 @@ type Reader interface {
 	// when the console has no such object; a refusal of the request that may
 	// be about the id is an error that Is ErrRefusedID.
 	Read(ctx context.Context, fn *Function, path, siteID, id string) (obj map[string]any, found bool, err error)
-	// ReadAll reads the collection at path whole: its answer with every row
-	// of every page.
-	ReadAll(ctx context.Context, fn *Function, path, siteID string) (map[string]any, error)
+	// ReadAll reads the collection at path whole: every row of every page,
+	// in the console's order. How the console pages a collection is the
+	// binding's; the engine never sees a page.
+	ReadAll(ctx context.Context, fn *Function, path, siteID string) ([]any, error)
 }
 
 // FindFunction returns the engine-served function with this token, or nil.
@@ -120,7 +124,24 @@ func checkFunction(f *Function) error {
 	if f.Variant != nil && (f.Variant.Field == "" || f.Variant.Value == "" || f.List) {
 		return fmt.Errorf("%s variant %+v is incomplete or on a list", f.Token, *f.Variant)
 	}
+	if f.List && f.Items() == nil {
+		return fmt.Errorf("%s: a list's result holds exactly one field, the list of its items", f.Token)
+	}
 	return checkShape(f.Token, f.Result)
+}
+
+// Items is a list's one result field, the list of its rows; nil when the
+// function is not a list or its result is not that one list field.
+func (f *Function) Items() *Field {
+	if !f.List || f.Result == nil || len(f.Result.Fields) != 1 {
+		return nil
+	}
+	for _, it := range f.Result.Fields {
+		if it.Type == "array" {
+			return it
+		}
+	}
+	return nil
 }
 
 func checkShape(token string, f *Field) error {
@@ -171,11 +192,14 @@ func (e *Engine) Invoke(ctx context.Context, fn *Function, args resource.Propert
 		}
 	}
 	if fn.List {
-		page, err := r.ReadAll(ctx, fn, fn.Path, site)
+		rows, err := r.ReadAll(ctx, fn, fn.Path, site)
 		if err != nil {
 			return nil, err
 		}
-		return Result(fn.Result, page), nil
+		if rows == nil {
+			rows = []any{} // an empty collection is an empty list, never a missing one
+		}
+		return Result(fn.Result, map[string]any{fn.Items().Wire: rows}), nil
 	}
 	id := ""
 	if fn.HasID() {
@@ -215,11 +239,10 @@ func (e *Engine) Invoke(ctx context.Context, fn *Function, args resource.Propert
 // in the collection whose key is id. Not found by id, or an id the console
 // refuses, is looked up so.
 func (e *Engine) fnByKey(ctx context.Context, r Reader, fn *Function, site, id string) (map[string]any, error) {
-	page, err := r.ReadAll(ctx, fn, fn.ListPath, site)
+	rows, err := r.ReadAll(ctx, fn, fn.ListPath, site)
 	if err != nil {
 		return nil, err
 	}
-	rows, _ := page["data"].([]any)
 	var hits []map[string]any
 	var cands []string
 	for _, row := range rows {

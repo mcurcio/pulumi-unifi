@@ -103,7 +103,9 @@ contract (docs/design/contract-first.md §6.1).
 (`contract/<module>.yaml`) by the naming rules: R1 module per file, R2 no repeated module word, R3
 `<Variant><Concept>`, R5 `get<Resource>`/`list<Plural>` (every getter keyed by `id`), R6 acronyms
 and units (`Ghz`, `Mhz`) in Pascal case, R7 no type noise, a getter's result `<X>Result` where a
-resource `<X>` exists else `<X>`, a list item `<X>Summary`, a page `<Singular>Page`. The rules are
+resource `<X>` exists else `<X>`, a list item `<X>Summary`, a page `<Singular>Page` whose one
+field is `items` (a list returns every item, never the API's paging: no `count`, `totalCount`,
+`offset` or `limit`; owner decision P1, 2026-12-01). The rules are
 lints over the schema the contract emits (`provider/pkg/contract/lint_surface.go`: the naming,
 domain and leak rules, mutation-tested; `TestContractNoLeak`), never generator passes. A wire field
 whose name reads badly (a broadcast's per-band `2.4`/`5`/`6`, `durationSec`) takes a public name
@@ -114,8 +116,8 @@ readable from state (the field's `legacy:` names in the surface; a model kind's 
 Every resource keeps its stage (legacy) token and its aliases, so state migrates in place; a
 removed alias or a rename without one fails `make contract-delta`. The leak lint fails on any
 backend word, URL version, wire detail or name the naming rules would not give (never
-allowlisted); only two shape-defect classes (`const-discriminator-input`, `page-envelope`) may sit
-in its shrink-only allowlist.
+allowlisted); only one shape-defect class (`const-discriminator-input`) may sit in its
+shrink-only allowlist (`page-envelope` and `discriminator-only` are fixed and never allowlisted).
 
 **Resource grouping (in the bindings)** — OpenAPI is operation-centric; Pulumi is resource-centric.
 Each resource's binding names its collection, item path, verbs and (a discriminated body) its
@@ -313,6 +315,12 @@ Server** with a minted `X-API-Key` (Network app → Settings → Integrations).
   codegen; the runtime reduces an output to the member its discriminator selects). A Python function
   result must be an object to be typed, so no getter returns a bare union. The `typed-inputs`
   regression step builds the variant Args its discriminator picks.
+- **A list returns its items (owner decision P1):** every `list<Plural>` returns a
+  `<Singular>Page` whose one field is `items`, a required list (`contract.IsItemsPage`; the compile
+  refuses any other result, the leak lint's `page-envelope` rule fails it and is never
+  allowlisted). The paging is the binding's: the official binding reads every page
+  (`offset`/`limit`, the first at 25, then 200 until `totalCount`) and answers the rows
+  (`engine.Reader.ReadAll`), and the engine puts them in `items` (`engine.Function.Items`).
 - **Collection-replacing create:** `Kind.CreateList` (only `firewall:AppBlock`) means the POST body is
   the whole collection (measured: a post of one app block deleted the others); the engine posts the
   live list plus the new object and serializes the kind's writes. The controller answers some enum

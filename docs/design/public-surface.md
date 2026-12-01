@@ -551,13 +551,18 @@ on:
   (`private:`, `official:`), or a leading HTTP-verb summary (`Create `, `Get `, `List `, `Update `,
   `Delete `);
 - an object type whose only property is its discriminator;
-- a list function whose result type carries `count`/`totalCount`/`offset`/`limit`;
+- a list function whose result type holds anything but its items (one required list, `items`: no
+  `count`/`totalCount`/`offset`/`limit`, no `data`);
 - a resource input that is a const discriminator.
 
 The last three are real defects that this step does not fix (§10). They are listed in
 `provider/pkg/gen/testdata/leak-allowlist.txt` (one `rule token` per line, sorted); the test fails on
 any violation not in the file **and on any line in the file that no longer violates**, so the list can
 only shrink and every fix must delete its line. No other rule may be allowlisted.
+**Since 2026-12-01 only the const discriminator inputs remain** (the allowlist is now
+`provider/pkg/contract/testdata/leak-allowlist.txt`): the page envelopes are fixed (owner decision
+P1, §11), and a fixed class leaves the allowlistable rules, so `page-envelope` and
+`discriminator-only` can never be listed again (`TestPageEnvelopeNeverAllowlisted`).
 
 ### 9.2 Other new tests
 
@@ -624,7 +629,11 @@ Each is a shape fix, not a backend leak, and each removes lines from the leak al
 - flatten nested `oneOf` types that collapse to `{type}` (Wi-Fi security, the network reference,
   matching-list items, firewall policy action and filters, ACL endpoints), with secret passphrases;
 - hide const discriminator inputs (inject the constant into the body);
-- unwrap page envelopes into `{items}`, then list functions for engine kinds;
+- unwrap page envelopes into `{items}`, then list functions for engine kinds. **Envelopes done
+  (owner decision P1, option a, 2026-12-01):** every list returns its `<Singular>Page` with one
+  field, `items` (formerly `data`; `count`, `totalCount`, `offset` and `limit` removed), the 21
+  `page-envelope` allowlist lines are gone and the rule can no longer be allowlisted. A breaking
+  change, released as 0.2.0 (docs/site/migration.md). List functions for the engine kinds remain;
 - collapse the seven `*EntityMetadata` types into one `EntityMetadata {origin: Origin}`;
 - `qos:RuleOrdering` once the model shows the route (§6.2);
 - `ntpServer1..4` as a list; the bandwidth profile `-1` sentinel as an optional "unlimited";
@@ -854,8 +863,8 @@ build, one schema, one plugin, one SDK and one token scheme.
   no two getters read alike ("Reads one QoS rule." against "Reads one ACL IPv4 rule."); the leak
   lint's `domain` rule (never allowlisted) fails a description that does not name its domain.
 - **Leak lint details.** The `Page`/`PageDto` type-suffix check of §9.1 is carried by the
-  `page-envelope` rule (and its allowlist), as §2.6 itself keeps `acl:RulePage` until the envelope
-  fix; the HTTP-verb-summary rule applies to resource and function descriptions only (a property
+  `page-envelope` rule (no longer allowlisted: the envelope fix landed, §11; the page keeps its
+  `<Singular>Page` name and holds `items` alone); the HTTP-verb-summary rule applies to resource and function descriptions only (a property
   description "List of ..." is not a summary).
 - **Ids: identity data not added.** No kind claims `identity: uuid` yet, so every model kind keeps
   its object id (`_id`, or `id` for `client:MemberGroup`), which is the `objectId` default of §3.1,

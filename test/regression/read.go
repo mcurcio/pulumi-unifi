@@ -130,7 +130,8 @@ func normalize(v any) any {
 }
 
 // expectSameList requires the list result to hold exactly the raw list's
-// items (every page of it) and its total; empty: both are empty.
+// items (every page of it, as many as its total) and nothing else; empty:
+// both are empty.
 func expectSameList(t testing.TB, l *Live, res map[string]any, path string, empty bool) {
 	t.Helper()
 	raw, total := officialListAll(l, t, path)
@@ -145,8 +146,9 @@ func expectSameList(t testing.TB, l *Live, res map[string]any, path string, empt
 	if len(raw) == 0 {
 		t.Fatalf("raw GET %s lists nothing; the list check needs items", path)
 	}
-	if tc, ok := res["total_count"]; ok && fmt.Sprint(tc) != fmt.Sprint(total) {
-		t.Errorf("total_count %v, the API answers %d", tc, total)
+	expectItemsOnly(t, res)
+	if total >= 0 && len(raw) != total {
+		t.Errorf("the API pages %d items but answers a total of %d", len(raw), total)
 	}
 	if len(items) != len(raw) {
 		t.Fatalf("the result lists %d items, the API %d (every page)", len(items), len(raw))

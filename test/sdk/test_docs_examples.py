@@ -5,7 +5,7 @@ generated) and of docs/_index.md (the Pulumi Registry's overview page) is
 executed under Pulumi's mock runtime, so a renamed resource, function,
 property or enum in a sample fails here, before the site or the Registry
 page is published. The mocks echo inputs back and answer every function with an empty
-result: the check is that the program resolves and type-checks its calls
+result (a list with no items): the check is that the program resolves and type-checks its calls
 against the generated SDK, not what a controller would answer.
 
 It runs in its own pytest process (`make test-sdk`), because it installs the
@@ -42,6 +42,10 @@ class _Mocks(pulumi.runtime.Mocks):
         return [args.name + "-id", dict(args.inputs)]
 
     def call(self, args):
+        # A list answers its items (an empty list), every other function an
+        # empty result.
+        if args.token.split(":")[-1].startswith("list"):
+            return {"items": []}
         return {}
 
 

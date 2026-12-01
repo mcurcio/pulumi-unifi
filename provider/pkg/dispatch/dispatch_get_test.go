@@ -103,7 +103,7 @@ func TestGetterThroughTheDispatcher(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rows := out["data"].ArrayValue()
+	rows := out["items"].ArrayValue()
 	if len(rows) != 1 || rows[0].ObjectValue()["name"].StringValue() != "Lobby" || !rows[0].ObjectValue()["pin"].IsSecret() {
 		t.Errorf("listSpots: %v", out)
 	}

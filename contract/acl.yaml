@@ -189,6 +189,4 @@ types:
       - {name: Reject, value: REJECT, description: The update fails and names every unlisted entry.}
   RulePage:
     fields:
-      count: {type: integer, required: true}
-      data: {type: list, items: {oneOf: [Ipv4RuleSummary, MacRuleSummary], discriminator: type}, required: true}
-      totalCount: {type: integer, required: true}
+      items: {type: list, items: {oneOf: [Ipv4RuleSummary, MacRuleSummary], discriminator: type}, required: true}

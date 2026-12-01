@@ -66,8 +66,7 @@
   },
   "unifi:acl:listRules": {
     "result": {
-      "count": 30,
-      "data": [
+      "items": [
         {
           "action": "v-id-02-00.action",
           "description": "v-id-02-00.description",
@@ -893,8 +892,7 @@
           },
           "type": "MAC"
         }
-      ],
-      "totalCount": 30
+      ]
     },
     "wire": [
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/acl-rules limit=25\u0026offset=0",
@@ -988,8 +986,7 @@
   },
   "unifi:client:listClients": {
     "result": {
-      "count": 30,
-      "data": [
+      "items": [
         {
           "access": {
             "type": "v-id-08-00.access.type"
@@ -1325,8 +1322,7 @@
           "name": "v-id-08-29.name",
           "type": "VPN"
         }
-      ],
-      "totalCount": 30
+      ]
     },
     "wire": [
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/clients limit=25\u0026offset=0",
@@ -1656,8 +1652,7 @@
   },
   "unifi:device:listDevices": {
     "result": {
-      "count": 30,
-      "data": [
+      "items": [
         {
           "features": [
             "v-id-15-00.features.0",
@@ -2228,8 +2223,7 @@
           "state": "v-id-15-29.state",
           "supported": false
         }
-      ],
-      "totalCount": 30
+      ]
     },
     "wire": [
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/devices limit=25\u0026offset=0",
@@ -2238,8 +2232,7 @@
   },
   "unifi:device:listLags": {
     "result": {
-      "count": 30,
-      "data": [
+      "items": [
         {
           "id": "id-16-00",
           "members": [
@@ -2950,8 +2943,7 @@
           "switchStackId": "v-id-16-29.switchStackId",
           "type": "SWITCH_STACK"
         }
-      ],
-      "totalCount": 30
+      ]
     },
     "wire": [
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/switching/lags limit=25\u0026offset=0",
@@ -2960,8 +2952,7 @@
   },
   "unifi:device:listMcLagDomains": {
     "result": {
-      "count": 30,
-      "data": [
+      "items": [
         {
           "id": "id-17-00",
           "lags": [
@@ -5092,8 +5083,7 @@
             }
           ]
         }
-      ],
-      "totalCount": 30
+      ]
     },
     "wire": [
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/switching/mc-lag-domains limit=25\u0026offset=0",
@@ -5102,8 +5092,7 @@
   },
   "unifi:device:listPendingDevices": {
     "result": {
-      "count": 30,
-      "data": [
+      "items": [
         {
           "adoptionTargetSiteIds": [
             "v-id-18-00.adoptionTargetSiteIds.0",
@@ -5614,8 +5603,7 @@
           "state": "v-id-18-29.state",
           "supported": false
         }
-      ],
-      "totalCount": 30
+      ]
     },
     "wire": [
       "GET /proxy/network/integration/v1/pending-devices limit=25\u0026offset=0",
@@ -5624,8 +5612,7 @@
   },
   "unifi:device:listSwitchStacks": {
     "result": {
-      "count": 30,
-      "data": [
+      "items": [
         {
           "id": "id-19-00",
           "lags": [
@@ -7456,8 +7443,7 @@
           },
           "name": "v-id-19-29.name"
         }
-      ],
-      "totalCount": 30
+      ]
     },
     "wire": [
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/switching/switch-stacks limit=25\u0026offset=0",
@@ -7466,8 +7452,7 @@
   },
   "unifi:device:listTags": {
     "result": {
-      "count": 30,
-      "data": [
+      "items": [
         {
           "deviceIds": [
             "v-id-20-00.deviceIds.0",
@@ -7813,8 +7798,7 @@
           },
           "name": "v-id-20-29.name"
         }
-      ],
-      "totalCount": 30
+      ]
     },
     "wire": [
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/device-tags limit=25\u0026offset=0",
@@ -7937,8 +7921,7 @@
   },
   "unifi:dns:listRecords": {
     "result": {
-      "count": 30,
-      "data": [
+      "items": [
         {
           "domain": "v-id-28-00.domain",
           "enabled": true,
@@ -8277,8 +8260,7 @@
           "ttlSeconds": 30,
           "type": "A_RECORD"
         }
-      ],
-      "totalCount": 30
+      ]
     },
     "wire": [
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies limit=25\u0026offset=0",
@@ -8287,8 +8269,7 @@
   },
   "unifi:dpi:listApplicationCategories": {
     "result": {
-      "count": 30,
-      "data": [
+      "items": [
         {
           "id": "id-29-00",
           "name": "v-id-29-00.name"
@@ -8409,10 +8390,7 @@
           "id": "id-29-29",
           "name": "v-id-29-29.name"
         }
-      ],
-      "limit": 30,
-      "offset": 0,
-      "totalCount": 30
+      ]
     },
     "wire": [
       "GET /proxy/network/integration/v1/dpi/categories limit=25\u0026offset=0",
@@ -8421,8 +8399,7 @@
   },
   "unifi:dpi:listApplications": {
     "result": {
-      "count": 30,
-      "data": [
+      "items": [
         {
           "id": "id-30-00",
           "name": "v-id-30-00.name"
@@ -8543,10 +8520,7 @@
           "id": "id-30-29",
           "name": "v-id-30-29.name"
         }
-      ],
-      "limit": 30,
-      "offset": 0,
-      "totalCount": 30
+      ]
     },
     "wire": [
       "GET /proxy/network/integration/v1/dpi/applications limit=25\u0026offset=0",
@@ -8735,8 +8709,7 @@
   },
   "unifi:firewall:listMatchingLists": {
     "result": {
-      "count": 30,
-      "data": [
+      "items": [
         {
           "id": "id-36-00",
           "items": [
@@ -9207,10 +9180,7 @@
           "name": "v-id-36-29.name",
           "type": "PORTS"
         }
-      ],
-      "limit": 30,
-      "offset": 0,
-      "totalCount": 30
+      ]
     },
     "wire": [
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists limit=25\u0026offset=0",
@@ -9219,8 +9189,7 @@
   },
   "unifi:firewall:listPolicies": {
     "result": {
-      "count": 30,
-      "data": [
+      "items": [
         {
           "action": {
             "allowReturnTraffic": true,
@@ -11670,10 +11639,7 @@
             "zoneId": "v-id-37-29.source.zoneId"
           }
         }
-      ],
-      "limit": 30,
-      "offset": 0,
-      "totalCount": 30
+      ]
     },
     "wire": [
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/policies limit=25\u0026offset=0",
@@ -11690,8 +11656,7 @@
   },
   "unifi:index:listCountries": {
     "result": {
-      "count": 30,
-      "data": [
+      "items": [
         {
           "code": "v-id-39-00.code",
           "name": "v-id-39-00.name"
@@ -11812,10 +11777,7 @@
           "code": "v-id-39-29.code",
           "name": "v-id-39-29.name"
         }
-      ],
-      "limit": 30,
-      "offset": 0,
-      "totalCount": 30
+      ]
     },
     "wire": [
       "GET /proxy/network/integration/v1/countries limit=25\u0026offset=0",
@@ -11824,8 +11786,7 @@
   },
   "unifi:index:listSites": {
     "result": {
-      "count": 30,
-      "data": [
+      "items": [
         {
           "id": "id-40-00",
           "internalReference": "v-id-40-00.internalReference",
@@ -11976,8 +11937,7 @@
           "internalReference": "v-id-40-29.internalReference",
           "name": "v-id-40-29.name"
         }
-      ],
-      "totalCount": 30
+      ]
     },
     "wire": [
       "GET /proxy/network/integration/v1/sites limit=25\u0026offset=0",
@@ -12142,8 +12102,7 @@
   },
   "unifi:network:listNetworks": {
     "result": {
-      "count": 30,
-      "data": [
+      "items": [
         {
           "default": true,
           "enabled": true,
@@ -12514,8 +12473,7 @@
           "name": "v-id-44-29.name",
           "vlanId": 30
         }
-      ],
-      "totalCount": 30
+      ]
     },
     "wire": [
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks limit=25\u0026offset=0",
@@ -12524,8 +12482,7 @@
   },
   "unifi:network:listWans": {
     "result": {
-      "count": 30,
-      "data": [
+      "items": [
         {
           "id": "id-45-00",
           "name": "v-id-45-00.name"
@@ -12646,8 +12603,7 @@
           "id": "id-45-29",
           "name": "v-id-45-29.name"
         }
-      ],
-      "totalCount": 30
+      ]
     },
     "wire": [
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wans limit=25\u0026offset=0",
@@ -12656,8 +12612,7 @@
   },
   "unifi:system:listRadiusProfiles": {
     "result": {
-      "count": 30,
-      "data": [
+      "items": [
         {
           "id": "id-46-00",
           "metadata": {
@@ -12878,8 +12833,7 @@
           },
           "name": "v-id-46-29.name"
         }
-      ],
-      "totalCount": 30
+      ]
     },
     "wire": [
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/radius/profiles limit=25\u0026offset=0",
@@ -12888,8 +12842,7 @@
   },
   "unifi:vpn:listServers": {
     "result": {
-      "count": 30,
-      "data": [
+      "items": [
         {
           "enabled": true,
           "id": "id-47-00",
@@ -13160,8 +13113,7 @@
           "name": "v-id-47-29.name",
           "type": "WIREGUARD"
         }
-      ],
-      "totalCount": 30
+      ]
     },
     "wire": [
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/vpn/servers limit=25\u0026offset=0",
@@ -13170,8 +13122,7 @@
   },
   "unifi:vpn:listSiteToSiteTunnels": {
     "result": {
-      "count": 30,
-      "data": [
+      "items": [
         {
           "id": "id-48-00",
           "metadata": {
@@ -13427,8 +13378,7 @@
           "name": "v-id-48-29.name",
           "type": "WIREGUARD"
         }
-      ],
-      "totalCount": 30
+      ]
     },
     "wire": [
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/vpn/site-to-site-tunnels limit=25\u0026offset=0",
@@ -13635,8 +13585,7 @@
   },
   "unifi:wifi:listBroadcasts": {
     "result": {
-      "count": 30,
-      "data": [
+      "items": [
         {
           "broadcastingDeviceFilter": {
             "deviceIds": [
@@ -14463,8 +14412,7 @@
           },
           "type": "STANDARD"
         }
-      ],
-      "totalCount": 30
+      ]
     },
     "wire": [
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts limit=25\u0026offset=0",

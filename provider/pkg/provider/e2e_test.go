@@ -114,17 +114,17 @@ func discoverSiteID(t *testing.T, rp pulumirpc.ResourceProviderServer, ctx conte
 	if err != nil {
 		t.Fatalf("unmarshal listSiteOverviews return: %v", err)
 	}
-	data, ok := out["data"]
+	data, ok := out["items"]
 	if !ok || !data.IsArray() || len(data.ArrayValue()) == 0 {
 		t.Fatalf("listSiteOverviews returned no sites (got %v); cannot scope the CRUD test", out)
 	}
 	first := data.ArrayValue()[0]
 	if !first.IsObject() {
-		t.Fatalf("listSiteOverviews data[0] is not an object: %v", first)
+		t.Fatalf("listSites items[0] is not an object: %v", first)
 	}
 	id := first.ObjectValue()["id"]
 	if !id.IsString() || id.StringValue() == "" {
-		t.Fatalf("listSiteOverviews data[0].id missing/empty: %v", first)
+		t.Fatalf("listSites items[0].id missing/empty: %v", first)
 	}
 	return id.StringValue()
 }

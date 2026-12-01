@@ -72,6 +72,4 @@ types:
       name: {type: string, required: true}
   RadiusProfilePage:
     fields:
-      count: {type: integer, required: true}
-      data: {type: list, items: {type: RadiusProfile}, required: true}
-      totalCount: {type: integer, required: true}
+      items: {type: list, items: {type: RadiusProfile}, required: true}

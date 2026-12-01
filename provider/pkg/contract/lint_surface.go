@@ -11,9 +11,11 @@ import (
 )
 
 // Leak-lint rules (docs/design/public-surface.md §9.1). The first six are
-// backend leaks and are never allowlisted; the next three are known shape
-// defects that the ratchet allowlist (testdata/leak-allowlist.txt) may carry
-// until each is fixed; the naming rules after them are never allowlisted.
+// backend leaks and are never allowlisted; the next three are shape defects,
+// of which only const-discriminator-input is still known and may sit in the
+// ratchet allowlist (testdata/leak-allowlist.txt) until it is fixed (the
+// other two are fixed, so never allowlisted again); the naming rules after
+// them are never allowlisted.
 const (
 	RuleGrammar        = "grammar"                   // token outside TokenGrammar or the closed module list
 	RuleVersion        = "version"                   // a URL version in a token
@@ -22,7 +24,7 @@ const (
 	RuleRemovedConfig  = "removed-config"            // a config key the one connection model removed
 	RuleDescription    = "description"               // a backend word or wire detail in a description
 	RuleDiscOnly       = "discriminator-only"        // an object type holding only its discriminator
-	RulePageEnvelope   = "page-envelope"             // a list function returning a page envelope
+	RulePageEnvelope   = "page-envelope"             // a list function returning more (or other) than its items
 	RuleConstDiscInput = "const-discriminator-input" // a const discriminator as a resource input
 	// The naming rules (docs/design/public-surface.md §2.2, §2.6, §14.1):
 	// never allowlisted, so a name the gen rules would not give cannot ship.
@@ -39,8 +41,11 @@ const (
 	RuleDomain        = "domain"          // a function description that does not name its module's domain
 )
 
-// AllowlistableRules are the shape-defect rules the ratchet allowlist may hold.
-var AllowlistableRules = map[string]bool{RuleDiscOnly: true, RulePageEnvelope: true, RuleConstDiscInput: true}
+// AllowlistableRules are the shape-defect rules the ratchet allowlist may
+// hold: the one known defect left. A fixed class leaves this set, so it
+// cannot come back (page-envelope: every list returns its items alone,
+// owner decision P1, 2026-12-01).
+var AllowlistableRules = map[string]bool{RuleConstDiscInput: true}
 
 // Violation is one leak-lint finding: Rule and Subject form the allowlist line.
 type Violation struct {
@@ -264,13 +269,8 @@ func LintPublicSurface(pkg pschema.PackageSpec) []Violation {
 		}
 		if _, short := splitToken(tok); strings.HasPrefix(short, "list") {
 			if rt := functionReturnTypeToken(f); rt != "" {
-				if t, ok := pkg.Types[rt]; ok {
-					for _, p := range []string{"count", "totalCount", "offset", "limit"} {
-						if _, has := t.Properties[p]; has {
-							add(RulePageEnvelope, tok, "returns the page envelope %s", rt)
-							break
-						}
-					}
+				if t, ok := pkg.Types[rt]; ok && !itemsOnly(t) {
+					add(RulePageEnvelope, tok, "returns %s, not its items alone (one required list field %q)", rt, ItemsField)
 				}
 			}
 		}
@@ -365,10 +365,26 @@ func functionNaming(pkg pschema.PackageSpec, tok string, f pschema.FunctionSpec,
 	}
 }
 
-// listItemTypes are the type tokens a list's page holds: its data's items,
-// a named type or each member of a union.
+// itemsOnly says whether a list's result type holds its items alone: one
+// property, ItemsField, a required array (no count, total, offset or
+// limit: the list is every row, so they would only repeat its length).
+func itemsOnly(t pschema.ComplexTypeSpec) bool {
+	items, ok := t.Properties[ItemsField]
+	if !ok || len(t.Properties) != 1 || items.Type != "array" {
+		return false
+	}
+	for _, r := range t.Required {
+		if r == ItemsField {
+			return true
+		}
+	}
+	return false
+}
+
+// listItemTypes are the type tokens a list's page holds: its items, a named
+// type or each member of a union.
 func listItemTypes(pkg pschema.PackageSpec, page string) []string {
-	data, ok := pkg.Types[page].Properties["data"]
+	data, ok := pkg.Types[page].Properties[ItemsField]
 	if !ok || data.Items == nil {
 		return nil
 	}

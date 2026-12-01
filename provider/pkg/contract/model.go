@@ -106,8 +106,23 @@ type Function struct {
 	// the engine getters were generated in; no SDK differs on it).
 	TypedInputs bool   `yaml:"typedInputs,omitempty"`
 	Inputs      Fields `yaml:"inputs,omitempty"`
-	// Returns is the result type.
+	// Returns is the result type. A list (list<Plural>) returns its items:
+	// a <Singular>Page whose one field is ItemsField (IsItemsPage), every
+	// row of the collection; how the console pages it is no public fact.
 	Returns string `yaml:"returns"`
+}
+
+// ItemsField is the one field of a list's result: the list of its items.
+const ItemsField = "items"
+
+// IsItemsPage says whether t is a list's result: an object type whose one
+// field is ItemsField, a required list.
+func IsItemsPage(t *Type) bool {
+	if t == nil || t.Enum != "" || t.Fields.Len() != 1 {
+		return false
+	}
+	f := t.Fields.Get(ItemsField)
+	return f != nil && f.Type == "list" && f.Items != nil && f.Required
 }
 
 // Type is a named object type (Fields) or an enum (Enum + Values).

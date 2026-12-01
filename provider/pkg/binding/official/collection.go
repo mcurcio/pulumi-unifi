@@ -69,11 +69,10 @@ func (b *Binding) list(ctx context.Context, k *engine.Kind) ([]map[string]any, e
 	if err != nil {
 		return nil, err
 	}
-	all, err := Aggregate(ctx, first, fetch)
+	rows, err := Aggregate(ctx, first, fetch)
 	if err != nil {
 		return nil, err
 	}
-	rows, _ := all["data"].([]any)
 	out := make([]map[string]any, 0, len(rows))
 	for _, r := range rows {
 		if m, ok := r.(map[string]any); ok {

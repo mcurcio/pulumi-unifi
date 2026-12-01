@@ -9,15 +9,7 @@ types:
   ApplicationCategory: {fields: {id: {type: integer, required: true}, name: {type: string, required: true}}}
   ApplicationCategoryPage:
     fields:
-      count: {type: integer, required: true}
-      data: {type: list, items: {type: ApplicationCategory}, required: true}
-      limit: {type: integer, required: true}
-      offset: {type: integer, required: true}
-      totalCount: {type: integer, required: true}
+      items: {type: list, items: {type: ApplicationCategory}, required: true}
   ApplicationPage:
     fields:
-      count: {type: integer, required: true}
-      data: {type: list, items: {type: Application}, required: true}
-      limit: {type: integer, required: true}
-      offset: {type: integer, required: true}
-      totalCount: {type: integer, required: true}
+      items: {type: list, items: {type: Application}, required: true}

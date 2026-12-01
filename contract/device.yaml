@@ -59,9 +59,7 @@ types:
       uplink: {type: UplinkInterface}
   DevicePage:
     fields:
-      count: {type: integer, required: true}
-      data: {type: list, items: {type: DeviceSummary}, required: true}
-      totalCount: {type: integer, required: true}
+      items: {type: list, items: {type: DeviceSummary}, required: true}
   DeviceSummary:
     fields:
       features: {type: list, items: {type: Feature}, required: true}
@@ -89,12 +87,10 @@ types:
       portIndexes: {type: list, items: {type: integer}, required: true}
   LagPage:
     fields:
-      count: {type: integer, required: true}
-      data:
+      items:
         type: list
         items: {oneOf: [LocalLag, McLag, SwitchStackLag], discriminator: type}
         required: true
-      totalCount: {type: integer, required: true}
   LocalLag:
     fields:
       id: {type: string, required: true}
@@ -122,9 +118,7 @@ types:
       peers: {type: list, items: {type: McLagPeer}, required: true}
   McLagDomainPage:
     fields:
-      count: {type: integer, required: true}
-      data: {type: list, items: {type: McLagDomain}, required: true}
-      totalCount: {type: integer, required: true}
+      items: {type: list, items: {type: McLagDomain}, required: true}
   McLagPeer:
     fields:
       deviceId: {type: string, required: true}
@@ -149,9 +143,7 @@ types:
       supported: {type: boolean, required: true}
   PendingDevicePage:
     fields:
-      count: {type: integer, required: true}
-      data: {type: list, items: {type: PendingDevice}, required: true}
-      totalCount: {type: integer, required: true}
+      items: {type: list, items: {type: PendingDevice}, required: true}
   PhysicalInterfaces:
     fields: {ports: {type: list, items: {type: Port}}, radios: {type: list, items: {type: WirelessRadio}}}
   PoeStandard:
@@ -227,9 +219,7 @@ types:
   SwitchStackMember: {fields: {deviceId: {type: string, required: true}}}
   SwitchStackPage:
     fields:
-      count: {type: integer, required: true}
-      data: {type: list, items: {type: SwitchStack}, required: true}
-      totalCount: {type: integer, required: true}
+      items: {type: list, items: {type: SwitchStack}, required: true}
   SwitchingFeature: {fields: {lags: {type: list, items: {type: LocalLagSummary}, required: true}}}
   Tag:
     fields:
@@ -242,9 +232,7 @@ types:
       name: {type: string, required: true}
   TagPage:
     fields:
-      count: {type: integer, required: true}
-      data: {type: list, items: {type: Tag}, required: true}
-      totalCount: {type: integer, required: true}
+      items: {type: list, items: {type: Tag}, required: true}
   UplinkInterface: {fields: {deviceId: {type: string, required: true}}}
   WirelessRadio:
     fields:

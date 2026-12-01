@@ -5,7 +5,7 @@ package official
 // answer is an envelope ({offset, limit, count, totalCount, data}) whose
 // limit the console caps at 200, so a collection is read page by page,
 // offset/limit, until totalCount rows are in (or a page comes back empty),
-// and answered as its first envelope holding every row.
+// and answered as its rows: the envelope stays here, the engine sees a list.
 //
 // The first page asks for the console's default window (offset 0, limit 25:
 // the default of every paged read the pinned spec declares), as the
@@ -15,6 +15,7 @@ package official
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -73,9 +74,10 @@ func (b *Binding) Read(ctx context.Context, fn *engine.Function, path, siteID, i
 }
 
 // ReadAll implements engine.Reader: the first page (the default window), then
-// offset/limit pages until the collection is in.
-// An answer that is not a page envelope is returned as it is.
-func (b *Binding) ReadAll(ctx context.Context, fn *engine.Function, path, siteID string) (map[string]any, error) {
+// offset/limit pages until the collection is in; the answer is its rows (the
+// envelope's data), every page's. A first page that reports no totalCount is
+// the whole collection; an answer that is no page envelope is an error.
+func (b *Binding) ReadAll(ctx context.Context, fn *engine.Function, path, siteID string) ([]any, error) {
 	u, err := b.pathURL(path, siteID, "")
 	if err != nil {
 		return nil, err
@@ -87,10 +89,13 @@ func (b *Binding) ReadAll(ctx context.Context, fn *engine.Function, path, siteID
 	if err := b.C.Do(ctx, http.MethodGet, window(0, FirstPageLimit), nil, &first); err != nil {
 		return nil, err
 	}
-	_, hasData := first["data"]
-	_, hasTotal := first["totalCount"]
-	if !hasData || !hasTotal {
-		return first, nil
+	data, hasData := first["data"]
+	rows, isList := data.([]any)
+	if !hasData || (!isList && data != nil) { // "data": null is no rows
+		return nil, fmt.Errorf("%s: the console's answer holds no list", fn.Token)
+	}
+	if _, hasTotal := first["totalCount"]; !hasTotal {
+		return rows, nil
 	}
 	return Aggregate(ctx, first, func(offset, limit int) (map[string]any, error) {
 		var page map[string]any
@@ -101,13 +106,13 @@ func (b *Binding) ReadAll(ctx context.Context, fn *engine.Function, path, siteID
 
 // Aggregate assembles a whole collection from its first page by following
 // offset/limit until the reported totalCount is reached or a page returns no
-// rows; fetch(offset, limit) reads one window. The answer is the first page
-// with data holding every row and count, offset and limit reconciled to the
-// whole set. The loop yields to ctx and is bounded: by the pages totalCount
-// needs (plus slack for a partial tail) when the console reports it, else by
-// maxPagesFallback.
-func Aggregate(ctx context.Context, first map[string]any, fetch func(offset, limit int) (map[string]any, error)) (map[string]any, error) {
-	all, _ := first["data"].([]any)
+// rows; fetch(offset, limit) reads one window. The answer is every row, the
+// first page's then each window's, in order. The loop yields to ctx and is
+// bounded: by the pages totalCount needs (plus slack for a partial tail) when
+// the console reports it, else by maxPagesFallback.
+func Aggregate(ctx context.Context, first map[string]any, fetch func(offset, limit int) (map[string]any, error)) ([]any, error) {
+	firstRows, _ := first["data"].([]any)
+	all := append([]any{}, firstRows...)
 	total, hasTotal := toInt(first["totalCount"])
 	maxPages := maxPagesFallback
 	if hasTotal {
@@ -130,14 +135,7 @@ func Aggregate(ctx context.Context, first map[string]any, fetch func(offset, lim
 		}
 		all = append(all, rows...)
 	}
-	first["data"] = all
-	first["count"] = len(all)
-	first["offset"] = 0
-	first["limit"] = len(all)
-	if !hasTotal {
-		first["totalCount"] = len(all)
-	}
-	return first, nil
+	return all, nil
 }
 
 func toInt(v any) (int, bool) {

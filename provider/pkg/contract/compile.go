@@ -407,11 +407,24 @@ func (p *Package) functions() ([]*engine.Function, error) {
 			if t == nil || t.Enum != "" {
 				return nil, fmt.Errorf("%s: its result %s is not an object type", tok, f.Returns)
 			}
+			list := strings.HasPrefix(fname, "list")
+			if list && !IsItemsPage(t) {
+				return nil, fmt.Errorf("%s: a list returns its items: its result %s holds one field, %s, a required list",
+					tok, f.Returns, ItemsField)
+			}
 			res, err := sh.object(tm, f.Returns, t)
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", tok, err)
 			}
-			fn := &engine.Function{Token: tok, API: fb.API, Path: fb.Path, List: strings.HasPrefix(fname, "list"),
+			if list {
+				// The items are no wire field: the engine fills them with the
+				// collection's rows (the binding reads its pages).
+				it := res.Fields[wireName(names, ItemsField)]
+				delete(res.Fields, it.Wire)
+				it.Wire = ItemsField
+				res.Fields[ItemsField] = it
+			}
+			fn := &engine.Function{Token: tok, API: fb.API, Path: fb.Path, List: list,
 				SiteScoped: f.SiteScoped, Result: res}
 			if !fn.List {
 				fn.Variant = resultVariant(t, names)

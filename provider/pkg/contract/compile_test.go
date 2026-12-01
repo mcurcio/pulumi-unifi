@@ -27,7 +27,7 @@ func TestSurfaceCompilesFunctions(t *testing.T) {
 	m.Types["MxRecordResult"] = &Type{}
 	_ = m.Types["MxRecordResult"].Fields.Add("type", &Field{Type: "string", Const: "MX_RECORD"})
 	m.Types["RecordPage"] = &Type{}
-	_ = m.Types["RecordPage"].Fields.Add("data", &Field{Type: "list", Items: &Field{OneOf: []string{"ARecordResult", "MxRecordResult"}, Discriminator: "type"}})
+	_ = m.Types["RecordPage"].Fields.Add("items", &Field{Type: "list", Required: true, Items: &Field{OneOf: []string{"ARecordResult", "MxRecordResult"}, Discriminator: "type"}})
 	m.Functions["listRecords"] = &Function{Description: "Lists the records.", SiteScoped: true, Returns: "RecordPage"}
 	b.Functions["listRecords"] = &FunctionBinding{API: "official", Path: "/s/{siteId}/c"}
 
@@ -51,7 +51,7 @@ func TestSurfaceCompilesFunctions(t *testing.T) {
 	if f := get.Result.Fields["key"]; f == nil || !f.Secret {
 		t.Errorf("a secret field: %+v", f)
 	}
-	items := list.Result.Fields["data"].Items
+	items := list.Result.Fields["items"].Items
 	if !list.List || items.Type != engine.TypeUnion || items.Discriminator != "type" || len(items.Variants) != 2 ||
 		items.Variants["MX_RECORD"].Fields["type"] == nil {
 		t.Errorf("list: %+v %+v", list, items)
@@ -62,6 +62,15 @@ func TestSurfaceCompilesFunctions(t *testing.T) {
 	}
 	if _, err := engine.ParseSurface(raw); err != nil {
 		t.Errorf("the compiled surface parses: %v", err)
+	}
+	if len(list.Result.Fields) != 1 || list.Items() == nil || list.Items().Wire != "items" {
+		t.Errorf("a list's result is its items alone: %+v", list.Result.Fields)
+	}
+	// A list returns its items: a page envelope, or items under another
+	// name, does not compile.
+	_ = m.Types["RecordPage"].Fields.Add("totalCount", &Field{Type: "integer", Required: true})
+	if _, err := p.Surface(nil); err == nil || !strings.Contains(err.Error(), "a list returns its items") {
+		t.Errorf("a page envelope compiled: %v", err)
 	}
 }
 
