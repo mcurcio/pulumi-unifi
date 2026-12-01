@@ -662,14 +662,15 @@ for full setup, and the <a href="../reference/">Reference</a> for every resource
 source.</p>
 <h2 id="read-a-data-source">Read a data source<a class="headerlink" href="#read-a-data-source" title="Permanent link">&para;</a></h2>
 <p>Data sources are Pulumi functions (GET-only entities). This reads the list of
-countries known to the controller:</p>
+countries known to the controller. A list function returns its <code>items</code>: every
+item, however many pages the controller answers them in.</p>
 <pre><code class="language-python">import pulumi
 import pulumi_unifi as unifi
 
 result = unifi.list_countries()
 
-pulumi.export(&quot;country_count&quot;, result.count)
-pulumi.export(&quot;countries&quot;, result.data)
+pulumi.export(&quot;country_count&quot;, len(result.items))
+pulumi.export(&quot;countries&quot;, result.items)
 </code></pre>
 <h2 id="create-a-managed-resource">Create a managed resource<a class="headerlink" href="#create-a-managed-resource" title="Permanent link">&para;</a></h2>
 <p>A managed resource has a full create/read/update/delete lifecycle. This creates
@@ -707,7 +708,7 @@ same = unifi.dns.get_a_record_output(id=api.id)
 records = unifi.dns.list_records()
 
 pulumi.export(&quot;read_back&quot;, same.ipv4_address)
-pulumi.export(&quot;record_count&quot;, records.count)
+pulumi.export(&quot;record_count&quot;, len(records.items))
 </code></pre>
 <h2 id="order-acl-rules">Order ACL rules<a class="headerlink" href="#order-acl-rules" title="Permanent link">&para;</a></h2>
 <p>The order of a site's ACL rules (first match wins) is its own resource, one per

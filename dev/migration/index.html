@@ -488,6 +488,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#02-a-list-returns-its-items" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.2: a list returns its items
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#breaking-changes" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -593,6 +604,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#02-a-list-returns-its-items" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.2: a list returns its items
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#breaking-changes" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -666,7 +688,45 @@ written from the commits by the release flow.</p>
 <p>Existing state moves in place: every resource keeps its former tokens as
 aliases, and legacy ids are still accepted (run <code>pulumi refresh</code> once to
 normalize them). What a program has to change is under
-<a href="#breaking-changes">Breaking changes</a>; the rest is what changed underneath.</p>
+<a href="#breaking-changes">Breaking changes</a>; the rest is what changed underneath.
+A later release that breaks a program says what to change in its own section,
+first below.</p>
+<h2 id="02-a-list-returns-its-items">0.2: a list returns its items<a class="headerlink" href="#02-a-list-returns-its-items" title="Permanent link">&para;</a></h2>
+<p>Every list function (<code>list&lt;Plural&gt;</code>) reads the whole collection, every page,
+so the <code>count</code> and <code>totalCount</code> its result carried only repeated the length of
+its list, and five of them (<code>dpi:listApplicationCategories</code>,
+<code>dpi:listApplications</code>, <code>firewall:listMatchingLists</code>, <code>firewall:listPolicies</code>,
+<code>index:listCountries</code>) also carried an <code>offset</code> and <code>limit</code> that described no
+page. From 0.2 every list result has
+exactly one property, <strong><code>items</code></strong> (formerly <code>data</code>): the list of every item,
+typed as before (<code>&lt;X&gt;Summary</code>, a variant union, or the getter's type). This is
+the case for all 21 lists of 0.1: <code>acl:listRules</code>, <code>client:listClients</code>,
+<code>device:listDevices</code>, <code>device:listLags</code>, <code>device:listMcLagDomains</code>,
+<code>device:listPendingDevices</code>, <code>device:listSwitchStacks</code>, <code>device:listTags</code>,
+<code>dns:listRecords</code>, <code>dpi:listApplicationCategories</code>, <code>dpi:listApplications</code>,
+<code>firewall:listMatchingLists</code>, <code>firewall:listPolicies</code>, <code>index:listCountries</code>,
+<code>index:listSites</code>, <code>network:listNetworks</code>, <code>network:listWans</code>,
+<code>system:listRadiusProfiles</code>, <code>vpn:listServers</code>, <code>vpn:listSiteToSiteTunnels</code>,
+<code>wifi:listBroadcasts</code>. The result types keep their names (<code>dns:RecordPage</code>,
+...). No resource and no state changes.</p>
+<p>The change in a program:</p>
+<pre><code class="language-diff"> records = unifi.dns.list_records()
+-pulumi.export(&quot;record_count&quot;, records.count)        # or records.total_count
+-pulumi.export(&quot;domains&quot;, [r.domain for r in records.data])
++pulumi.export(&quot;record_count&quot;, len(records.items))
++pulumi.export(&quot;domains&quot;, [r.domain for r in records.items])
+</code></pre>
+<p>After (0.2), whole:</p>
+<pre><code class="language-python">import pulumi
+import pulumi_unifi as unifi
+
+records = unifi.dns.list_records()
+pulumi.export(&quot;record_count&quot;, len(records.items))
+pulumi.export(&quot;domains&quot;, [r.domain for r in records.items])
+</code></pre>
+<p>Added in 0.2: <code>firewall:listZones</code> (every firewall zone, as <code>ZoneSummary</code>) and
+<code>client:listVouchers</code> (every hotspot voucher, as <code>Voucher</code>; its <code>code</code> is a
+secret), the two collections the API pages that no list read before.</p>
 <h2 id="breaking-changes">Breaking changes<a class="headerlink" href="#breaking-changes" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>One provider, one API</strong> (<a href="https://github.com/mcurcio/pulumi-unifi/blob/main/docs/design/public-surface.md">docs/design/public-surface.md</a>).
