@@ -18,8 +18,8 @@ import (
 )
 
 const (
-	thingURN    = "urn:pulumi:dev::proj::unifi:fake:Thing::t1"
-	officialURN = "urn:pulumi:dev::proj::unifi:firewall:Zone::z1"
+	thingURN    = "urn:pulumi:dev::proj::unifi-native:fake:Thing::t1"
+	officialURN = "urn:pulumi:dev::proj::unifi-native:firewall:Zone::z1"
 	missingURN  = "urn:pulumi:dev::proj::unifi:network:Nope::n1"
 )
 
@@ -27,8 +27,8 @@ const (
 // the (fake) key, a site, and allowInsecure for its self-signed cert.
 func edgeConfig(srv *fakectl.Server, site string) *pulumirpc.ConfigureRequest {
 	return &pulumirpc.ConfigureRequest{Variables: map[string]string{
-		"unifi:config:apiHost": srv.Host(), "unifi:config:apiKey": fakectl.EdgeKey,
-		"unifi:config:siteId": site, "unifi:config:allowInsecure": "true"}}
+		"unifi-native:config:apiHost": srv.Host(), "unifi-native:config:apiKey": fakectl.EdgeKey,
+		"unifi-native:config:siteId": site, "unifi-native:config:allowInsecure": "true"}}
 }
 
 func mustStruct(t *testing.T, m map[string]any) *structpb.Struct {
@@ -44,7 +44,7 @@ func newDispatcher(t *testing.T) (*Dispatcher, *fakectl.Server) {
 	t.Helper()
 	srv := fakectl.StartEdge("default")
 	t.Cleanup(srv.Close)
-	d, err := NewDispatcher("unifi", "0.0.0-test", []byte(`{"name":"unifi"}`), fakectl.SurfaceJSON())
+	d, err := NewDispatcher("unifi-native", "0.0.0-test", []byte(`{"name":"unifi-native"}`), fakectl.SurfaceJSON())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestDispatcherConfigAndRouting(t *testing.T) {
 	t.Setenv("UNIFI_APIKEY", "")
 	t.Setenv("UNIFI_API_HOST", "")
 
-	if s, _ := d.GetSchema(ctx, &pulumirpc.GetSchemaRequest{}); s.Schema != `{"name":"unifi"}` {
+	if s, _ := d.GetSchema(ctx, &pulumirpc.GetSchemaRequest{}); s.Schema != `{"name":"unifi-native"}` {
 		t.Errorf("GetSchema must return the one schema, got %s", s.Schema)
 	}
 	if info, _ := d.GetPluginInfo(ctx, &pbempty.Empty{}); info.Version != "0.0.0-test" {
@@ -72,21 +72,21 @@ func TestDispatcherConfigAndRouting(t *testing.T) {
 
 	// Configure without an apiKey: nothing is served, every kind gets the
 	// one missing-key error (one connection model).
-	if _, err := d.Configure(ctx, &pulumirpc.ConfigureRequest{Variables: map[string]string{"unifi:config:apiHost": srv.Host()}}); err != nil {
+	if _, err := d.Configure(ctx, &pulumirpc.ConfigureRequest{Variables: map[string]string{"unifi-native:config:apiHost": srv.Host()}}); err != nil {
 		t.Fatal(err)
 	}
 	for _, urn := range []string{officialURN, thingURN} {
-		if _, err := d.Create(ctx, &pulumirpc.CreateRequest{Urn: urn}); err == nil || err.Error() != "unifi:apiKey (or UNIFI_APIKEY) is required" {
+		if _, err := d.Create(ctx, &pulumirpc.CreateRequest{Urn: urn}); err == nil || err.Error() != "unifi-native:apiKey (or UNIFI_APIKEY) is required" {
 			t.Errorf("%s without a key: %v", urn, err)
 		}
 	}
-	if _, err := d.Invoke(ctx, &pulumirpc.InvokeRequest{Tok: "unifi:index:listSites"}); err == nil || !strings.Contains(err.Error(), "apiKey") {
+	if _, err := d.Invoke(ctx, &pulumirpc.InvokeRequest{Tok: "unifi-native:index:listSites"}); err == nil || !strings.Contains(err.Error(), "apiKey") {
 		t.Errorf("a function without a key: %v", err)
 	}
 
 	// A pasted URL as apiHost fails Configure, naming what to write.
 	cfg := edgeConfig(srv, "default")
-	cfg.Variables["unifi:config:apiHost"] = "https://" + srv.Host() + "/"
+	cfg.Variables["unifi-native:config:apiHost"] = "https://" + srv.Host() + "/"
 	if _, err := d.Configure(ctx, cfg); err == nil || !strings.Contains(err.Error(), "must be a bare host or host:port") {
 		t.Errorf("a URL apiHost: %v", err)
 	}
@@ -197,7 +197,7 @@ func TestDispatcherConfigAndRouting(t *testing.T) {
 func TestDispatcherNetworkRootIsTheEdge(t *testing.T) {
 	d, _ := newDispatcher(t)
 	if _, err := d.Configure(context.Background(), &pulumirpc.ConfigureRequest{Variables: map[string]string{
-		"unifi:config:apiHost": "192.0.2.1", "unifi:config:apiKey": "k"}}); err != nil {
+		"unifi-native:config:apiHost": "192.0.2.1", "unifi-native:config:apiKey": "k"}}); err != nil {
 		t.Fatal(err)
 	}
 	if got := d.v2.BaseURL; got != "https://192.0.2.1/proxy/network" {
@@ -224,11 +224,11 @@ func TestDispatcherRoutesEveryEngineKindByTheSurface(t *testing.T) {
 	}
 	mixed["kinds"] = append(mixed["kinds"].([]any), ord["kinds"].([]any)...)
 	b, _ := json.Marshal(mixed)
-	d, err := NewDispatcher("unifi", "0.0.0-test", []byte(`{}`), b)
+	d, err := NewDispatcher("unifi-native", "0.0.0-test", []byte(`{}`), b)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, tok := range []string{fakectl.ThingToken, fakectl.CrewToken, "unifi:acl:RuleOrdering"} {
+	for _, tok := range []string{fakectl.ThingToken, fakectl.CrewToken, "unifi-native:acl:RuleOrdering"} {
 		k := d.served("urn:pulumi:dev::proj::" + tok + "::x")
 		if k == nil {
 			t.Fatalf("%s is not routed to the engine", tok)

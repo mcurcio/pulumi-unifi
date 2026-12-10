@@ -39,12 +39,12 @@ func TestPropertyNamesOnThePinnedSpec(t *testing.T) {
 		t.Fatal(err)
 	}
 	for tok, want := range map[string][]string{
-		"unifi:wifi:BasicDataRateConfiguration":      {"band2Point4Ghz", "band5Ghz"},
-		"unifi:wifi:DtimPeriodConfiguration":         {"band2Point4Ghz", "band5Ghz", "band6Ghz"},
-		"unifi:wifi:HandoffSuggestionsConfiguration": {"band5GhzRssiThreshold", "band6GhzRssiThreshold"},
-		"unifi:client:GuestAuthorizationUsage":       {"durationSeconds"},
-		"unifi:device:LagMember":                     {"portIndexes"},
-		"unifi:device:WirelessRadio":                 {"frequencyGhz", "channelWidthMhz"},
+		"unifi-native:wifi:BasicDataRateConfiguration":      {"band2Point4Ghz", "band5Ghz"},
+		"unifi-native:wifi:DtimPeriodConfiguration":         {"band2Point4Ghz", "band5Ghz", "band6Ghz"},
+		"unifi-native:wifi:HandoffSuggestionsConfiguration": {"band5GhzRssiThreshold", "band6GhzRssiThreshold"},
+		"unifi-native:client:GuestAuthorizationUsage":       {"durationSeconds"},
+		"unifi-native:device:LagMember":                     {"portIndexes"},
+		"unifi-native:device:WirelessRadio":                 {"frequencyGhz", "channelWidthMhz"},
 	} {
 		ty, ok := pkg.Types[tok]
 		if !ok {

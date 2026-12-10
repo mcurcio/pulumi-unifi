@@ -76,7 +76,7 @@ func (c Conn) URLAt(ctx context.Context, at string, siteBase func(site string) s
 // and body, whatever the status.
 func (c Conn) Send(ctx context.Context, method, u string, body any) (int, []byte, error) {
 	if c.BaseURL == "" {
-		return 0, nil, fmt.Errorf("apiHost is not set (set unifi:apiHost or the UNIFI_API_HOST env var)")
+		return 0, nil, fmt.Errorf("apiHost is not set (set unifi-native:apiHost or the UNIFI_API_HOST env var)")
 	}
 	return c.controller().Send(ctx, method, u, body)
 }
@@ -111,7 +111,7 @@ func NewHTTPError(method, u string, status int, raw []byte) *HTTPError {
 func (e *HTTPError) Error() string {
 	msg := fmt.Sprintf("HTTP %d: %s", e.Status, e.Body)
 	if e.Status == http.StatusUnauthorized || e.Status == http.StatusForbidden {
-		msg += " (the console refused the request: check unifi:apiKey, a key minted on this console)"
+		msg += " (the console refused the request: check unifi-native:apiKey, a key minted on this console)"
 	}
 	return msg
 }

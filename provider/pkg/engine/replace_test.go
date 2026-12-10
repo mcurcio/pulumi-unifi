@@ -27,7 +27,7 @@ const ruleColl = "/v1/sites/" + replaceSite + "/rules"
 // the shapes of the ACL rules.
 func ruleKind(t *testing.T) *engine.Kind {
 	t.Helper()
-	raw := `{"kinds":[{"token":"unifi:fake:Ipv4Rule","api":"official","collection":"/v1/sites/{siteId}/rules",
+	raw := `{"kinds":[{"token":"unifi-native:fake:Ipv4Rule","api":"official","collection":"/v1/sites/{siteId}/rules",
 	  "listPath":"/v1/sites/{siteId}/rules","itemPath":"/v1/sites/{siteId}/rules/{ruleId}","itemGet":true,"listGet":true,
 	  "idField":"id","naturalKey":["name"],"replace":true,"variant":{"field":"type","value":"IPV4"},
 	  "fields":{

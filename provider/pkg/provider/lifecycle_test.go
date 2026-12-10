@@ -102,10 +102,10 @@ func lifecycleProvider(t *testing.T, f *officialFake) pulumirpc.ResourceProvider
 	if _, err := rp.Configure(context.Background(), &pulumirpc.ConfigureRequest{
 		SendsOldInputs: true, SendsOldInputsToDelete: true,
 		Variables: map[string]string{
-			"unifi:config:apiKey":        "k",
-			"unifi:config:apiHost":       strings.TrimPrefix(srv.URL, "https://"),
-			"unifi:config:siteId":        lifecycleSite,
-			"unifi:config:allowInsecure": "true",
+			"unifi-native:config:apiKey":        "k",
+			"unifi-native:config:apiHost":       strings.TrimPrefix(srv.URL, "https://"),
+			"unifi-native:config:siteId":        lifecycleSite,
+			"unifi-native:config:allowInsecure": "true",
 		},
 	}); err != nil {
 		t.Fatal(err)
@@ -157,14 +157,14 @@ func aRecord(ip string) map[string]any {
 // object, variant-only ones included. Before, the framework filtered the
 // object against the discriminated body's base (enabled, type), so
 // ipv4Address kept its old value and drift in it never showed (measured live:
-// unifi:dns:ARecord, drift step).
+// unifi-native:dns:ARecord, drift step).
 func TestReadRefreshesVariantFields(t *testing.T) {
 	onPlugin(t, func() *officialFake {
 		return &officialFake{objs: map[string]map[string]any{"/" + recID: aRecord("192.0.2.99")}}
 	}, func(t *testing.T, rp pulumirpc.ResourceProviderServer, _ *officialFake) {
 		old := map[string]any{"type": "A_RECORD", "enabled": true, "domain": "a.test", "ipv4Address": "192.0.2.11", "ttlSeconds": 60}
 		state := aRecord("192.0.2.11")
-		resp, err := rp.Read(context.Background(), &pulumirpc.ReadRequest{Id: recID, Urn: urn("unifi:dns:ARecord"),
+		resp, err := rp.Read(context.Background(), &pulumirpc.ReadRequest{Id: recID, Urn: urn("unifi-native:dns:ARecord"),
 			Inputs: props(t, old), Properties: props(t, state)})
 		if err != nil {
 			t.Fatal(err)
@@ -183,12 +183,12 @@ func TestReadRefreshesVariantFields(t *testing.T) {
 // required inputs and its discriminator, never a response-only field. Before,
 // it kept metadata (an object the framework never filters), which is not an
 // input: the import planned a replace and failed (measured live:
-// unifi:dns:ARecord, import step).
+// unifi-native:dns:ARecord, import step).
 func TestReadImportTakesRequiredInputs(t *testing.T) {
 	onPlugin(t, func() *officialFake {
 		return &officialFake{objs: map[string]map[string]any{"/" + recID: aRecord("192.0.2.11")}}
 	}, func(t *testing.T, rp pulumirpc.ResourceProviderServer, _ *officialFake) {
-		resp, err := rp.Read(context.Background(), &pulumirpc.ReadRequest{Id: recID, Urn: urn("unifi:dns:ARecord")})
+		resp, err := rp.Read(context.Background(), &pulumirpc.ReadRequest{Id: recID, Urn: urn("unifi-native:dns:ARecord")})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -211,7 +211,7 @@ func TestReadGoneIsDeleted(t *testing.T) {
 	onPlugin(t, func() *officialFake { return &officialFake{objs: map[string]map[string]any{}} },
 		func(t *testing.T, rp pulumirpc.ResourceProviderServer, _ *officialFake) {
 			old := map[string]any{"type": "A_RECORD", "enabled": true, "domain": "a.test", "ipv4Address": "192.0.2.11", "ttlSeconds": 60}
-			resp, err := rp.Read(context.Background(), &pulumirpc.ReadRequest{Id: recID, Urn: urn("unifi:dns:ARecord"),
+			resp, err := rp.Read(context.Background(), &pulumirpc.ReadRequest{Id: recID, Urn: urn("unifi-native:dns:ARecord"),
 				Inputs: props(t, old), Properties: props(t, aRecord("192.0.2.11"))})
 			if err != nil {
 				t.Fatalf("read of a gone object: %v; want it reported gone", err)
@@ -229,7 +229,7 @@ func TestDeleteGoneSucceeds(t *testing.T) {
 	onPlugin(t, func() *officialFake { return &officialFake{objs: map[string]map[string]any{}} },
 		func(t *testing.T, rp pulumirpc.ResourceProviderServer, _ *officialFake) {
 			old := map[string]any{"type": "A_RECORD", "enabled": true, "domain": "a.test", "ipv4Address": "192.0.2.11", "ttlSeconds": 60}
-			if _, err := rp.Delete(context.Background(), &pulumirpc.DeleteRequest{Id: recID, Urn: urn("unifi:dns:ARecord"),
+			if _, err := rp.Delete(context.Background(), &pulumirpc.DeleteRequest{Id: recID, Urn: urn("unifi-native:dns:ARecord"),
 				Properties: props(t, aRecord("192.0.2.11")), OldInputs: props(t, old)}); err != nil {
 				t.Errorf("delete of a gone object: %v; want success", err)
 			}
@@ -250,7 +250,7 @@ func TestUpdateKeepsUnmanagedFields(t *testing.T) {
 	}, func(t *testing.T, rp pulumirpc.ResourceProviderServer, f *officialFake) {
 		old := map[string]any{"type": "IPV4", "name": "a", "enabled": true, "action": "BLOCK", "protocolFilter": []any{"TCP"}}
 		news := map[string]any{"type": "IPV4", "name": "b", "enabled": true, "action": "BLOCK"}
-		if _, err := rp.Update(context.Background(), &pulumirpc.UpdateRequest{Id: recID, Urn: urn("unifi:acl:Ipv4Rule"),
+		if _, err := rp.Update(context.Background(), &pulumirpc.UpdateRequest{Id: recID, Urn: urn("unifi-native:acl:Ipv4Rule"),
 			Olds: props(t, live), News: props(t, news), OldInputs: props(t, old)}); err != nil {
 			t.Fatal(err)
 		}
@@ -280,7 +280,7 @@ func TestUpdateKeepsUnmanagedFields(t *testing.T) {
 // accepts a program that also declares an optional field at its live value);
 // at another value it is an in-place update, detailed by property (before,
 // the diff named no property, so a preview of a refreshed drift showed an
-// update of nothing: measured live, unifi:dns:ARecord drift step).
+// update of nothing: measured live, unifi-native:dns:ARecord drift step).
 func TestDiffAddAtLiveValueIsNoChange(t *testing.T) {
 	onPlugin(t, func() *officialFake { return &officialFake{objs: map[string]map[string]any{}} },
 		func(t *testing.T, rp pulumirpc.ResourceProviderServer, _ *officialFake) {
@@ -291,7 +291,7 @@ func TestDiffAddAtLiveValueIsNoChange(t *testing.T) {
 				want pulumirpc.DiffResponse_DiffChanges
 			}{{"d", pulumirpc.DiffResponse_DIFF_NONE}, {"e", pulumirpc.DiffResponse_DIFF_SOME}} {
 				news := map[string]any{"type": "IPV4", "name": "a", "enabled": true, "action": "BLOCK", "description": c.desc}
-				resp, err := rp.Diff(context.Background(), &pulumirpc.DiffRequest{Id: recID, Urn: urn("unifi:acl:Ipv4Rule"),
+				resp, err := rp.Diff(context.Background(), &pulumirpc.DiffRequest{Id: recID, Urn: urn("unifi-native:acl:Ipv4Rule"),
 					Olds: props(t, live), OldInputs: props(t, old), News: props(t, news)})
 				if err != nil {
 					t.Fatal(err)
@@ -313,7 +313,7 @@ func TestDiffAddAtLiveValueIsNoChange(t *testing.T) {
 // name (docs/design/public-surface.md §3.4), matched within the token's
 // variant; an unknown name fails naming the candidates. Before, the name went
 // to the item GET as an id and the import failed (measured live:
-// unifi:acl:Ipv4Rule).
+// unifi-native:acl:Ipv4Rule).
 func TestImportByName(t *testing.T) {
 	const macID = "22222222-2222-4222-8222-222222222222"
 	onPlugin(t, func() *officialFake {
@@ -322,14 +322,14 @@ func TestImportByName(t *testing.T) {
 			"/" + macID: {"type": "MAC", "id": macID, "name": "web", "enabled": true, "action": "BLOCK", "networkIdFilter": "n", "index": 1.0},
 		}}
 	}, func(t *testing.T, rp pulumirpc.ResourceProviderServer, _ *officialFake) {
-		resp, err := rp.Read(context.Background(), &pulumirpc.ReadRequest{Id: "web", Urn: urn("unifi:acl:Ipv4Rule")})
+		resp, err := rp.Read(context.Background(), &pulumirpc.ReadRequest{Id: "web", Urn: urn("unifi-native:acl:Ipv4Rule")})
 		if err != nil {
 			t.Fatalf("import by name: %v", err)
 		}
 		if resp.GetId() != recID {
 			t.Errorf("import by name: id %q, want the IPV4 rule %s", resp.GetId(), recID)
 		}
-		_, err = rp.Read(context.Background(), &pulumirpc.ReadRequest{Id: "nope", Urn: urn("unifi:acl:Ipv4Rule")})
+		_, err = rp.Read(context.Background(), &pulumirpc.ReadRequest{Id: "nope", Urn: urn("unifi-native:acl:Ipv4Rule")})
 		// The framework said "names: web", the engine says "candidates: web".
 		if err == nil || !strings.Contains(err.Error(), `import id "nope" is not the id or name of a`) || !strings.Contains(err.Error(), ": web)") {
 			t.Errorf("import of an unknown name: %v; want the names", err)

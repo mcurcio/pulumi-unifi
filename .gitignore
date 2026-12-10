@@ -1,9 +1,9 @@
 # --- Go ---
 # Compiled binaries / plugin output (binaries build into /bin/). Anchored with a
-# leading slash so they don't match the source dirs provider/cmd/pulumi-*-unifi/.
+# leading slash so they don't match the source dirs provider/cmd/pulumi-*-unifi-native/.
 /bin/
-/pulumi-resource-unifi
-/pulumi-gen-unifi
+/pulumi-resource-unifi-native
+/pulumi-gen-unifi-native
 *.exe
 *.test
 *.out
@@ -19,10 +19,10 @@ vendor/
 # (contract/, bindings/). The files the removed framework ran on
 # (metadata.json, openapi_generated.yml; contract-first.md §8 step 5) stay
 # ignored so a tree built before then shows no stray file.
-/provider/cmd/pulumi-resource-unifi/metadata.json
-/provider/cmd/pulumi-resource-unifi/openapi_generated.yml
-/provider/cmd/pulumi-resource-unifi/schema.json
-/provider/cmd/pulumi-resource-unifi/surface.json
+/provider/cmd/pulumi-resource-unifi-native/metadata.json
+/provider/cmd/pulumi-resource-unifi-native/openapi_generated.yml
+/provider/cmd/pulumi-resource-unifi-native/schema.json
+/provider/cmd/pulumi-resource-unifi-native/surface.json
 # A schema dump (schema-unifi.json) appeared at the repo root in an earlier
 # session (tool not identified); it would hold extracted names, so guard it.
 /schema-unifi.json

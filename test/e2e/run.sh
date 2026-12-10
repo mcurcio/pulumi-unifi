@@ -57,7 +57,7 @@ COMPOSE="$SCRIPT_DIR/docker-compose.yml"
 PROJECT="pulumi-unifi-e2e"
 ADDR="127.0.0.1:11443"
 
-ARTIFACT="$ROOT/provider/cmd/pulumi-resource-unifi/schema.json"
+ARTIFACT="$ROOT/provider/cmd/pulumi-resource-unifi-native/schema.json"
 
 # Make `go` discoverable even when invoked from a bare shell (cron, IDE, etc.).
 command -v go >/dev/null 2>&1 || export PATH="$PATH:/usr/local/go/bin:$HOME/go/bin:/opt/homebrew/bin"
@@ -88,7 +88,7 @@ docker info >/dev/null 2>&1 || { echo "ERROR: docker daemon not reachable" >&2; 
 unset UNIFI_APIKEY
 # The e2e Go test reads the generated artifacts, and the image extraction the
 # codegen binary; build them if absent.
-if [ ! -f "$ARTIFACT" ] || [ ! -x "$ROOT/bin/pulumi-gen-unifi" ]; then
+if [ ! -f "$ARTIFACT" ] || [ ! -x "$ROOT/bin/pulumi-gen-unifi-native" ]; then
   echo "==> generated provider artifacts missing — building (make build)"
   make -C "$ROOT" build
 fi

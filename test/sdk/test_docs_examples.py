@@ -20,8 +20,8 @@ import pytest
 
 pulumi = pytest.importorskip("pulumi")
 pytest.importorskip(
-    "pulumi_unifi",
-    reason="pulumi_unifi not importable; run `make test-sdk`",
+    "pulumi_unifi_native",
+    reason="pulumi_unifi_native not importable; run `make test-sdk`",
 )
 
 DOCS = pathlib.Path(__file__).resolve().parents[2] / "docs"

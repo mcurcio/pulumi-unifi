@@ -5,8 +5,8 @@ SDK. What it declares comes from the stack config value `spec` (JSON), which
 the Go harness (test/regression/stack.go) writes before each step:
 
   resources  [{name, token, inputs, import?, typed?, outputs?}]
-             token unifi:<module>:<Name> -> pulumi_unifi.<module>.<Name>
-             (module "index" -> pulumi_unifi); inputs are keyword arguments,
+             token unifi-native:<module>:<Name> -> pulumi_unifi_native.<module>.<Name>
+             (module "index" -> pulumi_unifi_native); inputs are keyword arguments,
              already in the SDK's Python names; import adopts an existing
              object (ResourceOptions.import_). With typed, every nested
              object is built with the SDK's typed Args class instead of a
@@ -33,7 +33,7 @@ import inspect
 import re
 
 import pulumi
-import pulumi_unifi
+import pulumi_unifi_native
 
 spec = pulumi.Config().require_object("spec")
 
@@ -41,8 +41,8 @@ spec = pulumi.Config().require_object("spec")
 def module(token: str):
     _, mod, _ = token.split(":")
     if mod == "index":
-        return pulumi_unifi
-    return importlib.import_module(f"pulumi_unifi.{mod}")
+        return pulumi_unifi_native
+    return importlib.import_module(f"pulumi_unifi_native.{mod}")
 
 
 def plain(v):
@@ -83,7 +83,7 @@ def args_classes(annotation, home):
     variants for a union, none for a scalar or a map."""
     out = []
     for mod_name, cls_name in ARGS_REF.findall(str(annotation)):
-        mod = importlib.import_module(f"pulumi_unifi.{mod_name}") if mod_name else home
+        mod = importlib.import_module(f"pulumi_unifi_native.{mod_name}") if mod_name else home
         cls = getattr(mod, cls_name)
         if cls not in out:
             out.append(cls)

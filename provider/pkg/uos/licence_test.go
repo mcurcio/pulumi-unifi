@@ -56,7 +56,7 @@ func TestModelKindTokensCoverTheUnservedKinds(t *testing.T) {
 		t.Fatal(err)
 	}
 	toks := strings.Join(modelKindTokens(filepath.Dir(filepath.Dir(pin))), " ")
-	for _, want := range []string{"unifi:network:AclRuleIpv6", "unifi:qos:BandwidthProfile", "unifi:network:UserGroup"} {
+	for _, want := range []string{"unifi:network:AclRuleIpv6", "unifi-native:qos:BandwidthProfile", "unifi:network:UserGroup"} {
 		if !strings.Contains(" "+toks+" ", " "+want+" ") {
 			t.Errorf("the licence gate does not look for %s: %s", want, toks)
 		}

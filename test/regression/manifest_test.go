@@ -23,17 +23,17 @@ func TestCoverageManifest(t *testing.T) {
 // an entry without a token (so the bijection is not vacuous).
 func TestValidateCatchesGaps(t *testing.T) {
 	inv := Inventory{
-		Resources: map[string]bool{"unifi:a:X": true, "unifi:a:Y": true},
-		Functions: map[string]bool{"unifi:a:getX": true},
+		Resources: map[string]bool{"unifi-native:a:X": true, "unifi-native:a:Y": true},
+		Functions: map[string]bool{"unifi-native:a:getX": true},
 		Config:    map[string]bool{"apiKey": true},
 	}
 	m := &Manifest{Version: 1,
-		Resources: map[string]Entry{"unifi:a:X": {Class: CRUD}, "unifi:a:Gone": {Class: CRUD}},
-		Functions: map[string]Entry{"unifi:a:getX": {Class: Read, Checks: []string{"get"}}},
+		Resources: map[string]Entry{"unifi-native:a:X": {Class: CRUD}, "unifi-native:a:Gone": {Class: CRUD}},
+		Functions: map[string]Entry{"unifi-native:a:getX": {Class: Read, Checks: []string{"get"}}},
 		Config:    map[string][]Behaviour{"apiKey": {{ID: "required", Class: Config}}},
 	}
 	got := errText(m.Validate(inv, nil))
-	for _, want := range []string{"unifi:a:Y is in the schema but has no manifest entry", "unifi:a:Gone names no token"} {
+	for _, want := range []string{"unifi-native:a:Y is in the schema but has no manifest entry", "unifi-native:a:Gone names no token"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("Validate missed %q:\n%s", want, got)
 		}
@@ -44,22 +44,22 @@ func TestValidateCatchesGaps(t *testing.T) {
 // class fits its kind, a named suite exists and covers the entry.
 func TestValidateClasses(t *testing.T) {
 	inv := Inventory{
-		Resources: map[string]bool{"unifi:a:X": true, "unifi:a:Y": true},
-		Functions: map[string]bool{"unifi:a:getX": true, "unifi:a:listX": true},
+		Resources: map[string]bool{"unifi-native:a:X": true, "unifi-native:a:Y": true},
+		Functions: map[string]bool{"unifi-native:a:getX": true, "unifi-native:a:listX": true},
 		Config:    map[string]bool{"apiKey": true},
 	}
 	m := &Manifest{Version: 1,
-		Resources: map[string]Entry{"unifi:a:X": {Class: Blocked}, "unifi:a:Y": {Class: Read, Checks: []string{"get"}}},
-		Functions: map[string]Entry{"unifi:a:getX": {Class: Read}, "unifi:a:listX": {Class: Read, Checks: []string{"list"}, Suite: "nope"}},
+		Resources: map[string]Entry{"unifi-native:a:X": {Class: Blocked}, "unifi-native:a:Y": {Class: Read, Checks: []string{"get"}}},
+		Functions: map[string]Entry{"unifi-native:a:getX": {Class: Read}, "unifi-native:a:listX": {Class: Read, Checks: []string{"list"}, Suite: "nope"}},
 		Config:    map[string][]Behaviour{"apiKey": {{ID: "required", Class: Config}}},
 	}
-	got := errText(m.Validate(inv, map[string]*Suite{"orphan": {Name: "orphan", Covers: []string{"unifi:a:Y"}}}))
+	got := errText(m.Validate(inv, map[string]*Suite{"orphan": {Name: "orphan", Covers: []string{"unifi-native:a:Y"}}}))
 	for _, want := range []string{
-		"unifi:a:X: blocked without a reason",
-		`unifi:a:Y: class "read" is not one of`,
-		"unifi:a:getX: a read entry lists no checks",
-		"unifi:a:listX: suite nope is not registered",
-		`suite orphan covers unifi:a:Y, but the manifest names suite ""`,
+		"unifi-native:a:X: blocked without a reason",
+		`unifi-native:a:Y: class "read" is not one of`,
+		"unifi-native:a:getX: a read entry lists no checks",
+		"unifi-native:a:listX: suite nope is not registered",
+		`suite orphan covers unifi-native:a:Y, but the manifest names suite ""`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("Validate missed %q:\n%s", want, got)
@@ -70,16 +70,16 @@ func TestValidateClasses(t *testing.T) {
 // TestReport: an item passes only when every promised step passed.
 func TestReport(t *testing.T) {
 	m := &Manifest{Version: 1,
-		Resources: map[string]Entry{"unifi:a:X": {Class: CRUD, Suite: "s"}, "unifi:a:Y": {Class: Blocked, Reason: "needs a gateway"}, "unifi:b:Z": {Class: CRUD}},
-		Functions: map[string]Entry{"unifi:a:getX": {Class: Read, Checks: []string{"get", "not-found"}, Suite: "s"}},
+		Resources: map[string]Entry{"unifi-native:a:X": {Class: CRUD, Suite: "s"}, "unifi-native:a:Y": {Class: Blocked, Reason: "needs a gateway"}, "unifi-native:b:Z": {Class: CRUD}},
+		Functions: map[string]Entry{"unifi-native:a:getX": {Class: Read, Checks: []string{"get", "not-found"}, Suite: "s"}},
 	}
 	var res []Result
 	for _, s := range CRUDSteps {
-		res = append(res, Result{Item: "unifi:a:X", Step: s, Status: "passed"})
+		res = append(res, Result{Item: "unifi-native:a:X", Step: s, Status: "passed"})
 	}
-	res = append(res, Result{Item: "unifi:a:getX", Step: "get", Status: "passed"})
+	res = append(res, Result{Item: "unifi-native:a:getX", Step: "get", Status: "passed"})
 	rep := BuildReport(m, res, map[string]bool{"s": true})
-	want := map[string]Status{"unifi:a:X": Passed, "unifi:a:Y": StatusBlocked, "unifi:b:Z": Pending, "unifi:a:getX": Failed}
+	want := map[string]Status{"unifi-native:a:X": Passed, "unifi-native:a:Y": StatusBlocked, "unifi-native:b:Z": Pending, "unifi-native:a:getX": Failed}
 	for _, it := range rep.Items {
 		if it.Status != want[it.Key] {
 			t.Errorf("%s: %s (%s), want %s", it.Key, it.Status, it.Detail, want[it.Key])

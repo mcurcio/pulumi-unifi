@@ -24,14 +24,14 @@ func TestOrderingAgainstMock(t *testing.T) {
 		t.Skip("UNIFI_MOCK_ADDR not set; run via `make test-mock`")
 	}
 	const mockSite = "00000000-0000-0000-0000-000000000000" // a UUID: no site lookup
-	d, err := NewDispatcher("unifi", "0.0.0-test", []byte(`{}`), []byte(orderingSurface))
+	d, err := NewDispatcher("unifi-native", "0.0.0-test", []byte(`{}`), []byte(orderingSurface))
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
 	if _, err := d.Configure(ctx, &pulumirpc.ConfigureRequest{Variables: map[string]string{
-		"unifi:config:apiKey": "mock-api-key", "unifi:config:apiHost": apiHost,
-		"unifi:config:siteId": mockSite, "unifi:config:allowInsecure": "true",
+		"unifi-native:config:apiKey": "mock-api-key", "unifi-native:config:apiHost": apiHost,
+		"unifi-native:config:siteId": mockSite, "unifi-native:config:allowInsecure": "true",
 	}}); err != nil {
 		t.Fatal(err)
 	}

@@ -108,7 +108,7 @@ func pkg(t *testing.T) *contract.Package {
 			"listItems":  {Path: "/c"},
 		},
 	}
-	return &contract.Package{Provider: &contract.Provider{Name: "unifi", Versions: contract.Versions{Network: "1", UOS: "2"}}, Modules: map[string]*contract.Module{"dns": m},
+	return &contract.Package{Provider: &contract.Provider{Name: "unifi-native", Versions: contract.Versions{Network: "1", UOS: "2"}}, Modules: map[string]*contract.Module{"dns": m},
 		Bindings: map[string]*contract.BindingModule{"dns": b}}
 }
 

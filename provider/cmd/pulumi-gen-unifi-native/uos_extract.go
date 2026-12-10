@@ -11,7 +11,7 @@ import (
 	"github.com/mcurcio/pulumi-unifi/provider/pkg/uos"
 )
 
-// uosExtract implements `pulumi-gen-unifi uos-extract`: pinned installer ->
+// uosExtract implements `pulumi-gen-unifi-native uos-extract`: pinned installer ->
 // canonical build/uos/model.json. It checks the pin ties and fails loudly on
 // any mismatch (design §4).
 func uosExtract(args []string) error {
@@ -75,7 +75,7 @@ func uosExtract(args []string) error {
 	return nil
 }
 
-// uosImage implements `pulumi-gen-unifi uos-image`: the pinned installer's
+// uosImage implements `pulumi-gen-unifi-native uos-image`: the pinned installer's
 // controller image (its image.tar) to stdout, after the installer's SHA-256 is
 // checked against the pin. The live tiers pipe it into `docker load`.
 func uosImage(args []string) error {

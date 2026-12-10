@@ -64,7 +64,7 @@ func TestCompileTakeOverOnlyKind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	k := s.Find("unifi:device:Gadget")
+	k := s.Find("unifi-native:device:Gadget")
 	if k == nil {
 		t.Fatalf("no Gadget kind in %v", s.Tokens())
 	}
@@ -105,7 +105,7 @@ func TestCompileTakeOverOnlyKind(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the compiled surface does not parse: %v", err)
 	}
-	if bk := back.Find("unifi:device:Gadget"); bk == nil || bk.Writer == nil || bk.Writer.Fields["name"].Wire != "name" {
+	if bk := back.Find("unifi-native:device:Gadget"); bk == nil || bk.Writer == nil || bk.Writer.Fields["name"].Wire != "name" {
 		t.Errorf("the surface round-trip lost the writer: %+v", bk)
 	}
 }
@@ -180,13 +180,13 @@ func TestDeltaTakeOverLifecycle(t *testing.T) {
 	} {
 		base, head := deltaMini(t), deltaMini(t)
 		mutate(head.Modules["dns"].Resources["ARecord"])
-		if findChange(Delta(base, head), Breaking, "unifi:dns:ARecord", "lifecycle changed") == nil {
+		if findChange(Delta(base, head), Breaking, "unifi-native:dns:ARecord", "lifecycle changed") == nil {
 			t.Errorf("an existing resource's lifecycle changed: %v; want breaking", Delta(base, head))
 		}
 	}
 	base, head := mini(t), gadgetPackage(t)
 	cs := Delta(base, head)
-	if findChange(cs, Additive, "unifi:device:Gadget", "new resource") == nil {
+	if findChange(cs, Additive, "unifi-native:device:Gadget", "new resource") == nil {
 		t.Errorf("a new take-over-only resource: %v; want additive", cs)
 	}
 	for _, c := range cs {

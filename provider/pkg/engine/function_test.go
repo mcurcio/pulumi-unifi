@@ -75,7 +75,7 @@ func TestInvokeGetter(t *testing.T) {
 		"/s/uuid-other/r/r1": a},
 		lists: map[string][]any{"/s/uuid-default/r": {a, c}}}
 	e := fnEngine(r)
-	fn := &engine.Function{Token: "unifi:dns:getARecord", API: engine.APIOfficial, Path: "/s/{siteId}/r/{policyId}",
+	fn := &engine.Function{Token: "unifi-native:dns:getARecord", API: engine.APIOfficial, Path: "/s/{siteId}/r/{policyId}",
 		SiteScoped: true, Variant: &engine.Variant{Field: "type", Value: "A"}, NaturalKey: []string{"domain"},
 		ListPath: "/s/{siteId}/r", Result: recordShape}
 	for _, id := range []string{"r1", "official:r1", "a.example"} {
@@ -136,7 +136,7 @@ func TestInvokeList(t *testing.T) {
 		"type": {Property: "type", Type: "string"}, "key": {Property: "key", Type: "string", Secret: true}}}
 	mxShape := &engine.Field{Type: "object", Fields: map[string]*engine.Field{"id": {Property: "id", Type: "string"},
 		"type": {Property: "type", Type: "string"}, "mx": {Property: "priority", Type: "int"}}}
-	fn := &engine.Function{Token: "unifi:dns:listRecords", API: engine.APIOfficial, Path: "/s/{siteId}/r", List: true,
+	fn := &engine.Function{Token: "unifi-native:dns:listRecords", API: engine.APIOfficial, Path: "/s/{siteId}/r", List: true,
 		SiteScoped: true, Result: &engine.Field{Type: "object", Fields: map[string]*engine.Field{
 			"items": {Wire: "items", Property: "items", Type: "array", Items: &engine.Field{Type: engine.TypeUnion,
 				Discriminator: "type", Variants: map[string]*engine.Field{"A": aShape, "MX": mxShape}}},

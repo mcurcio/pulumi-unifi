@@ -207,7 +207,7 @@ func (d *Dispatcher) Configure(ctx context.Context, req *pulumirpc.ConfigureRequ
 	}
 	insecure, _ := strconv.ParseBool(get("allowInsecure"))
 	d.configureBindings(controller.Config{APIHost: get("apiHost"), APIKey: apiKey, AllowInsecure: insecure}, site)
-	logging.V(3).Infof("unifi: %d engine kinds, built for Network %s; site %q, api key set: %v",
+	logging.V(3).Infof("unifi-native: %d engine kinds, built for Network %s; site %q, api key set: %v",
 		len(d.surface.Kinds), d.surface.Source.NetworkVersion, site, apiKey != "")
 	d.siteErr = nil
 	if apiKey == "" {
@@ -234,7 +234,7 @@ func (d *Dispatcher) resolveSite(ctx context.Context, site string) error {
 		return nil
 	}
 	if _, err := d.v2.Sites.UUID(ctx, site); err != nil {
-		logging.V(3).Infof("unifi: site %q not resolved at configure: %v", site, err)
+		logging.V(3).Infof("unifi-native: site %q not resolved at configure: %v", site, err)
 		return siteNotFound(err)
 	}
 	return nil

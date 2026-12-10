@@ -1,8 +1,11 @@
 # pulumi-unifi
 
 A **code-generated Pulumi provider** for **UniFi Network**: networks, Wi-Fi, firewall, ACLs, DNS,
-QoS and more, as one API (`import pulumi_unifi as unifi`; `unifi.dns.ARecord`,
+QoS and more, as one API (`import pulumi_unifi_native as unifi`; `unifi.dns.ARecord`,
 `unifi.acl.RuleOrdering`, `unifi.qos.Rule`, ...), authenticated with a console API key.
+
+The Pulumi package is named **`unifi-native`** (as `aws-native` is beside `aws`), so it can run in the
+same stack as a bridged provider named `unifi`. The repository keeps its name, `pulumi-unifi`.
 
 > **Status: read + write paths complete; Phase 4 proven at Tier-1.** See **Project scope** below for
 > what exists today vs. what's in development. Full sequence in [docs/BUILD-PLAN.md](docs/BUILD-PLAN.md).
@@ -17,7 +20,7 @@ example, and an auto-generated API reference. Build it locally with `make docs`.
 ## Installation
 
 **From the first release** (none is published yet; releases are cut automatically on merge to
-`main`): `pip install pulumi-unifi`,
+`main`): `pip install pulumi-unifi-native`,
 and the first `pulumi up` downloads the matching plugin from the GitHub release through the
 schema's `pluginDownloadURL` (`github://api.github.com/mcurcio/pulumi-unifi`; linux, darwin and
 windows on amd64 and arm64, with SHA-256 checksums and artifact attestations). Until then, build
@@ -44,7 +47,7 @@ against it, and it is the only author of **one** build
 ```
 contract/ + bindings/ (committed) ─▶ conformance against the pinned inputs (a failure stops the build)
    │                                     ▲ beezly OpenAPI spec   ▲ UniFi OS Server model (pinned installer)
-   └─▶ ONE schema (unifi:<module>:<Name>, aliases) + surface.json
+   └─▶ ONE schema (unifi-native:<module>:<Name>, aliases) + surface.json
                                           ▼
        plugin (dispatch → the one engine) ─▶ pulumi package gen-sdk ─▶ ONE SDK
 ```
@@ -161,7 +164,7 @@ provider/          # Go module: plugin binary, codegen entrypoint,
                    #   pkg/{uos,kind,private} (installer extractor, kind model, kinds.yaml + model gen)
 uos/               # installer pin (pin.env + fetch.sh); the installer is fetched (gitignored)
 tools/uos-extract/ # research prototype of the model extractor (the parity oracle)
-sdk/python/        # generated Python SDK (pulumi_unifi) — build artifact, gitignored
+sdk/python/        # generated Python SDK (pulumi_unifi_native) — build artifact, gitignored
 test/
   mock/            # Tier-1: Prism mock + TLS front (make test-mock)
   live/            # shared live harness: boot, sandbox workarounds, headless setup + key mint (uosboot)

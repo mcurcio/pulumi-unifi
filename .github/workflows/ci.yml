@@ -150,12 +150,12 @@ jobs:
         run: |
           make generate $UOS_MODEL_ARG
           mv sdk /tmp/sdk-run1
-          cp provider/cmd/pulumi-resource-unifi/schema.json /tmp/schema-run1.json
-          cp provider/cmd/pulumi-resource-unifi/surface.json /tmp/surface-run1.json
+          cp provider/cmd/pulumi-resource-unifi-native/schema.json /tmp/schema-run1.json
+          cp provider/cmd/pulumi-resource-unifi-native/surface.json /tmp/surface-run1.json
           make generate $UOS_MODEL_ARG
           diff -r /tmp/sdk-run1 sdk
-          cmp /tmp/schema-run1.json provider/cmd/pulumi-resource-unifi/schema.json
-          cmp /tmp/surface-run1.json provider/cmd/pulumi-resource-unifi/surface.json
+          cmp /tmp/schema-run1.json provider/cmd/pulumi-resource-unifi-native/schema.json
+          cmp /tmp/surface-run1.json provider/cmd/pulumi-resource-unifi-native/surface.json
 
   # Python SDK smoke test (E-M4.5): regenerate, install, import, assert the class
   # set incl. a discriminated variant.
@@ -464,7 +464,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: pypi
-      url: https://pypi.org/project/pulumi-unifi/${{ needs.release.outputs.version }}/
+      url: https://pypi.org/project/pulumi-unifi-native/${{ needs.release.outputs.version }}/
     permissions:
       contents: read
       attestations: read
@@ -478,7 +478,7 @@ jobs:
         run: |
           mkdir -p dist
           gh release download "$TAG" -R "$GITHUB_REPOSITORY" -D dist \
-            -p "pulumi_unifi-$VERSION.tar.gz" -p "pulumi_unifi-$VERSION-*.whl"
+            -p "pulumi_unifi_native-$VERSION.tar.gz" -p "pulumi_unifi_native-$VERSION-*.whl"
           [ "$(ls dist | wc -l)" -eq 2 ] || { echo "::error::$TAG holds no sdist and wheel for $VERSION"; ls -l dist; exit 1; }
           for f in dist/*; do gh attestation verify "$f" -R "$GITHUB_REPOSITORY"; done
           ls -l dist

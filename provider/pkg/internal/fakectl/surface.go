@@ -21,15 +21,15 @@ func f64(v float64) *float64 { return &v }
 // serves V4 and L2) with a create default and output-only fields; Crew, a
 // classic collection; and Tick, a classic settings singleton.
 const (
-	ThingToken = "unifi:fake:" + "Thing"
-	GroupToken = "unifi:fake:" + "Group"
-	Rule6Token = "unifi:fake:" + "Rule6"
-	CrewToken  = "unifi:fake:" + "Crew"
-	TickToken  = "unifi:fake:" + "SettingTick"
+	ThingToken = "unifi-native:fake:" + "Thing"
+	GroupToken = "unifi-native:fake:" + "Group"
+	Rule6Token = "unifi-native:fake:" + "Rule6"
+	CrewToken  = "unifi-native:fake:" + "Crew"
+	TickToken  = "unifi-native:fake:" + "SettingTick"
 	// SpotsToken and InfoToken are engine-served functions (official reads):
 	// a site-scoped list and a read of one document.
-	SpotsToken = "unifi:fake:" + "listSpots"
-	InfoToken  = "unifi:fake:" + "getInfo"
+	SpotsToken = "unifi-native:fake:" + "listSpots"
+	InfoToken  = "unifi-native:fake:" + "getInfo"
 	// TickSiteUUID is the site id a Tick is stored by (a singleton is named by
 	// its site; the engine's SiteUUID resolves "default" to it in tests).
 	TickSiteUUID = "8c7d8f04-0000-4000-8000-0000000000f1"
@@ -37,7 +37,7 @@ const (
 	TickID = "0000000000000000000000ff"
 )
 
-// GetterToken is a synthetic kind's getter token ("unifi:fake:getThing").
+// GetterToken is a synthetic kind's getter token ("unifi-native:fake:getThing").
 func GetterToken(token string) string {
 	i := strings.LastIndex(token, ":")
 	return token[:i+1] + "get" + token[i+1:]
@@ -89,7 +89,7 @@ func Surface() *engine.Surface {
 				NaturalKey:     []string{"name"},
 				Variant:        &engine.Variant{Field: "kind", Value: "V6"},
 				CreateDefaults: map[string]json.RawMessage{"slot": json.RawMessage(`0`)},
-				OfficialTokens: []string{"unifi:fake:RuleV4", "unifi:fake:RuleL2"},
+				OfficialTokens: []string{"unifi-native:fake:RuleV4", "unifi-native:fake:RuleL2"},
 				Fields: map[string]*engine.Field{
 					"name":   {Wire: "name", Property: "name", Type: "string", Required: true},
 					"action": {Wire: "action", Property: "action", Type: "enum", Enum: []string{"ALLOW", "BLOCK"}, Required: true},

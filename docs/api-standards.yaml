@@ -32,7 +32,7 @@ modules:
 
 # Resources and types are PascalCase, functions camelCase (get<Resource>,
 # list<Plural>).
-tokenGrammar: "unifi:<module>:<Name>"
+tokenGrammar: "unifi-native:<module>:<Name>"
 
 guarantees:
   # Every resource that HAS an input of this name must mark it replaceOnChanges in
@@ -53,13 +53,13 @@ guarantees:
   # declaration agree. Security-relevant; realizes the TYPE-level secret the
   # config-only checks missed.
   secretProperties:
-    "unifi:client:Voucher":
+    "unifi-native:client:Voucher":
       - code
-    "unifi:wifi:PresharedKey":
+    "unifi-native:wifi:PresharedKey":
       - passphrase
-    "unifi:wifi:Wpa2PersonalSecurityConfiguration":
+    "unifi-native:wifi:Wpa2PersonalSecurityConfiguration":
       - passphrase
-    "unifi:wifi:Wpa2Wpa3PersonalSecurityConfiguration":
+    "unifi-native:wifi:Wpa2Wpa3PersonalSecurityConfiguration":
       - passphrase
-    "unifi:wifi:Wpa3PersonalSecurityConfiguration":
+    "unifi-native:wifi:Wpa3PersonalSecurityConfiguration":
       - passphrase

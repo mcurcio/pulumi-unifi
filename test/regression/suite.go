@@ -48,7 +48,7 @@ type Live struct {
 // Provider is the stack config that points the provider at the controller
 // (the one connection model; the key travels in the environment only).
 func (l *Live) Provider() map[string]string {
-	return map[string]string{"unifi:apiHost": l.Host, "unifi:allowInsecure": "true", "unifi:siteId": l.Site.Name}
+	return map[string]string{"unifi-native:apiHost": l.Host, "unifi-native:allowInsecure": "true", "unifi-native:siteId": l.Site.Name}
 }
 
 // Result is one step's outcome.

@@ -14,7 +14,7 @@ import (
 
 // looseURN names a kind whose versionPolicy is not exact (as every official
 // kind's): looseDispatcher's surface has it next to fakectl's.
-const looseURN = "urn:pulumi:dev::proj::unifi:fake:Loose::l1"
+const looseURN = "urn:pulumi:dev::proj::unifi-native:fake:Loose::l1"
 
 // looseDispatcher serves fakectl's surface plus Loose, a copy of Thing that
 // the version guard does not check.
@@ -24,13 +24,13 @@ func looseDispatcher(t *testing.T) (*Dispatcher, *fakectl.Server) {
 	t.Cleanup(srv.Close)
 	s := fakectl.Surface()
 	loose := *s.Find(fakectl.ThingToken)
-	loose.Token, loose.Getter, loose.VersionPolicy = "unifi:fake:Loose", "unifi:fake:getLoose", ""
+	loose.Token, loose.Getter, loose.VersionPolicy = "unifi-native:fake:Loose", "unifi-native:fake:getLoose", ""
 	s.Kinds = append(s.Kinds, &loose)
 	b, err := json.Marshal(s)
 	if err != nil {
 		t.Fatal(err)
 	}
-	d, err := NewDispatcher("unifi", "0.0.0-test", []byte(`{"name":"unifi"}`), b)
+	d, err := NewDispatcher("unifi-native", "0.0.0-test", []byte(`{"name":"unifi-native"}`), b)
 	if err != nil {
 		t.Fatal(err)
 	}

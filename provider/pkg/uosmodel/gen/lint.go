@@ -100,6 +100,8 @@ func Lint(golden, merged, surface []byte) error {
 		}
 	}
 	if len(s.VersionCoupled()) > 0 {
+		// The stage kinds' tokens carry the package's former name.
+		m.AllowedPackageNames = append(m.AllowedPackageNames, StagePackage)
 		if _, err := pschema.ImportSpec(m, nil, contract.SelfContainedLoader(), pschema.ValidationOptions{}); err != nil {
 			add("the merged schema does not bind: %v", err)
 		}

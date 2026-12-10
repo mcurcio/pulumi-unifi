@@ -6,20 +6,20 @@
 # page-envelope are fixed (every list returns its items alone) and are never
 # allowlisted again. Regenerate the candidate list with: go test ./pkg/unified -run
 # TestPublicSurfaceNoLeak (its failures name every unlisted line).
-const-discriminator-input unifi:acl:Ipv4Rule.type
-const-discriminator-input unifi:acl:MacRule.type
-const-discriminator-input unifi:dns:ARecord.type
-const-discriminator-input unifi:dns:AaaaRecord.type
-const-discriminator-input unifi:dns:CnameRecord.type
-const-discriminator-input unifi:dns:ForwardDomain.type
-const-discriminator-input unifi:dns:MxRecord.type
-const-discriminator-input unifi:dns:SrvRecord.type
-const-discriminator-input unifi:dns:TxtRecord.type
-const-discriminator-input unifi:firewall:Ipv4MatchingList.type
-const-discriminator-input unifi:firewall:Ipv6MatchingList.type
-const-discriminator-input unifi:firewall:PortMatchingList.type
-const-discriminator-input unifi:network:GatewayNetwork.management
-const-discriminator-input unifi:network:SwitchNetwork.management
-const-discriminator-input unifi:network:UnmanagedNetwork.management
-const-discriminator-input unifi:wifi:IotOptimizedBroadcast.type
-const-discriminator-input unifi:wifi:StandardBroadcast.type
+const-discriminator-input unifi-native:acl:Ipv4Rule.type
+const-discriminator-input unifi-native:acl:MacRule.type
+const-discriminator-input unifi-native:dns:ARecord.type
+const-discriminator-input unifi-native:dns:AaaaRecord.type
+const-discriminator-input unifi-native:dns:CnameRecord.type
+const-discriminator-input unifi-native:dns:ForwardDomain.type
+const-discriminator-input unifi-native:dns:MxRecord.type
+const-discriminator-input unifi-native:dns:SrvRecord.type
+const-discriminator-input unifi-native:dns:TxtRecord.type
+const-discriminator-input unifi-native:firewall:Ipv4MatchingList.type
+const-discriminator-input unifi-native:firewall:Ipv6MatchingList.type
+const-discriminator-input unifi-native:firewall:PortMatchingList.type
+const-discriminator-input unifi-native:network:GatewayNetwork.management
+const-discriminator-input unifi-native:network:SwitchNetwork.management
+const-discriminator-input unifi-native:network:UnmanagedNetwork.management
+const-discriminator-input unifi-native:wifi:IotOptimizedBroadcast.type
+const-discriminator-input unifi-native:wifi:StandardBroadcast.type

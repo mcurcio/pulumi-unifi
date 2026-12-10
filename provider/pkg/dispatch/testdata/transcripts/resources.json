@@ -1,5 +1,5 @@
 {
-  "unifi:acl:Ipv4Rule": {
+  "unifi-native:acl:Ipv4Rule": {
     "compared": [
       {
         "result": null,
@@ -199,7 +199,7 @@
       }
     ]
   },
-  "unifi:acl:MacRule": {
+  "unifi-native:acl:MacRule": {
     "compared": [
       {
         "result": null,
@@ -399,7 +399,7 @@
       }
     ]
   },
-  "unifi:device:Device": {
+  "unifi-native:device:Device": {
     "compared": [
       {
         "result": null,
@@ -553,7 +553,7 @@
         ]
       },
       {
-        "result": "create device:Device: no unifi:device:Device on site \"5f8a0c3e-0000-4000-8000-00000000a001\" has macAddress=\"00:00:5e:00:53:99\" (the site has: 00:00:5e:00:53:01); unifi:device:Device never creates one, it takes over one the controller already holds: add it on the controller first, or correct the key",
+        "result": "create device:Device: no unifi-native:device:Device on site \"5f8a0c3e-0000-4000-8000-00000000a001\" has macAddress=\"00:00:5e:00:53:99\" (the site has: 00:00:5e:00:53:01); unifi-native:device:Device never creates one, it takes over one the controller already holds: add it on the controller first, or correct the key",
         "step": "take over an unheld key",
         "wire": [
           "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/devices limit=200\u0026offset=0"
@@ -566,7 +566,7 @@
       }
     ]
   },
-  "unifi:dns:ARecord": {
+  "unifi-native:dns:ARecord": {
     "compared": [
       {
         "result": null,
@@ -721,7 +721,7 @@
       }
     ]
   },
-  "unifi:dns:AaaaRecord": {
+  "unifi-native:dns:AaaaRecord": {
     "compared": [
       {
         "result": null,
@@ -876,7 +876,7 @@
       }
     ]
   },
-  "unifi:dns:CnameRecord": {
+  "unifi-native:dns:CnameRecord": {
     "compared": [
       {
         "result": null,
@@ -1031,7 +1031,7 @@
       }
     ]
   },
-  "unifi:dns:ForwardDomain": {
+  "unifi-native:dns:ForwardDomain": {
     "compared": [
       {
         "result": null,
@@ -1182,7 +1182,7 @@
       }
     ]
   },
-  "unifi:dns:MxRecord": {
+  "unifi-native:dns:MxRecord": {
     "compared": [
       {
         "result": null,
@@ -1337,7 +1337,7 @@
       }
     ]
   },
-  "unifi:dns:SrvRecord": {
+  "unifi-native:dns:SrvRecord": {
     "compared": [
       {
         "result": null,
@@ -1508,7 +1508,7 @@
       }
     ]
   },
-  "unifi:dns:TxtRecord": {
+  "unifi-native:dns:TxtRecord": {
     "compared": [
       {
         "result": null,
@@ -1659,7 +1659,7 @@
       }
     ]
   },
-  "unifi:firewall:Ipv4MatchingList": {
+  "unifi-native:firewall:Ipv4MatchingList": {
     "compared": [
       {
         "result": null,
@@ -1866,7 +1866,7 @@
       }
     ]
   },
-  "unifi:firewall:Ipv6MatchingList": {
+  "unifi-native:firewall:Ipv6MatchingList": {
     "compared": [
       {
         "result": null,
@@ -2073,7 +2073,7 @@
       }
     ]
   },
-  "unifi:firewall:Policy": {
+  "unifi-native:firewall:Policy": {
     "alone": [
       "connectionStateFilter",
       "description",
@@ -2551,7 +2551,7 @@
       }
     ]
   },
-  "unifi:firewall:PortMatchingList": {
+  "unifi-native:firewall:PortMatchingList": {
     "compared": [
       {
         "result": null,
@@ -2758,7 +2758,7 @@
       }
     ]
   },
-  "unifi:firewall:Zone": {
+  "unifi-native:firewall:Zone": {
     "compared": [
       {
         "result": null,
@@ -2932,7 +2932,7 @@
       }
     ]
   },
-  "unifi:network:GatewayNetwork": {
+  "unifi-native:network:GatewayNetwork": {
     "compared": [
       {
         "result": null,
@@ -3160,7 +3160,7 @@
       }
     ]
   },
-  "unifi:network:SwitchNetwork": {
+  "unifi-native:network:SwitchNetwork": {
     "compared": [
       {
         "result": null,
@@ -3376,7 +3376,7 @@
       }
     ]
   },
-  "unifi:network:UnmanagedNetwork": {
+  "unifi-native:network:UnmanagedNetwork": {
     "compared": [
       {
         "result": null,
@@ -3552,7 +3552,7 @@
       }
     ]
   },
-  "unifi:wifi:IotOptimizedBroadcast": {
+  "unifi-native:wifi:IotOptimizedBroadcast": {
     "alone": [
       "mdnsProxyConfiguration",
       "multicastFilteringPolicy"
@@ -4060,7 +4060,7 @@
       }
     ]
   },
-  "unifi:wifi:StandardBroadcast": {
+  "unifi-native:wifi:StandardBroadcast": {
     "alone": [
       "mdnsProxyConfiguration",
       "multicastFilteringPolicy"

@@ -26,140 +26,140 @@ server: "UniFi OS Server 5.1.15 (Network 10.4.57), fresh headless setup: one sit
 
 resources:
   # acl
-  unifi:acl:Ipv4Rule: {class: crud, suite: acl-ipv4-rule}
-  unifi:acl:MacRule: {class: crud, suite: acl-mac-rule}
-  unifi:acl:RuleOrdering: {class: singleton, suite: acl-rule-ordering}
+  unifi-native:acl:Ipv4Rule: {class: crud, suite: acl-ipv4-rule}
+  unifi-native:acl:MacRule: {class: crud, suite: acl-mac-rule}
+  unifi-native:acl:RuleOrdering: {class: singleton, suite: acl-rule-ordering}
   # client
-  unifi:client:MemberGroup: {class: crud, suite: client-member-group}
+  unifi-native:client:MemberGroup: {class: crud, suite: client-member-group}
   # device: a fresh controller holds no adopted device and cannot adopt one,
   # so only the refusal is live; the take-over, a rename and the release are
   # frozen in Tier 1 (docs/design/device-take-over.md §7)
-  unifi:device:Device: {class: takeOver, suite: device-take-over}
+  unifi-native:device:Device: {class: takeOver, suite: device-take-over}
   # dns
-  unifi:dns:ARecord: {class: crud, suite: dns-a-record}
-  unifi:dns:AaaaRecord: {class: crud, suite: dns-aaaa-record}
-  unifi:dns:CnameRecord: {class: crud, suite: dns-cname-record}
-  unifi:dns:ForwardDomain: {class: crud, suite: dns-forward-domain}
-  unifi:dns:MxRecord: {class: crud, suite: dns-mx-record}
-  unifi:dns:SrvRecord: {class: crud, suite: dns-srv-record}
-  unifi:dns:TxtRecord: {class: crud, suite: dns-txt-record}
+  unifi-native:dns:ARecord: {class: crud, suite: dns-a-record}
+  unifi-native:dns:AaaaRecord: {class: crud, suite: dns-aaaa-record}
+  unifi-native:dns:CnameRecord: {class: crud, suite: dns-cname-record}
+  unifi-native:dns:ForwardDomain: {class: crud, suite: dns-forward-domain}
+  unifi-native:dns:MxRecord: {class: crud, suite: dns-mx-record}
+  unifi-native:dns:SrvRecord: {class: crud, suite: dns-srv-record}
+  unifi-native:dns:TxtRecord: {class: crud, suite: dns-txt-record}
   # firewall
-  unifi:firewall:AppBlock: {class: crud, suite: firewall-app-block}
-  unifi:firewall:Ipv4MatchingList: {class: crud, suite: firewall-ipv4-matching-list}
-  unifi:firewall:Ipv6MatchingList: {class: crud, suite: firewall-ipv6-matching-list}
-  unifi:firewall:PortMatchingList: {class: crud, suite: firewall-port-matching-list}
-  unifi:firewall:Policy:
+  unifi-native:firewall:AppBlock: {class: crud, suite: firewall-app-block}
+  unifi-native:firewall:Ipv4MatchingList: {class: crud, suite: firewall-ipv4-matching-list}
+  unifi-native:firewall:Ipv6MatchingList: {class: crud, suite: firewall-ipv6-matching-list}
+  unifi-native:firewall:PortMatchingList: {class: crud, suite: firewall-port-matching-list}
+  unifi-native:firewall:Policy:
     class: blocked
     reason: "Network 10.4.57 refuses it: GET and POST /firewall/policies answer 400 api.firewall.zone-based-firewall-not-configured (\"Zone Based Firewall is not configured\") on a controller without a gateway"
-  unifi:firewall:Zone:
+  unifi-native:firewall:Zone:
     class: blocked
     reason: "Network 10.4.57 refuses it: GET and POST /firewall/zones answer 400 api.firewall.zone-based-firewall-not-configured on a controller without a gateway"
   # network
-  unifi:network:GatewayNetwork:
+  unifi-native:network:GatewayNetwork:
     class: blocked
     reason: "needs a gateway: POST /networks (management GATEWAY) answers 400 api.network.validation.gateway-not-found-on-site (\"No gateway found on the site for gateway-managed network\"); the system-defined Default network can be read (getGatewayNetwork) but not created or deleted"
-  unifi:network:SwitchNetwork:
+  unifi-native:network:SwitchNetwork:
     class: blocked
     reason: "needs an adopted L3 switch (deviceId): the devices list is empty and POST /networks (management SWITCH) answers 400 api.request.invalid-reference (\"Device with id=... does not exist\")"
-  unifi:network:UnmanagedNetwork: {class: crud, suite: network-unmanaged-network}
+  unifi-native:network:UnmanagedNetwork: {class: crud, suite: network-unmanaged-network}
   # qos
-  unifi:qos:BandwidthProfile: {class: crud, suite: qos-bandwidth-profile}
-  unifi:qos:Rule: {class: crud, suite: qos-rule}
+  unifi-native:qos:BandwidthProfile: {class: crud, suite: qos-bandwidth-profile}
+  unifi-native:qos:Rule: {class: crud, suite: qos-rule}
   # system
-  unifi:system:NtpSettings: {class: singleton, suite: system-ntp-settings}
+  unifi-native:system:NtpSettings: {class: singleton, suite: system-ntp-settings}
   # wifi
-  unifi:wifi:ApGroup: {class: crud, suite: wifi-ap-group}
-  unifi:wifi:IotOptimizedBroadcast: {class: crud, suite: wifi-iot-optimized-broadcast}
-  unifi:wifi:StandardBroadcast: {class: crud, suite: wifi-standard-broadcast}
+  unifi-native:wifi:ApGroup: {class: crud, suite: wifi-ap-group}
+  unifi-native:wifi:IotOptimizedBroadcast: {class: crud, suite: wifi-iot-optimized-broadcast}
+  unifi-native:wifi:StandardBroadcast: {class: crud, suite: wifi-standard-broadcast}
 
 functions:
   # acl (fixtures: rules created through the provider)
-  unifi:acl:getIpv4Rule: {class: read, checks: [get, not-found], suite: acl-read}
-  unifi:acl:getMacRule: {class: read, checks: [get, not-found], suite: acl-read}
-  unifi:acl:listRules: {class: read, checks: [list], suite: acl-read}
+  unifi-native:acl:getIpv4Rule: {class: read, checks: [get, not-found], suite: acl-read}
+  unifi-native:acl:getMacRule: {class: read, checks: [get, not-found], suite: acl-read}
+  unifi-native:acl:listRules: {class: read, checks: [list], suite: acl-read}
   # acl: the site's rule ordering, read by the site's name and id
-  unifi:acl:getRuleOrdering: {class: read, checks: [get, not-found], suite: acl-read}
+  unifi-native:acl:getRuleOrdering: {class: read, checks: [get, not-found], suite: acl-read}
   # client: no client can connect to a device-less controller (the clients
   # list is empty), so the per-type client reads are checked not-found only.
-  unifi:client:getTeleportClient: {class: read, checks: [not-found], limit: "no client can connect: the clients list is empty on a device-less controller", suite: client-read}
-  unifi:client:getVpnClient: {class: read, checks: [not-found], limit: "no client can connect: the clients list is empty on a device-less controller", suite: client-read}
-  unifi:client:getWiredClient: {class: read, checks: [not-found], limit: "no client can connect: the clients list is empty on a device-less controller", suite: client-read}
-  unifi:client:getWirelessClient: {class: read, checks: [not-found], limit: "no client can connect: the clients list is empty on a device-less controller", suite: client-read}
-  unifi:client:listClients: {class: read, checks: [empty], limit: "no client can connect: the clients list is empty on a device-less controller", suite: client-read}
+  unifi-native:client:getTeleportClient: {class: read, checks: [not-found], limit: "no client can connect: the clients list is empty on a device-less controller", suite: client-read}
+  unifi-native:client:getVpnClient: {class: read, checks: [not-found], limit: "no client can connect: the clients list is empty on a device-less controller", suite: client-read}
+  unifi-native:client:getWiredClient: {class: read, checks: [not-found], limit: "no client can connect: the clients list is empty on a device-less controller", suite: client-read}
+  unifi-native:client:getWirelessClient: {class: read, checks: [not-found], limit: "no client can connect: the clients list is empty on a device-less controller", suite: client-read}
+  unifi-native:client:listClients: {class: read, checks: [empty], limit: "no client can connect: the clients list is empty on a device-less controller", suite: client-read}
   # client: vouchers (fixture: POST /hotspot/vouchers answers 201; the list holds it)
-  unifi:client:getVoucher: {class: read, checks: [get, not-found], suite: client-read}
-  unifi:client:listVouchers: {class: read, checks: [list], suite: client-read}
+  unifi-native:client:getVoucher: {class: read, checks: [get, not-found], suite: client-read}
+  unifi-native:client:listVouchers: {class: read, checks: [list], suite: client-read}
   # client: the members group (fixture: a group made through the provider)
-  unifi:client:getMemberGroup: {class: read, checks: [get, not-found], suite: client-read}
+  unifi-native:client:getMemberGroup: {class: read, checks: [get, not-found], suite: client-read}
   # device: nothing can be adopted (measured: devices, pending devices, lags,
   # MC-LAG domains, switch stacks and device tags all list empty)
-  unifi:device:getDevice: {class: read, checks: [not-found], limit: "no device can be adopted: the devices list is empty", suite: device-read}
-  unifi:device:getLocalLag: {class: read, checks: [not-found], limit: "no device can be adopted: the lags list is empty", suite: device-read}
-  unifi:device:getMcLag: {class: read, checks: [not-found], limit: "no device can be adopted: the lags list is empty", suite: device-read}
-  unifi:device:getMcLagDomain: {class: read, checks: [not-found], limit: "no device can be adopted: the MC-LAG domains list is empty", suite: device-read}
-  unifi:device:getSwitchStack: {class: read, checks: [not-found], limit: "no device can be adopted: the switch stacks list is empty", suite: device-read}
-  unifi:device:getSwitchStackLag: {class: read, checks: [not-found], limit: "no device can be adopted: the lags list is empty", suite: device-read}
-  unifi:device:listDevices: {class: read, checks: [empty], limit: "no device can be adopted: the devices list is empty", suite: device-read}
-  unifi:device:listLags: {class: read, checks: [empty], limit: "no device can be adopted", suite: device-read}
-  unifi:device:listMcLagDomains: {class: read, checks: [empty], limit: "no device can be adopted", suite: device-read}
-  unifi:device:listPendingDevices: {class: read, checks: [empty], limit: "no device is waiting for adoption", suite: device-read}
-  unifi:device:listSwitchStacks: {class: read, checks: [empty], limit: "no device can be adopted", suite: device-read}
-  unifi:device:listTags: {class: read, checks: [empty], limit: "device tags need devices; the list is empty", suite: device-read}
+  unifi-native:device:getDevice: {class: read, checks: [not-found], limit: "no device can be adopted: the devices list is empty", suite: device-read}
+  unifi-native:device:getLocalLag: {class: read, checks: [not-found], limit: "no device can be adopted: the lags list is empty", suite: device-read}
+  unifi-native:device:getMcLag: {class: read, checks: [not-found], limit: "no device can be adopted: the lags list is empty", suite: device-read}
+  unifi-native:device:getMcLagDomain: {class: read, checks: [not-found], limit: "no device can be adopted: the MC-LAG domains list is empty", suite: device-read}
+  unifi-native:device:getSwitchStack: {class: read, checks: [not-found], limit: "no device can be adopted: the switch stacks list is empty", suite: device-read}
+  unifi-native:device:getSwitchStackLag: {class: read, checks: [not-found], limit: "no device can be adopted: the lags list is empty", suite: device-read}
+  unifi-native:device:listDevices: {class: read, checks: [empty], limit: "no device can be adopted: the devices list is empty", suite: device-read}
+  unifi-native:device:listLags: {class: read, checks: [empty], limit: "no device can be adopted", suite: device-read}
+  unifi-native:device:listMcLagDomains: {class: read, checks: [empty], limit: "no device can be adopted", suite: device-read}
+  unifi-native:device:listPendingDevices: {class: read, checks: [empty], limit: "no device is waiting for adoption", suite: device-read}
+  unifi-native:device:listSwitchStacks: {class: read, checks: [empty], limit: "no device can be adopted", suite: device-read}
+  unifi-native:device:listTags: {class: read, checks: [empty], limit: "device tags need devices; the list is empty", suite: device-read}
   # dns (fixtures: records created through the provider)
-  unifi:dns:getARecord: {class: read, checks: [get, not-found], suite: dns-read}
-  unifi:dns:getAaaaRecord: {class: read, checks: [get, not-found], suite: dns-read}
-  unifi:dns:getCnameRecord: {class: read, checks: [get, not-found], suite: dns-read}
-  unifi:dns:getForwardDomain: {class: read, checks: [get, not-found], suite: dns-read}
-  unifi:dns:getMxRecord: {class: read, checks: [get, not-found], suite: dns-read}
-  unifi:dns:getSrvRecord: {class: read, checks: [get, not-found], suite: dns-read}
-  unifi:dns:getTxtRecord: {class: read, checks: [get, not-found], suite: dns-read}
-  unifi:dns:listRecords: {class: read, checks: [list], suite: dns-read}
+  unifi-native:dns:getARecord: {class: read, checks: [get, not-found], suite: dns-read}
+  unifi-native:dns:getAaaaRecord: {class: read, checks: [get, not-found], suite: dns-read}
+  unifi-native:dns:getCnameRecord: {class: read, checks: [get, not-found], suite: dns-read}
+  unifi-native:dns:getForwardDomain: {class: read, checks: [get, not-found], suite: dns-read}
+  unifi-native:dns:getMxRecord: {class: read, checks: [get, not-found], suite: dns-read}
+  unifi-native:dns:getSrvRecord: {class: read, checks: [get, not-found], suite: dns-read}
+  unifi-native:dns:getTxtRecord: {class: read, checks: [get, not-found], suite: dns-read}
+  unifi-native:dns:listRecords: {class: read, checks: [list], suite: dns-read}
   # dpi (read-only catalogues: 35 categories, 2112 applications)
-  unifi:dpi:listApplicationCategories: {class: read, checks: [list], suite: index-read}
-  unifi:dpi:listApplications: {class: read, checks: [list], suite: index-read}
+  unifi-native:dpi:listApplicationCategories: {class: read, checks: [list], suite: index-read}
+  unifi-native:dpi:listApplications: {class: read, checks: [list], suite: index-read}
   # firewall
-  unifi:firewall:getIpv4MatchingList: {class: read, checks: [get, not-found], suite: firewall-read}
-  unifi:firewall:getIpv6MatchingList: {class: read, checks: [get, not-found], suite: firewall-read}
-  unifi:firewall:getPortMatchingList: {class: read, checks: [get, not-found], suite: firewall-read}
-  unifi:firewall:listMatchingLists: {class: read, checks: [list], suite: firewall-read}
-  unifi:firewall:getAppBlock: {class: read, checks: [get, not-found], suite: firewall-read}
-  unifi:firewall:getPolicy:
+  unifi-native:firewall:getIpv4MatchingList: {class: read, checks: [get, not-found], suite: firewall-read}
+  unifi-native:firewall:getIpv6MatchingList: {class: read, checks: [get, not-found], suite: firewall-read}
+  unifi-native:firewall:getPortMatchingList: {class: read, checks: [get, not-found], suite: firewall-read}
+  unifi-native:firewall:listMatchingLists: {class: read, checks: [list], suite: firewall-read}
+  unifi-native:firewall:getAppBlock: {class: read, checks: [get, not-found], suite: firewall-read}
+  unifi-native:firewall:getPolicy:
     class: blocked
     reason: "Network 10.4.57 refuses the firewall policy API without a gateway: 400 api.firewall.zone-based-firewall-not-configured"
-  unifi:firewall:getZone:
+  unifi-native:firewall:getZone:
     class: blocked
     reason: "Network 10.4.57 refuses the firewall zone API without a gateway: 400 api.firewall.zone-based-firewall-not-configured"
-  unifi:firewall:listPolicies:
+  unifi-native:firewall:listPolicies:
     class: blocked
     reason: "GET /firewall/policies answers 400 api.firewall.zone-based-firewall-not-configured on a controller without a gateway"
-  unifi:firewall:listZones:
+  unifi-native:firewall:listZones:
     class: blocked
     reason: "GET /firewall/zones answers 400 api.firewall.zone-based-firewall-not-configured on a controller without a gateway"
   # index (site-less)
-  unifi:index:getApplicationInfo: {class: read, checks: [get], suite: index-read}
-  unifi:index:listCountries: {class: read, checks: [list], suite: index-read}
-  unifi:index:listSites: {class: read, checks: [list], suite: index-read}
+  unifi-native:index:getApplicationInfo: {class: read, checks: [get], suite: index-read}
+  unifi-native:index:listCountries: {class: read, checks: [list], suite: index-read}
+  unifi-native:index:listSites: {class: read, checks: [list], suite: index-read}
   # network
-  unifi:network:getGatewayNetwork: {class: read, checks: [get, not-found], limit: "get reads the system-defined Default network (no gateway network can be created)", suite: network-read}
-  unifi:network:getSwitchNetwork: {class: read, checks: [not-found], limit: "no switch network can be created (needs an adopted L3 switch)", suite: network-read}
-  unifi:network:getUnmanagedNetwork: {class: read, checks: [get, not-found], suite: network-read}
-  unifi:network:listNetworks: {class: read, checks: [list], suite: network-read}
-  unifi:network:listWans: {class: read, checks: [empty], limit: "no gateway: the WANs list is empty", suite: network-read}
+  unifi-native:network:getGatewayNetwork: {class: read, checks: [get, not-found], limit: "get reads the system-defined Default network (no gateway network can be created)", suite: network-read}
+  unifi-native:network:getSwitchNetwork: {class: read, checks: [not-found], limit: "no switch network can be created (needs an adopted L3 switch)", suite: network-read}
+  unifi-native:network:getUnmanagedNetwork: {class: read, checks: [get, not-found], suite: network-read}
+  unifi-native:network:listNetworks: {class: read, checks: [list], suite: network-read}
+  unifi-native:network:listWans: {class: read, checks: [empty], limit: "no gateway: the WANs list is empty", suite: network-read}
   # qos (fixtures: a rule and a bandwidth profile made through the provider)
-  unifi:qos:getBandwidthProfile: {class: read, checks: [get, not-found], suite: qos-read}
-  unifi:qos:getRule: {class: read, checks: [get, not-found], suite: qos-read}
+  unifi-native:qos:getBandwidthProfile: {class: read, checks: [get, not-found], suite: qos-read}
+  unifi-native:qos:getRule: {class: read, checks: [get, not-found], suite: qos-read}
   # system (two radius profiles exist: Default and UID; the NTP settings are
   # read by the site's name and id)
-  unifi:system:getNtpSettings: {class: read, checks: [get, not-found], suite: system-read}
-  unifi:system:listRadiusProfiles: {class: read, checks: [list], suite: system-read}
+  unifi-native:system:getNtpSettings: {class: read, checks: [get, not-found], suite: system-read}
+  unifi-native:system:listRadiusProfiles: {class: read, checks: [list], suite: system-read}
   # vpn (no gateway: both lists are empty)
-  unifi:vpn:listServers: {class: read, checks: [empty], limit: "no gateway: the VPN servers list is empty", suite: system-read}
-  unifi:vpn:listSiteToSiteTunnels: {class: read, checks: [empty], limit: "no gateway: the site-to-site tunnels list is empty", suite: system-read}
+  unifi-native:vpn:listServers: {class: read, checks: [empty], limit: "no gateway: the VPN servers list is empty", suite: system-read}
+  unifi-native:vpn:listSiteToSiteTunnels: {class: read, checks: [empty], limit: "no gateway: the site-to-site tunnels list is empty", suite: system-read}
   # wifi (fixtures: broadcasts and an AP group created through the provider)
-  unifi:wifi:getApGroup: {class: read, checks: [get, not-found], suite: wifi-read}
-  unifi:wifi:getIotOptimizedBroadcast: {class: read, checks: [get, not-found], suite: wifi-read}
-  unifi:wifi:getStandardBroadcast: {class: read, checks: [get, not-found], suite: wifi-read}
-  unifi:wifi:listBroadcasts: {class: read, checks: [list], suite: wifi-read}
+  unifi-native:wifi:getApGroup: {class: read, checks: [get, not-found], suite: wifi-read}
+  unifi-native:wifi:getIotOptimizedBroadcast: {class: read, checks: [get, not-found], suite: wifi-read}
+  unifi-native:wifi:getStandardBroadcast: {class: read, checks: [get, not-found], suite: wifi-read}
+  unifi-native:wifi:listBroadcasts: {class: read, checks: [list], suite: wifi-read}
 
 config:
   apiKey:

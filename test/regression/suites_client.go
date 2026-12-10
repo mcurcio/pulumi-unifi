@@ -15,7 +15,7 @@ func init() {
 		return map[string]any{"name": name(l, "-renamed"), "type": "CLIENTS", "members": []string{mac1, mac2}}
 	}
 	register(modelSuite("client-member-group", ModelKind{
-		Token: "unifi:client:MemberGroup",
+		Token: "unifi-native:client:MemberGroup",
 		// Its item path is singular, its list plural, and its id field "id".
 		Store: V2Store{Coll: "network-members-group", ListPath: "network-members-groups", IDField: "id"},
 		Create: func(l *Live) map[string]any {
@@ -46,7 +46,7 @@ func init() {
 	nmgName := func(l *Live) string { return l.Prefix + "-read-nmg" }
 	register(readSuite("client-read", ReadFixture{
 		Setup: func(l *Live) []Resource {
-			return []Resource{{Name: "nmg", Token: "unifi:client:MemberGroup",
+			return []Resource{{Name: "nmg", Token: "unifi-native:client:MemberGroup",
 				Inputs: map[string]any{"name": nmgName(l), "type": "CLIENTS", "members": []string{"02:00:5e:00:00:30"}}}}
 		},
 		Raw: func(l *Live, t testing.TB) map[string]string {
@@ -71,17 +71,17 @@ func init() {
 			}
 			return map[string]string{"voucher": made[0]}
 		},
-		Checks: append(engineGets("unifi:client:getMemberGroup", "nmg", nmgName,
+		Checks: append(engineGets("unifi-native:client:getMemberGroup", "nmg", nmgName,
 			V2Store{Coll: "network-members-group", ListPath: "network-members-groups", IDField: "id"}),
-			ReadCheck{Token: "unifi:client:getVoucher", Check: "get", Args: siteArgs(nil),
+			ReadCheck{Token: "unifi-native:client:getVoucher", Check: "get", Args: siteArgs(nil),
 				RawRefs: map[string]string{"id": "voucher"}, Wire: at("/hotspot/vouchers/%s", "voucher")},
-			missingOf("unifi:client:getVoucher", "id"),
-			listOf("unifi:client:listVouchers", "/hotspot/vouchers", "voucher"),
-			emptyOf("unifi:client:listClients", "/clients"),
-			missingOf("unifi:client:getTeleportClient", "id"),
-			missingOf("unifi:client:getVpnClient", "id"),
-			missingOf("unifi:client:getWiredClient", "id"),
-			missingOf("unifi:client:getWirelessClient", "id"),
+			missingOf("unifi-native:client:getVoucher", "id"),
+			listOf("unifi-native:client:listVouchers", "/hotspot/vouchers", "voucher"),
+			emptyOf("unifi-native:client:listClients", "/clients"),
+			missingOf("unifi-native:client:getTeleportClient", "id"),
+			missingOf("unifi-native:client:getVpnClient", "id"),
+			missingOf("unifi-native:client:getWiredClient", "id"),
+			missingOf("unifi-native:client:getWirelessClient", "id"),
 		),
 	}))
 }

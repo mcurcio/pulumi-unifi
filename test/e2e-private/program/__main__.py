@@ -13,12 +13,12 @@ from stack config so one program serves every step:
           taken)
 
 The provider config comes from the driver's stack config: the set-up
-console's edge (unifi:apiHost, unifi:allowInsecure, and the apiKey from the
+console's edge (unifi-native:apiHost, unifi-native:allowInsecure, and the apiKey from the
 environment), the one connection model of every kind.
 """
 
 import pulumi
-import pulumi_unifi as unifi
+import pulumi_unifi_native as unifi
 
 cfg = pulumi.Config()
 prefix = cfg.require("prefix")

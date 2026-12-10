@@ -9,7 +9,7 @@
       "additionalProperties": false,
       "required": ["name", "description", "versions", "siteInput", "config"],
       "properties": {
-        "name": {"type": "string", "pattern": "^[a-z]+$"},
+        "name": {"type": "string", "pattern": "^[a-z]+(-[a-z]+)*$"},
         "displayName": {"type": "string"},
         "description": {"type": "string"},
         "keywords": {"type": "array", "items": {"type": "string"}},

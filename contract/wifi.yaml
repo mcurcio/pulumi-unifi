@@ -7,7 +7,7 @@ resources:
       A group of access points that Wi-Fi broadcasts can be limited to.
 
       Import it by its id or by its natural key (`name`). A managed property removed from the program is reset to its default on the next update.
-    aliases: ['unifi:network:ApGroup']
+    aliases: ['unifi:wifi:ApGroup', 'unifi:network:ApGroup']
     siteScoped: true
     naturalKey: [name]
     getter: getApGroup
@@ -29,7 +29,7 @@ resources:
         outputOnly: true
   IotOptimizedBroadcast:
     description: An IoT-optimized WiFi network broadcast (SSID) on UniFi.
-    aliases: ['unifi:sites/v1:WifiBroadcastIotOptimized']
+    aliases: ['unifi:wifi:IotOptimizedBroadcast', 'unifi:sites/v1:WifiBroadcastIotOptimized']
     siteScoped: true
     getter: getIotOptimizedBroadcast
     fields:
@@ -70,7 +70,7 @@ resources:
       type: {type: string, const: IOT_OPTIMIZED, default: IOT_OPTIMIZED, replaceOnChange: true}
   StandardBroadcast:
     description: A standard-profile WiFi network broadcast (SSID) on UniFi.
-    aliases: ['unifi:sites/v1:WifiBroadcastStandard']
+    aliases: ['unifi:wifi:StandardBroadcast', 'unifi:sites/v1:WifiBroadcastStandard']
     siteScoped: true
     getter: getStandardBroadcast
     fields:

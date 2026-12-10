@@ -12,7 +12,7 @@ import (
 func init() {
 	name := func(l *Live, suffix string) string { return l.Prefix + "-acl" + suffix }
 	register(officialSuite("acl-ipv4-rule", OfficialKind{
-		Token: "unifi:acl:Ipv4Rule", Coll: "/acl-rules", Variant: map[string]any{"type": "IPV4"},
+		Token: "unifi-native:acl:Ipv4Rule", Coll: "/acl-rules", Variant: map[string]any{"type": "IPV4"},
 		Create: func(l *Live) map[string]any {
 			return map[string]any{"name": name(l, "4"), "enabled": true, "action": "BLOCK", "protocolFilter": []string{"TCP"}}
 		},
@@ -27,7 +27,7 @@ func init() {
 		Owned:     named,
 	}))
 	register(officialSuite("acl-mac-rule", OfficialKind{
-		Token: "unifi:acl:MacRule", Coll: "/acl-rules", Variant: map[string]any{"type": "MAC"},
+		Token: "unifi-native:acl:MacRule", Coll: "/acl-rules", Variant: map[string]any{"type": "MAC"},
 		Create: func(l *Live) map[string]any {
 			return map[string]any{"name": name(l, "mac"), "enabled": true, "action": "BLOCK", "networkIdFilter": l.DefaultNetwork()}
 		},
@@ -66,7 +66,7 @@ func init() {
 		}
 	}
 	register(singletonSuite("acl-rule-ordering", SingletonFixture{
-		Token: "unifi:acl:RuleOrdering",
+		Token: "unifi-native:acl:RuleOrdering",
 		Setup: func(l *Live, t testing.TB) {
 			r = nil
 			// The order before the fixtures; once they are deleted the site's
@@ -135,18 +135,18 @@ func init() {
 	register(readSuite("acl-read", ReadFixture{
 		Setup: func(l *Live) []Resource {
 			return []Resource{
-				{Name: "r4", Token: "unifi:acl:Ipv4Rule", Inputs: map[string]any{
+				{Name: "r4", Token: "unifi-native:acl:Ipv4Rule", Inputs: map[string]any{
 					"name": l.Prefix + "-read-acl4", "enabled": true, "action": "BLOCK", "protocolFilter": []string{"TCP"}}},
-				{Name: "rmac", Token: "unifi:acl:MacRule", Inputs: map[string]any{
+				{Name: "rmac", Token: "unifi-native:acl:MacRule", Inputs: map[string]any{
 					"name": l.Prefix + "-read-aclmac", "enabled": true, "action": "BLOCK", "networkIdFilter": l.DefaultNetwork()}},
 			}
 		},
-		Checks: append(siteGets("unifi:acl:getRuleOrdering", order),
-			getOf("unifi:acl:getIpv4Rule", "id", "r4", "/acl-rules/%s"),
-			missingOf("unifi:acl:getIpv4Rule", "id"),
-			getOf("unifi:acl:getMacRule", "id", "rmac", "/acl-rules/%s"),
-			missingOf("unifi:acl:getMacRule", "id"),
-			listOf("unifi:acl:listRules", "/acl-rules", "r4", "rmac"),
+		Checks: append(siteGets("unifi-native:acl:getRuleOrdering", order),
+			getOf("unifi-native:acl:getIpv4Rule", "id", "r4", "/acl-rules/%s"),
+			missingOf("unifi-native:acl:getIpv4Rule", "id"),
+			getOf("unifi-native:acl:getMacRule", "id", "rmac", "/acl-rules/%s"),
+			missingOf("unifi-native:acl:getMacRule", "id"),
+			listOf("unifi-native:acl:listRules", "/acl-rules", "r4", "rmac"),
 		),
 	}))
 }

@@ -35,7 +35,7 @@ func TestSurfaceCompilesFunctions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	get, list := s.FindFunction("unifi:dns:getARecord"), s.FindFunction("unifi:dns:listRecords")
+	get, list := s.FindFunction("unifi-native:dns:getARecord"), s.FindFunction("unifi-native:dns:listRecords")
 	if get == nil || list == nil || len(s.Functions) != 2 {
 		t.Fatalf("functions: %+v", s.Functions)
 	}
@@ -117,13 +117,13 @@ func TestModelPatterns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	k := s.Find("unifi:qos:BandwidthProfile")
+	k := s.Find("unifi-native:qos:BandwidthProfile")
 	for w, pat := range wire {
 		if got := k.Fields[w].Pattern; got != pat {
 			t.Errorf("%s: pattern %q, want the model's %q", w, got, pat)
 		}
 	}
-	if s, err = p.Surface(nil); err != nil || s.Find("unifi:qos:BandwidthProfile").Fields["name"].Pattern != "" {
+	if s, err = p.Surface(nil); err != nil || s.Find("unifi-native:qos:BandwidthProfile").Fields["name"].Pattern != "" {
 		t.Errorf("no model: %v", err)
 	}
 	fields["name"] = &kind.Field{Type: "string"}

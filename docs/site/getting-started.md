@@ -25,9 +25,9 @@ pip install /path/to/pulumi-unifi/sdk/python
 ## 2. Configure the provider
 
 ```bash
-pulumi config set unifi:apiHost 192.168.1.1
-pulumi config set --secret unifi:apiKey <your-api-key>
-pulumi config set unifi:allowInsecure true   # self-signed controller cert
+pulumi config set unifi-native:apiHost 192.168.1.1
+pulumi config set --secret unifi-native:apiKey <your-api-key>
+pulumi config set unifi-native:allowInsecure true   # self-signed controller cert
 ```
 
 ## 3. Write the program
@@ -36,7 +36,7 @@ Replace the contents of `__main__.py`:
 
 ```python
 import pulumi
-import pulumi_unifi as unifi
+import pulumi_unifi_native as unifi
 
 record = unifi.dns.ARecord(
     "example",

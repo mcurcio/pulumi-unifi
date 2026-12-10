@@ -113,7 +113,7 @@ func LoadManifest(path string) (*Manifest, error) {
 	return &m, nil
 }
 
-// Group is a token's module (unifi:<module>:<Name>).
+// Group is a token's module (unifi-native:<module>:<Name>).
 func Group(token string) string {
 	parts := strings.Split(token, ":")
 	if len(parts) != 3 {

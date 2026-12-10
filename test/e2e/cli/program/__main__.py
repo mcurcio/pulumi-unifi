@@ -16,7 +16,7 @@ The API key comes from the UNIFI_APIKEY environment variable only.
 """
 
 import pulumi
-import pulumi_unifi as unifi
+import pulumi_unifi_native as unifi
 
 cfg = pulumi.Config()
 prefix = cfg.require("prefix")

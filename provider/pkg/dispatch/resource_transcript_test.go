@@ -76,7 +76,7 @@ func TestResourceWireTranscripts(t *testing.T) {
 		}
 	}
 	plugin := func(cfg *pulumirpc.ConfigureRequest) pulumirpc.ResourceProviderServer {
-		d, err := NewDispatcher("unifi", "0.0.0-test", schema, surf)
+		d, err := NewDispatcher("unifi-native", "0.0.0-test", schema, surf)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -182,8 +182,8 @@ func runLifecycle(t *testing.T, k *engine.Kind, mk func(*pulumirpc.ConfigureRequ
 	srv.AddCollection(coll)
 	ctx := context.Background()
 	cfg := &pulumirpc.ConfigureRequest{SendsOldInputs: true, SendsOldInputsToDelete: true,
-		Variables: map[string]string{"unifi:config:apiKey": "transcript-key", "unifi:config:apiHost": srv.Host(),
-			"unifi:config:siteId": transcriptSite, "unifi:config:allowInsecure": "true"}}
+		Variables: map[string]string{"unifi-native:config:apiKey": "transcript-key", "unifi-native:config:apiHost": srv.Host(),
+			"unifi-native:config:siteId": transcriptSite, "unifi-native:config:allowInsecure": "true"}}
 	rp := mk(cfg)
 	if _, err := rp.Configure(ctx, cfg); err != nil {
 		t.Fatal(err)

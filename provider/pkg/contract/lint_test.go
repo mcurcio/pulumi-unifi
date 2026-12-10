@@ -32,7 +32,7 @@ func mini(t *testing.T) *Package {
 			Verbs: []string{VerbCreate, VerbRead, VerbUpdate, VerbDelete}, Variant: &Variant{Field: "type", Value: "A_RECORD"}}},
 		Functions: map[string]*FunctionBinding{"getARecord": {API: "official", Path: "/c/{id}"}},
 	}
-	return &Package{Provider: &Provider{Name: "unifi"}, Modules: map[string]*Module{"dns": m}, Bindings: map[string]*BindingModule{"dns": b}}
+	return &Package{Provider: &Provider{Name: "unifi-native"}, Modules: map[string]*Module{"dns": m}, Bindings: map[string]*BindingModule{"dns": b}}
 }
 
 func wantErr(t *testing.T, errs []string, sub string) {

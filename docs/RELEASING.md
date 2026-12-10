@@ -19,8 +19,8 @@ yet; the first release's version is an owner decision (below, *The first release
      None that asks for a release: the job ends, nothing is released.
    - **verify:** the version and tag go to the job's outputs (`version`, `tag`).
    - **prepare:** `@semantic-release/exec` runs `.github/release-build.sh <version>`: the plugin for linux,
-     darwin and windows on amd64 and arm64 (`pulumi-resource-unifi-v<V>-<os>-<arch>.tar.gz`, the
-     binary at the archive's root) plus `pulumi-resource-unifi-v<V>-checksums.txt` (`make dist`),
+     darwin and windows on amd64 and arm64 (`pulumi-resource-unifi-native-v<V>-<os>-<arch>.tar.gz`, the
+     binary at the archive's root) plus `pulumi-resource-unifi-native-v<V>-checksums.txt` (`make dist`),
      the SDK's sdist and wheel (`make sdk-dist`), and the clean offline install proof
      (`make release-verify`, below). The version is handed to the build (the linker's `-X`,
      `gen-sdk --version`) and never written into a tracked file; the script fails if the build
@@ -33,7 +33,7 @@ yet; the first release's version is an owner decision (below, *The first release
      `gh attestation verify <file> -R mcurcio/pulumi-unifi`).
 3. The jobs after it read the release job's outputs (empty: nothing released, they are skipped):
    - `pypi` downloads the release's sdist and wheel, verifies their attestations, and uploads them
-     to PyPI as `pulumi-unifi` (trusted publishing from the environment `pypi`, no reviewer). The
+     to PyPI as `pulumi-unifi-native` (trusted publishing from the environment `pypi`, no reviewer). The
      GitHub Release is already published, so the SDK never names a plugin `pulumi up` cannot
      download.
    - `docs` calls `docs.yml` with the tag: the version's docs are published and `latest` moves
@@ -93,7 +93,7 @@ and spec as for `make build`) does the same for `VERSION` (default `0.0.0`). The
 (`make release-verify`, `test/release/verify.sh`) checks each archive's name, checksum and binary
 format, that the wheel's `pulumi-plugin.json` names the plugin, the version and the schema's
 `pluginDownloadURL`, and then, in a clean container with only the Pulumi CLI on a Docker network
-with no route out, runs `pulumi plugin install resource unifi <version> --server
+with no route out, runs `pulumi plugin install resource unifi-native <version> --server
 github://api.github.com/mcurcio/pulumi-unifi` against a stand-in for GitHub's releases API
 (`test/release/fakegh`) serving `build/release/plugin/`, then runs the installed plugin (it serves
 its schema). What it cannot prove before a real release is that GitHub itself serves the assets.
@@ -123,13 +123,16 @@ a failed `pypi` or `docs` job finds the version in the release job's outputs.
 ## Owner setup (one time)
 
 1. **PyPI trusted publisher.** PyPI matches the workflow file that asks for the OIDC token, and
-   that is now `ci.yml`. On pypi.org (the account that owns or will own `pulumi-unifi`): Your
-   account → Publishing (or the project's Settings → Publishing once it exists). Change the
-   existing publisher, or add one (a *pending publisher* while the project does not exist):
-   - PyPI project name: `pulumi-unifi`
+   that is `ci.yml`. A publisher belongs to one project: the one for `pulumi-unifi`, the
+   distribution's name before the package was renamed, does not cover `pulumi-unifi-native`. Add
+   one **before** merging the first release under the new name: the `pypi` job runs after the
+   GitHub Release is published, so without it the release is out and its SDK is not on PyPI (then
+   add the publisher and rerun the failed `pypi` job). On pypi.org: Your account → Publishing →
+   add a *pending publisher* (GitHub), the form for a project that does not exist yet:
+   - PyPI project name: `pulumi-unifi-native`
    - Owner: `mcurcio`
    - Repository name: `pulumi-unifi`
-   - Workflow name: **`ci.yml`** (was `release.yml`, which is gone)
+   - Workflow name: `ci.yml`
    - Environment name: `pypi`
 
    The first successful publish creates the project. Enable two-factor authentication on the

@@ -38,10 +38,10 @@ live_sandbox() {
 # live_uos_image sets E2E_IMAGE to the image inside the pinned installer
 # (uos/pin.env), tagged uosserver:uos-<version>-<sha12>. On first use the
 # installer's image.tar is streamed straight into `docker load`
-# (`pulumi-gen-unifi uos-image`, installer SHA-256 checked), so Docker's copy is
+# (`pulumi-gen-unifi-native uos-image`, installer SHA-256 checked), so Docker's copy is
 # the only one: no image.tar is kept. The same installer feeds the private-API
 # model, so the model and the controller are one version. Needs
-# $LIVE_ROOT/bin/pulumi-gen-unifi (make build) for a first load.
+# $LIVE_ROOT/bin/pulumi-gen-unifi-native (make build) for a first load.
 live_uos_image() {
   if [ -n "${E2E_IMAGE:-}" ]; then
     live_log "image: $E2E_IMAGE (E2E_IMAGE override)"; return 0
@@ -58,7 +58,7 @@ live_uos_image() {
   # pipefail: a refused installer (wrong SHA-256) must fail the load, not
   # hand docker a truncated stream.
   # (Not `tee /dev/stderr`: reopening stderr truncates a redirected log.)
-  out=$(set -o pipefail; "$LIVE_ROOT/bin/pulumi-gen-unifi" uos-image -installer "$installer" \
+  out=$(set -o pipefail; "$LIVE_ROOT/bin/pulumi-gen-unifi-native" uos-image -installer "$installer" \
     -pin "$LIVE_ROOT/uos/pin.env" | docker load) || return 1
   echo "$out"
   loaded=$(printf '%s\n' "$out" | sed -n 's/^Loaded image: //p; s/^Loaded image ID: //p' | tail -n1)

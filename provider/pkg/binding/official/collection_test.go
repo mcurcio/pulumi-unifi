@@ -14,7 +14,7 @@ import (
 
 const collSite = "5f8a0c3e-0000-4000-8000-00000000a001"
 
-var thing = &engine.Kind{Token: "unifi:fake:Thing", API: engine.APIOfficial, Collection: "/v1/sites/{siteId}/things",
+var thing = &engine.Kind{Token: "unifi-native:fake:Thing", API: engine.APIOfficial, Collection: "/v1/sites/{siteId}/things",
 	ItemPath: "/v1/sites/{siteId}/things/{thingId}", IDField: "id", ItemGet: true, ListGet: true, Replace: true}
 
 // TestCollectionCRUD: a collection is listed whole, in pages of 200 from

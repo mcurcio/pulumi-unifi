@@ -4,7 +4,7 @@ module: dns
 resources:
   ARecord:
     description: An A DNS record (maps a domain to an IPv4 address).
-    aliases: ['unifi:sites/v1:DnsARecord']
+    aliases: ['unifi:dns:ARecord', 'unifi:sites/v1:DnsARecord']
     siteScoped: true
     getter: getARecord
     fields:
@@ -16,7 +16,7 @@ resources:
       type: {type: string, const: A_RECORD, default: A_RECORD, replaceOnChange: true}
   AaaaRecord:
     description: An AAAA DNS record (maps a domain to an IPv6 address).
-    aliases: ['unifi:sites/v1:DnsAaaaRecord']
+    aliases: ['unifi:dns:AaaaRecord', 'unifi:sites/v1:DnsAaaaRecord']
     siteScoped: true
     getter: getAaaaRecord
     fields:
@@ -28,7 +28,7 @@ resources:
       type: {type: string, const: AAAA_RECORD, default: AAAA_RECORD, replaceOnChange: true}
   CnameRecord:
     description: A CNAME DNS record (aliases one domain to another).
-    aliases: ['unifi:sites/v1:DnsCnameRecord']
+    aliases: ['unifi:dns:CnameRecord', 'unifi:sites/v1:DnsCnameRecord']
     siteScoped: true
     getter: getCnameRecord
     fields:
@@ -40,7 +40,7 @@ resources:
       type: {type: string, const: CNAME_RECORD, default: CNAME_RECORD, replaceOnChange: true}
   ForwardDomain:
     description: A DNS forward domain (forwards a domain to an upstream resolver).
-    aliases: ['unifi:sites/v1:DnsForwardDomain']
+    aliases: ['unifi:dns:ForwardDomain', 'unifi:sites/v1:DnsForwardDomain']
     siteScoped: true
     getter: getForwardDomain
     fields:
@@ -51,7 +51,7 @@ resources:
       type: {type: string, const: FORWARD_DOMAIN, default: FORWARD_DOMAIN, replaceOnChange: true}
   MxRecord:
     description: An MX DNS record (mail exchanger).
-    aliases: ['unifi:sites/v1:DnsMxRecord']
+    aliases: ['unifi:dns:MxRecord', 'unifi:sites/v1:DnsMxRecord']
     siteScoped: true
     getter: getMxRecord
     fields:
@@ -63,7 +63,7 @@ resources:
       type: {type: string, const: MX_RECORD, default: MX_RECORD, replaceOnChange: true}
   SrvRecord:
     description: An SRV DNS record (service location).
-    aliases: ['unifi:sites/v1:DnsSrvRecord']
+    aliases: ['unifi:dns:SrvRecord', 'unifi:sites/v1:DnsSrvRecord']
     siteScoped: true
     getter: getSrvRecord
     fields:
@@ -79,7 +79,7 @@ resources:
       type: {type: string, const: SRV_RECORD, default: SRV_RECORD, replaceOnChange: true}
   TxtRecord:
     description: A TXT DNS record (free-form text).
-    aliases: ['unifi:sites/v1:DnsTxtRecord']
+    aliases: ['unifi:dns:TxtRecord', 'unifi:sites/v1:DnsTxtRecord']
     siteScoped: true
     getter: getTxtRecord
     fields:

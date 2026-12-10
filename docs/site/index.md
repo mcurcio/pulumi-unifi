@@ -4,6 +4,9 @@ A **code-generated, native [Pulumi](https://www.pulumi.com/) provider** for
 **UniFi Network**: networks, Wi-Fi, firewall, ACLs, DNS, QoS and more, as one
 API, authenticated with a console API key.
 
+The Pulumi package is named **`unifi-native`** (as `aws-native` is beside `aws`), so it can run in the
+same stack as a bridged provider named `unifi`. The repository keeps its name, `pulumi-unifi`.
+
 !!! warning "Pre-release"
     This provider is **pre-release / unreleased**. There is no tagged release,
     published plugin asset, or PyPI package yet. Interfaces, tokens, and config

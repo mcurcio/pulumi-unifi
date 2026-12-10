@@ -7,7 +7,7 @@ resources:
       A named group of clients (by MAC address) that firewall and traffic rules can target.
 
       Import it by its id or by its natural key (`name`). A managed property removed from the program is reset to its default on the next update.
-    aliases: ['unifi:network:NetworkMembersGroup']
+    aliases: ['unifi:client:MemberGroup', 'unifi:network:NetworkMembersGroup']
     siteScoped: true
     naturalKey: [name]
     getter: getMemberGroup

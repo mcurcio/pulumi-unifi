@@ -73,8 +73,8 @@ func runTakeOver(t *testing.T, k *engine.Kind, network string, mk func(*pulumirp
 
 	ctx := context.Background()
 	cfg := &pulumirpc.ConfigureRequest{SendsOldInputs: true, SendsOldInputsToDelete: true,
-		Variables: map[string]string{"unifi:config:apiKey": "transcript-key", "unifi:config:apiHost": srv.Host(),
-			"unifi:config:siteId": transcriptSite, "unifi:config:allowInsecure": "true"}}
+		Variables: map[string]string{"unifi-native:config:apiKey": "transcript-key", "unifi-native:config:apiHost": srv.Host(),
+			"unifi-native:config:siteId": transcriptSite, "unifi-native:config:allowInsecure": "true"}}
 	rp := mk(cfg)
 	if _, err := rp.Configure(ctx, cfg); err != nil {
 		t.Fatal(err)

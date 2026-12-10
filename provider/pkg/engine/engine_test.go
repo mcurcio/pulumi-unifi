@@ -418,7 +418,7 @@ func TestImportByNaturalKey(t *testing.T) {
 	if _, err := e.Read(ctx, k, "nope", nil, true); err == nil || !strings.Contains(err.Error(), "candidates: alpha, dup, dup") {
 		t.Errorf("zero matches: %v", err)
 	}
-	if _, err := e.Read(ctx, k, "dup", nil, true); err == nil || !strings.Contains(err.Error(), "2 unifi:fake:Thing objects") {
+	if _, err := e.Read(ctx, k, "dup", nil, true); err == nil || !strings.Contains(err.Error(), "2 unifi-native:fake:Thing objects") {
 		t.Errorf("two matches: %v", err)
 	}
 	if _, err := e.Read(ctx, k, "official:"+a, nil, true); err != nil {

@@ -46,8 +46,8 @@ const e2ePlaceholderSiteID = "default"
 // DnsARecord resource is the simplest discriminated write variant — no foreign
 // keys, a self-contained body — so it round-trips on an empty site.
 const (
-	e2eReadDataSource = "unifi:index:listCountries"
-	e2eDnsRecordTok   = "unifi:dns:ARecord"
+	e2eReadDataSource = "unifi-native:index:listCountries"
+	e2eDnsRecordTok   = "unifi-native:dns:ARecord"
 )
 
 // newE2EProvider builds the real provider and Configures it against the live
@@ -82,10 +82,10 @@ func newConfiguredProvider(t *testing.T, siteID string) (pulumirpc.ResourceProvi
 	// CRUD round-trip, so it trusts the cert via the product flag like Tier-1.
 	if _, err := rp.Configure(ctx, &pulumirpc.ConfigureRequest{
 		Variables: map[string]string{
-			"unifi:config:apiKey":        apiKey,
-			"unifi:config:apiHost":       addr,
-			"unifi:config:siteId":        siteID,
-			"unifi:config:allowInsecure": "true",
+			"unifi-native:config:apiKey":        apiKey,
+			"unifi-native:config:apiHost":       addr,
+			"unifi-native:config:siteId":        siteID,
+			"unifi-native:config:allowInsecure": "true",
 		},
 	}); err != nil {
 		t.Fatalf("Configure: %v", err)
@@ -101,7 +101,7 @@ func newConfiguredProvider(t *testing.T, siteID string) (pulumirpc.ResourceProvi
 func discoverSiteID(t *testing.T, rp pulumirpc.ResourceProviderServer, ctx context.Context) string {
 	t.Helper()
 	resp, err := rp.Invoke(ctx, &pulumirpc.InvokeRequest{
-		Tok:  "unifi:index:listSites",
+		Tok:  "unifi-native:index:listSites",
 		Args: mustMarshalE2E(t, resource.PropertyMap{}),
 	})
 	if err != nil {

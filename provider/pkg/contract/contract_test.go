@@ -200,17 +200,17 @@ func TestContractFunctionDescriptionsNameTheirDomain(t *testing.T) {
 		t.Fatal(err)
 	}
 	for tok, want := range map[string]string{
-		"unifi:qos:getRule":               "Reads one QoS rule.",
-		"unifi:dns:listRecords":           "Lists the DNS records.",
-		"unifi:acl:getIpv4Rule":           "Reads one ACL IPv4 rule.",
-		"unifi:wifi:listBroadcasts":       "Lists the Wi-Fi broadcasts.",
-		"unifi:firewall:getZone":          "Reads one firewall zone.",
-		"unifi:client:getVpnClient":       "Reads one VPN client.",
-		"unifi:device:listDevices":        "Lists the devices.",
-		"unifi:network:getSwitchNetwork":  "Reads one switch network.",
-		"unifi:index:listSites":           "Lists the sites.",
-		"unifi:system:listRadiusProfiles": "Lists the RADIUS profiles.",
-		"unifi:index:getApplicationInfo":  "Reads the application info.",
+		"unifi-native:qos:getRule":               "Reads one QoS rule.",
+		"unifi-native:dns:listRecords":           "Lists the DNS records.",
+		"unifi-native:acl:getIpv4Rule":           "Reads one ACL IPv4 rule.",
+		"unifi-native:wifi:listBroadcasts":       "Lists the Wi-Fi broadcasts.",
+		"unifi-native:firewall:getZone":          "Reads one firewall zone.",
+		"unifi-native:client:getVpnClient":       "Reads one VPN client.",
+		"unifi-native:device:listDevices":        "Lists the devices.",
+		"unifi-native:network:getSwitchNetwork":  "Reads one switch network.",
+		"unifi-native:index:listSites":           "Lists the sites.",
+		"unifi-native:system:listRadiusProfiles": "Lists the RADIUS profiles.",
+		"unifi-native:index:getApplicationInfo":  "Reads the application info.",
 	} {
 		if got := pkg.Functions[tok].Description; got != want {
 			t.Errorf("%s: %q, want %q", tok, got, want)

@@ -13,7 +13,7 @@ import (
 // generated schema.json and surface.json), not yet configured.
 func newPlugin(t *testing.T) pulumirpc.ResourceProviderServer {
 	t.Helper()
-	d, err := New("unifi", "0.0.0-test", readArtifact(t, "schema.json"), readArtifact(t, "surface.json"))
+	d, err := New("unifi-native", "0.0.0-test", readArtifact(t, "schema.json"), readArtifact(t, "surface.json"))
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}

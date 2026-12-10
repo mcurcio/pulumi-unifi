@@ -84,7 +84,7 @@ func TestVariantListAndKeyLookupKeepOnlyThePinnedValue(t *testing.T) {
 		t.Error("import of a missing key must fail")
 	}
 	srv.Put("rules", map[string]any{"name": "v4only", "action": "ALLOW", "kind": "L2", "slot": 1})
-	if _, err := e.Read(ctx, k, "v4only", nil, true); err == nil || !strings.Contains(err.Error(), "no unifi:fake:Rule6 has") {
+	if _, err := e.Read(ctx, k, "v4only", nil, true); err == nil || !strings.Contains(err.Error(), "no unifi-native:fake:Rule6 has") {
 		t.Errorf("a rule of another variant is not importable here: %v", err)
 	}
 }
@@ -104,7 +104,7 @@ func TestVariantChangedOutOfBandIsLoudNeverGone(t *testing.T) {
 	srv.Put("rules", o)
 
 	r, err := e.Read(ctx, k, id, in, false)
-	if r != nil || err == nil || !strings.Contains(err.Error(), "this object is now a unifi:fake:RuleV4 or unifi:fake:RuleL2") {
+	if r != nil || err == nil || !strings.Contains(err.Error(), "this object is now a unifi-native:fake:RuleV4 or unifi-native:fake:RuleL2") {
 		t.Fatalf("read of a changed variant: %v %v; want a loud error naming the official tokens", r, err)
 	}
 	if _, err := e.Update(ctx, k, id, in, pm(map[string]any{"name": "flip", "action": "ALLOW"})); err == nil {

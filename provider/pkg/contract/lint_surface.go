@@ -106,7 +106,7 @@ func LintPublicSurface(pkg pschema.PackageSpec) []Violation {
 	}
 	token := func(tok string, fn bool) {
 		parts := strings.Split(tok, ":")
-		if len(parts) != 3 || parts[0] != packageName || !modules[parts[1]] {
+		if len(parts) != 3 || parts[0] != pkg.Name || !modules[parts[1]] {
 			add(RuleGrammar, tok, "module %q is not in the closed module list", tokenModule(tok))
 		} else if fn && !regexp.MustCompile(`^[a-z][A-Za-z0-9]*$`).MatchString(parts[2]) ||
 			!fn && !regexp.MustCompile(`^[A-Z][A-Za-z0-9]*$`).MatchString(parts[2]) {
@@ -331,7 +331,7 @@ func functionNaming(pkg pschema.PackageSpec, tok string, f pschema.FunctionSpec,
 	rt := functionReturnTypeToken(f)
 	switch m[1] {
 	case "get":
-		want := "unifi:" + mod + ":" + x
+		want := pkg.Name + ":" + mod + ":" + x
 		if _, res := pkg.Resources[want]; res {
 			want += "Result"
 		}
@@ -349,7 +349,7 @@ func functionNaming(pkg pschema.PackageSpec, tok string, f pschema.FunctionSpec,
 		if !strings.HasSuffix(x, "s") {
 			add(RuleListResult, tok, "%q does not name a plural", short)
 		}
-		if want := "unifi:" + mod + ":" + singular(x) + "Page"; rt != want {
+		if want := pkg.Name + ":" + mod + ":" + singular(x) + "Page"; rt != want {
 			add(RuleListResult, tok, "returns %s, not %s", rt, want)
 		}
 		for _, it := range listItemTypes(pkg, rt) {
@@ -584,7 +584,7 @@ func enumValueName(e pschema.EnumValueSpec) string {
 // The lint's token helpers.
 var funcVerbRE = regexp.MustCompile(`^(get|list)(.*)$`)
 
-// tokenModule is a token's module ("dns" of unifi:dns:ARecord).
+// tokenModule is a token's module ("dns" of unifi-native:dns:ARecord).
 func tokenModule(tok string) string {
 	mod, _ := splitToken(tok)
 	return mod
@@ -601,6 +601,3 @@ func functionReturnTypeToken(f pschema.FunctionSpec) string {
 	}
 	return ref
 }
-
-// packageName is the package every public token belongs to.
-const packageName = "unifi"

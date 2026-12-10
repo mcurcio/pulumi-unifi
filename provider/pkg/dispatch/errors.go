@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"github.com/pulumi/pulumi/sdk/v3/go/common/util/logging"
+
+	"github.com/mcurcio/pulumi-unifi/provider/pkg/version"
 )
 
 // Every error a resource or function call returns names the operation and
@@ -46,16 +48,16 @@ func failed(verb, token string, err error) error {
 	}
 	var rq requester
 	if errors.As(err, &rq) {
-		logging.V(3).Infof("unifi: %s %s: %s: %v", verb, token, rq.Request(), err)
+		logging.V(3).Infof("unifi-native: %s %s: %s: %v", verb, token, rq.Request(), err)
 	} else {
-		logging.V(3).Infof("unifi: %s %s: %v", verb, token, err)
+		logging.V(3).Infof("unifi-native: %s %s: %v", verb, token, err)
 	}
 	return &callError{msg: verb + " " + publicName(token) + ": " + Scrub(err.Error()), cause: err}
 }
 
 // publicName is a token without the package ("dns:ARecord").
 func publicName(token string) string {
-	if rest, ok := strings.CutPrefix(token, "unifi:"); ok {
+	if rest, ok := strings.CutPrefix(token, version.Package+":"); ok {
 		return rest
 	}
 	return token

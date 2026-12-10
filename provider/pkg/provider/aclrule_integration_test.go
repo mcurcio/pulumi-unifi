@@ -31,8 +31,8 @@ func TestACLRuleWritesAgainstMock(t *testing.T) {
 	rp := newPlugin(t)
 	ctx := context.Background()
 	if _, err := rp.Configure(ctx, &pulumirpc.ConfigureRequest{Variables: map[string]string{
-		"unifi:config:apiKey": "mock-api-key", "unifi:config:apiHost": apiHost,
-		"unifi:config:siteId": mockSiteID, "unifi:config:allowInsecure": "true",
+		"unifi-native:config:apiKey": "mock-api-key", "unifi-native:config:apiHost": apiHost,
+		"unifi-native:config:siteId": mockSiteID, "unifi-native:config:allowInsecure": "true",
 	}}); err != nil {
 		t.Fatalf("Configure: %v", err)
 	}
@@ -48,11 +48,11 @@ func TestACLRuleWritesAgainstMock(t *testing.T) {
 		token string
 		props resource.PropertyMap
 	}{
-		{"unifi:acl:Ipv4Rule", resource.PropertyMap{
+		{"unifi-native:acl:Ipv4Rule", resource.PropertyMap{
 			"type": resource.NewStringProperty("IPV4"), "name": resource.NewStringProperty("mock-acl-ipv4"),
 			"enabled": resource.NewBoolProperty(true), "action": resource.NewStringProperty("BLOCK"),
 		}},
-		{"unifi:acl:MacRule", resource.PropertyMap{
+		{"unifi-native:acl:MacRule", resource.PropertyMap{
 			"type": resource.NewStringProperty("MAC"), "name": resource.NewStringProperty("mock-acl-mac"),
 			"enabled": resource.NewBoolProperty(true), "action": resource.NewStringProperty("ALLOW"),
 			"networkIdFilter": resource.NewStringProperty(exampleNetworkID),

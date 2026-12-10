@@ -20,15 +20,15 @@ func init() {
 			Owned:       named,
 		}))
 	}
-	list("unifi:firewall:Ipv4MatchingList", "IPV4_ADDRESSES", "ipv4",
+	list("unifi-native:firewall:Ipv4MatchingList", "IPV4_ADDRESSES", "ipv4",
 		[]map[string]any{{"type": "IP_ADDRESS", "value": "192.0.2.1"}},
 		[]map[string]any{{"type": "IP_ADDRESS", "value": "192.0.2.1"}, {"type": "IP_ADDRESS", "value": "192.0.2.2"}},
 		[]map[string]any{{"type": "IP_ADDRESS", "value": "192.0.2.99"}})
-	list("unifi:firewall:Ipv6MatchingList", "IPV6_ADDRESSES", "ipv6",
+	list("unifi-native:firewall:Ipv6MatchingList", "IPV6_ADDRESSES", "ipv6",
 		[]map[string]any{{"type": "IP_ADDRESS", "value": "2001:db8::1"}},
 		[]map[string]any{{"type": "IP_ADDRESS", "value": "2001:db8::1"}, {"type": "IP_ADDRESS", "value": "2001:db8::2"}},
 		[]map[string]any{{"type": "IP_ADDRESS", "value": "2001:db8::99"}})
-	list("unifi:firewall:PortMatchingList", "PORTS", "port",
+	list("unifi-native:firewall:PortMatchingList", "PORTS", "port",
 		[]map[string]any{{"type": "PORT_NUMBER", "value": 443}},
 		[]map[string]any{{"type": "PORT_NUMBER", "value": 443}, {"type": "PORT_NUMBER", "value": 8443}},
 		[]map[string]any{{"type": "PORT_NUMBER", "value": 9999}})
@@ -42,7 +42,7 @@ func init() {
 			"schedule": map[string]any{"mode": "EVERY_DAY", "allDay": true}}
 	}
 	register(modelSuite("firewall-app-block", ModelKind{
-		Token: "unifi:firewall:AppBlock",
+		Token: "unifi-native:firewall:AppBlock",
 		Store: V2Store{Coll: "firewall-app-blocks", ListPath: "firewall-app-blocks", IDField: "_id"},
 		Create: func(l *Live) map[string]any {
 			return map[string]any{"name": name(l, ""), "applicationIds": []int{5}, "schedule": map[string]any{"mode": "ALWAYS"}}
@@ -74,22 +74,22 @@ func init() {
 					"name": l.Prefix + "-read-ml" + short, "items": []map[string]any{item}}}
 			}
 			return []Resource{
-				ml("ml4", "unifi:firewall:Ipv4MatchingList", "4", map[string]any{"type": "IP_ADDRESS", "value": "192.0.2.1"}),
-				ml("ml6", "unifi:firewall:Ipv6MatchingList", "6", map[string]any{"type": "IP_ADDRESS", "value": "2001:db8::1"}),
-				ml("mlp", "unifi:firewall:PortMatchingList", "p", map[string]any{"type": "PORT_NUMBER", "value": 443}),
-				{Name: "fab", Token: "unifi:firewall:AppBlock", Inputs: map[string]any{"name": fabName(l),
+				ml("ml4", "unifi-native:firewall:Ipv4MatchingList", "4", map[string]any{"type": "IP_ADDRESS", "value": "192.0.2.1"}),
+				ml("ml6", "unifi-native:firewall:Ipv6MatchingList", "6", map[string]any{"type": "IP_ADDRESS", "value": "2001:db8::1"}),
+				ml("mlp", "unifi-native:firewall:PortMatchingList", "p", map[string]any{"type": "PORT_NUMBER", "value": 443}),
+				{Name: "fab", Token: "unifi-native:firewall:AppBlock", Inputs: map[string]any{"name": fabName(l),
 					"applicationIds": []int{5}, "schedule": map[string]any{"mode": "ALWAYS"}}},
 			}
 		},
-		Checks: append(engineGets("unifi:firewall:getAppBlock", "fab", fabName,
+		Checks: append(engineGets("unifi-native:firewall:getAppBlock", "fab", fabName,
 			V2Store{Coll: "firewall-app-blocks", ListPath: "firewall-app-blocks", IDField: "_id"}),
-			getOf("unifi:firewall:getIpv4MatchingList", "id", "ml4", "/traffic-matching-lists/%s"),
-			missingOf("unifi:firewall:getIpv4MatchingList", "id"),
-			getOf("unifi:firewall:getIpv6MatchingList", "id", "ml6", "/traffic-matching-lists/%s"),
-			missingOf("unifi:firewall:getIpv6MatchingList", "id"),
-			getOf("unifi:firewall:getPortMatchingList", "id", "mlp", "/traffic-matching-lists/%s"),
-			missingOf("unifi:firewall:getPortMatchingList", "id"),
-			listOf("unifi:firewall:listMatchingLists", "/traffic-matching-lists", "ml4", "ml6", "mlp"),
+			getOf("unifi-native:firewall:getIpv4MatchingList", "id", "ml4", "/traffic-matching-lists/%s"),
+			missingOf("unifi-native:firewall:getIpv4MatchingList", "id"),
+			getOf("unifi-native:firewall:getIpv6MatchingList", "id", "ml6", "/traffic-matching-lists/%s"),
+			missingOf("unifi-native:firewall:getIpv6MatchingList", "id"),
+			getOf("unifi-native:firewall:getPortMatchingList", "id", "mlp", "/traffic-matching-lists/%s"),
+			missingOf("unifi-native:firewall:getPortMatchingList", "id"),
+			listOf("unifi-native:firewall:listMatchingLists", "/traffic-matching-lists", "ml4", "ml6", "mlp"),
 		),
 	}))
 }

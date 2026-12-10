@@ -43,7 +43,7 @@ import (
 // mockWriteResource is the managed-resource token exercised against the mock.
 // Its crudMap is c=/v1/sites/{siteId}/firewall/zones (collection),
 // r/d/p=/v1/sites/{siteId}/firewall/zones/{firewallZoneId} (item), no PATCH.
-const mockWriteResource = "unifi:firewall:Zone"
+const mockWriteResource = "unifi-native:firewall:Zone"
 
 // mockWriteURN wraps the token in a Pulumi URN. GetResourceTypeToken parses the
 // type out of the URN (urn:pulumi:<stack>::<project>::<type>::<name>), so the
@@ -69,10 +69,10 @@ func TestWritePathAgainstMock(t *testing.T) {
 	// uses.
 	if _, err := rp.Configure(ctx, &pulumirpc.ConfigureRequest{
 		Variables: map[string]string{
-			"unifi:config:apiKey":        "mock-api-key",
-			"unifi:config:apiHost":       apiHost,
-			"unifi:config:siteId":        mockSiteID,
-			"unifi:config:allowInsecure": "true",
+			"unifi-native:config:apiKey":        "mock-api-key",
+			"unifi-native:config:apiHost":       apiHost,
+			"unifi-native:config:siteId":        mockSiteID,
+			"unifi-native:config:allowInsecure": "true",
 		},
 	}); err != nil {
 		t.Fatalf("Configure: %v", err)

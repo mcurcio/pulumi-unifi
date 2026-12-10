@@ -18,7 +18,7 @@ func TestOneSiteConcept(t *testing.T) {
 	ctx := context.Background()
 	srv := fakectl.StartEdge("default")
 	t.Cleanup(srv.Close)
-	d, err := NewDispatcher("unifi", "0.0.0-test", []byte(`{"name":"unifi"}`), fakectl.SurfaceJSON())
+	d, err := NewDispatcher("unifi-native", "0.0.0-test", []byte(`{"name":"unifi-native"}`), fakectl.SurfaceJSON())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func TestDiffEffectiveSite(t *testing.T) {
 	ctx := context.Background()
 	srv := fakectl.StartEdge("default")
 	t.Cleanup(srv.Close)
-	d, err := NewDispatcher("unifi", "0.0.0-test", []byte(`{"name":"unifi"}`), fakectl.SurfaceJSON())
+	d, err := NewDispatcher("unifi-native", "0.0.0-test", []byte(`{"name":"unifi-native"}`), fakectl.SurfaceJSON())
 	if err != nil {
 		t.Fatal(err)
 	}

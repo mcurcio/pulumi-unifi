@@ -97,7 +97,7 @@ func (c *Client) HasKey() bool { return c.apiKey != "" }
 // https://192.168.1.1/proxy/network/integration.
 func (c *Client) IntegrationRoot() (string, error) {
 	if c.Host == "" {
-		return "", fmt.Errorf("apiHost is not set (set unifi:apiHost or the UNIFI_API_HOST env var)")
+		return "", fmt.Errorf("apiHost is not set (set unifi-native:apiHost or the UNIFI_API_HOST env var)")
 	}
 	return "https://" + c.Host + IntegrationBasePath, nil
 }
@@ -107,7 +107,7 @@ func (c *Client) IntegrationRoot() (string, error) {
 // (one connection model: the same apiKey and apiHost as every kind).
 func (c *Client) NetworkRoot() (string, error) {
 	if c.Host == "" {
-		return "", fmt.Errorf("apiHost is not set (set unifi:apiHost or the UNIFI_API_HOST env var)")
+		return "", fmt.Errorf("apiHost is not set (set unifi-native:apiHost or the UNIFI_API_HOST env var)")
 	}
 	return "https://" + c.Host + NetworkBasePath, nil
 }
@@ -124,7 +124,7 @@ func ValidateHost(host string) error {
 
 // ErrNoAPIKey is the one missing-key error, for every resource and function
 // (docs/design/public-surface.md §5.1).
-var ErrNoAPIKey = errors.New("unifi:apiKey (or UNIFI_APIKEY) is required")
+var ErrNoAPIKey = errors.New("unifi-native:apiKey (or UNIFI_APIKEY) is required")
 
 // A request's method and URL are wire detail (docs/design/public-surface.md
 // I2): no error message the user sees names them. Every error type here keeps
