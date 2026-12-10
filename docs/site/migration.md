@@ -44,6 +44,25 @@ import:
 +import pulumi_unifi_native as unifi
 ```
 
+A `providers` map given to a component is keyed by the package name, so its key
+changes too (the list form, `providers=[home]`, needs no change):
+
+```diff
+-Office("office", opts=pulumi.ResourceOptions(providers={"unifi": home}))
++Office("office", opts=pulumi.ResourceOptions(providers={"unifi-native": home}))
+```
+
+**The preview does not reveal a key left as `unifi`.** Pulumi ignores it, and
+the component's resources use the default provider instead: an error if that
+has no configuration, but with a configuration for another console they move to
+that console, and the preview looks exactly like a correct one. In a stack that
+uses only explicit providers, turn the default one off before the first
+preview, and a missed key is an error:
+
+```bash
+pulumi config set --path 'pulumi:disable-default-providers[0]' unifi-native
+```
+
 **The configuration.** Set every `unifi:` key the stack has under
 `unifi-native:`, before the first preview, and remove the old ones (environment variables need no
 change):
@@ -61,13 +80,15 @@ to the console. Preview first. With the default provider the preview shows
 every resource unchanged; with an explicit `unifi.Provider` it also shows the
 new provider resource created and the old one deleted, which are entries in the
 state only. A create, replacement or delete of anything else means the program
-or configuration differs from the one that made the state: stop there. A
+or configuration differs from the one that made the state: stop there. (A
+missed `providers` key, above, shows no such sign.) A
 `pulumi refresh` before that first `up` still runs the plugin the state names
 (0.3 or older), which Pulumi downloads if it is missing.
 
 Checked from 0.3.0 with a DNS record and a bandwidth profile against a
 simulated console, with a default and with an explicit provider, and from the
-tokens older than 0.1. Once moved, the stack previews with a bridged provider
+tokens older than 0.1; the `providers` map and list, and the missed key, with a
+component holding the DNS record. Once moved, the stack previews with a bridged provider
 named `unifi` beside this one.
 
 ## 0.3: an adopted device is a resource
