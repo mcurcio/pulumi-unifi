@@ -3,7 +3,7 @@
 # Phase 5). Given the assets `make dist sdk-dist` built for VERSION, it checks
 # that
 #   1. every plugin target has its archive, named the way Pulumi's github://
-#      plugin source looks it up (pulumi-resource-unifi-v<V>-<os>-<arch>.tar.gz),
+#      plugin source looks it up (pulumi-resource-unifi-native-v<V>-<os>-<arch>.tar.gz),
 #      holding the plugin binary for that OS and arch at its root, and the
 #      checksums file covers each;
 #   2. the SDK wheel and sdist carry VERSION, and the wheel's
@@ -25,9 +25,9 @@ VERSION=${1:?usage: verify.sh VERSION PULUMI RELEASE_DIR}
 PULUMI=${2:?usage: verify.sh VERSION PULUMI RELEASE_DIR}
 RELEASE_DIR=${3:?usage: verify.sh VERSION PULUMI RELEASE_DIR}
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-SCHEMA="$ROOT/provider/cmd/pulumi-resource-unifi/schema.json"
+SCHEMA="$ROOT/provider/cmd/pulumi-resource-unifi-native/schema.json"
 IMAGE=${RELEASE_VERIFY_IMAGE:-mirror.gcr.io/library/debian:bookworm-slim}
-PLUGIN=pulumi-resource-unifi
+PLUGIN=pulumi-resource-unifi-native
 TARGETS="linux-amd64 linux-arm64 darwin-amd64 darwin-arm64 windows-amd64 windows-arm64"
 
 fail() { echo "release-verify: FAIL: $*" >&2; exit 1; }
@@ -71,17 +71,17 @@ done
 
 # --- 2. the SDK -------------------------------------------------------------
 echo "== Python SDK ($PY_DIR)"
-WHEEL=$(ls "$PY_DIR"/pulumi_unifi-"$VERSION"-py3-none-any.whl 2>/dev/null) || fail "no wheel for $VERSION"
-SDIST=$(ls "$PY_DIR"/pulumi_unifi-"$VERSION".tar.gz 2>/dev/null) || fail "no sdist for $VERSION"
+WHEEL=$(ls "$PY_DIR"/pulumi_unifi_native-"$VERSION"-py3-none-any.whl 2>/dev/null) || fail "no wheel for $VERSION"
+SDIST=$(ls "$PY_DIR"/pulumi_unifi_native-"$VERSION".tar.gz 2>/dev/null) || fail "no sdist for $VERSION"
 SERVER_URL=$(python3 -I - "$WHEEL" "$SCHEMA" "$VERSION" <<'EOF'
 import json, sys, zipfile
 wheel, schema, version = sys.argv[1:]
 with zipfile.ZipFile(wheel) as z:
-    plugin = json.loads(z.read("pulumi_unifi/pulumi-plugin.json"))
+    plugin = json.loads(z.read("pulumi_unifi_native/pulumi-plugin.json"))
 want = json.load(open(schema))["pluginDownloadURL"]
 problems = []
-if plugin.get("resource") is not True or plugin.get("name") != "unifi":
-    problems.append(f"pulumi-plugin.json names {plugin.get('name')!r}, not the unifi resource plugin")
+if plugin.get("resource") is not True or plugin.get("name") != "unifi-native":
+    problems.append(f"pulumi-plugin.json names {plugin.get('name')!r}, not the unifi-native resource plugin")
 if plugin.get("version") != version:
     problems.append(f"pulumi-plugin.json version {plugin.get('version')!r}, want {version!r}")
 if plugin.get("server") != want:
@@ -91,8 +91,8 @@ if problems:
 print(want)
 EOF
 ) || fail "the wheel's plugin metadata"
-tar -xzOf "$SDIST" "pulumi_unifi-$VERSION/pyproject.toml" | grep -q "^ *version = \"$VERSION\"" || fail "the sdist's pyproject.toml is not version $VERSION"
-echo "ok   $(basename "$WHEEL"), $(basename "$SDIST"): plugin unifi v$VERSION from $SERVER_URL"
+tar -xzOf "$SDIST" "pulumi_unifi_native-$VERSION/pyproject.toml" | grep -q "^ *version = \"$VERSION\"" || fail "the sdist's pyproject.toml is not version $VERSION"
+echo "ok   $(basename "$WHEEL"), $(basename "$SDIST"): plugin unifi-native v$VERSION from $SERVER_URL"
 
 # github://<host>/<owner>/<repo>
 rest=${SERVER_URL#github://}
@@ -123,15 +123,15 @@ docker run --rm --network "$NET" \
   "$IMAGE" sh -ec '
     echo "client: $(pulumi version), $(uname -m); plugins before:"; pulumi plugin ls
     if getent hosts get.pulumi.com >/dev/null 2>&1; then echo "client has a route out" >&2; exit 3; fi
-    pulumi plugin install resource unifi "$V" --server "$URL"
+    pulumi plugin install resource unifi-native "$V" --server "$URL"
     pulumi plugin ls --json > /tmp/ls.json
-    grep -Eq "\"name\": *\"unifi\"" /tmp/ls.json && grep -Eq "\"version\": *\"$V\"" /tmp/ls.json
-    bin=$PULUMI_HOME/plugins/resource-unifi-v$V/pulumi-resource-unifi
+    grep -Eq "\"name\": *\"unifi-native\"" /tmp/ls.json && grep -Eq "\"version\": *\"$V\"" /tmp/ls.json
+    bin=$PULUMI_HOME/plugins/resource-unifi-native-v$V/pulumi-resource-unifi-native
     test -x "$bin"
     cd /tmp && pulumi package get-schema "$bin" > /tmp/schema.json
-    grep -Eq "\"name\": *\"unifi\"" /tmp/schema.json
+    grep -Eq "\"name\": *\"unifi-native\"" /tmp/schema.json
     grep -Eq "\"pluginDownloadURL\": *\"$URL\"" /tmp/schema.json
-    echo "client: installed unifi v$V from $URL; the plugin serves its schema ($(wc -c </tmp/schema.json) bytes)"
+    echo "client: installed unifi-native v$V from $URL; the plugin serves its schema ($(wc -c </tmp/schema.json) bytes)"
   '
 rc=$?
 set -e

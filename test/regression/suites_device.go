@@ -16,22 +16,22 @@ import (
 // MACs it does hold, and makes nothing.
 
 func init() {
-	register(&Suite{Name: "device-take-over", Covers: []string{"unifi:device:Device"}, Run: runDeviceTakeOver})
+	register(&Suite{Name: "device-take-over", Covers: []string{"unifi-native:device:Device"}, Run: runDeviceTakeOver})
 	register(readSuite("device-read", ReadFixture{
 		Checks: []ReadCheck{
-			emptyOf("unifi:device:listDevices", "/devices"),
-			emptyOf("unifi:device:listLags", "/switching/lags"),
-			emptyOf("unifi:device:listMcLagDomains", "/switching/mc-lag-domains"),
-			emptyOf("unifi:device:listSwitchStacks", "/switching/switch-stacks"),
-			emptyOf("unifi:device:listTags", "/device-tags"),
+			emptyOf("unifi-native:device:listDevices", "/devices"),
+			emptyOf("unifi-native:device:listLags", "/switching/lags"),
+			emptyOf("unifi-native:device:listMcLagDomains", "/switching/mc-lag-domains"),
+			emptyOf("unifi-native:device:listSwitchStacks", "/switching/switch-stacks"),
+			emptyOf("unifi-native:device:listTags", "/device-tags"),
 			// Site-less: the devices waiting for adoption on the console.
-			{Token: "unifi:device:listPendingDevices", Check: "empty", Wire: root("/pending-devices")},
-			missingOf("unifi:device:getDevice", "id"),
-			missingOf("unifi:device:getLocalLag", "id"),
-			missingOf("unifi:device:getMcLag", "id"),
-			missingOf("unifi:device:getSwitchStackLag", "id"),
-			missingOf("unifi:device:getMcLagDomain", "id"),
-			missingOf("unifi:device:getSwitchStack", "id"),
+			{Token: "unifi-native:device:listPendingDevices", Check: "empty", Wire: root("/pending-devices")},
+			missingOf("unifi-native:device:getDevice", "id"),
+			missingOf("unifi-native:device:getLocalLag", "id"),
+			missingOf("unifi-native:device:getMcLag", "id"),
+			missingOf("unifi-native:device:getSwitchStackLag", "id"),
+			missingOf("unifi-native:device:getMcLagDomain", "id"),
+			missingOf("unifi-native:device:getSwitchStack", "id"),
 		},
 	}))
 }
@@ -42,11 +42,11 @@ const unheldMAC = "00:00:5e:00:53:99"
 
 // refusedTakeOver is E1 (docs/design/device-take-over.md §3) on a site that
 // holds no device.
-var refusedTakeOver = regexp.MustCompile(`no unifi:device:Device on site "[^"]+" has macAddress="` + regexp.QuoteMeta(unheldMAC) +
-	`" \(the site has: none\); unifi:device:Device never creates one`)
+var refusedTakeOver = regexp.MustCompile(`no unifi-native:device:Device on site "[^"]+" has macAddress="` + regexp.QuoteMeta(unheldMAC) +
+	`" \(the site has: none\); unifi-native:device:Device never creates one`)
 
 func runDeviceTakeOver(r *Run) {
-	const item = "unifi:device:Device"
+	const item = "unifi-native:device:Device"
 	l := r.Live
 	r.Step(item, "refuse-unheld", func(t *testing.T) {
 		s := r.Stack("device-take-over")

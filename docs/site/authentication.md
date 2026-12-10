@@ -35,11 +35,11 @@ environment variable.
 ### Via Pulumi config
 
 ```bash
-pulumi config set unifi:apiHost 192.168.1.1
-pulumi config set --secret unifi:apiKey <your-api-key>
+pulumi config set unifi-native:apiHost 192.168.1.1
+pulumi config set --secret unifi-native:apiKey <your-api-key>
 # Optional:
-pulumi config set unifi:siteId default
-pulumi config set unifi:allowInsecure true
+pulumi config set unifi-native:siteId default
+pulumi config set unifi-native:allowInsecure true
 ```
 
 ### Via environment variables

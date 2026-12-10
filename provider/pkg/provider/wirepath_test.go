@@ -24,7 +24,7 @@ import (
 // read/write tests share it.
 func readArtifact(t *testing.T, name string) []byte {
 	t.Helper()
-	p := filepath.Join("..", "..", "cmd", "pulumi-resource-unifi", name)
+	p := filepath.Join("..", "..", "cmd", "pulumi-resource-unifi-native", name)
 	b, err := os.ReadFile(p)
 	if os.IsNotExist(err) {
 		t.Skipf("generated artifact %s not found (run `make build` first)", name)
@@ -80,9 +80,9 @@ func TestWirePath(t *testing.T) {
 	ctx := context.Background()
 	if _, err := rp.Configure(ctx, &pulumirpc.ConfigureRequest{
 		Variables: map[string]string{
-			"unifi:config:apiKey":        apiKey,
-			"unifi:config:apiHost":       apiHost,
-			"unifi:config:allowInsecure": "true",
+			"unifi-native:config:apiKey":        apiKey,
+			"unifi-native:config:apiHost":       apiHost,
+			"unifi-native:config:allowInsecure": "true",
 		},
 	}); err != nil {
 		t.Fatalf("Configure: %v", err)
@@ -104,7 +104,7 @@ func TestWirePath(t *testing.T) {
 	}
 
 	t.Run("x-api-key on the wire", func(t *testing.T) {
-		invoke(t, "unifi:index:listCountries")
+		invoke(t, "unifi-native:index:listCountries")
 		mu.Lock()
 		defer mu.Unlock()
 		if len(keys) == 0 {
@@ -118,7 +118,7 @@ func TestWirePath(t *testing.T) {
 	})
 
 	t.Run("siteId substituted on the wire", func(t *testing.T) {
-		invoke(t, "unifi:wifi:listBroadcasts")
+		invoke(t, "unifi-native:wifi:listBroadcasts")
 		mu.Lock()
 		defer mu.Unlock()
 		got := paths[len(paths)-1]
@@ -163,10 +163,10 @@ func TestWirePathResourceSiteIDOverride(t *testing.T) {
 	ctx := context.Background()
 	if _, err := rp.Configure(ctx, &pulumirpc.ConfigureRequest{
 		Variables: map[string]string{
-			"unifi:config:apiKey":        apiKey,
-			"unifi:config:apiHost":       strings.TrimPrefix(srv.URL, "https://"),
-			"unifi:config:siteId":        globalSite, // provider-global site
-			"unifi:config:allowInsecure": "true",
+			"unifi-native:config:apiKey":        apiKey,
+			"unifi-native:config:apiHost":       strings.TrimPrefix(srv.URL, "https://"),
+			"unifi-native:config:siteId":        globalSite, // provider-global site
+			"unifi-native:config:allowInsecure": "true",
 		},
 	}); err != nil {
 		t.Fatalf("Configure: %v", err)
@@ -174,7 +174,7 @@ func TestWirePathResourceSiteIDOverride(t *testing.T) {
 
 	// The body must be schema-valid (the framework validates it
 	// before sending): name + networkIds (a uuid array).
-	const tok = "unifi:firewall:Zone"
+	const tok = "unifi-native:firewall:Zone"
 	const urn = "urn:pulumi:test::test::" + tok + "::wire-zone"
 	const exampleNetworkID = "dfb21062-8ea0-4dca-b1d8-1eb3da00e58b" // spec's example network uuid
 	props, err := plugin.MarshalProperties(resource.PropertyMap{

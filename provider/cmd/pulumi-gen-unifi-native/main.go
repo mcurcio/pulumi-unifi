@@ -8,17 +8,17 @@
 // conformance, which every command runs first: a binding that does not
 // resolve stops the build.
 //
-// Usage: pulumi-gen-unifi [-contract ROOT] [-spec PATH] [-candidate] -model build/uos/model.json [-out DIR] schema|conform|propose
+// Usage: pulumi-gen-unifi-native [-contract ROOT] [-spec PATH] [-candidate] -model build/uos/model.json [-out DIR] schema|conform|propose
 //
-//	pulumi-gen-unifi [-spec PATH] -out build/mock mock-spec
+//	pulumi-gen-unifi-native [-spec PATH] -out build/mock mock-spec
 //
 // -candidate reads a spec other than the pin (the scheduled spec-bump
 // report, docs/design/contract-first.md §6.1): conform and propose only, and
 // the version it differs by is a failure of the report. mock-spec writes the
 // pinned spec as the Prism mock serves it (make test-mock).
 //
-//	pulumi-gen-unifi uos-extract -installer F -pin uos/pin.env [-spec-pin openapi/pin.env] -out build/uos/model.json
-//	pulumi-gen-unifi uos-image -installer F -pin uos/pin.env | docker load
+//	pulumi-gen-unifi-native uos-extract -installer F -pin uos/pin.env [-spec-pin openapi/pin.env] -out build/uos/model.json
+//	pulumi-gen-unifi-native uos-image -installer F -pin uos/pin.env | docker load
 //
 // uos-extract reads the pinned UniFi OS Server installer (never executing it)
 // into the Kind model (docs/design/private-binding.md §3). uos-image streams
@@ -81,7 +81,7 @@ func main() {
 	flag.StringVar(&modelPath, "model", "", "path to the pinned UniFi OS Server model (build/uos/model.json; make fetch)")
 	flag.StringVar(&digestsPath, "digests", filepath.Join("provider", "pkg", "uosmodel", "testdata", "digests.txt"), "the committed digests; the model must match its model.json line")
 	flag.StringVar(&root, "contract", ".", "the repository root holding contract/ and bindings/")
-	flag.StringVar(&outDir, "out", filepath.Join("provider", "cmd", "pulumi-resource-unifi"), "directory to write into (schema: the plugin's embeds; propose: the report; mock-spec: the mock's doc)")
+	flag.StringVar(&outDir, "out", filepath.Join("provider", "cmd", "pulumi-resource-unifi-native"), "directory to write into (schema: the plugin's embeds; propose: the report; mock-spec: the mock's doc)")
 	flag.BoolVar(&candidate, "candidate", false, "conform/propose against a spec other than the pin (the spec-bump report)")
 	flag.Parse()
 	_ = version
@@ -222,7 +222,7 @@ func checkDigest(model []byte, digestsPath string) error {
 
 func init() {
 	flag.Usage = func() {
-		_, err := fmt.Fprint(flag.CommandLine.Output(), "Usage: pulumi-gen-unifi [flags] schema|conform|propose|mock-spec\n")
+		_, err := fmt.Fprint(flag.CommandLine.Output(), "Usage: pulumi-gen-unifi-native [flags] schema|conform|propose|mock-spec\n")
 		pcontract.IgnoreError(err)
 		flag.PrintDefaults()
 	}

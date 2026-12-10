@@ -40,7 +40,11 @@ is in ../migrate2.
 import inspect
 
 import pulumi
-import pulumi_unifi as unifi
+
+try:
+    import pulumi_unifi_native as unifi
+except ImportError:  # the pre-change SDK, under the package's former name
+    import pulumi_unifi as unifi
 
 cfg = pulumi.Config()
 prefix = cfg.require("prefix")

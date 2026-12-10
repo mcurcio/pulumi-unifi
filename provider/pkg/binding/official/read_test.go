@@ -20,7 +20,7 @@ func reader(t *testing.T) (*official.Binding, *fakectl.Reads) {
 	return official.New(controller.New(controller.Config{APIHost: srv.Host(), APIKey: "k", AllowInsecure: true})), srv
 }
 
-var fn = &engine.Function{Token: "unifi:fake:listThings"}
+var fn = &engine.Function{Token: "unifi-native:fake:listThings"}
 
 // TestReadAllPages: a collection is read whole: the first page in the
 // console's default window, then offset/limit pages of 200.
@@ -67,7 +67,7 @@ func TestReadAllAnswers(t *testing.T) {
 		t.Errorf("null data: %v %v", rows, err)
 	}
 	_, err := b.ReadAll(ctx, fn, "/v1/sites/{siteId}/odd", "s1")
-	if err == nil || !strings.Contains(err.Error(), "unifi:fake:listThings") || strings.Contains(err.Error(), "/odd") {
+	if err == nil || !strings.Contains(err.Error(), "unifi-native:fake:listThings") || strings.Contains(err.Error(), "/odd") {
 		t.Errorf("no page: %v", err)
 	}
 }

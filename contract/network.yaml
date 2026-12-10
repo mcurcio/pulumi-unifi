@@ -4,7 +4,7 @@ module: network
 resources:
   GatewayNetwork:
     description: A gateway-managed UniFi network (the gateway routes this network).
-    aliases: ['unifi:sites/v1:ManagedNetworkGateway']
+    aliases: ['unifi:network:GatewayNetwork', 'unifi:sites/v1:ManagedNetworkGateway']
     siteScoped: true
     getter: getGatewayNetwork
     fields:
@@ -31,7 +31,7 @@ resources:
       zoneId: {type: string}
   SwitchNetwork:
     description: A switch-managed UniFi network (managed at the switch layer).
-    aliases: ['unifi:sites/v1:ManagedNetworkSwitch']
+    aliases: ['unifi:network:SwitchNetwork', 'unifi:sites/v1:ManagedNetworkSwitch']
     siteScoped: true
     getter: getSwitchNetwork
     fields:
@@ -55,7 +55,7 @@ resources:
         outputOnly: true
   UnmanagedNetwork:
     description: An unmanaged UniFi network (UniFi does not manage routing/switching).
-    aliases: ['unifi:sites/v1:ManagedNetworkUnmanaged']
+    aliases: ['unifi:network:UnmanagedNetwork', 'unifi:sites/v1:ManagedNetworkUnmanaged']
     siteScoped: true
     getter: getUnmanagedNetwork
     fields:

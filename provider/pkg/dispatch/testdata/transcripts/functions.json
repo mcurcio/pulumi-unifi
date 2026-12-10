@@ -1,5 +1,5 @@
 {
-  "unifi:acl:getIpv4Rule": {
+  "unifi-native:acl:getIpv4Rule": {
     "result": {
       "action": "v-id-00.action",
       "description": "v-id-00.description",
@@ -33,7 +33,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/acl-rules/id-00 "
     ]
   },
-  "unifi:acl:getMacRule": {
+  "unifi-native:acl:getMacRule": {
     "result": {
       "action": "v-id-01.action",
       "description": "v-id-01.description",
@@ -64,7 +64,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/acl-rules/id-01 "
     ]
   },
-  "unifi:acl:listRules": {
+  "unifi-native:acl:listRules": {
     "result": {
       "items": [
         {
@@ -899,7 +899,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/acl-rules limit=200\u0026offset=25"
     ]
   },
-  "unifi:client:getTeleportClient": {
+  "unifi-native:client:getTeleportClient": {
     "result": {
       "access": {
         "type": "v-id-03.access.type"
@@ -913,7 +913,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/clients/id-03 "
     ]
   },
-  "unifi:client:getVoucher": {
+  "unifi-native:client:getVoucher": {
     "result": {
       "activatedAt": "v-id-04.activatedAt",
       "authorizedGuestCount": 1,
@@ -935,7 +935,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/hotspot/vouchers/id-04 "
     ]
   },
-  "unifi:client:getVpnClient": {
+  "unifi-native:client:getVpnClient": {
     "result": {
       "access": {
         "type": "v-id-05.access.type"
@@ -950,7 +950,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/clients/id-05 "
     ]
   },
-  "unifi:client:getWiredClient": {
+  "unifi-native:client:getWiredClient": {
     "result": {
       "access": {
         "type": "DEFAULT"
@@ -967,7 +967,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/clients/id-06 "
     ]
   },
-  "unifi:client:getWirelessClient": {
+  "unifi-native:client:getWirelessClient": {
     "result": {
       "access": {
         "type": "DEFAULT"
@@ -984,7 +984,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/clients/id-07 "
     ]
   },
-  "unifi:client:listClients": {
+  "unifi-native:client:listClients": {
     "result": {
       "items": [
         {
@@ -1329,7 +1329,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/clients limit=200\u0026offset=25"
     ]
   },
-  "unifi:client:listVouchers": {
+  "unifi-native:client:listVouchers": {
     "result": {
       "items": [
         {
@@ -1849,7 +1849,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/hotspot/vouchers limit=200\u0026offset=25"
     ]
   },
-  "unifi:device:getDevice": {
+  "unifi-native:device:getDevice": {
     "result": {
       "adoptedAt": "v-id-10.adoptedAt",
       "configurationId": "v-id-10.configurationId",
@@ -1942,7 +1942,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/devices/id-10 "
     ]
   },
-  "unifi:device:getLocalLag": {
+  "unifi-native:device:getLocalLag": {
     "result": {
       "id": "id-11",
       "members": [
@@ -1970,7 +1970,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/switching/lags/id-11 "
     ]
   },
-  "unifi:device:getMcLag": {
+  "unifi-native:device:getMcLag": {
     "result": {
       "id": "id-12",
       "mcLagDomainId": "v-id-12.mcLagDomainId",
@@ -1999,7 +1999,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/switching/lags/id-12 "
     ]
   },
-  "unifi:device:getMcLagDomain": {
+  "unifi-native:device:getMcLagDomain": {
     "result": {
       "id": "id-13",
       "lags": [
@@ -2075,7 +2075,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/switching/mc-lag-domains/id-13 "
     ]
   },
-  "unifi:device:getSwitchStack": {
+  "unifi-native:device:getSwitchStack": {
     "result": {
       "id": "id-14",
       "lags": [
@@ -2141,7 +2141,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/switching/switch-stacks/id-14 "
     ]
   },
-  "unifi:device:getSwitchStackLag": {
+  "unifi-native:device:getSwitchStackLag": {
     "result": {
       "id": "id-15",
       "members": [
@@ -2170,7 +2170,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/switching/lags/id-15 "
     ]
   },
-  "unifi:device:listDevices": {
+  "unifi-native:device:listDevices": {
     "result": {
       "items": [
         {
@@ -2750,7 +2750,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/devices limit=200\u0026offset=25"
     ]
   },
-  "unifi:device:listLags": {
+  "unifi-native:device:listLags": {
     "result": {
       "items": [
         {
@@ -3470,7 +3470,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/switching/lags limit=200\u0026offset=25"
     ]
   },
-  "unifi:device:listMcLagDomains": {
+  "unifi-native:device:listMcLagDomains": {
     "result": {
       "items": [
         {
@@ -5610,7 +5610,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/switching/mc-lag-domains limit=200\u0026offset=25"
     ]
   },
-  "unifi:device:listPendingDevices": {
+  "unifi-native:device:listPendingDevices": {
     "result": {
       "items": [
         {
@@ -6130,7 +6130,7 @@
       "GET /proxy/network/integration/v1/pending-devices limit=200\u0026offset=25"
     ]
   },
-  "unifi:device:listSwitchStacks": {
+  "unifi-native:device:listSwitchStacks": {
     "result": {
       "items": [
         {
@@ -7970,7 +7970,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/switching/switch-stacks limit=200\u0026offset=25"
     ]
   },
-  "unifi:device:listTags": {
+  "unifi-native:device:listTags": {
     "result": {
       "items": [
         {
@@ -8325,7 +8325,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/device-tags limit=200\u0026offset=25"
     ]
   },
-  "unifi:dns:getARecord": {
+  "unifi-native:dns:getARecord": {
     "result": {
       "domain": "v-id-22.domain",
       "enabled": true,
@@ -8341,7 +8341,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/id-22 "
     ]
   },
-  "unifi:dns:getAaaaRecord": {
+  "unifi-native:dns:getAaaaRecord": {
     "result": {
       "domain": "v-id-23.domain",
       "enabled": true,
@@ -8357,7 +8357,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/id-23 "
     ]
   },
-  "unifi:dns:getCnameRecord": {
+  "unifi-native:dns:getCnameRecord": {
     "result": {
       "domain": "v-id-24.domain",
       "enabled": true,
@@ -8373,7 +8373,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/id-24 "
     ]
   },
-  "unifi:dns:getForwardDomain": {
+  "unifi-native:dns:getForwardDomain": {
     "result": {
       "domain": "v-id-25.domain",
       "enabled": true,
@@ -8388,7 +8388,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/id-25 "
     ]
   },
-  "unifi:dns:getMxRecord": {
+  "unifi-native:dns:getMxRecord": {
     "result": {
       "domain": "v-id-26.domain",
       "enabled": true,
@@ -8404,7 +8404,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/id-26 "
     ]
   },
-  "unifi:dns:getSrvRecord": {
+  "unifi-native:dns:getSrvRecord": {
     "result": {
       "domain": "v-id-27.domain",
       "enabled": true,
@@ -8424,7 +8424,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/id-27 "
     ]
   },
-  "unifi:dns:getTxtRecord": {
+  "unifi-native:dns:getTxtRecord": {
     "result": {
       "domain": "v-id-28.domain",
       "enabled": true,
@@ -8439,7 +8439,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/id-28 "
     ]
   },
-  "unifi:dns:listRecords": {
+  "unifi-native:dns:listRecords": {
     "result": {
       "items": [
         {
@@ -8787,7 +8787,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies limit=200\u0026offset=25"
     ]
   },
-  "unifi:dpi:listApplicationCategories": {
+  "unifi-native:dpi:listApplicationCategories": {
     "result": {
       "items": [
         {
@@ -8917,7 +8917,7 @@
       "GET /proxy/network/integration/v1/dpi/categories limit=200\u0026offset=25"
     ]
   },
-  "unifi:dpi:listApplications": {
+  "unifi-native:dpi:listApplications": {
     "result": {
       "items": [
         {
@@ -9047,7 +9047,7 @@
       "GET /proxy/network/integration/v1/dpi/applications limit=200\u0026offset=25"
     ]
   },
-  "unifi:firewall:getIpv4MatchingList": {
+  "unifi-native:firewall:getIpv4MatchingList": {
     "result": {
       "id": "id-32",
       "items": [
@@ -9068,7 +9068,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists/id-32 "
     ]
   },
-  "unifi:firewall:getIpv6MatchingList": {
+  "unifi-native:firewall:getIpv6MatchingList": {
     "result": {
       "id": "id-33",
       "items": [
@@ -9088,7 +9088,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists/id-33 "
     ]
   },
-  "unifi:firewall:getPolicy": {
+  "unifi-native:firewall:getPolicy": {
     "result": {
       "action": {
         "allowReturnTraffic": true,
@@ -9189,7 +9189,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/policies/id-34 "
     ]
   },
-  "unifi:firewall:getPortMatchingList": {
+  "unifi-native:firewall:getPortMatchingList": {
     "result": {
       "id": "id-35",
       "items": [
@@ -9210,7 +9210,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists/id-35 "
     ]
   },
-  "unifi:firewall:getZone": {
+  "unifi-native:firewall:getZone": {
     "result": {
       "id": "id-36",
       "metadata": {
@@ -9227,7 +9227,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/zones/id-36 "
     ]
   },
-  "unifi:firewall:listMatchingLists": {
+  "unifi-native:firewall:listMatchingLists": {
     "result": {
       "items": [
         {
@@ -9707,7 +9707,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists limit=200\u0026offset=25"
     ]
   },
-  "unifi:firewall:listPolicies": {
+  "unifi-native:firewall:listPolicies": {
     "result": {
       "items": [
         {
@@ -12166,7 +12166,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/policies limit=200\u0026offset=25"
     ]
   },
-  "unifi:firewall:listZones": {
+  "unifi-native:firewall:listZones": {
     "result": {
       "items": [
         {
@@ -12521,7 +12521,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/zones limit=200\u0026offset=25"
     ]
   },
-  "unifi:index:getApplicationInfo": {
+  "unifi-native:index:getApplicationInfo": {
     "result": {
       "applicationVersion": "v-id-40.applicationVersion"
     },
@@ -12529,7 +12529,7 @@
       "GET /proxy/network/integration/v1/info "
     ]
   },
-  "unifi:index:listCountries": {
+  "unifi-native:index:listCountries": {
     "result": {
       "items": [
         {
@@ -12659,7 +12659,7 @@
       "GET /proxy/network/integration/v1/countries limit=200\u0026offset=25"
     ]
   },
-  "unifi:index:listSites": {
+  "unifi-native:index:listSites": {
     "result": {
       "items": [
         {
@@ -12819,7 +12819,7 @@
       "GET /proxy/network/integration/v1/sites limit=200\u0026offset=25"
     ]
   },
-  "unifi:network:getGatewayNetwork": {
+  "unifi-native:network:getGatewayNetwork": {
     "result": {
       "cellularBackupEnabled": true,
       "default": true,
@@ -12910,7 +12910,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks/id-43 "
     ]
   },
-  "unifi:network:getSwitchNetwork": {
+  "unifi-native:network:getSwitchNetwork": {
     "result": {
       "cellularBackupEnabled": true,
       "default": true,
@@ -12952,7 +12952,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks/id-44 "
     ]
   },
-  "unifi:network:getUnmanagedNetwork": {
+  "unifi-native:network:getUnmanagedNetwork": {
     "result": {
       "default": true,
       "dhcpGuarding": {
@@ -12975,7 +12975,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks/id-45 "
     ]
   },
-  "unifi:network:listNetworks": {
+  "unifi-native:network:listNetworks": {
     "result": {
       "items": [
         {
@@ -13355,7 +13355,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks limit=200\u0026offset=25"
     ]
   },
-  "unifi:network:listWans": {
+  "unifi-native:network:listWans": {
     "result": {
       "items": [
         {
@@ -13485,7 +13485,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wans limit=200\u0026offset=25"
     ]
   },
-  "unifi:system:listRadiusProfiles": {
+  "unifi-native:system:listRadiusProfiles": {
     "result": {
       "items": [
         {
@@ -13715,7 +13715,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/radius/profiles limit=200\u0026offset=25"
     ]
   },
-  "unifi:vpn:listServers": {
+  "unifi-native:vpn:listServers": {
     "result": {
       "items": [
         {
@@ -13995,7 +13995,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/vpn/servers limit=200\u0026offset=25"
     ]
   },
-  "unifi:vpn:listSiteToSiteTunnels": {
+  "unifi-native:vpn:listSiteToSiteTunnels": {
     "result": {
       "items": [
         {
@@ -14260,7 +14260,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/vpn/site-to-site-tunnels limit=200\u0026offset=25"
     ]
   },
-  "unifi:wifi:getIotOptimizedBroadcast": {
+  "unifi-native:wifi:getIotOptimizedBroadcast": {
     "result": {
       "basicDataRateKbpsByFrequencyGhz": {
         "band2Point4Ghz": 1,
@@ -14347,7 +14347,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/id-51 "
     ]
   },
-  "unifi:wifi:getStandardBroadcast": {
+  "unifi-native:wifi:getStandardBroadcast": {
     "result": {
       "advertiseDeviceName": true,
       "arpProxyEnabled": true,
@@ -14458,7 +14458,7 @@
       "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/id-52 "
     ]
   },
-  "unifi:wifi:listBroadcasts": {
+  "unifi-native:wifi:listBroadcasts": {
     "result": {
       "items": [
         {

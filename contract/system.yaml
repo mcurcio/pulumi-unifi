@@ -7,7 +7,7 @@ resources:
       The site's NTP settings (the time servers its devices use). There is one per site: creating it adopts the site's existing settings and sets the declared properties; destroying it leaves them as they are.
 
       Its id is the site's id; import it by the site's name or id. A managed property removed from the program is reset to its default on the next update.
-    aliases: ['unifi:network:SettingNtp']
+    aliases: ['unifi:system:NtpSettings', 'unifi:network:SettingNtp']
     siteScoped: true
     shape: singleton
     keyedBySite: true

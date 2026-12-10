@@ -14,7 +14,7 @@ import (
 // sg is the AclRuleOrdering kind as surface.json carries it: a singleton
 // keyed by its site with one leadingBlock field (Kind data, no name check),
 // whose public name is not the wire's (the wire's stays readable from state).
-var sg = &Kind{Token: "unifi:acl:RuleOrdering", API: APIOfficial, Shape: ShapeSingleton, KeyedBySite: true,
+var sg = &Kind{Token: "unifi-native:acl:RuleOrdering", API: APIOfficial, Shape: ShapeSingleton, KeyedBySite: true,
 	ItemPath: "/v1/sites/{siteId}/acl-rules/ordering", ItemGet: true,
 	Fields: map[string]*Field{"orderedAclRuleIds": {Wire: "orderedAclRuleIds", Property: "orderedRuleIds",
 		Type: "array", Items: &Field{Type: "string"}, Required: true, Merge: MergeLeadingBlock, Legacy: []string{"orderedAclRuleIds"}}}}

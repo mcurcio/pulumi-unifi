@@ -20,10 +20,10 @@ const orderingSurface = `{"kinds":[{"api":"official","collection":"","createPath
 	`{"orderedAclRuleIds":{"items":{"type":"string"},"merge":"leadingBlock","property":"orderedAclRuleIds",` +
 	`"required":true,"type":"array","wire":"orderedAclRuleIds"}},"idField":"","itemGet":true,` +
 	`"itemPath":"/v1/sites/{siteId}/acl-rules/ordering","keyedBySite":true,"kind":"","listGet":false,` +
-	`"listPath":"","naturalKey":null,"shape":"singleton","token":"unifi:acl:RuleOrdering","getter":"unifi:acl:getRuleOrdering"}],"source":{}}`
+	`"listPath":"","naturalKey":null,"shape":"singleton","token":"unifi-native:acl:RuleOrdering","getter":"unifi-native:acl:getRuleOrdering"}],"source":{}}`
 
 const (
-	orderingURN = "urn:pulumi:dev::proj::unifi:acl:RuleOrdering::order"
+	orderingURN = "urn:pulumi:dev::proj::unifi-native:acl:RuleOrdering::order"
 	testKey     = "test-key-not-a-secret"
 	siteUUID    = "8c7d8f04-0000-4000-8000-000000000001"
 )
@@ -34,13 +34,13 @@ func newOrderingDispatcher(t *testing.T, order ...string) (*Dispatcher, *fakectl
 	t.Helper()
 	off := fakectl.NewOfficial(testKey, siteUUID, "default", order...)
 	t.Cleanup(off.Close)
-	d, err := NewDispatcher("unifi", "0.0.0-test", []byte(`{"name":"unifi"}`), []byte(orderingSurface))
+	d, err := NewDispatcher("unifi-native", "0.0.0-test", []byte(`{"name":"unifi-native"}`), []byte(orderingSurface))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := d.Configure(context.Background(), &pulumirpc.ConfigureRequest{Variables: map[string]string{
-		"unifi:config:apiKey": testKey, "unifi:config:apiHost": off.Host(),
-		"unifi:config:allowInsecure": "true", "unifi:config:siteId": "default",
+		"unifi-native:config:apiKey": testKey, "unifi-native:config:apiHost": off.Host(),
+		"unifi-native:config:allowInsecure": "true", "unifi-native:config:siteId": "default",
 	}}); err != nil {
 		t.Fatal(err)
 	}
@@ -166,12 +166,12 @@ func TestOrderingLifecycleThroughTheDispatcher(t *testing.T) {
 func TestOrderingNeedsAKey(t *testing.T) {
 	off := fakectl.NewOfficial(testKey, siteUUID, "default", "r1")
 	defer off.Close()
-	d, err := NewDispatcher("unifi", "0.0.0-test", []byte(`{}`), []byte(orderingSurface))
+	d, err := NewDispatcher("unifi-native", "0.0.0-test", []byte(`{}`), []byte(orderingSurface))
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, _ = d.Configure(context.Background(), &pulumirpc.ConfigureRequest{Variables: map[string]string{
-		"unifi:config:apiHost": off.Host(), "unifi:config:allowInsecure": "true"}})
+		"unifi-native:config:apiHost": off.Host(), "unifi-native:config:allowInsecure": "true"}})
 	_, err = d.Create(context.Background(), &pulumirpc.CreateRequest{Urn: orderingURN,
 		Properties: mustStruct(t, map[string]any{"orderedAclRuleIds": []any{"r1"}})})
 	if err == nil || !strings.Contains(err.Error(), "apiKey") {

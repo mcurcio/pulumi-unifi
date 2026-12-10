@@ -34,7 +34,7 @@ var _ interface {
 } = (*engine.NoTakeOverTarget)(nil)
 
 const (
-	gadgetToken = "unifi:fake:Gadget"
+	gadgetToken = "unifi-native:fake:Gadget"
 	gadgetColl  = "/v1/sites/" + replaceSite + "/gadgets"
 	gadgetList  = "stat/gadget" // the writer's list
 	gadgetItems = "rest/gadget" // the writer's collection and item path
@@ -433,7 +433,7 @@ func TestSurfaceRefusesABrokenLifecycle(t *testing.T) {
 			delete(k, "create")
 			delete(k, "delete")
 		}},
-		{"writer with a token", "its writer has a writer, a token or a getter", func(_, w map[string]any) { w["token"] = "unifi:fake:Other" }},
+		{"writer with a token", "its writer has a writer, a token or a getter", func(_, w map[string]any) { w["token"] = "unifi-native:fake:Other" }},
 		{"writer api", `its writer has api "rpc"`, func(_, w map[string]any) { w["api"] = "rpc" }},
 		{"writer with no id field", "its writer is a listed collection with an id field", func(_, w map[string]any) { delete(w, "idField") }},
 		{"writer key length", "its writer's natural key has 2 paths, the kind's 1", func(_, w map[string]any) {

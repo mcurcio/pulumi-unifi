@@ -40,7 +40,7 @@ func TestNoWirePathInErrors(t *testing.T) {
 	// A key the console refuses: every engine backend's refusal (the
 	// version read first, then the call itself).
 	bad := edgeConfig(srv, "default")
-	bad.Variables["unifi:config:apiKey"] = "not-the-key"
+	bad.Variables["unifi-native:config:apiKey"] = "not-the-key"
 	if _, err := d.Configure(ctx, bad); err != nil {
 		t.Fatal(err)
 	}
@@ -69,20 +69,20 @@ func TestNoWirePathInErrors(t *testing.T) {
 		"transport": fmt.Errorf("executing http request: %w", &url.Error{Op: "Post", URL: "https://127.0.0.1:9/proxy/network/integration/v1/sites/default/dns/policies",
 			Err: errors.New("dial tcp 127.0.0.1:9: connect: connection refused")}),
 	} {
-		check("scrub "+name, failed("create", "unifi:firewall:Zone", ferr), `^create firewall:Zone: `)
+		check("scrub "+name, failed("create", "unifi-native:firewall:Zone", ferr), `^create firewall:Zone: `)
 	}
 
 	// A token the surface does not list: there is no other runtime.
-	fd, err := NewDispatcher("unifi", "0.0.0-test", []byte(`{"name":"unifi"}`), fakectl.SurfaceJSON())
+	fd, err := NewDispatcher("unifi-native", "0.0.0-test", []byte(`{"name":"unifi-native"}`), fakectl.SurfaceJSON())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := fd.Configure(ctx, &pulumirpc.ConfigureRequest{Variables: map[string]string{
-		"unifi:config:apiKey": "k", "unifi:config:siteId": "88f7af54-0000-4000-8000-000000000001"}}); err != nil {
+		"unifi-native:config:apiKey": "k", "unifi-native:config:siteId": "88f7af54-0000-4000-8000-000000000001"}}); err != nil {
 		t.Fatal(err)
 	}
 	_, err = fd.Create(ctx, &pulumirpc.CreateRequest{Urn: officialURN})
 	check("unknown resource", err, `^unknown resource type firewall:Zone$`)
-	_, err = fd.Invoke(ctx, &pulumirpc.InvokeRequest{Tok: "unifi:acl:getIpv4Rule"})
+	_, err = fd.Invoke(ctx, &pulumirpc.InvokeRequest{Tok: "unifi-native:acl:getIpv4Rule"})
 	check("unknown function", err, `^invoke acl:getIpv4Rule: unknown function$`)
 }

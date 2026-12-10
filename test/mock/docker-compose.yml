@@ -3,7 +3,7 @@
 # controller).
 #
 # Prism serves the mock's doc (build/mock/openapi.yml, written by `make
-# test-mock`: pulumi-gen-unifi mock-spec) — not the raw vendored spec —
+# test-mock`: pulumi-gen-unifi-native mock-spec) — not the raw vendored spec —
 # because that doc carries the absolute server path the controller serves the
 # official API under (/proxy/network/integration) and the sanitized component
 # keys Prism can load. Serving the raw spec would route under /integration and

@@ -1,5 +1,5 @@
 PROJECT_NAME := pulumi-unifi
-PACK         := unifi
+PACK         := unifi-native
 PROVIDER     := pulumi-resource-$(PACK)
 CODEGEN      := pulumi-gen-$(PACK)
 
@@ -35,7 +35,7 @@ include uos/pin.env
 UOS_CACHE    ?= $(if $(UNIFI_UOS_CACHE),$(UNIFI_UOS_CACHE),$(HOME)/.cache/pulumi-unifi/uos)
 UOS_INSTALLER_FILE := $(UOS_CACHE)/$(UOS_SHA256)/installer
 UOS_MODEL    ?= build/uos/model.json
-UOS_SRC      := $(wildcard provider/pkg/uos/*.go provider/pkg/kind/*.go provider/cmd/pulumi-gen-unifi/*.go)
+UOS_SRC      := $(wildcard provider/pkg/uos/*.go provider/pkg/kind/*.go provider/cmd/pulumi-gen-unifi-native/*.go)
 GEN_DIR      := provider/cmd/pulumi-resource-$(PACK)
 # The one schema (docs/design/public-surface.md I1): generated, embedded and
 # served; gitignored, since it carries model-derived names.
@@ -168,7 +168,7 @@ schema-delta:: contract-delta
 # is a git-extracted base copy (see the schema-contract CI job). Requires
 # schema-tools on PATH (`go install github.com/pulumi/schema-tools@v0.8.1`).
 schema-compare::
-	schema-tools compare -p unifi --old-path $(OLD_SCHEMA) --new-path $(SCHEMA_FILE) --summary
+	schema-tools compare -p $(PACK) --old-path $(OLD_SCHEMA) --new-path $(SCHEMA_FILE) --summary
 
 # HARD convention-linter gate (subset of schema-check): the schema the
 # contract emits against the naming/shape/secret/immutable invariants
@@ -220,7 +220,7 @@ sdk-dist:: python_sdk
 	python3 -m venv $(WORKING_DIR)/.relvenv
 	$(WORKING_DIR)/.relvenv/bin/pip install -q --upgrade pip build
 	rm -rf $(RELEASE_DIR)/python
-	cp sdk/python/pulumi_unifi/README.md sdk/python/README.md
+	cp sdk/python/pulumi_unifi_native/README.md sdk/python/README.md
 	$(WORKING_DIR)/.relvenv/bin/python -m build --sdist --wheel --outdir $(RELEASE_DIR)/python sdk/python
 	@ls -l $(RELEASE_DIR)/python
 
@@ -285,7 +285,7 @@ test-mock:: build
 		go -C provider test -tags integration -count=1 -run 'TestReadPathAgainstMock|TestWritePathAgainstMock|TestACLRuleWritesAgainstMock|TestOrderingAgainstMock|TestDeviceTakeOverAgainstMock' ./pkg/provider/ ./pkg/dispatch/
 
 # Python SDK smoke test: regenerate the SDK, install it (+ pulumi + pytest) into
-# a throwaway venv, and assert pulumi_unifi imports with its stable class set
+# a throwaway venv, and assert pulumi_unifi_native imports with its stable class set
 # (incl. a discriminated variant). The test source lives in test/sdk/ (outside
 # the gitignored sdk/ tree that python_sdk regenerates).
 test-sdk:: python_sdk

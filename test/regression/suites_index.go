@@ -12,11 +12,11 @@ import (
 func init() {
 	register(readSuite("index-read", ReadFixture{
 		Checks: []ReadCheck{
-			{Token: "unifi:index:getApplicationInfo", Check: "get", Wire: root("/info")},
-			{Token: "unifi:index:listCountries", Check: "list", Wire: root("/countries")},
-			{Token: "unifi:index:listSites", Check: "list", Wire: root("/sites")},
-			{Token: "unifi:dpi:listApplicationCategories", Check: "list", Wire: root("/dpi/categories")},
-			{Token: "unifi:dpi:listApplications", Check: "list", Wire: root("/dpi/applications")},
+			{Token: "unifi-native:index:getApplicationInfo", Check: "get", Wire: root("/info")},
+			{Token: "unifi-native:index:listCountries", Check: "list", Wire: root("/countries")},
+			{Token: "unifi-native:index:listSites", Check: "list", Wire: root("/sites")},
+			{Token: "unifi-native:dpi:listApplicationCategories", Check: "list", Wire: root("/dpi/categories")},
+			{Token: "unifi-native:dpi:listApplications", Check: "list", Wire: root("/dpi/applications")},
 		},
 	}))
 	// The NTP settings' getter reads the site's one document (as the
@@ -35,12 +35,12 @@ func init() {
 		}
 	}
 	register(readSuite("system-read", ReadFixture{
-		Checks: append(siteGets("unifi:system:getNtpSettings", ntp),
+		Checks: append(siteGets("unifi-native:system:getNtpSettings", ntp),
 			// The two system-defined profiles (Default and UID).
-			listOf("unifi:system:listRadiusProfiles", "/radius/profiles"),
+			listOf("unifi-native:system:listRadiusProfiles", "/radius/profiles"),
 			// No gateway: both lists are empty.
-			emptyOf("unifi:vpn:listServers", "/vpn/servers"),
-			emptyOf("unifi:vpn:listSiteToSiteTunnels", "/vpn/site-to-site-tunnels"),
+			emptyOf("unifi-native:vpn:listServers", "/vpn/servers"),
+			emptyOf("unifi-native:vpn:listSiteToSiteTunnels", "/vpn/site-to-site-tunnels"),
 		),
 	}))
 }

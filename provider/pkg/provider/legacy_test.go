@@ -49,7 +49,7 @@ func TestDiffFormerPropertyNamesIsNoChange(t *testing.T) {
 		old, state := broadcastWith(formerRates, former[0], former[1]), broadcastWith(formerRates, former[0], former[1])
 		state["id"] = id
 		news := broadcastWith(rates, "band2Point4Ghz", "band5Ghz")
-		tok := urn("unifi:wifi:StandardBroadcast")
+		tok := urn("unifi-native:wifi:StandardBroadcast")
 		ck, err := rp.Check(context.Background(), &pulumirpc.CheckRequest{Urn: tok, Olds: props(t, old), News: props(t, news)})
 		if err != nil {
 			t.Fatal(err)
@@ -97,7 +97,7 @@ func TestVariantUnionNestedValuesRoundTrip(t *testing.T) {
 	delete(live, "broadcastingFrequenciesGhz")
 	onPlugin(t, func() *officialFake { return &officialFake{objs: map[string]map[string]any{"/" + id: copyObj(live)}} },
 		func(t *testing.T, rp pulumirpc.ResourceProviderServer, _ *officialFake) {
-			tok := urn("unifi:wifi:StandardBroadcast")
+			tok := urn("unifi-native:wifi:StandardBroadcast")
 			old := standardBroadcast(map[string]any{"name": "ssid", "enabled": true, "securityConfiguration": sec("old-passphrase")})
 			ck, err := rp.Check(context.Background(), &pulumirpc.CheckRequest{Urn: tok, News: props(t, old)})
 			if err != nil || len(ck.GetFailures()) != 0 {

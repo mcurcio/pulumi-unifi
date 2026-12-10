@@ -27,24 +27,24 @@ func unionMembers(ts pschema.TypeSpec) []string {
 // members admitting one value.
 func TestVariantUnionsOnThePinnedSpec(t *testing.T) {
 	pkg := publicPinned(t)
-	sc := pkg.Resources["unifi:wifi:StandardBroadcast"].InputProperties["securityConfiguration"].TypeSpec
+	sc := pkg.Resources["unifi-native:wifi:StandardBroadcast"].InputProperties["securityConfiguration"].TypeSpec
 	if got := unionMembers(sc); len(got) != 7 || sc.Discriminator == nil || sc.Discriminator.PropertyName != "type" {
 		t.Fatalf("StandardBroadcast.securityConfiguration = %+v, want a union of the 7 security variants on type", sc)
 	}
-	if got := sc.Discriminator.Mapping["WPA2_PERSONAL"]; got != "#/types/unifi:wifi:Wpa2PersonalSecurityConfiguration" {
+	if got := sc.Discriminator.Mapping["WPA2_PERSONAL"]; got != "#/types/unifi-native:wifi:Wpa2PersonalSecurityConfiguration" {
 		t.Errorf("WPA2_PERSONAL maps to %q", got)
 	}
-	wpa2 := pkg.Types["unifi:wifi:Wpa2PersonalSecurityConfiguration"]
+	wpa2 := pkg.Types["unifi-native:wifi:Wpa2PersonalSecurityConfiguration"]
 	if p := wpa2.Properties["passphrase"]; !p.Secret {
 		t.Errorf("the WPA2 personal passphrase is not secret: %+v", p)
 	}
-	data := pkg.Types["unifi:dns:RecordPage"].Properties[ItemsField].TypeSpec
+	data := pkg.Types["unifi-native:dns:RecordPage"].Properties[ItemsField].TypeSpec
 	if data.Items == nil || len(data.Items.OneOf) != 7 {
 		t.Errorf("dns:listRecords items are not a union of the 7 record variants: %+v", data)
 	}
 	// One variant schema for many values: an enum without the values that
 	// have variants of their own.
-	def := pkg.Types["unifi:firewall:PolicyIpv4NamedProtocolDefault"].Properties["name"]
+	def := pkg.Types["unifi-native:firewall:PolicyIpv4NamedProtocolDefault"].Properties["name"]
 	enum := pkg.Types[strings.TrimPrefix(def.Ref, "#/types/")]
 	vals := map[string]bool{}
 	for _, e := range enum.Enum {

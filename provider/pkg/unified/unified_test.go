@@ -256,9 +256,9 @@ func TestAliasesNeverShadow(t *testing.T) {
 	}
 	// Every resource keeps its former token as an alias: state moves in
 	// place (removing one is a breaking contract delta, make contract-delta).
-	// A resource added after the stage tokens were retired (contract-first.md
-	// §8 step 5) never had one.
-	bornPublic := map[string]bool{"unifi:device:Device": true}
+	// A resource first released under the package's current name has none:
+	// list it here.
+	bornPublic := map[string]bool{}
 	for _, tok := range sortedTokens(pkg.Resources) {
 		if len(pkg.Resources[tok].Aliases) == 0 && !bornPublic[tok] {
 			t.Errorf("%s has no alias: its former token is gone", tok)
@@ -277,7 +277,7 @@ func TestOneBuildOutput(t *testing.T) {
 	if regexp.MustCompile(`(?m)\bPRIVATE\b`).Match(mk) {
 		t.Error("the Makefile still defines or reads PRIVATE: there is one build")
 	}
-	src, err := os.ReadFile(repoFile(t, "provider/cmd/pulumi-resource-unifi/main.go"))
+	src, err := os.ReadFile(repoFile(t, "provider/cmd/pulumi-resource-unifi-native/main.go"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -289,7 +289,7 @@ func TestOneBuildOutput(t *testing.T) {
 	if strings.Join(embeds, " ") != "schema.json surface.json" {
 		t.Errorf("the plugin embeds %v, want the two files of the one build", embeds)
 	}
-	if !strings.Contains(string(src), "provider.Serve(providerName, version.Version, pulumiSchema, surface)") {
+	if !strings.Contains(string(src), "provider.Serve(version.Package, version.Version, pulumiSchema, surface)") {
 		t.Error("the plugin must serve the embedded schema.json and surface.json")
 	}
 }

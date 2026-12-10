@@ -34,12 +34,12 @@ func TestDeviceTakeOverAgainstMock(t *testing.T) {
 	rp := newPlugin(t)
 	ctx := context.Background()
 	if _, err := rp.Configure(ctx, &pulumirpc.ConfigureRequest{Variables: map[string]string{
-		"unifi:config:apiKey": "mock-api-key", "unifi:config:apiHost": apiHost,
-		"unifi:config:siteId": mockSiteID, "unifi:config:allowInsecure": "true",
+		"unifi-native:config:apiKey": "mock-api-key", "unifi-native:config:apiHost": apiHost,
+		"unifi-native:config:siteId": mockSiteID, "unifi-native:config:allowInsecure": "true",
 	}}); err != nil {
 		t.Fatalf("Configure: %v", err)
 	}
-	const urn = "urn:pulumi:test::test::unifi:device:Device::mock-device"
+	const urn = "urn:pulumi:test::test::unifi-native:device:Device::mock-device"
 	in, err := plugin.MarshalProperties(resource.PropertyMap{
 		"macAddress": resource.NewStringProperty(exampleDeviceMAC), "name": resource.NewStringProperty(exampleDeviceName),
 	}, plugin.MarshalOptions{})

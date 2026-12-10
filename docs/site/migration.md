@@ -12,7 +12,84 @@ aliases, and legacy ids are still accepted (run `pulumi refresh` once to
 normalize them). What a program has to change is under
 [Breaking changes](#breaking-changes); the rest is what changed underneath.
 A later release that breaks a program says what to change in its own section,
-first below.
+first below. The sections before 0.4 use the package's name of the time,
+`unifi`.
+
+## 0.4: the package is `unifi-native`
+
+The Pulumi package is renamed `unifi` → **`unifi-native`**, the pattern of
+`aws` and `aws-native`. Pulumi refuses a program that uses two plugins with
+one package name ("package unifi is provided by more than one plugin",
+[pulumi/pulumi#24167](https://github.com/pulumi/pulumi/issues/24167)), so under
+its old name this provider could not share a stack with a bridged provider
+named `unifi`. Resources, functions, properties and ids are otherwise the same.
+
+| | Before 0.4 | From 0.4 |
+| --- | --- | --- |
+| Python distribution | `pulumi-unifi` | `pulumi-unifi-native` |
+| Python module | `pulumi_unifi` | `pulumi_unifi_native` |
+| Tokens | `unifi:dns:ARecord` | `unifi-native:dns:ARecord` |
+| Configuration keys | `unifi:apiHost` | `unifi-native:apiHost` |
+| Plugin | `pulumi-resource-unifi` | `pulumi-resource-unifi-native` |
+
+The repository (`mcurcio/pulumi-unifi`), the `pluginDownloadURL` and the
+`UNIFI_*` environment variables keep their names. There is no package under
+the old name from 0.4 on.
+
+**The program.** Replace the dependency (uninstall `pulumi-unifi`) and the
+import:
+
+```diff
+-import pulumi_unifi as unifi
++import pulumi_unifi_native as unifi
+```
+
+A `providers` map given to a component is keyed by the package name, so its key
+changes too (the list form, `providers=[home]`, needs no change):
+
+```diff
+-Office("office", opts=pulumi.ResourceOptions(providers={"unifi": home}))
++Office("office", opts=pulumi.ResourceOptions(providers={"unifi-native": home}))
+```
+
+**The preview does not reveal a key left as `unifi`.** Pulumi ignores it, and
+the component's resources use the default provider instead: an error if that
+has no configuration, but with a configuration for another console they move to
+that console, and the preview looks exactly like a correct one. In a stack that
+uses only explicit providers, turn the default one off before the first
+preview, and a missed key is an error:
+
+```bash
+pulumi config set --path 'pulumi:disable-default-providers[0]' unifi-native
+```
+
+**The configuration.** Set every `unifi:` key the stack has under
+`unifi-native:`, before the first preview, and remove the old ones (environment variables need no
+change):
+
+```bash
+pulumi config set unifi-native:apiHost 192.168.1.1
+pulumi config set --secret unifi-native:apiKey <your-api-key>
+pulumi config rm unifi:apiHost
+pulumi config rm unifi:apiKey
+```
+
+**The state.** Nothing to edit: every resource carries its former token as an
+alias, so the next `pulumi up` moves it in place, with the same id and no write
+to the console. Preview first. With the default provider the preview shows
+every resource unchanged; with an explicit `unifi.Provider` it also shows the
+new provider resource created and the old one deleted, which are entries in the
+state only. A create, replacement or delete of anything else means the program
+or configuration differs from the one that made the state: stop there. (A
+missed `providers` key, above, shows no such sign.) A
+`pulumi refresh` before that first `up` still runs the plugin the state names
+(0.3 or older), which Pulumi downloads if it is missing.
+
+Checked from 0.3.0 with a DNS record and a bandwidth profile against a
+simulated console, with a default and with an explicit provider, and from the
+tokens older than 0.1; the `providers` map and list, and the missed key, with a
+component holding the DNS record. Once moved, the stack previews with a bridged provider
+named `unifi` beside this one.
 
 ## 0.3: an adopted device is a resource
 
@@ -59,7 +136,7 @@ After (0.2), whole:
 
 ```python
 import pulumi
-import pulumi_unifi as unifi
+import pulumi_unifi_native as unifi  # pulumi_unifi before 0.4
 
 records = unifi.dns.list_records()
 pulumi.export("record_count", len(records.items))

@@ -16,7 +16,7 @@ func init() {
 	}
 	update := apg(name("-renamed"))
 	register(modelSuite("wifi-ap-group", ModelKind{
-		Token:      "unifi:wifi:ApGroup",
+		Token:      "unifi-native:wifi:ApGroup",
 		Store:      V2Store{Coll: "apgroups", ListPath: "apgroups", IDField: "_id"},
 		Create:     apg(name("")),
 		Update:     update,
@@ -82,7 +82,7 @@ func iotBroadcast(short, suffix string, isolate bool) Values {
 
 func init() {
 	register(officialSuite("wifi-standard-broadcast", OfficialKind{
-		Token: "unifi:wifi:StandardBroadcast", Coll: "/wifi/broadcasts", Variant: map[string]any{"type": "STANDARD"},
+		Token: "unifi-native:wifi:StandardBroadcast", Coll: "/wifi/broadcasts", Variant: map[string]any{"type": "STANDARD"},
 		Create: standardBroadcast("ssid", "", false), Update: standardBroadcast("ssid", "-renamed", true),
 		Drift:     map[string]any{"hideName": true},
 		Unmanaged: map[string]any{"bandSteeringEnabled": true},
@@ -91,7 +91,7 @@ func init() {
 		Owned:     named,
 	}))
 	register(officialSuite("wifi-iot-optimized-broadcast", OfficialKind{
-		Token: "unifi:wifi:IotOptimizedBroadcast", Coll: "/wifi/broadcasts", Variant: map[string]any{"type": "IOT_OPTIMIZED"},
+		Token: "unifi-native:wifi:IotOptimizedBroadcast", Coll: "/wifi/broadcasts", Variant: map[string]any{"type": "IOT_OPTIMIZED"},
 		Create: iotBroadcast("iot", "", false), Update: iotBroadcast("iot", "-renamed", true),
 		Drift:     map[string]any{"hideName": true},
 		Unmanaged: map[string]any{"clientFilteringPolicy": map[string]any{"action": "BLOCK", "macAddressFilter": []string{"02:00:00:00:00:01"}}},
@@ -104,17 +104,17 @@ func init() {
 	register(readSuite("wifi-read", ReadFixture{
 		Setup: func(l *Live) []Resource {
 			return []Resource{
-				{Name: "std", Token: "unifi:wifi:StandardBroadcast", Inputs: standardBroadcast("read-ssid", "", false)(l)},
-				{Name: "iot", Token: "unifi:wifi:IotOptimizedBroadcast", Inputs: iotBroadcast("read-iot", "", false)(l)},
-				{Name: "apg", Token: "unifi:wifi:ApGroup", Inputs: map[string]any{"name": apgName(l), "deviceMacAddresses": []string{}}},
+				{Name: "std", Token: "unifi-native:wifi:StandardBroadcast", Inputs: standardBroadcast("read-ssid", "", false)(l)},
+				{Name: "iot", Token: "unifi-native:wifi:IotOptimizedBroadcast", Inputs: iotBroadcast("read-iot", "", false)(l)},
+				{Name: "apg", Token: "unifi-native:wifi:ApGroup", Inputs: map[string]any{"name": apgName(l), "deviceMacAddresses": []string{}}},
 			}
 		},
-		Checks: append(engineGets("unifi:wifi:getApGroup", "apg", apgName, V2Store{Coll: "apgroups", ListPath: "apgroups", IDField: "_id"}),
-			getOf("unifi:wifi:getStandardBroadcast", "id", "std", "/wifi/broadcasts/%s"),
-			missingOf("unifi:wifi:getStandardBroadcast", "id"),
-			getOf("unifi:wifi:getIotOptimizedBroadcast", "id", "iot", "/wifi/broadcasts/%s"),
-			missingOf("unifi:wifi:getIotOptimizedBroadcast", "id"),
-			listOf("unifi:wifi:listBroadcasts", "/wifi/broadcasts", "std", "iot"),
+		Checks: append(engineGets("unifi-native:wifi:getApGroup", "apg", apgName, V2Store{Coll: "apgroups", ListPath: "apgroups", IDField: "_id"}),
+			getOf("unifi-native:wifi:getStandardBroadcast", "id", "std", "/wifi/broadcasts/%s"),
+			missingOf("unifi-native:wifi:getStandardBroadcast", "id"),
+			getOf("unifi-native:wifi:getIotOptimizedBroadcast", "id", "iot", "/wifi/broadcasts/%s"),
+			missingOf("unifi-native:wifi:getIotOptimizedBroadcast", "id"),
+			listOf("unifi-native:wifi:listBroadcasts", "/wifi/broadcasts", "std", "iot"),
 		),
 	}))
 }

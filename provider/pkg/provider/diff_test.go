@@ -35,13 +35,13 @@ func testDiffVariantFieldsUpdateInPlace(t *testing.T, rp pulumirpc.ResourceProvi
 		olds, news map[string]any
 		replaces   []string
 	}{
-		{"unifi:acl:Ipv4Rule",
+		{"unifi-native:acl:Ipv4Rule",
 			map[string]any{"type": "IPV4", "name": "a", "enabled": true, "action": "BLOCK", "protocolFilter": []any{"TCP"}},
 			map[string]any{"type": "IPV4", "name": "a", "enabled": true, "action": "ALLOW"}, nil},
-		{"unifi:acl:MacRule",
+		{"unifi-native:acl:MacRule",
 			map[string]any{"type": "MAC", "name": "a", "enabled": true, "action": "ALLOW", "networkIdFilter": "n1"},
 			map[string]any{"type": "MAC", "name": "b", "enabled": true, "action": "ALLOW", "networkIdFilter": "n2"}, nil},
-		{"unifi:dns:ARecord",
+		{"unifi-native:dns:ARecord",
 			map[string]any{"type": "A_RECORD", "domain": "a.test", "ipv4Address": "10.0.0.1", "ttlSeconds": 60, "enabled": true},
 			map[string]any{"type": "A_RECORD", "domain": "a.test", "ipv4Address": "10.0.0.2", "ttlSeconds": 60, "enabled": true}, nil},
 	} {
@@ -82,7 +82,7 @@ func TestDiffSetIsUnordered(t *testing.T) {
 				{[]any{5.0}, []any{2.4, 5.0}, pulumirpc.DiffResponse_DIFF_SOME},
 				{[]any{2.4, 6.0}, []any{2.4, 5.0}, pulumirpc.DiffResponse_DIFF_SOME},
 			} {
-				resp, err := rp.Diff(context.Background(), &pulumirpc.DiffRequest{Urn: "urn:pulumi:t::p::unifi:wifi:StandardBroadcast::x", Id: "id-1",
+				resp, err := rp.Diff(context.Background(), &pulumirpc.DiffRequest{Urn: "urn:pulumi:t::p::unifi-native:wifi:StandardBroadcast::x", Id: "id-1",
 					OldInputs: m(c.old), Olds: m(c.old), News: m(c.new)})
 				if err != nil {
 					t.Fatal(err)

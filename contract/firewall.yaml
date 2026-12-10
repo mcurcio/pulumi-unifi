@@ -7,7 +7,7 @@ resources:
       An application block (blocks DPI applications or categories for the listed clients or networks).
 
       Import it by its id or by its natural key (`name`). A managed property removed from the program is reset to its default on the next update.
-    aliases: ['unifi:network:FirewallAppBlock']
+    aliases: ['unifi:firewall:AppBlock', 'unifi:network:FirewallAppBlock']
     siteScoped: true
     naturalKey: [name]
     getter: getAppBlock
@@ -31,7 +31,7 @@ resources:
       type: {type: AppBlockType, description: Whether the block applies to networks or to clients.}
   Ipv4MatchingList:
     description: A matching list of IPv4 addresses, for firewall policies.
-    aliases: ['unifi:sites/v1:TrafficMatchIpv4Addresses']
+    aliases: ['unifi:firewall:Ipv4MatchingList', 'unifi:sites/v1:TrafficMatchIpv4Addresses']
     siteScoped: true
     getter: getIpv4MatchingList
     fields:
@@ -43,7 +43,7 @@ resources:
       type: {type: string, const: IPV4_ADDRESSES, default: IPV4_ADDRESSES, replaceOnChange: true}
   Ipv6MatchingList:
     description: A matching list of IPv6 addresses, for firewall policies.
-    aliases: ['unifi:sites/v1:TrafficMatchIpv6Addresses']
+    aliases: ['unifi:firewall:Ipv6MatchingList', 'unifi:sites/v1:TrafficMatchIpv6Addresses']
     siteScoped: true
     getter: getIpv6MatchingList
     fields:
@@ -55,7 +55,7 @@ resources:
       type: {type: string, const: IPV6_ADDRESSES, default: IPV6_ADDRESSES, replaceOnChange: true}
   Policy:
     description: A firewall policy (what traffic between two zones is allowed or blocked).
-    aliases: ['unifi:sites/v1:FirewallPolicy']
+    aliases: ['unifi:firewall:Policy', 'unifi:sites/v1:FirewallPolicy']
     siteScoped: true
     getter: getPolicy
     fields:
@@ -89,7 +89,7 @@ resources:
         discriminator: mode
   PortMatchingList:
     description: A matching list of ports, for firewall policies.
-    aliases: ['unifi:sites/v1:TrafficMatchPorts']
+    aliases: ['unifi:firewall:PortMatchingList', 'unifi:sites/v1:TrafficMatchPorts']
     siteScoped: true
     getter: getPortMatchingList
     fields:
@@ -101,7 +101,7 @@ resources:
       type: {type: string, const: PORTS, default: PORTS, replaceOnChange: true}
   Zone:
     description: A custom firewall zone (a named group of networks that firewall policies match).
-    aliases: ['unifi:sites/v1:FirewallZone']
+    aliases: ['unifi:firewall:Zone', 'unifi:sites/v1:FirewallZone']
     siteScoped: true
     getter: getZone
     fields:

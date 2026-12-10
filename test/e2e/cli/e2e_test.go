@@ -172,7 +172,7 @@ func TestCLIE2E(t *testing.T) {
 	}
 
 	base := map[string]string{
-		"unifi:apiHost": host, "unifi:allowInsecure": "true", "unifi:siteId": a.site,
+		"unifi-native:apiHost": host, "unifi-native:allowInsecure": "true", "unifi-native:siteId": a.site,
 		"unifi-e2e-cli:prefix": prefix, "unifi-e2e-cli:networkId": netID,
 	}
 	mainCfg := map[string]string{"unifi-e2e-cli:step": "1", "unifi-e2e-cli:mode": "main"}
@@ -298,7 +298,7 @@ func TestCLIE2E(t *testing.T) {
 		}
 		stackInit("imp", impCfg)
 		defer p.Run("stack", "rm", "imp", "--force", "--yes") // release only
-		p.Must("import", "unifi:acl:RuleOrdering", "order", siteName,
+		p.Must("import", "unifi-native:acl:RuleOrdering", "order", siteName,
 			"--yes", "--protect=false", "--generate-code=false", "--skip-preview", "-s", "imp")
 		var st struct {
 			Deployment struct {
@@ -358,7 +358,7 @@ func TestCLIE2E(t *testing.T) {
 		id := outputs("alias")["legacy"]
 		raw := p.Must("stack", "export", "-s", "alias")
 		// The oldest former token: the alias chain carries it to acl:Ipv4Rule.
-		const newTok, oldTok = "unifi:acl:Ipv4Rule", "unifi:sites/v1:TrafficMatchIpv4"
+		const newTok, oldTok = "unifi-native:acl:Ipv4Rule", "unifi:sites/v1:TrafficMatchIpv4"
 		if strings.Count(raw, newTok) == 0 {
 			t.Fatalf("state holds no %s", newTok)
 		}

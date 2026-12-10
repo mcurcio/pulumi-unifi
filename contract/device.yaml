@@ -9,6 +9,7 @@ resources:
       A change is done when the controller stores it: the provider never waits for the device, and an offline device takes the change when it reconnects.
 
       Its id is the device's id; import it by the id or the MAC address.
+    aliases: ['unifi:device:Device']
     siteScoped: true
     create: takeOverOnly
     delete: release

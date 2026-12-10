@@ -7,7 +7,7 @@ resources:
       A bandwidth profile (download and upload rate limits) that clients can be assigned to.
 
       Import it by its id or by its natural key (`name`). A managed property removed from the program is reset to its default on the next update.
-    aliases: ['unifi:network:UserGroup']
+    aliases: ['unifi:qos:BandwidthProfile', 'unifi:network:UserGroup']
     siteScoped: true
     naturalKey: [name]
     getter: getBandwidthProfile
@@ -28,7 +28,7 @@ resources:
       A QoS rule (prioritises or limits matching traffic).
 
       Import it by its id or by its natural key (`name`). A managed property removed from the program is reset to its default on the next update.
-    aliases: ['unifi:network:QosRule']
+    aliases: ['unifi:qos:Rule', 'unifi:network:QosRule']
     siteScoped: true
     naturalKey: [name]
     getter: getRule

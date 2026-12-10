@@ -12,7 +12,7 @@ provider (https) ──▶ Caddy :8443 (TLS terminate) ──▶ Prism :4010 (mo
 ```
 
 - **Prism** mocks `build/mock/openapi.yml`, which `make test-mock` writes
-  (`pulumi-gen-unifi mock-spec`): the pinned spec, sanitized so it loads (component
+  (`pulumi-gen-unifi-native mock-spec`): the pinned spec, sanitized so it loads (component
   keys), with its server at the controller's absolute base path.
   It serves the spec's path keys verbatim under `/v1/...` (so Caddy strips the
   `/proxy/network/integration` prefix) and runs single-process (`--no-multiprocess`;
@@ -36,7 +36,7 @@ the integration read- and write-dispatch tests with the env gates set, then tear
 Manual equivalent:
 
 ```sh
-bin/pulumi-gen-unifi -spec=openapi/unifi-network-10.4.57.json -out=build/mock mock-spec
+bin/pulumi-gen-unifi-native -spec=openapi/unifi-network-10.4.57.json -out=build/mock mock-spec
 ./test/mock/gen-certs.sh
 docker compose -f test/mock/docker-compose.yml up -d --wait
 UNIFI_MOCK_ADDR=127.0.0.1:8443 \

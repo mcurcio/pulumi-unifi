@@ -21,8 +21,8 @@ make test-e2e-edge        # make test-e2e-private is its former name
 `test/e2e/run.sh` (with `E2E_DRIVERS=edge`) boots a fresh controller from the pinned installer's
 own image, sets it up and mints a key headlessly (`test/live/uosboot`), regenerates the one SDK and
 runs `e2e_test.go` with `E2E_API_HOST=127.0.0.1:11443` and that throwaway key in `UNIFI_APIKEY` (in
-the environment only, never on a command line or in stack config). The stacks set `unifi:apiHost`,
-`unifi:allowInsecure=true` and `unifi:siteId=default`, the one connection model of every kind; the
+the environment only, never on a command line or in stack config). The stacks set `unifi-native:apiHost`,
+`unifi-native:allowInsecure=true` and `unifi-native:siteId=default`, the one connection model of every kind; the
 provider and the raw checks reach the Network application at `https://<apiHost>/proxy/network`
 with the key. `test/e2e-private/run.sh` is kept for one release as a wrapper of that. The keyless
 pre-wizard mode (and its forwarder) is gone (`docs/design/public-surface.md` §4).

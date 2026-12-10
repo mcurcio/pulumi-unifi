@@ -4,7 +4,7 @@ module: acl
 resources:
   Ipv4Rule:
     description: An IPv4 switch ACL rule. Its position in the site's rule order is set with `acl.RuleOrdering`.
-    aliases: ['unifi:sites/v1:AclRuleIpv4', 'unifi:sites/v1:TrafficMatchIpv4']
+    aliases: ['unifi:acl:Ipv4Rule', 'unifi:sites/v1:AclRuleIpv4', 'unifi:sites/v1:TrafficMatchIpv4']
     siteScoped: true
     getter: getIpv4Rule
     fields:
@@ -31,7 +31,7 @@ resources:
       type: {type: string, const: IPV4, default: IPV4, replaceOnChange: true}
   MacRule:
     description: A MAC-address switch ACL rule. Its position in the site's rule order is set with `acl.RuleOrdering`.
-    aliases: ['unifi:sites/v1:AclRuleMac', 'unifi:sites/v1:TrafficMatchMac']
+    aliases: ['unifi:acl:MacRule', 'unifi:sites/v1:AclRuleMac', 'unifi:sites/v1:TrafficMatchMac']
     siteScoped: true
     getter: getMacRule
     fields:
@@ -52,7 +52,7 @@ resources:
       type: {type: string, const: MAC, default: MAC, replaceOnChange: true}
   RuleOrdering:
     description: 'The order of a site''s ACL rules (first match wins). The listed rules form the leading block of the order, in the declared order; rules the program does not list follow in their current relative order (unlisted: LAST) or fail the update (unlisted: REJECT). Destroying it leaves the order as it is.'
-    aliases: ['unifi:sites/v1:AclRuleOrdering']
+    aliases: ['unifi:acl:RuleOrdering', 'unifi:sites/v1:AclRuleOrdering']
     siteScoped: true
     shape: singleton
     keyedBySite: true

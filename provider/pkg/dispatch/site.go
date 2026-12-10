@@ -34,7 +34,7 @@ func (d *Dispatcher) canonicalSite(ctx context.Context, s *structpb.Struct) (*st
 		if errors.As(err, &nf) {
 			return s, nf
 		}
-		logging.V(3).Infof("unifi: siteId %q not resolved: %v", name, err)
+		logging.V(3).Infof("unifi-native: siteId %q not resolved: %v", name, err)
 		return s, nil
 	}
 	out := &structpb.Struct{Fields: make(map[string]*structpb.Value, len(s.GetFields()))}

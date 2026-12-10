@@ -12,7 +12,7 @@ item, however many pages the controller answers them in.
 
 ```python
 import pulumi
-import pulumi_unifi as unifi
+import pulumi_unifi_native as unifi
 
 result = unifi.list_countries()
 
@@ -27,7 +27,7 @@ an A record:
 
 ```python
 import pulumi
-import pulumi_unifi as unifi
+import pulumi_unifi_native as unifi
 
 record = unifi.dns.ARecord(
     "web",
@@ -49,7 +49,7 @@ the site; each listed item is typed as its own kind (`ARecordSummary`,
 
 ```python
 import pulumi
-import pulumi_unifi as unifi
+import pulumi_unifi_native as unifi
 
 api = unifi.dns.ARecord(
     "api",
@@ -72,7 +72,7 @@ The order of a site's ACL rules (first match wins) is its own resource, one per
 site; the rules it lists lead the order:
 
 ```python
-import pulumi_unifi as unifi
+import pulumi_unifi_native as unifi
 
 block = unifi.acl.Ipv4Rule("block", name="block-iot", enabled=True,
                            action=unifi.FilterAction.BLOCK)

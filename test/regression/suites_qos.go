@@ -16,7 +16,7 @@ func init() {
 		}
 	}
 	register(modelSuite("qos-rule", ModelKind{
-		Token: "unifi:qos:Rule",
+		Token: "unifi-native:qos:Rule",
 		Store: V2Store{Coll: "qos-rules", ListPath: "qos-rules", IDField: "_id"},
 		Create: func(l *Live) map[string]any {
 			return map[string]any{
@@ -54,7 +54,7 @@ func init() {
 		return map[string]any{"name": name(l, "bwp", "-renamed"), "downloadLimitKbps": 800}
 	}
 	register(modelSuite("qos-bandwidth-profile", ModelKind{
-		Token: "unifi:qos:BandwidthProfile",
+		Token: "unifi-native:qos:BandwidthProfile",
 		Store: ClassicStore{Path: "rest/usergroup"},
 		Create: func(l *Live) map[string]any {
 			return map[string]any{"name": name(l, "bwp", ""), "downloadLimitKbps": 500}
@@ -81,14 +81,14 @@ func init() {
 	register(readSuite("qos-read", ReadFixture{
 		Setup: func(l *Live) []Resource {
 			return []Resource{
-				{Name: "qr", Token: "unifi:qos:Rule", Inputs: map[string]any{
+				{Name: "qr", Token: "unifi-native:qos:Rule", Inputs: map[string]any{
 					"name": rule(l), "objective": "LIMIT", "schedule": map[string]any{"mode": "ALWAYS"},
 					"source": map[string]any{"matchingTarget": "ANY"}, "destination": map[string]any{"matchingTarget": "ANY"},
 					"downloadLimitKbps": 1000}},
-				{Name: "bp", Token: "unifi:qos:BandwidthProfile", Inputs: map[string]any{"name": bwp(l), "downloadLimitKbps": 500}},
+				{Name: "bp", Token: "unifi-native:qos:BandwidthProfile", Inputs: map[string]any{"name": bwp(l), "downloadLimitKbps": 500}},
 			}
 		},
-		Checks: append(engineGets("unifi:qos:getRule", "qr", rule, V2Store{Coll: "qos-rules", ListPath: "qos-rules", IDField: "_id"}),
-			engineGets("unifi:qos:getBandwidthProfile", "bp", bwp, ClassicStore{Path: "rest/usergroup"})...),
+		Checks: append(engineGets("unifi-native:qos:getRule", "qr", rule, V2Store{Coll: "qos-rules", ListPath: "qos-rules", IDField: "_id"}),
+			engineGets("unifi-native:qos:getBandwidthProfile", "bp", bwp, ClassicStore{Path: "rest/usergroup"})...),
 	}))
 }

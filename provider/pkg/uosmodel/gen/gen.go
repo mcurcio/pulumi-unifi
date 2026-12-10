@@ -47,10 +47,14 @@ type NotServed struct {
 	Why   string // "servedFrom unset"
 }
 
+// StagePackage is the package's name when the stage tokens were public; the
+// package is now version.Package. The stage tokens keep it, being aliases.
+const StagePackage = "unifi"
+
 // StageTokenPrefix is the stage module of the model kinds: their legacy
 // token, which the public surface keeps as each resource's alias
 // (docs/design/public-surface.md §2.5). It is never a public token.
-const StageTokenPrefix = "unifi:network:"
+const StageTokenPrefix = StagePackage + ":network:"
 
 // StageToken is a model kind's stage token for its kinds.yaml token.
 func StageToken(t string) string { return StageTokenPrefix + t }

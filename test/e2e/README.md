@@ -96,7 +96,7 @@ make test-e2e                 # build the provider, then run the pipeline
 No manual steps. `run.sh`:
 
 1. **Image**: `live_uos_image` (test/live/lib.sh) tags the pinned installer's
-   own image (`pulumi-gen-unifi uos-image | docker load`, SHA-256 checked).
+   own image (`pulumi-gen-unifi-native uos-image | docker load`, SHA-256 checked).
 2. `docker compose up -d` — boots a **fresh** UniFi OS Server
    ([docker-compose.yml](docker-compose.yml)): no volume, no seed. The
    container runs Ubiquiti's own entrypoint with the variables it reads
@@ -245,7 +245,7 @@ against this freshly set up controller
 (docs/design/private-binding.md §S2.10): the model kinds (`qos.Rule`,
 `wifi.ApGroup`, `client.MemberGroup`, `firewall.AppBlock`) through
 `https://127.0.0.1:11443/proxy/network` with the minted key, the stack config
-holding only `unifi:apiHost`, `unifi:allowInsecure=true` and `unifi:siteId=default`.
+holding only `unifi-native:apiHost`, `unifi-native:allowInsecure=true` and `unifi-native:siteId=default`.
 A first step checks that the edge refuses the private API without the key (401),
 so the rest proves key-authenticated private reads and writes. Then the classic
 kinds (§S2.8): `UserGroup` (create, no-op, update, drift, duplicate name

@@ -46,7 +46,7 @@ var ErrNoTakeOverTarget = errors.New("no object to take over")
 // makes one. Its message names the kind, the site, the key and the keys the
 // site does hold, and never a path, an API or a backend.
 type NoTakeOverTarget struct {
-	// Token is the kind's public token ("unifi:device:Device").
+	// Token is the kind's public token ("unifi-native:device:Device").
 	Token string
 	// Site is the site the lookup ran on, as configured (a name or an id).
 	Site string

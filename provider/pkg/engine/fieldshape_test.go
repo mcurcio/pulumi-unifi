@@ -11,7 +11,7 @@ import (
 // former property name still reads from state, so a stack written before the
 // rename diffs as no change.
 func TestHiddenAndLegacyFields(t *testing.T) {
-	k := &Kind{Token: "unifi:qos:BandwidthProfile", API: APIClassic, IDField: "_id", NaturalKey: []string{"name"},
+	k := &Kind{Token: "unifi-native:qos:BandwidthProfile", API: APIClassic, IDField: "_id", NaturalKey: []string{"name"},
 		Fields: map[string]*Field{
 			"name":              {Wire: "name", Property: "name", Type: "string", Required: true},
 			"qos_rate_max_down": {Wire: "qos_rate_max_down", Property: "downloadLimitKbps", Type: "int", Legacy: []string{"qosRateMaxDown"}},
@@ -56,7 +56,7 @@ func TestHiddenAndLegacyFields(t *testing.T) {
 // change; a value no declared one matches is kept as is.
 func TestEnumReadsAsDeclared(t *testing.T) {
 	days := []string{"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"}
-	k := &Kind{Token: "unifi:qos:Rule", API: APIV2, IDField: "_id", NaturalKey: []string{"name"},
+	k := &Kind{Token: "unifi-native:qos:Rule", API: APIV2, IDField: "_id", NaturalKey: []string{"name"},
 		Fields: map[string]*Field{
 			"name": {Wire: "name", Property: "name", Type: "string", Required: true},
 			"schedule": {Wire: "schedule", Property: "schedule", Type: "object", Fields: map[string]*Field{

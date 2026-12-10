@@ -59,7 +59,7 @@ func init() {
 	for _, d := range dnsRecords {
 		suite := "dns-" + d.short
 		register(officialSuite(suite, OfficialKind{
-			Token: "unifi:dns:" + d.token, Coll: "/dns/policies", Variant: map[string]any{"type": d.typ},
+			Token: "unifi-native:dns:" + d.token, Coll: "/dns/policies", Variant: map[string]any{"type": d.typ},
 			Create: d.inputs(suite, d.create), Update: d.inputs(suite, d.update), Drift: d.drift,
 			NoUnmanaged: "every input of a DNS record is required (the schema's requiredInputs)",
 			Owned:       domained,
@@ -72,18 +72,18 @@ func init() {
 	var refs []string
 	for _, d := range dnsRecords {
 		ref := strings.ReplaceAll(d.short, "-", "")
-		fn := "unifi:dns:get" + d.token
+		fn := "unifi-native:dns:get" + d.token
 		refs = append(refs, ref)
 		checks = append(checks,
 			getOf(fn, "id", ref, "/dns/policies/%s"),
 			missingOf(fn, "id"))
 	}
-	checks = append(checks, listOf("unifi:dns:listRecords", "/dns/policies", refs...))
+	checks = append(checks, listOf("unifi-native:dns:listRecords", "/dns/policies", refs...))
 	register(readSuite("dns-read", ReadFixture{
 		Setup: func(l *Live) []Resource {
 			var rs []Resource
 			for _, d := range dnsRecords {
-				rs = append(rs, Resource{Name: strings.ReplaceAll(d.short, "-", ""), Token: "unifi:dns:" + d.token,
+				rs = append(rs, Resource{Name: strings.ReplaceAll(d.short, "-", ""), Token: "unifi-native:dns:" + d.token,
 					Inputs: d.inputs("read-"+d.short, d.create)(l)})
 			}
 			return rs

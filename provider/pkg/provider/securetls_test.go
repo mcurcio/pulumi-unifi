@@ -53,14 +53,14 @@ func TestSecureTLSPathTrustsCAviaSSLCertFile(t *testing.T) {
 	// the CA bundle.
 	if _, err := rp.Configure(context.Background(), &pulumirpc.ConfigureRequest{
 		Variables: map[string]string{
-			"unifi:config:apiKey":  "k",
-			"unifi:config:apiHost": strings.TrimPrefix(srv.URL, "https://"),
+			"unifi-native:config:apiKey":  "k",
+			"unifi-native:config:apiHost": strings.TrimPrefix(srv.URL, "https://"),
 		},
 	}); err != nil {
 		t.Fatalf("Configure: %v", err)
 	}
 
 	// The CA-trusted handshake must succeed with verification on.
-	out := invokeDataSource(t, rp, "unifi:index:listCountries")
+	out := invokeDataSource(t, rp, "unifi-native:index:listCountries")
 	_ = out // a non-error Invoke is the success signal; body is an empty stub
 }

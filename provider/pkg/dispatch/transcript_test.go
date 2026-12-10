@@ -26,7 +26,7 @@ const transcriptSite = "5f8a0c3e-0000-4000-8000-00000000a001"
 
 func artifact(t *testing.T, name string) []byte {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join("..", "..", "cmd", "pulumi-resource-unifi", name))
+	b, err := os.ReadFile(filepath.Join("..", "..", "cmd", "pulumi-resource-unifi-native", name))
 	if os.IsNotExist(err) {
 		t.Skipf("generated artifact %s not found (run `make build` first)", name)
 	}
@@ -88,9 +88,9 @@ func TestFunctionWireTranscripts(t *testing.T) {
 
 	ctx := context.Background()
 	cfg := &pulumirpc.ConfigureRequest{Variables: map[string]string{
-		"unifi:config:apiKey": "transcript-key", "unifi:config:apiHost": srv.Host(),
-		"unifi:config:siteId": transcriptSite, "unifi:config:allowInsecure": "true"}}
-	d, err := NewDispatcher("unifi", "0.0.0-test", schema, surf)
+		"unifi-native:config:apiKey": "transcript-key", "unifi-native:config:apiHost": srv.Host(),
+		"unifi-native:config:siteId": transcriptSite, "unifi-native:config:allowInsecure": "true"}}
+	d, err := NewDispatcher("unifi-native", "0.0.0-test", schema, surf)
 	if err != nil {
 		t.Fatal(err)
 	}

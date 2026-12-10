@@ -24,47 +24,47 @@ func TestContractDeltaClasses(t *testing.T) {
 		name, class, subject, detail string
 		mutate                       func(t *testing.T, p *Package)
 	}{
-		{"new resource", Additive, "unifi:dns:TxtRecord", "new resource", func(t *testing.T, p *Package) {
+		{"new resource", Additive, "unifi-native:dns:TxtRecord", "new resource", func(t *testing.T, p *Package) {
 			r := &Resource{Getter: "getARecord"}
 			_ = r.Fields.Add("text", &Field{Type: "string", Required: true})
 			p.Modules["dns"].Resources["TxtRecord"] = r
 		}},
-		{"new optional input", Additive, "unifi:dns:ARecord.ttl", "new optional field", func(t *testing.T, p *Package) {
+		{"new optional input", Additive, "unifi-native:dns:ARecord.ttl", "new optional field", func(t *testing.T, p *Package) {
 			_ = p.Modules["dns"].Resources["ARecord"].Fields.Add("ttl", &Field{Type: "integer"})
 		}},
-		{"new output", Additive, "unifi:dns:ARecord.ttl", "new output", func(t *testing.T, p *Package) {
+		{"new output", Additive, "unifi-native:dns:ARecord.ttl", "new output", func(t *testing.T, p *Package) {
 			_ = p.Modules["dns"].Resources["ARecord"].Fields.Add("ttl", &Field{Type: "integer", Required: true, OutputOnly: true})
 		}},
-		{"new enum value", Additive, "unifi:dns:Kind", "new value B", func(t *testing.T, p *Package) {
+		{"new enum value", Additive, "unifi-native:dns:Kind", "new value B", func(t *testing.T, p *Package) {
 			p.Modules["dns"].Types["Kind"].Values = append(p.Modules["dns"].Types["Kind"].Values, EnumValue{Value: "B"})
 		}},
-		{"description", Compatible, "unifi:dns:ARecord", "description changed", func(t *testing.T, p *Package) {
+		{"description", Compatible, "unifi-native:dns:ARecord", "description changed", func(t *testing.T, p *Package) {
 			p.Modules["dns"].Resources["ARecord"].Description = "Another sentence."
 		}},
-		{"new alias", Compatible, "unifi:dns:ARecord", "new alias", func(t *testing.T, p *Package) {
+		{"new alias", Compatible, "unifi-native:dns:ARecord", "new alias", func(t *testing.T, p *Package) {
 			r := p.Modules["dns"].Resources["ARecord"]
 			r.Aliases = append(r.Aliases, "unifi:old:Record")
 		}},
-		{"relaxed to optional", Compatible, "unifi:dns:ARecord.domain", "relaxed to optional", func(t *testing.T, p *Package) {
+		{"relaxed to optional", Compatible, "unifi-native:dns:ARecord.domain", "relaxed to optional", func(t *testing.T, p *Package) {
 			p.Modules["dns"].Resources["ARecord"].Fields.Get("domain").Required = false
 		}},
-		{"default made explicit", Compatible, "unifi:dns:ARecord.domain", "made explicit", func(t *testing.T, p *Package) {
+		{"default made explicit", Compatible, "unifi-native:dns:ARecord.domain", "made explicit", func(t *testing.T, p *Package) {
 			p.Modules["dns"].Resources["ARecord"].Fields.Get("domain").Default = "x"
 		}},
 		{"binding only", Compatible, "bindings/dns.yaml", "no public change", func(t *testing.T, p *Package) {
 			p.Bindings["dns"].Resources["ARecord"].Collection = "/v2/c"
 		}},
-		{"rename with alias", Compatible, "unifi:dns:ARecord", "keeps it as an alias", func(t *testing.T, p *Package) {
+		{"rename with alias", Compatible, "unifi-native:dns:ARecord", "keeps it as an alias", func(t *testing.T, p *Package) {
 			m := p.Modules["dns"]
 			r := m.Resources["ARecord"]
-			r.Aliases = append(r.Aliases, "unifi:dns:ARecord")
+			r.Aliases = append(r.Aliases, "unifi-native:dns:ARecord")
 			m.Resources["AddressRecord"] = r
 			delete(m.Resources, "ARecord")
 		}},
-		{"removed resource", Breaking, "unifi:dns:ARecord", "removed", func(t *testing.T, p *Package) {
+		{"removed resource", Breaking, "unifi-native:dns:ARecord", "removed", func(t *testing.T, p *Package) {
 			delete(p.Modules["dns"].Resources, "ARecord")
 		}},
-		{"removed field", Breaking, "unifi:dns:ARecord.domain", "removed", func(t *testing.T, p *Package) {
+		{"removed field", Breaking, "unifi-native:dns:ARecord.domain", "removed", func(t *testing.T, p *Package) {
 			r := p.Modules["dns"].Resources["ARecord"]
 			var fs Fields
 			for _, n := range r.Fields.Names() {
@@ -74,42 +74,42 @@ func TestContractDeltaClasses(t *testing.T) {
 			}
 			r.Fields = fs
 		}},
-		{"new required input", Breaking, "unifi:dns:ARecord.ttl", "new required input", func(t *testing.T, p *Package) {
+		{"new required input", Breaking, "unifi-native:dns:ARecord.ttl", "new required input", func(t *testing.T, p *Package) {
 			_ = p.Modules["dns"].Resources["ARecord"].Fields.Add("ttl", &Field{Type: "integer", Required: true})
 		}},
-		{"narrowed type", Breaking, "unifi:dns:ARecord.domain", "type string became Kind", func(t *testing.T, p *Package) {
+		{"narrowed type", Breaking, "unifi-native:dns:ARecord.domain", "type string became Kind", func(t *testing.T, p *Package) {
 			p.Modules["dns"].Resources["ARecord"].Fields.Get("domain").Type = "Kind"
 		}},
-		{"enum value removed", Breaking, "unifi:dns:Kind", "value A removed", func(t *testing.T, p *Package) {
+		{"enum value removed", Breaking, "unifi-native:dns:Kind", "value A removed", func(t *testing.T, p *Package) {
 			p.Modules["dns"].Types["Kind"].Values = nil
 		}},
-		{"replaceOnChange added", Breaking, "unifi:dns:ARecord.domain", "now replaces", func(t *testing.T, p *Package) {
+		{"replaceOnChange added", Breaking, "unifi-native:dns:ARecord.domain", "now replaces", func(t *testing.T, p *Package) {
 			p.Modules["dns"].Resources["ARecord"].Fields.Get("domain").ReplaceOnChange = true
 		}},
-		{"secret removed", Breaking, "unifi:dns:ARecordResult.domain", "no longer secret", func(t *testing.T, p *Package) {
+		{"secret removed", Breaking, "unifi-native:dns:ARecordResult.domain", "no longer secret", func(t *testing.T, p *Package) {
 			p.Modules["dns"].Types["ARecordResult"].Fields.Get("domain").Secret = false
 		}},
-		{"identity", Breaking, "unifi:dns:ARecord", "natural key", func(t *testing.T, p *Package) {
+		{"identity", Breaking, "unifi-native:dns:ARecord", "natural key", func(t *testing.T, p *Package) {
 			p.Modules["dns"].Resources["ARecord"].NaturalKey = nil
 		}},
-		{"alias removed", Breaking, "unifi:dns:ARecord", "alias unifi:sites/v1:DnsARecord removed", func(t *testing.T, p *Package) {
+		{"alias removed", Breaking, "unifi-native:dns:ARecord", "alias unifi:sites/v1:DnsARecord removed", func(t *testing.T, p *Package) {
 			p.Modules["dns"].Resources["ARecord"].Aliases = nil
 		}},
-		{"no longer an input", Breaking, "unifi:dns:ARecord.domain", "no longer an input", func(t *testing.T, p *Package) {
+		{"no longer an input", Breaking, "unifi-native:dns:ARecord.domain", "no longer an input", func(t *testing.T, p *Package) {
 			p.Modules["dns"].Resources["ARecord"].Fields.Get("domain").OutputOnly = true
 		}},
-		{"function input removed", Breaking, "unifi:dns:getARecord.id", "input removed", func(t *testing.T, p *Package) {
+		{"function input removed", Breaking, "unifi-native:dns:getARecord.id", "input removed", func(t *testing.T, p *Package) {
 			p.Modules["dns"].Functions["getARecord"].Inputs = Fields{}
 		}},
-		{"a rename is compared through its alias", Breaking, "unifi:dns:AddressRecord.ttl", "new required input", func(t *testing.T, p *Package) {
+		{"a rename is compared through its alias", Breaking, "unifi-native:dns:AddressRecord.ttl", "new required input", func(t *testing.T, p *Package) {
 			m := p.Modules["dns"]
 			r := m.Resources["ARecord"]
-			r.Aliases = append(r.Aliases, "unifi:dns:ARecord")
+			r.Aliases = append(r.Aliases, "unifi-native:dns:ARecord")
 			_ = r.Fields.Add("ttl", &Field{Type: "integer", Required: true})
 			m.Resources["AddressRecord"] = r
 			delete(m.Resources, "ARecord")
 		}},
-		{"function removed", Breaking, "unifi:dns:getARecord", "removed", func(t *testing.T, p *Package) {
+		{"function removed", Breaking, "unifi-native:dns:getARecord", "removed", func(t *testing.T, p *Package) {
 			delete(p.Modules["dns"].Functions, "getARecord")
 		}},
 	} {
@@ -168,7 +168,7 @@ func TestContractRenameWithoutAliasAlwaysFails(t *testing.T) {
 	m.Resources["AddressRecord"] = m.Resources["ARecord"]
 	delete(m.Resources, "ARecord")
 	cs := Delta(base, head)
-	c := findChange(cs, Breaking, "unifi:dns:ARecord", "without an alias")
+	c := findChange(cs, Breaking, "unifi-native:dns:ARecord", "without an alias")
 	if c == nil || !c.Unacknowledgeable {
 		t.Fatalf("a rename without an alias is not an unacknowledgeable break: %v", cs)
 	}
@@ -192,7 +192,7 @@ func TestSchemaDeltaClasses(t *testing.T) {
 	if cs := SchemaDelta(fresh(), fresh()); len(cs) != 0 {
 		t.Fatalf("an unchanged schema has changes: %v", cs)
 	}
-	const res = "unifi:dns:ARecord"
+	const res = "unifi-native:dns:ARecord"
 	pkg := fresh()
 	r, ok := pkg.Resources[res]
 	if !ok {
@@ -248,7 +248,7 @@ func TestSchemaDeltaClasses(t *testing.T) {
 			ty.Enum = ty.Enum[1:]
 			p.Types[enum] = ty
 		}},
-		{"removed function", "unifi:dns:getARecord", "function removed", func(p *pschema.PackageSpec) { delete(p.Functions, "unifi:dns:getARecord") }},
+		{"removed function", "unifi-native:dns:getARecord", "function removed", func(p *pschema.PackageSpec) { delete(p.Functions, "unifi-native:dns:getARecord") }},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			head := fresh()

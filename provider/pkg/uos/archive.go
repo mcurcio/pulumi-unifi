@@ -95,7 +95,7 @@ func ExtractInstaller(installer string, opt ExtractOptions) (*Extracted, error) 
 
 // StreamImage writes the installer's image.tar to w, after checking the
 // installer's SHA-256 against wantSHA256 (when set). It is how the live
-// tiers load the controller image (`pulumi-gen-unifi uos-image | docker
+// tiers load the controller image (`pulumi-gen-unifi-native uos-image | docker
 // load`): the image is never kept as a second copy on disk.
 func StreamImage(installer, wantSHA256 string, w io.Writer) error {
 	rc, _, err := openImage(installer, wantSHA256)

@@ -18,7 +18,7 @@ func init() {
 		return docs[0]
 	}
 	register(singletonSuite("system-ntp-settings", SingletonFixture{
-		Token:  "unifi:system:NtpSettings",
+		Token:  "unifi-native:system:NtpSettings",
 		Create: Fixed(map[string]any{"mode": "manual", "ntpServer1": "time-reg-1.example.invalid"}),
 		Update: Fixed(map[string]any{"mode": "manual", "ntpServer1": "time-reg-2.example.invalid"}),
 		Get:    doc,

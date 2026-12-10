@@ -1,7 +1,7 @@
 # UniFi Provider — API Standards & Stability
 
 This document states the naming, shape, and stability rules for the public
-surface of the `unifi` Pulumi provider — the package **schema** and the SDKs
+surface of the `unifi-native` Pulumi provider — the package **schema** and the SDKs
 generated from it. It is hand-written and lives on `main`; the machine-checkable
 specifics (the module set, the secret and immutable claim lists) live in
 [`docs/api-standards.yaml`](api-standards.yaml) and are bound to the schema the
@@ -63,7 +63,7 @@ list of stated non-goals and residual risks.
 ## 2. Naming conventions
 
 Every resource, function and type token follows the grammar
-`unifi:<module>:<Name>` ([design/public-surface.md](design/public-surface.md) §2):
+`unifi-native:<module>:<Name>` ([design/public-surface.md](design/public-surface.md) §2):
 
 - **Module** — a UniFi domain (`index`, `network`, `wifi`, `firewall`, `acl`,
   `dns`, `qos`, `dpi`, `vpn`, `client`, `device`, `system`), never an API version
@@ -92,7 +92,7 @@ prose — they live in the machine-checked `api-standards.yaml`.
   Declared in `api-standards.yaml` `guarantees.immutableInputs`.
 - **Secret config + secret type properties.** Credential-bearing fields are marked
   `secret` so Pulumi redacts them in state and CLI output. This holds at **config
-  level** (`apiKey`) and at **type level** (`unifi:client:HotspotVoucherDetails`
+  level** (`apiKey`) and at **type level** (`unifi-native:client:HotspotVoucherDetails`
   property `code`, a guest-access voucher credential). Declared in
   `api-standards.yaml` `guarantees.secretConfig` and `guarantees.secretProperties`.
 - **Discriminated variants are distinct tokens.** A discriminated entity (e.g. a

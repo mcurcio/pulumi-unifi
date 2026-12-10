@@ -22,7 +22,7 @@ import json
 import os
 import sys
 
-DEFAULT_SCHEMA = "provider/cmd/pulumi-resource-unifi/schema.json"
+DEFAULT_SCHEMA = "provider/cmd/pulumi-resource-unifi-native/schema.json"
 DEFAULT_OUT = "docs/site/reference.md"
 
 BANNER = """<!--
@@ -41,12 +41,12 @@ BANNER = """<!--
 
 
 def type_name(ref):
-    """'#/types/unifi:wifi:WifiSecurity' -> 'WifiSecurity'."""
+    """'#/types/unifi-native:wifi:WifiSecurity' -> 'WifiSecurity'."""
     return ref.rsplit(":", 1)[-1]
 
 
 def type_anchor(token):
-    """A stable heading id for a type token: 'unifi:wifi:Foo' -> 'type-wifi-foo'."""
+    """A stable heading id for a type token: 'unifi-native:wifi:Foo' -> 'type-wifi-foo'."""
     _, module, name = token.split(":", 2)
     return ("type-%s-%s" % (module, name)).lower()
 
@@ -55,7 +55,7 @@ def ref_type_name(ref, types=None):
     """Render a schema $ref as a short type name, linked to its entry in the
     Types section when the schema defines it.
 
-    - '#/types/unifi:wifi:Foo' -> [`Foo`](#type-wifi-foo)
+    - '#/types/unifi-native:wifi:Foo' -> [`Foo`](#type-wifi-foo)
     - 'pulumi.json#/Any' / '.../Asset' / '.../Archive' -> `any`, `asset`, ...
     - anything else -> its final segment, never the raw ref.
     """

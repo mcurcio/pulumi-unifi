@@ -30,14 +30,14 @@ import (
 // mockReadDataSource is the data-source token exercised against the mock. Its
 // read endpoint (/v1/countries) takes no path params beyond the server base, so
 // it isolates URL composition + TLS + decode without siteId concerns.
-const mockReadDataSource = "unifi:index:listCountries"
+const mockReadDataSource = "unifi-native:index:listCountries"
 
 // mockSiteScopedDataSource is a site-scoped page DTO. Reading it through the
 // mock proves two things the countries control cannot: the {siteId} path
 // parameter is substituted over the wire (a successful decode means
 // /v1/sites/<mockSiteID>/wifi/broadcasts matched a Prism route — an unsubstituted
 // {siteId} would 404), and the page envelope is read whole (A4).
-const mockSiteScopedDataSource = "unifi:wifi:listBroadcasts"
+const mockSiteScopedDataSource = "unifi-native:wifi:listBroadcasts"
 
 // mockSiteID is the {siteId} the mock tier configures. The spec types siteId as
 // format:uuid and Prism enforces it on the path param, so the provider's real
@@ -64,10 +64,10 @@ func TestReadPathAgainstMock(t *testing.T) {
 	// test (test/e2e/).
 	if _, err := rp.Configure(ctx, &pulumirpc.ConfigureRequest{
 		Variables: map[string]string{
-			"unifi:config:apiKey":        "mock-api-key",
-			"unifi:config:apiHost":       apiHost,
-			"unifi:config:siteId":        mockSiteID,
-			"unifi:config:allowInsecure": "true",
+			"unifi-native:config:apiKey":        "mock-api-key",
+			"unifi-native:config:apiHost":       apiHost,
+			"unifi-native:config:siteId":        mockSiteID,
+			"unifi-native:config:allowInsecure": "true",
 		},
 	}); err != nil {
 		t.Fatalf("Configure: %v", err)

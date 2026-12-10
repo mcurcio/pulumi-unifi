@@ -90,7 +90,7 @@ jobs:
           SPEC: ${{ steps.spec.outputs.path }}
         run: |
           set +e
-          bin/pulumi-gen-unifi -candidate -spec="$SPEC" -model=build/uos/model.json conform > build/spec-bump/conform.txt 2>&1
+          bin/pulumi-gen-unifi-native -candidate -spec="$SPEC" -model=build/uos/model.json conform > build/spec-bump/conform.txt 2>&1
           echo "exit=$?" >> "$GITHUB_OUTPUT"
           cat build/spec-bump/conform.txt
           exit 0
@@ -99,7 +99,7 @@ jobs:
           SPEC: ${{ steps.spec.outputs.path }}
         run: |
           set +e
-          bin/pulumi-gen-unifi -candidate -spec="$SPEC" -model=build/uos/model.json -out=build/spec-bump propose
+          bin/pulumi-gen-unifi-native -candidate -spec="$SPEC" -model=build/uos/model.json -out=build/spec-bump propose
           test -s build/spec-bump/proposals.md
       - name: summary
         env:

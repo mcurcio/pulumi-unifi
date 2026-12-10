@@ -92,7 +92,7 @@ func TestGetterThroughTheDispatcher(t *testing.T) {
 
 	// Every function is the engine's: one the surface does not list is
 	// unknown.
-	if _, err := d.Invoke(ctx, &pulumirpc.InvokeRequest{Tok: "unifi:index:listSites"}); err == nil ||
+	if _, err := d.Invoke(ctx, &pulumirpc.InvokeRequest{Tok: "unifi-native:index:listSites"}); err == nil ||
 		err.Error() != "invoke index:listSites: unknown function" {
 		t.Errorf("an unknown function: %v", err)
 	}
@@ -118,10 +118,10 @@ func TestGetterThroughTheDispatcher(t *testing.T) {
 	// Without a key, a getter gets the one missing-key error.
 	d2, _ := newDispatcher(t)
 	t.Setenv("UNIFI_APIKEY", "")
-	if _, err := d2.Configure(ctx, &pulumirpc.ConfigureRequest{Variables: map[string]string{"unifi:config:apiHost": srv.Host()}}); err != nil {
+	if _, err := d2.Configure(ctx, &pulumirpc.ConfigureRequest{Variables: map[string]string{"unifi-native:config:apiHost": srv.Host()}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := invoke(t, d2, fn, map[string]any{"id": id}); err == nil || err.Error() != "unifi:apiKey (or UNIFI_APIKEY) is required" {
+	if _, err := invoke(t, d2, fn, map[string]any{"id": id}); err == nil || err.Error() != "unifi-native:apiKey (or UNIFI_APIKEY) is required" {
 		t.Errorf("a getter without a key: %v", err)
 	}
 }
@@ -145,7 +145,7 @@ func TestGetterVersionGuard(t *testing.T) {
 func TestGetterOrdering(t *testing.T) {
 	d, off := newOrderingDispatcher(t, "r1", "r2")
 	for _, site := range []string{"default", siteUUID, "official:" + siteUUID} {
-		out, err := invoke(t, d, "unifi:acl:getRuleOrdering", map[string]any{"id": site})
+		out, err := invoke(t, d, "unifi-native:acl:getRuleOrdering", map[string]any{"id": site})
 		if err != nil {
 			t.Fatalf("%s: %v", site, err)
 		}
@@ -158,7 +158,7 @@ func TestGetterOrdering(t *testing.T) {
 		t.Errorf("a getter wrote the order (%d PUTs)", off.Puts)
 	}
 	for _, site := range []string{"8c7d8f04-0000-4000-8000-0000000000ff", "nosuch"} {
-		_, err := invoke(t, d, "unifi:acl:getRuleOrdering", map[string]any{"id": site})
+		_, err := invoke(t, d, "unifi-native:acl:getRuleOrdering", map[string]any{"id": site})
 		expectErr(t, site, err, `^get acl:RuleOrdering: "`+site+`" not found: no object has that site name or id$`)
 	}
 }

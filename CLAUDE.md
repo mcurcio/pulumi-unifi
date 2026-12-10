@@ -45,8 +45,10 @@ A standalone, regenerable, native **Pulumi provider** for **UniFi Network**, cod
 pinned inputs: the [beezly/unifi-apis](https://github.com/beezly/unifi-apis) OpenAPI 3.1 spec of the
 official Integration API, and a kind model extracted from the pinned UniFi OS Server installer (for
 the kinds the spec lacks; docs/design/private-binding.md). It produces **one** API: tokens
-`unifi:<module>:<Name>` over 12 domain modules (`index`, `network`, `wifi`, `firewall`, `acl`, `dns`,
-`qos`, `dpi`, `vpn`, `client`, `device`, `system`). Which backend serves a kind (official, v2,
+`unifi-native:<module>:<Name>` over 12 domain modules (`index`, `network`, `wifi`, `firewall`, `acl`, `dns`,
+`qos`, `dpi`, `vpn`, `client`, `device`, `system`). The package is
+`unifi-native`, so a bridged provider named `unifi` can share its stack; the repository stays
+`pulumi-unifi`, and a `unifi:` token is only ever a resource's alias (its former name). Which backend serves a kind (official, v2,
 classic) is an internal routing fact of dispatch/engine (`surface.json` `api`), never public: no
 token, type, id, config key or message names it (docs/design/public-surface.md I1-I6). There is no
 build flag and no second variant; if one appears, the design is broken. Not terraform-bridge.
@@ -65,7 +67,7 @@ contract/ + bindings/ (committed) ──▶ conform.Run against the pinned input
    └─▶ contract.Surface ─▶ surface.json
                        (provider/pkg/unified: the one generate path)
                                             ▼
-          plugin pulumi-resource-unifi (dispatch → the one engine) ─▶ gen-sdk ─▶ sdk/python
+          plugin pulumi-resource-unifi-native (dispatch → the one engine) ─▶ gen-sdk ─▶ sdk/python
 ```
 
 **Nothing model-derived, generated or fetched is committed** except reviewable editorial facts
@@ -94,7 +96,7 @@ The pipeline is **deterministic**: same contract + same pinned inputs → identi
 `surface.json` and SDK. A spec bump changes nothing public by itself: `make conform` says whether
 the bindings still resolve, `make propose` what the new spec offers (and the scheduled CI
 spec-bump report, `.github/workflows/spec-bump.yml`, says it of the newest beezly capture with
-`pulumi-gen-unifi -candidate`; it bumps nothing), and a person accepts a proposal by editing the
+`pulumi-gen-unifi-native -candidate`; it bumps nothing), and a person accepts a proposal by editing the
 contract (docs/design/contract-first.md §6.1).
 
 ## Two key design concepts
@@ -125,7 +127,7 @@ variant; a function's binding its path. `make propose` lists every spec path, ve
 value and variant no binding takes, except the excluded paths (`provider/pkg/gen/excluded.yaml`:
 non-CRUD RPC/ordering endpoints). The former stage tokens (`unifi:sites/v1:DnsARecord`, from the
 pulschema stage before contract-first step 5) are aliases of the public tokens
-(`unifi:dns:ARecord`), so state migrates in place.
+(`unifi-native:dns:ARecord`), so state migrates in place.
 
 **Write coverage (the contract is the list)** — the committed contract names every resource and
 function; conformance checks each binding's verbs against the pinned spec and model (`make
@@ -143,7 +145,7 @@ new verb on a bound path, and taking it is a contract + binding edit. No per-res
 ## Provider config
 
 One connection model (public-surface.md §4) for every kind: `apiKey` (env `UNIFI_APIKEY`, **secret**,
-**required for every resource and function**: one error, `unifi:apiKey (or UNIFI_APIKEY) is
+**required for every resource and function**: one error, `unifi-native:apiKey (or UNIFI_APIKEY) is
 required`), `apiHost` (env `UNIFI_API_HOST`, host swap only), `siteId` (env `UNIFI_SITEID`, a site
 name or id, default `default`, resolved once at Configure by the one `controller.SiteResolver`; a
 name the console does not have fails every resource; every resource and every site-scoped function
@@ -161,7 +163,7 @@ pin's.
 `make fetch` (the two pinned codegen inputs: the spec, and the model from the pinned 875 MB
 installer, downloaded once into a cache outside the repo; `UOS_INSTALLER=<path>` reuses a local
 installer, `UOS_MODEL=<path>` an extracted model), `make generate` (→ the two generated files + the
-Python SDK; deterministic), `make build` (→ `bin/pulumi-resource-unifi`), `make test` (Go unit gate,
+Python SDK; deterministic), `make build` (→ `bin/pulumi-resource-unifi-native`), `make test` (Go unit gate,
 no Docker; runs the unified gates too when `build/uos/model.json` is present), `make schema-check`
 (model-free contract gate: `contract/` + `bindings/` load, validate, C2, the leak and naming
 lints over the schema they emit, the convention linter and the docs-truth bijection; all in
@@ -177,12 +179,12 @@ former name), `make model-check` (model gate: schema/surface digests,
 unified leak lint, aliases, conformance on the real inputs, model digest, pin ties, `kinds.yaml`
 resolution, extract-twice determinism; `private-check` is its former name), `make schema` (rebase
 the digests after a reviewed contract change), `make test-mock` (Prism TLS mock; Docker; writes
-`build/mock/openapi.yml` with `pulumi-gen-unifi mock-spec`), `make install`,
+`build/mock/openapi.yml` with `pulumi-gen-unifi-native mock-spec`), `make install`,
 `make uos-fetch`, `make uos-model`, `make uos-parity` (Go extractor vs the `tools/uos-extract`
 prototype), and the release targets (docs/RELEASING.md; semantic-release hands the version in as
 `VERSION=X.Y.Z` through `.github/release-build.sh`, else `X.Y.Z` on a commit tagged `vX.Y.Z` or
 `0.0.0-dev`, from `tools/release/version.sh`): `make dist` (the plugin for linux/darwin/windows × amd64/arm64
-as `pulumi-resource-unifi-v<V>-<os>-<arch>.tar.gz` + checksums, `build/release/plugin/`), `make
+as `pulumi-resource-unifi-native-v<V>-<os>-<arch>.tar.gz` + checksums, `build/release/plugin/`), `make
 sdk-dist` (sdist + wheel), `make release-verify` (Docker: a clean offline container installs the
 plugin through the `pluginDownloadURL` from a stand-in GitHub API, `test/release/`), `make
 release-dryrun` (all three; nothing is published). There is **no `PRIVATE` switch**: one build, always with the model.

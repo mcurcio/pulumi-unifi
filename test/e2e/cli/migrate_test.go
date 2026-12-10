@@ -41,8 +41,10 @@ func migration(t *testing.T, p *cli, a *api, base map[string]string, work, prefi
 
 	cfg := map[string]string{"unifi-e2e-migrate:prefix": prefix}
 	for k, v := range base {
-		if strings.HasPrefix(k, "unifi:") {
-			cfg[k] = v
+		// The package was renamed: the old provider reads unifi:, the new
+		// one unifi-native:. Each ignores the other's.
+		if key, ok := strings.CutPrefix(k, "unifi-native:"); ok {
+			cfg[k], cfg["unifi:"+key] = v, v
 		}
 	}
 	oldP.StackInit("migrate", cfg)
@@ -82,9 +84,9 @@ func migration(t *testing.T, p *cli, a *api, base map[string]string, work, prefi
 		t.Errorf("up with the new SDK: %s\n%s", m, tail(out, 20))
 	}
 	st = newP.Must("stack", "export", "-s", "migrate")
-	for _, tok := range []string{"unifi:acl:Ipv4Rule", "unifi:acl:RuleOrdering", "unifi:dns:ARecord", "unifi:network:UnmanagedNetwork",
-		"unifi:qos:Rule", "unifi:qos:BandwidthProfile",
-		"unifi:wifi:StandardBroadcast", "unifi:wifi:ApGroup", "unifi:firewall:AppBlock", "unifi:system:NtpSettings"} {
+	for _, tok := range []string{"unifi-native:acl:Ipv4Rule", "unifi-native:acl:RuleOrdering", "unifi-native:dns:ARecord", "unifi-native:network:UnmanagedNetwork",
+		"unifi-native:qos:Rule", "unifi-native:qos:BandwidthProfile",
+		"unifi-native:wifi:StandardBroadcast", "unifi-native:wifi:ApGroup", "unifi-native:firewall:AppBlock", "unifi-native:system:NtpSettings"} {
 		if !strings.Contains(st, "::"+tok+"::") {
 			t.Errorf("after up the state holds no %s", tok)
 		}
@@ -130,7 +132,7 @@ func migration(t *testing.T, p *cli, a *api, base map[string]string, work, prefi
 	newP.SetConfig("migimp", cfg)
 	for i, id := range []string{"private:" + want["qos"], want["qos"], prefix + "-mig-qos"} {
 		name := []string{"by-legacy-id", "by-id", "by-name"}[i]
-		newP.Must("import", "unifi:qos:Rule", name, id, "--yes", "--protect=false", "--generate-code=false", "--skip-preview", "-s", "migimp")
+		newP.Must("import", "unifi-native:qos:Rule", name, id, "--yes", "--protect=false", "--generate-code=false", "--skip-preview", "-s", "migimp")
 		if got := resourceIDs(t, newP, "migimp")[name]; got != want["qos"] {
 			t.Errorf("import %s from %q: id %q, want %q", name, id, got, want["qos"])
 		}
@@ -362,8 +364,8 @@ func migration2(t *testing.T, oldP, newP *cli, cfg map[string]string, work strin
 	}
 	newP.Must("refresh", "--yes", "--skip-preview", "-s", "mig-appblock")
 	st = newP.Must("stack", "export", "-s", "mig-appblock")
-	if !strings.Contains(st, "::unifi:firewall:AppBlock::fab2") {
-		t.Errorf("after refresh the appblock state holds no unifi:firewall:AppBlock")
+	if !strings.Contains(st, "::unifi-native:firewall:AppBlock::fab2") {
+		t.Errorf("after refresh the appblock state holds no unifi-native:firewall:AppBlock")
 	}
 	if got, w := resourceIDs(t, newP, "mig-appblock")["fab2"], strings.TrimPrefix(ids["fab2"], "private:"); got != w {
 		t.Errorf("after refresh fab2 has id %q, want the canonical %q", got, w)

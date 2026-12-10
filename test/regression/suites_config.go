@@ -25,14 +25,14 @@ type probe struct {
 
 var probes = []probe{
 	{"function", func(*Live, string) Spec {
-		return Spec{Invokes: []Invoke{{Name: "info", Token: "unifi:index:getApplicationInfo"}}}
+		return Spec{Invokes: []Invoke{{Name: "info", Token: "unifi-native:index:getApplicationInfo"}}}
 	}},
 	{"official resource", func(l *Live, tag string) Spec {
-		return Spec{Resources: []Resource{{Name: "txt", Token: "unifi:dns:TxtRecord", Inputs: map[string]any{
+		return Spec{Resources: []Resource{{Name: "txt", Token: "unifi-native:dns:TxtRecord", Inputs: map[string]any{
 			"domain": l.Prefix + "-cfg-" + tag + ".regression.test", "enabled": true, "text": "v=config"}}}}
 	}},
 	{"model resource", func(l *Live, tag string) Spec {
-		return Spec{Resources: []Resource{{Name: "bwp", Token: "unifi:qos:BandwidthProfile", Inputs: map[string]any{
+		return Spec{Resources: []Resource{{Name: "bwp", Token: "unifi-native:qos:BandwidthProfile", Inputs: map[string]any{
 			"name": l.Prefix + "-cfg-" + tag}}}}
 	}},
 }
@@ -190,7 +190,7 @@ func init() {
 	bs := []behaviour{
 		{"apiKey", "required", func(r *Run, t *testing.T, tag string) {
 			s := r.StackWith("cfg-"+tag, r.Live.Provider(), setEnv("UNIFI_APIKEY", ""))
-			fails(t, r.Live, s, tag, regexp.MustCompile(regexp.QuoteMeta("unifi:apiKey (or UNIFI_APIKEY) is required")), every...)
+			fails(t, r.Live, s, tag, regexp.MustCompile(regexp.QuoteMeta("unifi-native:apiKey (or UNIFI_APIKEY) is required")), every...)
 		}},
 		{"apiKey", "env", func(r *Run, t *testing.T, tag string) {
 			s := r.Stack("cfg-" + tag)
@@ -207,7 +207,7 @@ func init() {
 			key := os.Getenv("UNIFI_APIKEY")
 			s := r.StackWith("cfg-"+tag, r.Live.Provider(), setEnv("UNIFI_APIKEY", ""))
 			// The key reaches the CLI on stdin, never on a command line.
-			if _, err := s.RunInput(key, "config", "set", "--secret", "-s", s.Name, "unifi:apiKey"); err != nil {
+			if _, err := s.RunInput(key, "config", "set", "--secret", "-s", s.Name, "unifi-native:apiKey"); err != nil {
 				t.Fatal(err)
 			}
 			works(t, r.Live, s, tag)
@@ -230,11 +230,11 @@ func init() {
 		{"apiHost", "host", func(r *Run, t *testing.T, tag string) {
 			works(t, r.Live, r.Stack("cfg-"+tag), tag)
 			// A host where no console listens: a connection error, per kind.
-			s := r.StackWith("cfg-"+tag+"-wrong", with(r.Live.Provider(), "unifi:apiHost", "127.0.0.1:9"), nil)
+			s := r.StackWith("cfg-"+tag+"-wrong", with(r.Live.Provider(), "unifi-native:apiHost", "127.0.0.1:9"), nil)
 			fails(t, r.Live, s, tag, regexp.MustCompile(`(?i)127\.0\.0\.1:9.*(refused|connect)|connection refused`), every...)
 		}},
 		{"apiHost", "env", func(r *Run, t *testing.T, tag string) {
-			s := r.StackWith("cfg-"+tag, without(r.Live.Provider(), "unifi:apiHost"), setEnv("UNIFI_API_HOST", r.Live.Host))
+			s := r.StackWith("cfg-"+tag, without(r.Live.Provider(), "unifi-native:apiHost"), setEnv("UNIFI_API_HOST", r.Live.Host))
 			works(t, r.Live, s, tag)
 		}},
 		{"apiHost", "version-guard", func(r *Run, t *testing.T, tag string) {
@@ -242,7 +242,7 @@ func init() {
 			// The proxy lives as long as the suite: the stack's destroy (a
 			// suite cleanup) still goes through it after a failed step.
 			proxy := versionProxy(r.T, r.Live.Host, "10.0.0")
-			s := r.StackWith("cfg-"+tag, with(r.Live.Provider(), "unifi:apiHost", proxy), nil)
+			s := r.StackWith("cfg-"+tag, with(r.Live.Provider(), "unifi-native:apiHost", proxy), nil)
 			fails(t, r.Live, s, tag, regexp.MustCompile(regexp.QuoteMeta("supports UniFi Network "+pin+"; the console runs 10.0.0")), "model resource")
 			// The official kinds are not version-coupled: they keep working.
 			s.Declare(all(r.Live, tag, "function", "official resource"))
@@ -251,24 +251,24 @@ func init() {
 			sweepConfig(r.Live, t, tag)
 		}},
 		{"siteId", "default", func(r *Run, t *testing.T, tag string) {
-			works(t, r.Live, r.StackWith("cfg-"+tag, without(r.Live.Provider(), "unifi:siteId"), nil), tag)
+			works(t, r.Live, r.StackWith("cfg-"+tag, without(r.Live.Provider(), "unifi-native:siteId"), nil), tag)
 		}},
 		{"siteId", "name", func(r *Run, t *testing.T, tag string) {
-			works(t, r.Live, r.StackWith("cfg-"+tag, with(r.Live.Provider(), "unifi:siteId", r.Live.Site.Name), nil), tag)
+			works(t, r.Live, r.StackWith("cfg-"+tag, with(r.Live.Provider(), "unifi-native:siteId", r.Live.Site.Name), nil), tag)
 		}},
 		{"siteId", "id", func(r *Run, t *testing.T, tag string) {
-			works(t, r.Live, r.StackWith("cfg-"+tag, with(r.Live.Provider(), "unifi:siteId", r.Live.Site.ID), nil), tag)
+			works(t, r.Live, r.StackWith("cfg-"+tag, with(r.Live.Provider(), "unifi-native:siteId", r.Live.Site.ID), nil), tag)
 		}},
 		{"siteId", "unknown", func(r *Run, t *testing.T, tag string) {
 			// Functions take the site as an argument; the resources use the config.
-			s := r.StackWith("cfg-"+tag, with(r.Live.Provider(), "unifi:siteId", "no-such-site"), nil)
+			s := r.StackWith("cfg-"+tag, with(r.Live.Provider(), "unifi-native:siteId", "no-such-site"), nil)
 			fails(t, r.Live, s, tag, regexp.MustCompile(regexp.QuoteMeta(`site "no-such-site" not found`)), resources...)
 		}},
 		{"allowInsecure", "on", func(r *Run, t *testing.T, tag string) {
-			works(t, r.Live, r.StackWith("cfg-"+tag, with(r.Live.Provider(), "unifi:allowInsecure", "true"), nil), tag)
+			works(t, r.Live, r.StackWith("cfg-"+tag, with(r.Live.Provider(), "unifi-native:allowInsecure", "true"), nil), tag)
 		}},
 		{"allowInsecure", "off", func(r *Run, t *testing.T, tag string) {
-			s := r.StackWith("cfg-"+tag, with(r.Live.Provider(), "unifi:allowInsecure", "false"), nil)
+			s := r.StackWith("cfg-"+tag, with(r.Live.Provider(), "unifi-native:allowInsecure", "false"), nil)
 			fails(t, r.Live, s, tag, regexp.MustCompile(`(?i)x509|certificate|tls`), every...)
 		}},
 	}

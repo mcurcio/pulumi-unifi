@@ -1,6 +1,6 @@
 # The package, its connection config and the versions it is built for (docs/design/contract-first.md §4.1).
 # The public API: hand-reviewed; the emitted schema.json is a function of contract/ (C1).
-name: unifi
+name: unifi-native
 displayName: UniFi
 description: Manage UniFi Network (networks, Wi-Fi, firewall, ACLs, DNS, QoS, ...) with Pulumi.
 keywords: [pulumi, unifi, ubiquiti, category/network, kind/native]
@@ -14,34 +14,34 @@ language:
   # carries its version and names the plugin version to download; a dev
   # build's names none. readme: the package's README (PyPI's description).
   python:
-    packageName: pulumi_unifi
+    packageName: pulumi_unifi_native
     requires: {pulumi: '>=3.278.0,<4.0.0'}
     pyproject: {enabled: true}
     respectSchemaVersion: true
     readme: |
-      # pulumi-unifi
+      # pulumi-unifi-native
 
       A native Pulumi provider for UniFi Network: networks, Wi-Fi, firewall,
       ACLs, DNS, QoS and more, managed through a UniFi console's API key.
 
       ```bash
-      pip install pulumi-unifi
+      pip install pulumi-unifi-native
       ```
 
       ```python
-      import pulumi_unifi as unifi
+      import pulumi_unifi_native as unifi
 
       unifi.dns.ARecord("www", domain="www.example.lan", ipv4_address="10.0.0.10", ttl_seconds=300, enabled=True)
       ```
 
       The provider plugin matching this package's version is downloaded from
       the GitHub release on the first `pulumi up`. Configure it with
-      `unifi:apiHost` and `unifi:apiKey` (or `UNIFI_API_HOST` and
+      `unifi-native:apiHost` and `unifi-native:apiKey` (or `UNIFI_API_HOST` and
       `UNIFI_APIKEY`).
 
       Documentation: https://mcurcio.github.io/pulumi-unifi/
 versions: {network: 10.4.57, uos: 5.1.15}
-providerDescription: The provider type for the unifi package.
+providerDescription: The provider type for the unifi-native package.
 siteInput:
   resource: The site (its name or id) this resource belongs to; defaults to the provider's site. Changing it moves the resource to another site (a replacement).
   function: The site (its name or id) to read from; defaults to the provider's site.

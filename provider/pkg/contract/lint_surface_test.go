@@ -19,7 +19,7 @@ func TestLeakLintCatchesMutations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const res = "unifi:dns:ARecord"
+	const res = "unifi-native:dns:ARecord"
 	descr := func(d string) func(*pschema.PackageSpec) {
 		return func(p *pschema.PackageSpec) {
 			r := p.Resources[res]
@@ -67,99 +67,99 @@ func TestLeakLintCatchesMutations(t *testing.T) {
 			p.Resources["unifi:sites/v1:DnsARecord"] = p.Resources[res]
 		},
 		"dto type": func(p *pschema.PackageSpec) {
-			p.Types["unifi:qos:QosRuleDto"] = pschema.ComplexTypeSpec{ObjectTypeSpec: pschema.ObjectTypeSpec{Type: "object"}}
+			p.Types["unifi-native:qos:QosRuleDto"] = pschema.ComplexTypeSpec{ObjectTypeSpec: pschema.ObjectTypeSpec{Type: "object"}}
 		},
 		// The naming rules (never allowlisted): each mutation brings back
 		// one name the rules removed.
-		"module word in a type":   objType("unifi:wifi:WifiDevicesFilter"),
-		"module word in a getter": renameFn("unifi:dns:getARecord", "unifi:dns:getDnsARecord"),
+		"module word in a type":   objType("unifi-native:wifi:WifiDevicesFilter"),
+		"module word in a getter": renameFn("unifi-native:dns:getARecord", "unifi-native:dns:getDnsARecord"),
 		"getter without its domain": func(p *pschema.PackageSpec) {
-			f := p.Functions["unifi:dns:getARecord"]
+			f := p.Functions["unifi-native:dns:getARecord"]
 			f.Description = "Reads one A record."
-			p.Functions["unifi:dns:getARecord"] = f
+			p.Functions["unifi-native:dns:getARecord"] = f
 		},
-		"detail noise":             objType("unifi:wifi:Wpa2PersonalSecurityConfigurationDetail"),
-		"overview noise":           objType("unifi:client:WiredClientOverview"),
-		"properties noise":         objType("unifi:wifi:OpenSecurityConfigurationPropertiesEncryption"),
-		"item noise":               objType("unifi:firewall:ConnectionStateFilterItem"),
-		"family noise":             objType("unifi:firewall:Policy_family"),
-		"numeric suffix":           objType("unifi:dns:Record12"),
-		"repeated word":            objType("unifi:client:GuestAuthorizationAuthorizationMethod"),
-		"capital acronym in type":  objType("unifi:network:PXEConfiguration"),
+		"detail noise":             objType("unifi-native:wifi:Wpa2PersonalSecurityConfigurationDetail"),
+		"overview noise":           objType("unifi-native:client:WiredClientOverview"),
+		"properties noise":         objType("unifi-native:wifi:OpenSecurityConfigurationPropertiesEncryption"),
+		"item noise":               objType("unifi-native:firewall:ConnectionStateFilterItem"),
+		"family noise":             objType("unifi-native:firewall:Policy_family"),
+		"numeric suffix":           objType("unifi-native:dns:Record12"),
+		"repeated word":            objType("unifi-native:client:GuestAuthorizationAuthorizationMethod"),
+		"capital acronym in type":  objType("unifi-native:network:PXEConfiguration"),
 		"capital unit in property": prop("frequencyGHz"),
 		"capital acronym property": prop("ipv4DNSServers"),
 		"getter result name": func(p *pschema.PackageSpec) {
-			f := p.Functions["unifi:dns:getARecord"]
-			f.ReturnType = &pschema.ReturnTypeSpec{TypeSpec: &pschema.TypeSpec{Ref: "#/types/unifi:dns:DnsARecord"}}
-			p.Functions["unifi:dns:getARecord"] = f
+			f := p.Functions["unifi-native:dns:getARecord"]
+			f.ReturnType = &pschema.ReturnTypeSpec{TypeSpec: &pschema.TypeSpec{Ref: "#/types/unifi-native:dns:DnsARecord"}}
+			p.Functions["unifi-native:dns:getARecord"] = f
 		},
 		"getter id input": func(p *pschema.PackageSpec) {
-			f := p.Functions["unifi:dns:getARecord"]
+			f := p.Functions["unifi-native:dns:getARecord"]
 			in := *f.Inputs
 			in.Properties = map[string]pschema.PropertySpec{"dnsPolicyId": in.Properties["id"], "siteId": in.Properties["siteId"]}
 			f.Inputs = &in
-			p.Functions["unifi:dns:getARecord"] = f
+			p.Functions["unifi-native:dns:getARecord"] = f
 		},
 		"list result name": func(p *pschema.PackageSpec) {
-			f := p.Functions["unifi:dns:listRecords"]
-			f.ReturnType = &pschema.ReturnTypeSpec{TypeSpec: &pschema.TypeSpec{Ref: "#/types/unifi:firewall:PolicyPage"}}
-			p.Functions["unifi:dns:listRecords"] = f
+			f := p.Functions["unifi-native:dns:listRecords"]
+			f.ReturnType = &pschema.ReturnTypeSpec{TypeSpec: &pschema.TypeSpec{Ref: "#/types/unifi-native:firewall:PolicyPage"}}
+			p.Functions["unifi-native:dns:listRecords"] = f
 		},
 		// A list item is <X>Summary: <X>Result is a getter's answer alone.
 		"list union item named Result": func(p *pschema.PackageSpec) {
-			pageItems(p, "unifi:dns:RecordPage", func(items *pschema.TypeSpec) {
+			pageItems(p, "unifi-native:dns:RecordPage", func(items *pschema.TypeSpec) {
 				items.OneOf = append([]pschema.TypeSpec{}, items.OneOf...)
-				items.OneOf[0] = pschema.TypeSpec{Ref: "#/types/unifi:dns:ARecordResult"}
+				items.OneOf[0] = pschema.TypeSpec{Ref: "#/types/unifi-native:dns:ARecordResult"}
 			})
 		},
 		"list item named Result": func(p *pschema.PackageSpec) {
-			pageItems(p, "unifi:firewall:PolicyPage", func(items *pschema.TypeSpec) {
-				items.Ref = "#/types/unifi:firewall:PolicyResult"
+			pageItems(p, "unifi-native:firewall:PolicyPage", func(items *pschema.TypeSpec) {
+				items.Ref = "#/types/unifi-native:firewall:PolicyResult"
 			})
 		},
 		"list item named as its resource": func(p *pschema.PackageSpec) {
-			pageItems(p, "unifi:firewall:PolicyPage", func(items *pschema.TypeSpec) {
-				items.Ref = "#/types/unifi:firewall:Policy"
+			pageItems(p, "unifi-native:firewall:PolicyPage", func(items *pschema.TypeSpec) {
+				items.Ref = "#/types/unifi-native:firewall:Policy"
 			})
 		},
 		// A list returns its items alone (owner decision P1): the page
 		// envelope, or items under another name, is a leak.
 		"list page count": func(p *pschema.PackageSpec) {
-			pageEdit(p, "unifi:dns:RecordPage", func(props map[string]pschema.PropertySpec, req *[]string) {
+			pageEdit(p, "unifi-native:dns:RecordPage", func(props map[string]pschema.PropertySpec, req *[]string) {
 				props["count"] = pschema.PropertySpec{TypeSpec: pschema.TypeSpec{Type: "integer"}}
 				*req = append(*req, "count")
 			})
 		},
 		"list page totalCount": func(p *pschema.PackageSpec) {
-			pageEdit(p, "unifi:firewall:PolicyPage", func(props map[string]pschema.PropertySpec, _ *[]string) {
+			pageEdit(p, "unifi-native:firewall:PolicyPage", func(props map[string]pschema.PropertySpec, _ *[]string) {
 				props["totalCount"] = pschema.PropertySpec{TypeSpec: pschema.TypeSpec{Type: "integer"}}
 			})
 		},
 		"list page offset and limit": func(p *pschema.PackageSpec) {
-			pageEdit(p, "unifi:dpi:ApplicationPage", func(props map[string]pschema.PropertySpec, _ *[]string) {
+			pageEdit(p, "unifi-native:dpi:ApplicationPage", func(props map[string]pschema.PropertySpec, _ *[]string) {
 				props["offset"] = pschema.PropertySpec{TypeSpec: pschema.TypeSpec{Type: "integer"}}
 				props["limit"] = pschema.PropertySpec{TypeSpec: pschema.TypeSpec{Type: "integer"}}
 			})
 		},
 		"list items named data": func(p *pschema.PackageSpec) {
-			pageEdit(p, "unifi:firewall:PolicyPage", func(props map[string]pschema.PropertySpec, req *[]string) {
+			pageEdit(p, "unifi-native:firewall:PolicyPage", func(props map[string]pschema.PropertySpec, req *[]string) {
 				props["data"] = props[ItemsField]
 				delete(props, ItemsField)
 				*req = []string{"data"}
 			})
 		},
 		"list items optional": func(p *pschema.PackageSpec) {
-			pageEdit(p, "unifi:firewall:PolicyPage", func(_ map[string]pschema.PropertySpec, req *[]string) {
+			pageEdit(p, "unifi-native:firewall:PolicyPage", func(_ map[string]pschema.PropertySpec, req *[]string) {
 				*req = nil
 			})
 		},
-		"list not plural":  renameFn("unifi:dns:listRecords", "unifi:dns:listRecord"),
-		"no function verb": renameFn("unifi:dns:listRecords", "unifi:dns:records"),
+		"list not plural":  renameFn("unifi-native:dns:listRecords", "unifi-native:dns:listRecord"),
+		"no function verb": renameFn("unifi-native:dns:listRecords", "unifi-native:dns:records"),
 		"digit enum value": func(p *pschema.PackageSpec) {
-			ct := p.Types["unifi:device:PoeStandard"]
+			ct := p.Types["unifi-native:device:PoeStandard"]
 			ct.Enum = append([]pschema.EnumValueSpec{}, ct.Enum...)
 			ct.Enum[0].Name = "8023af"
-			p.Types["unifi:device:PoeStandard"] = ct
+			p.Types["unifi-native:device:PoeStandard"] = ct
 		},
 	}
 	// Each list mutation must be caught by the list-item rule itself, not
@@ -232,10 +232,10 @@ func TestPageEnvelopeNeverAllowlisted(t *testing.T) {
 		t.Fatal(err)
 	}
 	pkg := loadGoldenSchema(t)
-	pageEdit(&pkg, "unifi:dns:RecordPage", func(props map[string]pschema.PropertySpec, _ *[]string) {
+	pageEdit(&pkg, "unifi-native:dns:RecordPage", func(props map[string]pschema.PropertySpec, _ *[]string) {
 		props["totalCount"] = pschema.PropertySpec{TypeSpec: pschema.TypeSpec{Type: "integer"}}
 	})
-	listed := append(append([]byte{}, allow...), []byte("\npage-envelope unifi:dns:listRecords\n")...)
+	listed := append(append([]byte{}, allow...), []byte("\npage-envelope unifi-native:dns:listRecords\n")...)
 	errs := strings.Join(LeakAllowlistErrors(pkg, listed, false), "\n")
 	if !strings.Contains(errs, `rule page-envelope may not be allowlisted`) {
 		t.Errorf("a page-envelope line is allowlisted: %s", errs)

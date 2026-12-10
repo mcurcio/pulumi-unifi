@@ -1,5 +1,10 @@
 # Design: one unified public surface
 
+**The package's name:** this document writes tokens as `unifi:<module>:<Name>`, the name of its time.
+The package is now `unifi-native`, so a bridged provider named `unifi` can share its stack; every
+public token is `unifi-native:<module>:<Name>`, with the `unifi:` one as a resource's alias
+([migration](../site/migration.md)).
+
 **Status:** BUILT (branch `research/private-api-model-source`, commits 3582bad..), with the
 deviations and the remaining items recorded in §14. [contract-first.md](contract-first.md) (built) moved the authority for this surface from generation to a committed contract, and the engine serves every kind: since its step 5 (§17) pulumi-provider-framework, pulschema, the gen passes, `mappings.yaml`, `metadata.json` and `openapi_generated.yml` are gone. Where this document names them (the "framework kinds", a pass, a `mappings.yaml` table, the four embedded files), it records the mechanics as they were built then; the invariants I1-I6 and the naming rules R1-R7 hold as written, held by the contract and its lints. This is the design for removing the two-variant build
 (`PRIVATE=0`/`PRIVATE=1`) and the backend leaks in the public surface. It supersedes the parts of

@@ -16,7 +16,7 @@
 //	UNIFI_APIKEY  the throwaway key run.sh minted at boot, in the environment
 //	PATH          with the plugin directory and the SDK venv's bin first
 //
-// The stacks set unifi:apiHost, unifi:allowInsecure and unifi:siteId only
+// The stacks set unifi-native:apiHost, unifi-native:allowInsecure and unifi-native:siteId only
 // (the one connection model); the provider reaches every kind through
 // https://<apiHost>/proxy/network with the key, and so do the raw checks.
 // The key is never logged, put on a command line or in stack config. The
@@ -50,10 +50,10 @@ type kind struct {
 }
 
 var kinds = []kind{
-	{"qos", "unifi:qos:Rule", "qos-rules", "qos-rules", "_id"},
-	{"apg", "unifi:wifi:ApGroup", "apgroups", "apgroups", "_id"},
-	{"nmg", "unifi:client:MemberGroup", "network-members-group", "network-members-groups", "id"},
-	{"fab", "unifi:firewall:AppBlock", "firewall-app-blocks", "firewall-app-blocks", "_id"},
+	{"qos", "unifi-native:qos:Rule", "qos-rules", "qos-rules", "_id"},
+	{"apg", "unifi-native:wifi:ApGroup", "apgroups", "apgroups", "_id"},
+	{"nmg", "unifi-native:client:MemberGroup", "network-members-group", "network-members-groups", "id"},
+	{"fab", "unifi-native:firewall:AppBlock", "firewall-app-blocks", "firewall-app-blocks", "_id"},
 }
 
 func kindOf(key string) kind {
@@ -215,7 +215,7 @@ func TestPrivateE2E(t *testing.T) {
 	host := env(t, "E2E_API_HOST")
 	c := &ctl{t: t, Controller: harness.NewController(t, host, env(t, "UNIFI_APIKEY")), base: harness.NetworkRoot}
 	base := c.base
-	provider := map[string]string{"unifi:apiHost": host, "unifi:allowInsecure": "true", "unifi:siteId": "default"}
+	provider := map[string]string{"unifi-native:apiHost": host, "unifi-native:allowInsecure": "true", "unifi-native:siteId": "default"}
 	prefix := fmt.Sprintf("e2e-%d", time.Now().Unix())
 
 	p := harness.NewCLI(t, bin, work, "program", "program")
@@ -400,18 +400,18 @@ func TestPrivateE2E(t *testing.T) {
 		defer p.Run("stack", "rm", "imp", "--force", "--yes") // leaves the objects to "main"
 
 		// Zero matches is an error that names the candidates.
-		if out, err := p.Run("import", "unifi:wifi:ApGroup", "missing", prefix+"-no-such-group",
+		if out, err := p.Run("import", "unifi-native:wifi:ApGroup", "missing", prefix+"-no-such-group",
 			"--yes", "--protect=false", "--generate-code=false", "--skip-preview", "-s", "imp"); err == nil ||
-			!strings.Contains(out, "no unifi:wifi:ApGroup has") {
+			!strings.Contains(out, "no unifi-native:wifi:ApGroup has") {
 			t.Fatalf("import of a missing natural key: err %v; want the zero-match error\n%s", err, tail(out, 20))
 		}
 
 		imports := map[string]any{"resources": []map[string]any{
-			{"type": "unifi:wifi:ApGroup", "name": "apg-imported", "id": prefix + "-apg-renamed",
+			{"type": "unifi-native:wifi:ApGroup", "name": "apg-imported", "id": prefix + "-apg-renamed",
 				"properties": []string{"name", "deviceMacAddresses"}},
-			{"type": "unifi:client:MemberGroup", "name": "nmg-imported", "id": "name=" + prefix + "-nmg",
+			{"type": "unifi-native:client:MemberGroup", "name": "nmg-imported", "id": "name=" + prefix + "-nmg",
 				"properties": []string{"name", "type", "members"}},
-			{"type": "unifi:firewall:AppBlock", "name": "fab-imported", "id": prefix + "-fab"},
+			{"type": "unifi-native:firewall:AppBlock", "name": "fab-imported", "id": prefix + "-fab"},
 		}}
 		f := filepath.Join(work, "imports.json")
 		b, _ := json.Marshal(imports)
@@ -631,9 +631,9 @@ func classicSteps(t *testing.T, c *ctl, p *cli, prefix string, stackInit func(st
 			"unifi-e2e-private:mode":   "classic-import",
 		})
 		defer p.Run("stack", "rm", "cimp", "--force", "--yes") // leaves both to "classic"
-		p.Must("import", "unifi:qos:BandwidthProfile", "ug-imported", prefix+"-ug",
+		p.Must("import", "unifi-native:qos:BandwidthProfile", "ug-imported", prefix+"-ug",
 			"--yes", "--protect=false", "--generate-code=false", "--skip-preview", "-s", "cimp")
-		p.Must("import", "unifi:system:NtpSettings", "ntp-imported", site, // by the site's name
+		p.Must("import", "unifi-native:system:NtpSettings", "ntp-imported", site, // by the site's name
 			"--yes", "--protect=false", "--generate-code=false", "--skip-preview", "-s", "cimp")
 		var st struct {
 			Deployment struct {

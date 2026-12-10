@@ -15,28 +15,28 @@ import (
 // is one declared source consumed by both.
 
 // resourceTokenRe is the resource token grammar (docs/design/public-surface.md
-// §2.1): unifi:<module>:<PascalCase>, with no API version (the module list
+// §2.1): unifi-native:<module>:<PascalCase>, with no API version (the module list
 // itself is checked against docs/api-standards.yaml below).
-var resourceTokenRe = regexp.MustCompile(`^unifi:[a-z]+:[A-Z][A-Za-z0-9]*$`)
+var resourceTokenRe = regexp.MustCompile(`^unifi-native:[a-z]+:[A-Z][A-Za-z0-9]*$`)
 
 // functionTokenRe is the function token grammar: the same module/version prefix,
 // but the short name is a camelCase getter/lister (get<Entity>/list<Entities>),
 // so its head is lowercase get/list followed by a PascalCase remainder. The
-// design's §3.4 row states BOTH "matches unifi:<module>/<version>:<PascalCase>"
+// design's §3.4 row states BOTH "matches unifi-native:<module>/<version>:<PascalCase>"
 // AND "functions' short name starts get/list"; those two clauses are jointly
 // unsatisfiable for a single regex (a get/list head is not [A-Z]), so the
 // PascalCase-head grammar is applied to RESOURCES and this get/list grammar to
 // FUNCTIONS — the reading consistent with the shipped artifact. See report.
-var functionTokenRe = regexp.MustCompile(`^unifi:[a-z]+:(get|list)[A-Z][A-Za-z0-9]*$`)
+var functionTokenRe = regexp.MustCompile(`^unifi-native:[a-z]+:(get|list)[A-Z][A-Za-z0-9]*$`)
 
 // pascalCaseRe matches a PascalCase identifier (enum type short names).
 var pascalCaseRe = regexp.MustCompile(`^[A-Z][A-Za-z0-9]*$`)
 
 // tokenModuleVersion returns the "<module>/<version>" segment of a
-// unifi:<module>/<version>:<short> token, or "" if the token is malformed.
+// unifi-native:<module>/<version>:<short> token, or "" if the token is malformed.
 func tokenModuleVersion(tok string) string {
 	parts := strings.Split(tok, ":")
-	if len(parts) != 3 || parts[0] != "unifi" {
+	if len(parts) != 3 || parts[0] != "unifi-native" {
 		return ""
 	}
 	return parts[1]
@@ -51,7 +51,7 @@ func tokenShortName(tok string) string {
 }
 
 // TestContractLint loads the committed golden schema and runs each named
-// convention check as a subtest. Reads cmd/pulumi-resource-unifi/schema.json; no
+// convention check as a subtest. Reads cmd/pulumi-resource-unifi-native/schema.json; no
 // build, no spec fetch required. It lints the artifact we ship, so it also
 // catches a hand-edited golden. Deliberately does NOT re-implement checks already
 // enforced at build-time in the pipeline (unmapped-entity, dead-exclusion

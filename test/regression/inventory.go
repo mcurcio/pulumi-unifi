@@ -18,7 +18,7 @@ import (
 // (a build has run), it is read too and must agree.
 const (
 	contractDir = "../../contract"
-	schemaFile  = "../../provider/cmd/pulumi-resource-unifi/schema.json"
+	schemaFile  = "../../provider/cmd/pulumi-resource-unifi-native/schema.json"
 	// bindingsDir holds the committed wire facts, the official wire's name
 	// map among them (each module's propertyNames:).
 	bindingsDir = "../../bindings"
@@ -121,10 +121,10 @@ func LoadInventory() (Inventory, error) {
 			return inv, fmt.Errorf("%s: %w", f, err)
 		}
 		for n := range m.Resources {
-			inv.Resources["unifi:"+m.Module+":"+n] = true
+			inv.Resources["unifi-native:"+m.Module+":"+n] = true
 		}
 		for n := range m.Functions {
-			inv.Functions["unifi:"+m.Module+":"+n] = true
+			inv.Functions["unifi-native:"+m.Module+":"+n] = true
 		}
 	}
 	if len(inv.Resources) == 0 || len(inv.Functions) == 0 || len(inv.Config) == 0 {

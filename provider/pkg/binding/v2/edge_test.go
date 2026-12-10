@@ -120,7 +120,7 @@ func TestEdgeRefusalIsExplained(t *testing.T) {
 	if !errors.As(err, &he) || he.Status != http.StatusUnauthorized {
 		t.Fatalf("err = %v", err)
 	}
-	if strings.Contains(err.Error(), "<html") || !strings.Contains(err.Error(), "unifi:apiKey") {
+	if strings.Contains(err.Error(), "<html") || !strings.Contains(err.Error(), "unifi-native:apiKey") {
 		t.Errorf("error = %v", err)
 	}
 	if strings.Contains(err.Error(), "wrong-key-not-real") {

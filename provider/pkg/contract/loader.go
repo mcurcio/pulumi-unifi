@@ -17,9 +17,9 @@ func SelfContainedLoader() pschema.Loader { return selfContained{} }
 type selfContained struct{}
 
 func (selfContained) LoadPackage(pkg string, _ *semver.Version) (*pschema.Package, error) {
-	return nil, fmt.Errorf("the unifi schema references package %q; it must reference none", pkg)
+	return nil, fmt.Errorf("the unifi-native schema references package %q; it must reference none", pkg)
 }
 
 func (selfContained) LoadPackageV2(_ context.Context, d *pschema.PackageDescriptor) (*pschema.Package, error) {
-	return nil, fmt.Errorf("the unifi schema references package %q; it must reference none", d.Name)
+	return nil, fmt.Errorf("the unifi-native schema references package %q; it must reference none", d.Name)
 }

@@ -27,7 +27,7 @@ Notes:
   exactly what the pinned controller version exposes. Bumping the pinned spec to
   a newer controller version auto-promotes read-only data sources to full
   resources as Ubiquiti ships more write endpoints — no per-resource hand-coding.
-- **SDKs.** The Python SDK (`pulumi_unifi`) is generated today. A Go SDK
+- **SDKs.** The Python SDK (`pulumi_unifi_native`) is generated today. A Go SDK
   (import base `github.com/mcurcio/pulumi-unifi/sdk/go/...`) is planned.
 
 Forward and backward compatibility against other controller versions is **not
