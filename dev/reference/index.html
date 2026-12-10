@@ -569,6 +569,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#unifidevicedevice" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        unifi:device:Device
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#unifidnsarecord" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1890,10 +1901,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#type-device-device" class="md-nav__link">
+  <a href="#type-device-devicepage" class="md-nav__link">
     <span class="md-ellipsis">
       
-        unifi:device:Device
+        unifi:device:DevicePage
       
     </span>
   </a>
@@ -1901,10 +1912,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#type-device-devicepage" class="md-nav__link">
+  <a href="#type-device-deviceresult" class="md-nav__link">
     <span class="md-ellipsis">
       
-        unifi:device:DevicePage
+        unifi:device:DeviceResult
       
     </span>
   </a>
@@ -5109,6 +5120,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#unifidevicedevice" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        unifi:device:Device
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#unifidnsarecord" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -6430,10 +6452,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#type-device-device" class="md-nav__link">
+  <a href="#type-device-devicepage" class="md-nav__link">
     <span class="md-ellipsis">
       
-        unifi:device:Device
+        unifi:device:DevicePage
       
     </span>
   </a>
@@ -6441,10 +6463,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#type-device-devicepage" class="md-nav__link">
+  <a href="#type-device-deviceresult" class="md-nav__link">
     <span class="md-ellipsis">
       
-        unifi:device:DevicePage
+        unifi:device:DeviceResult
       
     </span>
   </a>
@@ -9593,7 +9615,7 @@ at the first real release it is superseded by the canonical reference on the
 <strong><a href="https://www.pulumi.com/registry/">Pulumi Registry</a></strong>. <strong>Do not edit it by
 hand</strong> — regenerate with <code>make docs</code>.</p>
 </div>
-<p>Generated from schema version <code>unreleased</code> covering <strong>26 resources</strong>, <strong>61 data sources</strong> and <strong>318 types</strong>.</p>
+<p>Generated from schema version <code>unreleased</code> covering <strong>27 resources</strong>, <strong>61 data sources</strong> and <strong>318 types</strong>.</p>
 <h2 id="resources">Resources<a class="headerlink" href="#resources" title="Permanent link">&para;</a></h2>
 <h3 id="unifiaclipv4rule"><code>unifi:acl:Ipv4Rule</code><a class="headerlink" href="#unifiaclipv4rule" title="Permanent link">&para;</a></h3>
 <p>An IPv4 switch ACL rule. Its position in the site's rule order is set with <code>acl.RuleOrdering</code>. Supported on UniFi Network 10.4.57.</p>
@@ -10034,6 +10056,136 @@ hand</strong> — regenerate with <code>make docs</code>.</p>
 <td><a href="#type-client-membergrouptype"><code>MemberGroupType</code></a></td>
 <td>no</td>
 <td>What the members are.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="unifidevicedevice"><code>unifi:device:Device</code><a class="headerlink" href="#unifidevicedevice" title="Permanent link">&para;</a></h3>
+<p>The settings of a device the site has adopted. The controller adopts devices; this resource never creates one. Creating it takes over the adopted device with the given MAC address and sets the declared settings; it fails, changing nothing, when the site has no adopted device with that address. Destroying it releases the device: it leaves the stack and stays adopted, with its current settings. A change is done when the controller stores it: the provider never waits for the device, and an offline device takes the change when it reconnects. Its id is the device's id; import it by the id or the MAC address. Supported on UniFi Network 10.4.57.</p>
+<p><strong>Inputs</strong></p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>macAddress</code></td>
+<td><code>string</code></td>
+<td>yes</td>
+<td>The device's MAC address, as the controller reports it (lowercase, colon-separated). Changing it takes over another device.</td>
+</tr>
+<tr>
+<td><code>name</code></td>
+<td><code>string</code></td>
+<td>yes</td>
+<td>The device's name.</td>
+</tr>
+<tr>
+<td><code>siteId</code></td>
+<td><code>string</code></td>
+<td>no</td>
+<td>The site (its name or id) this resource belongs to; defaults to the provider's site. Changing it moves the resource to another site (a replacement).</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Outputs</strong></p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>adoptedAt</code></td>
+<td><code>string</code></td>
+<td>no</td>
+<td></td>
+</tr>
+<tr>
+<td><code>configurationId</code></td>
+<td><code>string</code></td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>features</code></td>
+<td><a href="#type-device-features"><code>Features</code></a></td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>firmwareUpdatable</code></td>
+<td><code>boolean</code></td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>firmwareVersion</code></td>
+<td><code>string</code></td>
+<td>no</td>
+<td></td>
+</tr>
+<tr>
+<td><code>interfaces</code></td>
+<td><a href="#type-device-physicalinterfaces"><code>PhysicalInterfaces</code></a></td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>ipAddress</code></td>
+<td><code>string</code></td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>macAddress</code></td>
+<td><code>string</code></td>
+<td>yes</td>
+<td>The device's MAC address, as the controller reports it (lowercase, colon-separated). Changing it takes over another device.</td>
+</tr>
+<tr>
+<td><code>model</code></td>
+<td><code>string</code></td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>name</code></td>
+<td><code>string</code></td>
+<td>yes</td>
+<td>The device's name.</td>
+</tr>
+<tr>
+<td><code>provisionedAt</code></td>
+<td><code>string</code></td>
+<td>no</td>
+<td></td>
+</tr>
+<tr>
+<td><code>state</code></td>
+<td><a href="#type-device-state"><code>State</code></a></td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>supported</code></td>
+<td><code>boolean</code></td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>uplink</code></td>
+<td><a href="#type-device-uplinkinterface"><code>UplinkInterface</code></a></td>
+<td>no</td>
+<td>The device's connection to its parent device in the network.</td>
 </tr>
 </tbody>
 </table>
@@ -13184,7 +13336,7 @@ hand</strong> — regenerate with <code>make docs</code>.</p>
 </tbody>
 </table>
 <p><strong>Outputs</strong></p>
-<p>Returns: <a href="#type-device-device"><code>Device</code></a></p>
+<p>Returns: <a href="#type-device-deviceresult"><code>DeviceResult</code></a></p>
 <h3 id="unifidevicegetlocallag"><code>unifi:device:getLocalLag</code><a class="headerlink" href="#unifidevicegetlocallag" title="Permanent link">&para;</a></h3>
 <p>Reads one device local LAG.</p>
 <p><strong>Inputs</strong></p>
@@ -15693,7 +15845,26 @@ hand</strong> — regenerate with <code>make docs</code>.</p>
 </tbody>
 </table>
 <h3 id="type-device-accesspointfeature"><code>unifi:device:AccessPointFeature</code><a class="headerlink" href="#type-device-accesspointfeature" title="Permanent link">&para;</a></h3>
-<h3 id="type-device-device"><code>unifi:device:Device</code><a class="headerlink" href="#type-device-device" title="Permanent link">&para;</a></h3>
+<h3 id="type-device-devicepage"><code>unifi:device:DevicePage</code><a class="headerlink" href="#type-device-devicepage" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>items</code></td>
+<td>List&lt;<a href="#type-device-devicesummary"><code>DeviceSummary</code></a>&gt;</td>
+<td>yes</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="type-device-deviceresult"><code>unifi:device:DeviceResult</code><a class="headerlink" href="#type-device-deviceresult" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
 <tr>
@@ -15793,25 +15964,6 @@ hand</strong> — regenerate with <code>make docs</code>.</p>
 <td><a href="#type-device-uplinkinterface"><code>UplinkInterface</code></a></td>
 <td>no</td>
 <td>Uplink interface is device's connection to the parent device in the network topology</td>
-</tr>
-</tbody>
-</table>
-<h3 id="type-device-devicepage"><code>unifi:device:DevicePage</code><a class="headerlink" href="#type-device-devicepage" title="Permanent link">&para;</a></h3>
-<table>
-<thead>
-<tr>
-<th>Name</th>
-<th>Type</th>
-<th>Required</th>
-<th>Description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>items</code></td>
-<td>List&lt;<a href="#type-device-devicesummary"><code>DeviceSummary</code></a>&gt;</td>
-<td>yes</td>
-<td></td>
 </tr>
 </tbody>
 </table>
