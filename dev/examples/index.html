@@ -665,7 +665,7 @@ source.</p>
 countries known to the controller. A list function returns its <code>items</code>: every
 item, however many pages the controller answers them in.</p>
 <pre><code class="language-python">import pulumi
-import pulumi_unifi as unifi
+import pulumi_unifi_native as unifi
 
 result = unifi.list_countries()
 
@@ -676,7 +676,7 @@ pulumi.export(&quot;countries&quot;, result.items)
 <p>A managed resource has a full create/read/update/delete lifecycle. This creates
 an A record:</p>
 <pre><code class="language-python">import pulumi
-import pulumi_unifi as unifi
+import pulumi_unifi_native as unifi
 
 record = unifi.dns.ARecord(
     &quot;web&quot;,
@@ -694,7 +694,7 @@ This creates a record, reads it back by its id, and lists every DNS record of
 the site; each listed item is typed as its own kind (<code>ARecordSummary</code>,
 <code>AaaaRecordSummary</code>, <code>CnameRecordSummary</code>, ...):</p>
 <pre><code class="language-python">import pulumi
-import pulumi_unifi as unifi
+import pulumi_unifi_native as unifi
 
 api = unifi.dns.ARecord(
     &quot;api&quot;,
@@ -713,7 +713,7 @@ pulumi.export(&quot;record_count&quot;, len(records.items))
 <h2 id="order-acl-rules">Order ACL rules<a class="headerlink" href="#order-acl-rules" title="Permanent link">&para;</a></h2>
 <p>The order of a site's ACL rules (first match wins) is its own resource, one per
 site; the rules it lists lead the order:</p>
-<pre><code class="language-python">import pulumi_unifi as unifi
+<pre><code class="language-python">import pulumi_unifi_native as unifi
 
 block = unifi.acl.Ipv4Rule(&quot;block&quot;, name=&quot;block-iot&quot;, enabled=True,
                            action=unifi.FilterAction.BLOCK)

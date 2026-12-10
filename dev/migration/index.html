@@ -488,6 +488,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#04-the-package-is-unifi-native" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.4: the package is unifi-native
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#03-an-adopted-device-is-a-resource" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -615,6 +626,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#04-the-package-is-unifi-native" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.4: the package is unifi-native
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#03-an-adopted-device-is-a-resource" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -712,7 +734,95 @@ aliases, and legacy ids are still accepted (run <code>pulumi refresh</code> once
 normalize them). What a program has to change is under
 <a href="#breaking-changes">Breaking changes</a>; the rest is what changed underneath.
 A later release that breaks a program says what to change in its own section,
-first below.</p>
+first below. The sections before 0.4 use the package's name of the time,
+<code>unifi</code>.</p>
+<h2 id="04-the-package-is-unifi-native">0.4: the package is <code>unifi-native</code><a class="headerlink" href="#04-the-package-is-unifi-native" title="Permanent link">&para;</a></h2>
+<p>The Pulumi package is renamed <code>unifi</code> → <strong><code>unifi-native</code></strong>, the pattern of
+<code>aws</code> and <code>aws-native</code>. Pulumi refuses a program that uses two plugins with
+one package name ("package unifi is provided by more than one plugin",
+<a href="https://github.com/pulumi/pulumi/issues/24167">pulumi/pulumi#24167</a>), so under
+its old name this provider could not share a stack with a bridged provider
+named <code>unifi</code>. Resources, functions, properties and ids are otherwise the same.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Before 0.4</th>
+<th>From 0.4</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Python distribution</td>
+<td><code>pulumi-unifi</code></td>
+<td><code>pulumi-unifi-native</code></td>
+</tr>
+<tr>
+<td>Python module</td>
+<td><code>pulumi_unifi</code></td>
+<td><code>pulumi_unifi_native</code></td>
+</tr>
+<tr>
+<td>Tokens</td>
+<td><code>unifi:dns:ARecord</code></td>
+<td><code>unifi-native:dns:ARecord</code></td>
+</tr>
+<tr>
+<td>Configuration keys</td>
+<td><code>unifi:apiHost</code></td>
+<td><code>unifi-native:apiHost</code></td>
+</tr>
+<tr>
+<td>Plugin</td>
+<td><code>pulumi-resource-unifi</code></td>
+<td><code>pulumi-resource-unifi-native</code></td>
+</tr>
+</tbody>
+</table>
+<p>The repository (<code>mcurcio/pulumi-unifi</code>), the <code>pluginDownloadURL</code> and the
+<code>UNIFI_*</code> environment variables keep their names. There is no package under
+the old name from 0.4 on.</p>
+<p><strong>The program.</strong> Replace the dependency (uninstall <code>pulumi-unifi</code>) and the
+import:</p>
+<pre><code class="language-diff">-import pulumi_unifi as unifi
++import pulumi_unifi_native as unifi
+</code></pre>
+<p>A <code>providers</code> map given to a component is keyed by the package name, so its key
+changes too (the list form, <code>providers=[home]</code>, needs no change):</p>
+<pre><code class="language-diff">-Office(&quot;office&quot;, opts=pulumi.ResourceOptions(providers={&quot;unifi&quot;: home}))
++Office(&quot;office&quot;, opts=pulumi.ResourceOptions(providers={&quot;unifi-native&quot;: home}))
+</code></pre>
+<p><strong>The preview does not reveal a key left as <code>unifi</code>.</strong> Pulumi ignores it, and
+the component's resources use the default provider instead: an error if that
+has no configuration, but with a configuration for another console they move to
+that console, and the preview looks exactly like a correct one. In a stack that
+uses only explicit providers, turn the default one off before the first
+preview, and a missed key is an error:</p>
+<pre><code class="language-bash">pulumi config set --path 'pulumi:disable-default-providers[0]' unifi-native
+</code></pre>
+<p><strong>The configuration.</strong> Set every <code>unifi:</code> key the stack has under
+<code>unifi-native:</code>, before the first preview, and remove the old ones (environment variables need no
+change):</p>
+<pre><code class="language-bash">pulumi config set unifi-native:apiHost 192.168.1.1
+pulumi config set --secret unifi-native:apiKey &lt;your-api-key&gt;
+pulumi config rm unifi:apiHost
+pulumi config rm unifi:apiKey
+</code></pre>
+<p><strong>The state.</strong> Nothing to edit: every resource carries its former token as an
+alias, so the next <code>pulumi up</code> moves it in place, with the same id and no write
+to the console. Preview first. With the default provider the preview shows
+every resource unchanged; with an explicit <code>unifi.Provider</code> it also shows the
+new provider resource created and the old one deleted, which are entries in the
+state only. A create, replacement or delete of anything else means the program
+or configuration differs from the one that made the state: stop there. (A
+missed <code>providers</code> key, above, shows no such sign.) A
+<code>pulumi refresh</code> before that first <code>up</code> still runs the plugin the state names
+(0.3 or older), which Pulumi downloads if it is missing.</p>
+<p>Checked from 0.3.0 with a DNS record and a bandwidth profile against a
+simulated console, with a default and with an explicit provider, and from the
+tokens older than 0.1; the <code>providers</code> map and list, and the missed key, with a
+component holding the DNS record. Once moved, the stack previews with a bridged provider
+named <code>unifi</code> beside this one.</p>
 <h2 id="03-an-adopted-device-is-a-resource">0.3: an adopted device is a resource<a class="headerlink" href="#03-an-adopted-device-is-a-resource" title="Permanent link">&para;</a></h2>
 <p><code>device:Device</code> is now a resource: it takes over a device the controller has
 already adopted, found by its MAC address, and sets its name. Because the
@@ -749,7 +859,7 @@ the case for all 21 lists of 0.1: <code>acl:listRules</code>, <code>client:listC
 </code></pre>
 <p>After (0.2), whole:</p>
 <pre><code class="language-python">import pulumi
-import pulumi_unifi as unifi
+import pulumi_unifi_native as unifi  # pulumi_unifi before 0.4
 
 records = unifi.dns.list_records()
 pulumi.export(&quot;record_count&quot;, len(records.items))

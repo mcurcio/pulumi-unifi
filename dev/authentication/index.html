@@ -750,11 +750,11 @@ environment variable.</p>
 </tbody>
 </table>
 <h3 id="via-pulumi-config">Via Pulumi config<a class="headerlink" href="#via-pulumi-config" title="Permanent link">&para;</a></h3>
-<pre><code class="language-bash">pulumi config set unifi:apiHost 192.168.1.1
-pulumi config set --secret unifi:apiKey &lt;your-api-key&gt;
+<pre><code class="language-bash">pulumi config set unifi-native:apiHost 192.168.1.1
+pulumi config set --secret unifi-native:apiKey &lt;your-api-key&gt;
 # Optional:
-pulumi config set unifi:siteId default
-pulumi config set unifi:allowInsecure true
+pulumi config set unifi-native:siteId default
+pulumi config set unifi-native:allowInsecure true
 </code></pre>
 <h3 id="via-environment-variables">Via environment variables<a class="headerlink" href="#via-environment-variables" title="Permanent link">&para;</a></h3>
 <pre><code class="language-bash">export UNIFI_API_HOST=192.168.1.1

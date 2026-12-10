@@ -696,14 +696,14 @@ tree):</p>
 <pre><code class="language-bash">pip install /path/to/pulumi-unifi/sdk/python
 </code></pre>
 <h2 id="2-configure-the-provider">2. Configure the provider<a class="headerlink" href="#2-configure-the-provider" title="Permanent link">&para;</a></h2>
-<pre><code class="language-bash">pulumi config set unifi:apiHost 192.168.1.1
-pulumi config set --secret unifi:apiKey &lt;your-api-key&gt;
-pulumi config set unifi:allowInsecure true   # self-signed controller cert
+<pre><code class="language-bash">pulumi config set unifi-native:apiHost 192.168.1.1
+pulumi config set --secret unifi-native:apiKey &lt;your-api-key&gt;
+pulumi config set unifi-native:allowInsecure true   # self-signed controller cert
 </code></pre>
 <h2 id="3-write-the-program">3. Write the program<a class="headerlink" href="#3-write-the-program" title="Permanent link">&para;</a></h2>
 <p>Replace the contents of <code>__main__.py</code>:</p>
 <pre><code class="language-python">import pulumi
-import pulumi_unifi as unifi
+import pulumi_unifi_native as unifi
 
 record = unifi.dns.ARecord(
     &quot;example&quot;,
