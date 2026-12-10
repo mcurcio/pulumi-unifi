@@ -1,0 +1,3 @@
+name: unifi-regression
+description: The regression suite's one data-driven program (test/regression/README.md).
+runtime: python

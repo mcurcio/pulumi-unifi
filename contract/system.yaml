@@ -1,0 +1,75 @@
+# The public API of the system module (docs/design/contract-first.md §4.1): public meaning only (C2).
+# A field with no description borrows the pinned spec's (bindings/system.yaml docs:).
+module: system
+resources:
+  NtpSettings:
+    description: |-
+      The site's NTP settings (the time servers its devices use). There is one per site: creating it adopts the site's existing settings and sets the declared properties; destroying it leaves them as they are.
+
+      Its id is the site's id; import it by the site's name or id. A managed property removed from the program is reset to its default on the next update.
+    aliases: ['unifi:network:SettingNtp']
+    siteScoped: true
+    shape: singleton
+    keyedBySite: true
+    getter: getNtpSettings
+    fields:
+      mode:
+        type: NtpSettingsMode
+        description: Whether the devices use the default time servers (auto) or the listed ones (manual). Removing it resets it to `"auto"`.
+      ntpServer1:
+        type: string
+        description: The first time server. Removing it resets it to `"0.ubnt.pool.ntp.org"`.
+      ntpServer2:
+        type: string
+        description: The second time server. Removing it resets it to `"1.ubnt.pool.ntp.org"`.
+      ntpServer3:
+        type: string
+        description: The third time server. Removing it resets it to `"2.ubnt.pool.ntp.org"`.
+      ntpServer4:
+        type: string
+        description: The fourth time server. Removing it resets it to `"3.ubnt.pool.ntp.org"`.
+functions:
+  getNtpSettings:
+    description: Reads a site's NTP settings.
+    typedInputs: true
+    inputs:
+      id: {type: string, description: The site (its name or id) whose NTP settings to read., required: true}
+      siteId:
+        type: string
+        description: 'Optional, as for every function: id names the site; a siteId must name the same site.'
+    returns: NtpSettingsResult
+  listRadiusProfiles: {description: Lists the RADIUS profiles., siteScoped: true, returns: RadiusProfilePage}
+types:
+  NtpSettingsMode: {enum: string, values: [{value: auto}, {value: manual}]}
+  NtpSettingsResult:
+    fields:
+      id: {type: string, description: The id of the site., required: true}
+      mode:
+        type: NtpSettingsMode
+        description: Whether the devices use the default time servers (auto) or the listed ones (manual). Removing it resets it to `"auto"`.
+      ntpServer1:
+        type: string
+        description: The first time server. Removing it resets it to `"0.ubnt.pool.ntp.org"`.
+      ntpServer2:
+        type: string
+        description: The second time server. Removing it resets it to `"1.ubnt.pool.ntp.org"`.
+      ntpServer3:
+        type: string
+        description: The third time server. Removing it resets it to `"2.ubnt.pool.ntp.org"`.
+      ntpServer4:
+        type: string
+        description: The fourth time server. Removing it resets it to `"3.ubnt.pool.ntp.org"`.
+  RadiusProfile:
+    fields:
+      id: {type: string, required: true}
+      metadata:
+        oneOf:
+          - index:DerivedEntityMetadata
+          - index:SystemDefinedEntityMetadata
+          - index:UserDefinedEntityMetadata
+        discriminator: origin
+        required: true
+      name: {type: string, required: true}
+  RadiusProfilePage:
+    fields:
+      items: {type: list, items: {type: RadiusProfile}, required: true}

@@ -7,6 +7,15 @@ codegen, Python SDK, provider config + read path, and a two-tier test harness al
 (writes) is implemented at Tier-1** (codegen CRUD coalescing, `allowInsecure`, page aggregation,
 write-dispatch mock); its live Tier-2 round-trip and Phase 5 (CI/release) are the follow-on.
 
+> **Since then** the live Tier-2 round-trip is built (`make test-live`), and the provider moved to
+> a committed contract served by one engine ([design/contract-first.md](design/contract-first.md),
+> built): pulschema, pulumi-provider-framework, the CRUD coalescing, `metadata.json` and
+> `openapi_generated.yml` are gone (its §17), and CI governs the contract (the `contract-delta` and
+> `conform` jobs, the spec-bump report). Where the phases below name those tools, they record the
+> plan as it was executed then. Phase 5's releases are semantic-release on merge to `main` (no
+> manual approval); the first release (0.1.0; the project stays on 0.x) waits on the owner's one-time
+> setup ([RELEASING.md](RELEASING.md)).
+
 The work happens **entirely in this repo** (`~/Code/pulumi-unifi`). Do not modify the separate
 `iac` repo — consuming the SDK from `iac` is a later, separate effort.
 
@@ -122,23 +131,54 @@ Tier-2 provisioning.)*
 - Build plugin binaries per OS/arch; cut a release with the `PluginDownloadURL`-matching asset names.
 - Publish the Python SDK (PyPI or tagged git ref).
 
+**As built** ([RELEASING.md](RELEASING.md)): the spec bump became a report, not a PR
+(`spec-bump.yml`: a bump is a contract edit, contract-first.md §6.1). Releases are
+**semantic-release on merge to `main`**, with no manual approval (owner, 2026-11-30; it replaced
+a tag-triggered `release.yml` that drafted the release and held PyPI for a required reviewer).
+Nothing is released yet:
+
+- **Versions from Conventional Commits.** On a push to `main`, CI's `release` job (after every
+  check) runs semantic-release (`.releaserc.json`, `package.json` + lockfile, `.nvmrc`): `fix` a
+  patch, `feat` a minor, a breaking marker a major (a minor while on 0.x). The version lives in the
+  tag `v<V>` and the GitHub Release, which also holds the release notes (nothing is committed;
+  CHANGELOG.md points to the Releases page); it is handed to the build (`.github/release-build.sh <V>`:
+  the Makefile's `VERSION`, the plugin's `-X` and `gen-sdk --version`, the contract's
+  `respectSchemaVersion`), never written into a file. `tools/release/version.sh` still gives a
+  build without `VERSION=` the tag on HEAD, else `0.0.0-dev`.
+- **The contract gate is on the commits.** `make contract-delta` (`provider/pkg/release`,
+  `TestContractDelta`): the range's Conventional Commits must declare at least what its contract
+  changes need (breaking → a breaking marker, additive → `feat`, compatible → `fix`); CI runs it
+  on every PR (commits and title) and push, the release job since the previous release tag.
+- **The release** (exec `prepareCmd`, then the github plugin): `make dist` (linux/darwin/
+  windows × amd64/arm64, `pulumi-resource-unifi-v<V>-<os>-<arch>.tar.gz` as Pulumi's github://
+  source names them, a checksums file), `make sdk-dist` (sdist + wheel), `make release-verify`,
+  a published GitHub Release with the assets, artifact attestations (owner answer R2); then the
+  `pypi` job (trusted publishing from the environment `pypi`, no reviewer; R1 as superseded) and
+  the `docs` job (the version's docs).
+- **Dry run on every PR** (`release-build`; locally `make release-dryrun`): every target and the
+  SDK built with a made-up version, then a clean container with only the Pulumi CLI, on a network
+  with no route out, installs the plugin through `github://api.github.com/mcurcio/pulumi-unifi`
+  from a stand-in for GitHub's releases API (`test/release/`) and runs it. Not provable before a
+  real release: GitHub serving the published assets.
+
 ### Phase 5 hardening (from the triad review)
 
-- **CI determinism gate must cover all four artifacts.** Nothing is committed to diff against, so the
-  guard is re-run-equality, not committed-match: `make generate` twice and byte-compare `schema.json`,
-  `metadata.json`, `openapi_generated.yml`, and `sdk/` across the two runs. `TestPipelineDeterministic`
-  covers schema + metadata; extend it (or a CI step) to the OpenAPI doc and SDK.
-- **Token-set / exclusion drift guard.** On spec bump, diff the resource + function token set and
-  require human sign-off on additions (catches `ExcludedPaths` drift and surprise resource promotion).
-  Add a no-Docker unit test asserting (a) the integration token still exists in `schema.json` and
-  (b) every `excludedPaths` entry matches a path in the sanitized spec — converts two silent
-  spec-bump failures into loud ones in the default gate.
-- **Harden `test-mock` teardown** (`Makefile`): a `compose up --wait` failure currently leaves the
-  stack up (teardown is welded to the test command's exit, not bring-up). Wrap bring-up + run +
-  down in one block with a trap so cleanup is unconditional.
-- **Record dependency-pin rationale.** `pulschema` / `pulumi-provider-framework` are untagged
-  `v0.0.0-<sha>` pseudo-versions; add a one-line note per pin (what each SHA provides) so the next
-  bump isn't archaeology.
+All four items are **built** (verified before the contract freeze):
+
+- **CI determinism gate covers all four artifacts, built.** The CI `determinism` job runs `make
+  generate` twice and byte-compares the generated artifacts and `sdk/` across the two runs (nothing
+  generated is committed, so the guard is re-run-equality); `TestPipelineDeterministic` covers schema +
+  metadata in `make test`.
+- **Token-set / exclusion drift guard, built.** The committed contract (`contract/`) is the inventory
+  of every resource, function and type token (docs/design/contract-first.md §13; `tokens.txt` is
+  retired): a token added or removed is a contract edit, classified by `make contract-delta`, and
+  `TestUnifiedSurface` (with the model) holds the emitted bytes to their digests. The dead-entry check is `TestExcludedPathsResolve` and
+  `TestMappingsExcludedPathsMatchSpec`: every `excludedPaths` entry must match a path in the fixed spec.
+- **`test-mock` teardown is unconditional, built.** The `Makefile` recipe is one shell block with `trap
+  'docker compose ... down -v' EXIT` around bring-up, the readiness wait and the run, so a failing `up
+  --wait` still tears the stack down.
+- **Dependency-pin rationale, built.** `provider/go.mod` carries a note on each untagged pseudo-version
+  pin (`pulschema`, `pulumi-provider-framework`): what the SHA provides and what to re-verify on a bump.
 
 **Done when:** a tagged release's `PluginDownloadURL` resolves and `pulumi up` auto-installs the
 plugin on a clean machine/container.

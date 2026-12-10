@@ -1,11 +1,13 @@
 # Tier-1 mock: a spec-driven Prism mock of the UniFi Integration API behind a
-# TLS terminator, for the read-path integration test (no real controller).
+# TLS terminator, for the read- and write-path integration tests (no real
+# controller).
 #
-# Prism serves the *generated* OpenAPI doc (provider/cmd/pulumi-resource-unifi/
-# openapi_generated.yml) — not the raw vendored spec — because that doc carries
-# the rewritten absolute server path (/proxy/network/integration) and the
-# sanitized component keys the provider actually requests against. Serving the
-# raw spec would route under /integration and 404 every request.
+# Prism serves the mock's doc (build/mock/openapi.yml, written by `make
+# test-mock`: pulumi-gen-unifi mock-spec) — not the raw vendored spec —
+# because that doc carries the absolute server path the controller serves the
+# official API under (/proxy/network/integration) and the sanitized component
+# keys Prism can load. Serving the raw spec would route under /integration and
+# 404 every request.
 #
 # Bring up:   make test-mock      (or: docker compose -f test/mock/docker-compose.yml up)
 # The read + write tests run against https://127.0.0.1:8443; they trust the mock's
@@ -22,9 +24,9 @@ services:
     command: >
       mock -h 0.0.0.0 -p 4010
       --no-multiprocess
-      /specs/openapi_generated.yml
+      /specs/openapi.yml
     volumes:
-      - ../../provider/cmd/pulumi-resource-unifi/openapi_generated.yml:/specs/openapi_generated.yml:ro
+      - ../../build/mock/openapi.yml:/specs/openapi.yml:ro
     expose:
       - "4010"
 

@@ -1,0 +1,215 @@
+# The public API of the dns module (docs/design/contract-first.md §4.1): public meaning only (C2).
+# A field with no description borrows the pinned spec's (bindings/dns.yaml docs:).
+module: dns
+resources:
+  ARecord:
+    description: An A DNS record (maps a domain to an IPv4 address).
+    aliases: ['unifi:sites/v1:DnsARecord']
+    siteScoped: true
+    getter: getARecord
+    fields:
+      enabled: {type: boolean, required: true}
+      domain: {type: string, required: true}
+      ipv4Address: {type: string, required: true}
+      ttlSeconds: {type: integer, required: true}
+      metadata: {type: 'index:UserDefinedEntityMetadata', required: true, outputOnly: true}
+      type: {type: string, const: A_RECORD, default: A_RECORD, replaceOnChange: true}
+  AaaaRecord:
+    description: An AAAA DNS record (maps a domain to an IPv6 address).
+    aliases: ['unifi:sites/v1:DnsAaaaRecord']
+    siteScoped: true
+    getter: getAaaaRecord
+    fields:
+      enabled: {type: boolean, required: true}
+      domain: {type: string, required: true}
+      ipv6Address: {type: string, required: true}
+      ttlSeconds: {type: integer, required: true}
+      metadata: {type: 'index:UserDefinedEntityMetadata', required: true, outputOnly: true}
+      type: {type: string, const: AAAA_RECORD, default: AAAA_RECORD, replaceOnChange: true}
+  CnameRecord:
+    description: A CNAME DNS record (aliases one domain to another).
+    aliases: ['unifi:sites/v1:DnsCnameRecord']
+    siteScoped: true
+    getter: getCnameRecord
+    fields:
+      enabled: {type: boolean, required: true}
+      domain: {type: string, required: true}
+      targetDomain: {type: string, required: true}
+      ttlSeconds: {type: integer, required: true}
+      metadata: {type: 'index:UserDefinedEntityMetadata', required: true, outputOnly: true}
+      type: {type: string, const: CNAME_RECORD, default: CNAME_RECORD, replaceOnChange: true}
+  ForwardDomain:
+    description: A DNS forward domain (forwards a domain to an upstream resolver).
+    aliases: ['unifi:sites/v1:DnsForwardDomain']
+    siteScoped: true
+    getter: getForwardDomain
+    fields:
+      enabled: {type: boolean, required: true}
+      domain: {type: string, required: true}
+      ipAddress: {type: string, required: true}
+      metadata: {type: 'index:UserDefinedEntityMetadata', required: true, outputOnly: true}
+      type: {type: string, const: FORWARD_DOMAIN, default: FORWARD_DOMAIN, replaceOnChange: true}
+  MxRecord:
+    description: An MX DNS record (mail exchanger).
+    aliases: ['unifi:sites/v1:DnsMxRecord']
+    siteScoped: true
+    getter: getMxRecord
+    fields:
+      enabled: {type: boolean, required: true}
+      domain: {type: string, required: true}
+      mailServerDomain: {type: string, required: true}
+      priority: {type: integer, required: true}
+      metadata: {type: 'index:UserDefinedEntityMetadata', required: true, outputOnly: true}
+      type: {type: string, const: MX_RECORD, default: MX_RECORD, replaceOnChange: true}
+  SrvRecord:
+    description: An SRV DNS record (service location).
+    aliases: ['unifi:sites/v1:DnsSrvRecord']
+    siteScoped: true
+    getter: getSrvRecord
+    fields:
+      enabled: {type: boolean, required: true}
+      domain: {type: string, required: true}
+      port: {type: integer, required: true}
+      priority: {type: integer, required: true}
+      protocol: {type: string, required: true}
+      serverDomain: {type: string, required: true}
+      service: {type: string, required: true}
+      weight: {type: integer, required: true}
+      metadata: {type: 'index:UserDefinedEntityMetadata', required: true, outputOnly: true}
+      type: {type: string, const: SRV_RECORD, default: SRV_RECORD, replaceOnChange: true}
+  TxtRecord:
+    description: A TXT DNS record (free-form text).
+    aliases: ['unifi:sites/v1:DnsTxtRecord']
+    siteScoped: true
+    getter: getTxtRecord
+    fields:
+      enabled: {type: boolean, required: true}
+      domain: {type: string, required: true}
+      text: {type: string, required: true}
+      metadata: {type: 'index:UserDefinedEntityMetadata', required: true, outputOnly: true}
+      type: {type: string, const: TXT_RECORD, default: TXT_RECORD, replaceOnChange: true}
+functions:
+  getARecord:
+    description: Reads one DNS A record.
+    siteScoped: true
+    inputs: {id: {type: string, description: The id of the A record to read., required: true}}
+    returns: ARecordResult
+  getAaaaRecord:
+    description: Reads one DNS AAAA record.
+    siteScoped: true
+    inputs: {id: {type: string, description: The id of the AAAA record to read., required: true}}
+    returns: AaaaRecordResult
+  getCnameRecord:
+    description: Reads one DNS CNAME record.
+    siteScoped: true
+    inputs: {id: {type: string, description: The id of the CNAME record to read., required: true}}
+    returns: CnameRecordResult
+  getForwardDomain:
+    description: Reads one DNS forward domain.
+    siteScoped: true
+    inputs: {id: {type: string, description: The id of the forward domain to read., required: true}}
+    returns: ForwardDomainResult
+  getMxRecord:
+    description: Reads one DNS MX record.
+    siteScoped: true
+    inputs: {id: {type: string, description: The id of the MX record to read., required: true}}
+    returns: MxRecordResult
+  getSrvRecord:
+    description: Reads one DNS SRV record.
+    siteScoped: true
+    inputs: {id: {type: string, description: The id of the SRV record to read., required: true}}
+    returns: SrvRecordResult
+  getTxtRecord:
+    description: Reads one DNS TXT record.
+    siteScoped: true
+    inputs: {id: {type: string, description: The id of the TXT record to read., required: true}}
+    returns: TxtRecordResult
+  listRecords: {description: Lists the DNS records., siteScoped: true, returns: RecordPage}
+types:
+  ARecordResult:
+    fields:
+      domain: {type: string, required: true}
+      enabled: {type: boolean, required: true}
+      id: {type: string, required: true}
+      ipv4Address: {type: string, required: true}
+      metadata: {type: 'index:UserDefinedEntityMetadata', required: true}
+      ttlSeconds: {type: integer, required: true}
+      type: {type: string, required: true, const: A_RECORD, default: A_RECORD}
+  ARecordSummary: {description: A DNS A record as a list answers it., fieldsOf: ARecordResult}
+  AaaaRecordResult:
+    fields:
+      domain: {type: string, required: true}
+      enabled: {type: boolean, required: true}
+      id: {type: string, required: true}
+      ipv6Address: {type: string, required: true}
+      metadata: {type: 'index:UserDefinedEntityMetadata', required: true}
+      ttlSeconds: {type: integer, required: true}
+      type: {type: string, required: true, const: AAAA_RECORD, default: AAAA_RECORD}
+  AaaaRecordSummary: {description: A DNS AAAA record as a list answers it., fieldsOf: AaaaRecordResult}
+  CnameRecordResult:
+    fields:
+      domain: {type: string, required: true}
+      enabled: {type: boolean, required: true}
+      id: {type: string, required: true}
+      metadata: {type: 'index:UserDefinedEntityMetadata', required: true}
+      targetDomain: {type: string, required: true}
+      ttlSeconds: {type: integer, required: true}
+      type: {type: string, required: true, const: CNAME_RECORD, default: CNAME_RECORD}
+  CnameRecordSummary: {description: A DNS CNAME record as a list answers it., fieldsOf: CnameRecordResult}
+  ForwardDomainResult:
+    fields:
+      domain: {type: string, required: true}
+      enabled: {type: boolean, required: true}
+      id: {type: string, required: true}
+      ipAddress: {type: string, required: true}
+      metadata: {type: 'index:UserDefinedEntityMetadata', required: true}
+      type: {type: string, required: true, const: FORWARD_DOMAIN, default: FORWARD_DOMAIN}
+  ForwardDomainSummary: {description: A DNS forward domain as a list answers it., fieldsOf: ForwardDomainResult}
+  MxRecordResult:
+    fields:
+      domain: {type: string, required: true}
+      enabled: {type: boolean, required: true}
+      id: {type: string, required: true}
+      mailServerDomain: {type: string, required: true}
+      metadata: {type: 'index:UserDefinedEntityMetadata', required: true}
+      priority: {type: integer, required: true}
+      type: {type: string, required: true, const: MX_RECORD, default: MX_RECORD}
+  MxRecordSummary: {description: A DNS MX record as a list answers it., fieldsOf: MxRecordResult}
+  RecordPage:
+    fields:
+      items:
+        type: list
+        items:
+          oneOf:
+            - ARecordSummary
+            - AaaaRecordSummary
+            - CnameRecordSummary
+            - ForwardDomainSummary
+            - MxRecordSummary
+            - SrvRecordSummary
+            - TxtRecordSummary
+          discriminator: type
+        required: true
+  SrvRecordResult:
+    fields:
+      domain: {type: string, required: true}
+      enabled: {type: boolean, required: true}
+      id: {type: string, required: true}
+      metadata: {type: 'index:UserDefinedEntityMetadata', required: true}
+      port: {type: integer, required: true}
+      priority: {type: integer, required: true}
+      protocol: {type: string, required: true}
+      serverDomain: {type: string, required: true}
+      service: {type: string, required: true}
+      type: {type: string, required: true, const: SRV_RECORD, default: SRV_RECORD}
+      weight: {type: integer, required: true}
+  SrvRecordSummary: {description: A DNS SRV record as a list answers it., fieldsOf: SrvRecordResult}
+  TxtRecordResult:
+    fields:
+      domain: {type: string, required: true}
+      enabled: {type: boolean, required: true}
+      id: {type: string, required: true}
+      metadata: {type: 'index:UserDefinedEntityMetadata', required: true}
+      text: {type: string, required: true}
+      type: {type: string, required: true, const: TXT_RECORD, default: TXT_RECORD}
+  TxtRecordSummary: {description: A DNS TXT record as a list answers it., fieldsOf: TxtRecordResult}

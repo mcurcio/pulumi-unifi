@@ -5,41 +5,61 @@
 # (TestStandardsInventoryMatchesGolden) read their expected sets from here.
 #
 # It carries RULES + the module set + the secret/immutable CLAIM lists, NOT a
-# per-token census — the census is the frozen schema.json golden itself, projected
-# to provider/pkg/gen/testdata/tokens.txt. See docs/design/api-contract.md §3.6 /
+# per-token census — the census is the committed contract itself (contract/,
+# docs/design/contract-first.md §7.2). See docs/design/api-contract.md §3.6 /
 # §4.3 / §7.
 version: 1
 
-# The closed set of <module>/<version> segments the public surface is allowed to
-# use. A new module appearing in the golden without being listed here fails
-# TestContractLint/ModuleVersionAllowed; a module listed here that no golden token
-# uses (a dead declaration) fails TestStandardsInventoryMatchesGolden's bijection.
+# The closed set of modules the public surface uses (docs/design/public-
+# surface.md §2.1): a domain the UniFi user knows, never a backend or an API
+# version (the API version is the package semver). It must equal the naming
+# lint's closed module list (provider/pkg/contract ModuleWords), and every
+# module must be used by a token of the one schema the contract emits.
 # A new module is a deliberate, reviewed event.
 modules:
-  - sites/v1
-  - dpi/v1
-  - countries/v1
-  - info/v1
-  - pending-devices/v1
+  - index
+  - network
+  - wifi
+  - firewall
+  - acl
+  - dns
+  - qos
+  - dpi
+  - vpn
+  - client
+  - device
+  - system
 
-tokenGrammar: "unifi:<module>/<version>:<PascalCase>"
+# Resources and types are PascalCase, functions camelCase (get<Resource>,
+# list<Plural>).
+tokenGrammar: "unifi:<module>:<Name>"
 
 guarantees:
   # Every resource that HAS an input of this name must mark it replaceOnChanges in
   # the golden (identity fields whose change forces a replace, not an in-place
-  # edit). Mirrors pass_replace_on_changes.go's immutableFields pins (mappings.yaml).
+  # edit). Bound both ways to the contract: exactly the inputs every resource
+  # carrying one marks replaceOnChanges (TestStandardsInventoryMatchesGolden).
   immutableInputs:
     - siteId
     - vlanId
   # Every named config variable must be secret:true in the golden config.
-  # Security-relevant. Mirrors packagespec.go configKeys (apiKey secret:true).
+  # Security-relevant. Bound both ways to the contract's secret config
+  # (contract/provider.yaml).
   secretConfig:
     - apiKey
   # Every listed type-property must be secret:true on that #/types entry in the
-  # golden. Keyed by type token; cross-checked against
-  # pass_secret_fields.go's secretTypeProperties so the shipped flag, the pipeline
-  # source, and this declaration all agree. Security-relevant; realizes the
-  # TYPE-level secret the config-only checks missed.
+  # schema the contract emits. Keyed by type token; bound both ways to every
+  # secret type property the contract marks, so the shipped flag and this
+  # declaration agree. Security-relevant; realizes the TYPE-level secret the
+  # config-only checks missed.
   secretProperties:
-    "unifi:sites/v1:HotspotVoucherDetails":
+    "unifi:client:Voucher":
       - code
+    "unifi:wifi:PresharedKey":
+      - passphrase
+    "unifi:wifi:Wpa2PersonalSecurityConfiguration":
+      - passphrase
+    "unifi:wifi:Wpa2Wpa3PersonalSecurityConfiguration":
+      - passphrase
+    "unifi:wifi:Wpa3PersonalSecurityConfiguration":
+      - passphrase

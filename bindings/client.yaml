@@ -1,0 +1,55 @@
+# The wire facts of the client module (docs/design/contract-first.md §4.2), keyed by the public names of contract/client.yaml (C2).
+module: client
+resources:
+  MemberGroup:
+    api: v2
+    kind: network-members-group
+    collection: network-members-group
+    listPath: network-members-groups
+    itemPath: network-members-group/{id}
+    createPath: network-members-group
+    itemGet: true
+    listGet: true
+    idField: id
+    envelope: bare
+    versionPolicy: exact
+    fields:
+      members: {type: array, items: {type: string}, constraints: {minItems: 1, maxItems: 100, nonEmpty: true}}
+      name: {type: string, constraints: {minLen: 1, maxLen: 100, nonEmpty: true}}
+      type: {type: enum, enum: [CLIENTS, USERS]}
+functions:
+  getMemberGroup: {}
+  getTeleportClient: {api: official, path: '/v1/sites/{siteId}/clients/{clientId}'}
+  getVoucher: {api: official, path: '/v1/sites/{siteId}/hotspot/vouchers/{voucherId}'}
+  getVpnClient: {api: official, path: '/v1/sites/{siteId}/clients/{clientId}'}
+  getWiredClient: {api: official, path: '/v1/sites/{siteId}/clients/{clientId}'}
+  getWirelessClient: {api: official, path: '/v1/sites/{siteId}/clients/{clientId}'}
+  listClients: {api: official, path: '/v1/sites/{siteId}/clients'}
+  listVouchers: {api: official, path: '/v1/sites/{siteId}/hotspot/vouchers'}
+# The official wire's name map: a public property whose wire name differs, and the former names state is still read through.
+propertyNames:
+  dataUsageLimitMegabytes: {wire: dataUsageLimitMBytes, legacy: [dataUsageLimitMBytes]}
+  durationSeconds: {wire: durationSec, legacy: [durationSec]}
+docs:
+  types.GuestAuthorization.authorizationMethod: /components/schemas/Guest authorization details/properties/authorizationMethod/description
+  types.GuestAuthorization.authorizedAt: /components/schemas/Guest authorization details/properties/authorizedAt/description
+  types.GuestAuthorization.dataUsageLimitMegabytes: /components/schemas/Guest access authorization request/allOf/1/properties/dataUsageLimitMBytes/description
+  types.GuestAuthorization.expiresAt: /components/schemas/Guest authorization details/properties/expiresAt/description
+  types.GuestAuthorization.rxRateLimitKbps: /components/schemas/Guest access authorization request/allOf/1/properties/rxRateLimitKbps/description
+  types.GuestAuthorization.txRateLimitKbps: /components/schemas/Guest access authorization request/allOf/1/properties/txRateLimitKbps/description
+  types.GuestAuthorizationMethod: /components/schemas/Guest authorization details/properties/authorizationMethod/description
+  types.Voucher.activatedAt: /components/schemas/Hotspot voucher details/properties/activatedAt/description
+  types.Voucher.authorizedGuestCount: /components/schemas/Hotspot voucher details/properties/authorizedGuestCount/description
+  types.Voucher.authorizedGuestLimit: /components/schemas/Hotspot voucher creation request/properties/authorizedGuestLimit/description
+  types.Voucher.code: /components/schemas/Hotspot voucher details/properties/code/description
+  types.Voucher.dataUsageLimitMegabytes: /components/schemas/Guest access authorization request/allOf/1/properties/dataUsageLimitMBytes/description
+  types.Voucher.expired: /components/schemas/Hotspot voucher details/properties/expired/description
+  types.Voucher.expiresAt: /components/schemas/Hotspot voucher details/properties/expiresAt/description
+  types.Voucher.name: /components/schemas/Hotspot voucher details/properties/name/description
+  types.Voucher.rxRateLimitKbps: /components/schemas/Guest access authorization request/allOf/1/properties/rxRateLimitKbps/description
+  types.Voucher.timeLimitMinutes: /components/schemas/Hotspot voucher creation request/properties/timeLimitMinutes/description
+  types.Voucher.txRateLimitKbps: /components/schemas/Guest access authorization request/allOf/1/properties/txRateLimitKbps/description
+  types.WiredClient.access: /components/schemas/Local client access details/description
+  types.WiredClientSummary.access: /components/schemas/Local client access details/description
+  types.WirelessClient.access: /components/schemas/Local client access details/description
+  types.WirelessClientSummary.access: /components/schemas/Local client access details/description

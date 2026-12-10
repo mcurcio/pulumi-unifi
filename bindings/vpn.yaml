@@ -1,0 +1,5 @@
+# The wire facts of the vpn module (docs/design/contract-first.md §4.2), keyed by the public names of contract/vpn.yaml (C2).
+module: vpn
+functions:
+  listServers: {api: official, path: '/v1/sites/{siteId}/vpn/servers'}
+  listSiteToSiteTunnels: {api: official, path: '/v1/sites/{siteId}/vpn/site-to-site-tunnels'}

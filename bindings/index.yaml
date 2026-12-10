@@ -1,0 +1,11 @@
+# The wire facts of the index module (docs/design/contract-first.md §4.2), keyed by the public names of contract/index.yaml (C2).
+module: index
+functions:
+  getApplicationInfo: {api: official, path: /v1/info}
+  listCountries: {api: official, path: /v1/countries}
+  listSites: {api: official, path: /v1/sites}
+docs:
+  types.Country.code: /components/schemas/Country Definition/properties/code/description
+  types.Country.name: /components/schemas/Country Definition/properties/name/description
+  types.FilterAction: /components/schemas/ACL rule update/properties/action/description
+  types.Site.internalReference: /components/schemas/Site overview/properties/internalReference/description

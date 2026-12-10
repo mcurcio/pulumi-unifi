@@ -1,0 +1,32 @@
+# The public API of the index module (docs/design/contract-first.md §4.1): public meaning only (C2).
+# A field with no description borrows the pinned spec's (bindings/index.yaml docs:).
+module: index
+functions:
+  getApplicationInfo: {description: Reads the application info., returns: ApplicationInfo}
+  listCountries: {description: Lists the countries., returns: CountryPage}
+  listSites: {description: Lists the sites., returns: SitePage}
+types:
+  ApplicationInfo: {fields: {applicationVersion: {type: string, required: true}}}
+  Country: {fields: {code: {type: string, required: true}, name: {type: string, required: true}}}
+  CountryPage:
+    fields:
+      items: {type: list, items: {type: Country}, required: true}
+  DerivedEntityMetadata: {fields: {origin: {type: string, required: true, const: DERIVED, default: DERIVED}}}
+  FilterAction: {enum: string, values: [{name: Allow, value: ALLOW}, {name: Block, value: BLOCK}]}
+  OrchestratedEntityMetadata:
+    fields:
+      configurable: {type: boolean, description: Whether the orchestrated object can be changed.}
+      origin: {type: string, required: true, const: ORCHESTRATED, default: ORCHESTRATED}
+  Site:
+    fields:
+      id: {type: string, required: true}
+      internalReference: {type: string, required: true}
+      name: {type: string, required: true}
+  SitePage:
+    fields:
+      items: {type: list, items: {type: Site}, required: true}
+  SystemDefinedEntityMetadata:
+    fields:
+      configurable: {type: boolean, description: Whether the system-defined object can be changed.}
+      origin: {type: string, required: true, const: SYSTEM_DEFINED, default: SYSTEM_DEFINED}
+  UserDefinedEntityMetadata: {fields: {origin: {type: string, required: true, const: USER_DEFINED, default: USER_DEFINED}}}

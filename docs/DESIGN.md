@@ -1,8 +1,12 @@
 # Design
 
-A standalone, regenerable, native **Pulumi provider** for Ubiquiti's official UniFi Network
-Integration API, code-generated from the [beezly/unifi-apis](https://github.com/beezly/unifi-apis)
-OpenAPI 3.1 specs.
+A standalone, regenerable, native **Pulumi provider** for UniFi Network: Ubiquiti's official
+Integration API (described by the [beezly/unifi-apis](https://github.com/beezly/unifi-apis)
+OpenAPI 3.1 specs) and, for the kinds that API lacks, the Network application's own APIs (described
+by a kind model extracted from the pinned UniFi OS Server installer;
+[design/private-binding.md](design/private-binding.md)). Its public API is a committed contract
+([design/contract-first.md](design/contract-first.md), built); both pinned inputs are checked
+against it, and one engine serves every kind.
 
 ## 1. API source
 
@@ -20,8 +24,8 @@ describe the **official Network Integration API**:
 - Schemas via `$ref` in `components`, including polymorphic `oneOf` + `discriminator`
   (e.g. standard vs IoT-optimized WiFi broadcast).
 
-The specs are machine-consumable enough to drive code generation of both a provider schema and a
-REST CRUD runtime.
+The specs are machine-consumable enough to check a contract against, kind by kind and field by
+field, and to propose what a newer one offers.
 
 > **Provenance / license:** the beezly repo has **no license**. Treat the spec strictly as a
 > codegen *input*: pin the exact upstream commit SHA + checksum in `openapi/SOURCE` and **fetch it at
@@ -30,128 +34,111 @@ REST CRUD runtime.
 
 ## 2. Toolchain
 
-The path Pulumi documents for generating a provider from an OpenAPI spec:
-
-| Tool | Role |
+| Part | Role |
 |---|---|
-| [pulschema](https://github.com/cloudy-sky-software/pulschema) | OpenAPI spec → Pulumi Package Schema (`schema.json`) + CRUD endpoint map (`metadata.json`). Handles types and `$ref`, and **auto-derives resource grouping** from the REST path shape + verbs (see §4). A discriminated request body is split into **one resource per variant** — it does *not* emit a Pulumi `oneOf` tagged union (see §8). |
-| [pulumi-provider-framework](https://github.com/cloudy-sky-software/pulumi-provider-framework) | Generic Go HTTP CRUD runtime that executes `metadata.json` against the REST API. This is the gRPC provider plugin binary. It derives the **auth header name from the spec's security scheme** and overrides only the server **host** (`apiHost`) at runtime (see §6). |
+| `contract/` + `bindings/` (committed) | The public API (names, types, our own descriptions; one YAML per module) and its wire facts (paths, verbs, variants, wire names). The only author of the schema and the surface (contract-first.md §4). |
+| `provider/pkg/contract` | Loads and validates both, lints them (naming, leak, separation, convention), emits `schema.json` and compiles `surface.json`. |
+| `provider/pkg/conform` + `provider/pkg/gen` | Conformance: every binding against the pinned spec (sanitized and loaded by `gen`) and the pinned model; the proposals of what they offer that the contract does not take. |
+| `provider/pkg/dispatch` → `provider/pkg/engine` → `provider/pkg/binding/{official,v2,classic}` → `provider/pkg/controller` | The plugin (gRPC server `pulumi-resource-unifi`): one lifecycle for every kind and function, from its surface data; the bindings know the wire formats, the controller client the TLS policy, `X-API-Key`, 429 retry and the one site resolver (private-binding.md §S2.2). |
 | `pulumi package gen-sdk` | Emits language SDKs (Python first; TS/Go/.NET available) from `schema.json`. |
 
 **Why Go:** Pulumi provider plugins are gRPC servers distributed as binaries. Go compiles to a
-standalone binary with no runtime dependency and has the most mature codegen tooling. The
-hand-written Go in this repo is confined to thin glue (auth callbacks, the codegen entrypoint, spec
-fixes + an `ExcludedPaths` list); the bulk of the provider is generated.
+standalone binary with no runtime dependency and has the most mature codegen tooling. There is no
+per-kind Go: the engine runs every kind from the surface the contract compiles.
 
 **Why not alternatives:**
 - *In-repo `pulumi.dynamic` provider* — ships provider code inside the consumer, Python-only, not
   a reusable plugin. Rejected: we want a real, standalone, multi-language-capable provider.
 - *terraform-bridge* — needs an existing Terraform provider and re-introduces a TF dependency.
   Rejected: the whole point is to leave Terraform.
-- *Hand-written `pulumi-go-provider` infer types* — viable, but you hand-write the Go structs, so
-  it isn't regenerable from the spec. The pulschema path keeps the spec as the source of truth.
+- *Hand-written `pulumi-go-provider` infer types* — viable, but you hand-write the Go structs per
+  kind. The contract keeps the public API data, reviewed as data, and checked against the spec.
+- *Generating the schema from the spec* (pulschema + pulumi-provider-framework) — how this
+  provider began; replaced because a spec bump then moved the public API by itself. The contract
+  took authority in contract-first.md step 2 and the engine every kind in steps 3-4; step 5 removed
+  both tools.
 
 ## 3. Regenerable pipeline
 
 ```
-beezly spec (pinned commit SHA + controller version)
+contract/ + bindings/ (committed)
         │
-        ▼
-   FixOpenAPIDoc (inject X-API-Key scheme, rewrite server URL) + ExcludedPaths
+        ├──▶ conformance against the pinned beezly spec (commit SHA + checksum)
+        │    and the pinned model (installer SHA-256)        (a failure stops the build)
         │
-        ▼
-   pulschema  ──────────────▶  schema.json  +  metadata.json
-        │   (grouping auto-derived from path shape + verbs)
-        ▼
-  pulumi-provider-framework runtime (Go plugin binary: pulumi-resource-unifi)
-        │
-        ▼
+        ├──▶ schema.json  (the one schema; a few descriptions still borrowed from the spec)
+        └──▶ surface.json (the engine's kinds and functions, each with the backend that serves it)
+                    │
+                    ▼
+  plugin pulumi-resource-unifi (embeds both; dispatch → the one engine)
+                    │
+                    ▼
   pulumi package gen-sdk --language python  ──────▶  sdk/python  (pulumi_unifi)
 ```
 
-The pipeline is **deterministic**: same pinned spec + same fixes/exclusions → identical
-`schema.json`, `metadata.json`, and SDK. Every generated/fetched output is a **gitignored build
-artifact** (the spec, the three codegen outputs, and `sdk/python`) — `make build`/`make generate`
-fetch + regenerate them on demand and the plugin `//go:embed`s the three codegen outputs at compile
-time. Regeneration is driven by bumping the pinned spec version. (Determinism required one fix: every
-component schema is given a unique title so discriminated-getter names don't collapse — see
-`ensureSchemaTitles`.)
+The pipeline is **deterministic**: same contract + same pinned spec + same pinned model →
+identical `schema.json`, `surface.json` and SDK. There is **one build**
+([design/public-surface.md](design/public-surface.md), built): the plugin `//go:embed`s the two
+generated files, both gitignored (they carry model-derived names); the reviewable record is the
+contract. Tokens are backend-free domain tokens (`unifi:dns:ARecord`, `unifi:wifi:ApGroup`, ...);
+which backend serves a kind is routing data in `surface.json` only. A spec bump changes no public
+name by itself: `make conform` checks every binding against the pinned inputs, `make propose` lists
+what they offer, and the scheduled CI spec-bump report does the same against the newest capture.
 
-## 4. Resource grouping (auto-derived; the editorial layer is exclusions)
+## 4. Resource grouping (in the bindings)
 
 OpenAPI is **operation-centric** (a flat list of path+method operations); Pulumi is
-**resource-centric** (one resource = a CRUD lifecycle around one entity). **pulschema auto-derives
-this grouping** from the `/v1/sites/{siteId}/<entity>[/{id}]` path shape and the verbs present:
-collection `GET`/`POST` + item `GET`/`PUT`/`DELETE` on the same entity path collapse into one
-resource token, with create/read/update/delete bound to the matching endpoints and the resource ID
-taken from the response `id`. There is **no hand-authored `grouping.{go,yaml}`** — that step was in
-an earlier design and does not match the toolchain.
+**resource-centric** (one resource = a CRUD lifecycle around one entity). Each resource's binding
+names its collection and item paths and its verbs; a discriminated body (`oneOf` + `discriminator`)
+is **one resource per variant**, its binding pinning the variant (`variant: {field, value}`); a
+function's binding names its path. Conformance fails a binding whose path, verb, field, type,
+required field, enum value or variant the pinned spec does not serve.
 
-The actual editorial surface is therefore narrow:
+The editorial surface beyond the contract is narrow:
 
-- **`ExcludedPaths`** (in `provider/pkg/gen/schema.go`) drops endpoints that are not clean CRUD —
-  RPC-style `*/actions`, `*/ordering` mutations, and read-only sub-resource lookups — which would
-  otherwise produce junk resources. The list grows empirically as codegen output is inspected.
-- **`FixOpenAPIDoc`** (Risks A/B in §6) and **`SanitizeSpecBytes`** (legalizing component keys,
-  normalizing type-less/`null` schemas the low-quality capture ships) make the spec consumable.
+- **`provider/pkg/gen/excluded.yaml`** lists the endpoints that are not clean CRUD — RPC-style
+  `*/actions`, `*/ordering` mutations, read-only sub-resource lookups — which `make propose` never
+  proposes.
+- **`SanitizeSpecBytes`** (legalizing component keys, normalizing type-less/`null` schemas the
+  low-quality capture ships) makes the spec load.
 
-**Token shape:** because grouping derives from the path, the module is `sites/v1`-based, e.g.
-`unifi:sites/v1:Gateway`, `unifi:sites/v1:getNetworksOverviewPage`. Entities exposing only `GET`
-become **data sources** (Pulumi functions), not resources.
+**Token shape:** `unifi:<module>:<Name>` over 12 domain modules (public-surface.md §2). The tokens
+of the stage generator before the contract (`unifi:sites/v1:DnsARecord`, ...) are aliases, so
+state migrates in place.
 
 ## 5. Self-scoping to the official API's write coverage
 
 As of mid-2026 the official API key is **partially writable** — Ubiquiti is rolling write endpoints
-out through 2026. The pinned 10.4.57 spec exposes **9 writable entity endpoints**
-(`acl-rules`, `dns/policies`, `firewall/policies`, `firewall/zones`, `networks`,
-`traffic-matching-lists`, `hotspot/vouchers`, `wifi/broadcasts`, and device adopt), which fan out
-to **21 Pulumi resources** after per-variant splitting (§8), alongside **50 read-only data
-sources**. Reads cover effectively all entities.
+out through 2026. The pinned 10.4.57 spec's writable endpoints give **19 official resources**
+(one per variant), alongside **54 functions**; with the official ACL rule ordering and six model
+kinds, the one schema holds **26 resources and 61 functions**. Reads cover effectively all
+entities.
 
-The provider does not hardcode a resource list. It classifies each entity by the verbs the pinned
-spec exposes:
-
-- has create/update/delete → managed **resource** (full CRUD lifecycle)
-- GET-only → **data source**
-
-So the provider's writable surface is exactly what the pinned controller version supports.
-**Bumping the pinned spec to a newer version auto-promotes** read-only entities to full resources
-as Ubiquiti ships their writes — no per-resource hand-coding, just a spec bump + regenerate.
+The contract takes what the pinned spec serves: an entity with create/update/delete is a managed
+**resource**, a GET-only one a **function**. A write Ubiquiti ships shows up in `make propose` (and
+the spec-bump report) as a new verb on a bound path; taking it is a contract and binding edit,
+which `make contract-delta` classifies — no per-resource Go.
 
 ## 6. Provider configuration & auth
 
-Provider config:
+Provider config (one connection model for every kind; public-surface.md §4):
 
 | Key | Env | Notes |
 |---|---|---|
-| `apiKey` | `UNIFI_APIKEY` | **secret**; sent as the bare `X-API-Key` request header value |
-| `apiHost` | `UNIFI_API_HOST` | controller host (and optional `:port`), e.g. `192.168.1.1` or `unifi.example.com:443`. Overrides **only the host** of the generated server URL |
-| `siteId` | `UNIFI_SITEID` | site ID filling the `{siteId}` path param; defaults to `default` |
-| `allowInsecure` | `UNIFI_ALLOW_INSECURE` | bool; skip TLS verification for self-signed controller certs (see caveat below). Defaults to off |
+| `apiKey` | `UNIFI_APIKEY` | **secret**; sent as the bare `X-API-Key` request header value; required for every resource and function |
+| `apiHost` | `UNIFI_API_HOST` | controller host (and optional `:port`), e.g. `192.168.1.1` or `unifi.example.com:443`; a scheme or a path is refused at Configure |
+| `siteId` | `UNIFI_SITEID` | a site name or id, defaults to `default`; resolved once by the one site resolver, and every resource and site-scoped function takes the same optional `siteId` |
+| `allowInsecure` | `UNIFI_ALLOW_INSECURE` | bool; skip TLS verification for self-signed controller certs. Defaults to off |
 
-Two non-obvious constraints drive this (both handled in `FixOpenAPIDoc`):
+The controller client (`provider/pkg/controller`) is the one client: every request goes to
+`https://<apiHost>/proxy/network` (the official API under `/integration`), carries the bare key in
+`X-API-Key`, and retries an HTTP 429 (honouring `Retry-After`).
 
-- **Risk A — auth (header name comes from the spec).** The fetched spec has **no
-  `securitySchemes`**. `FixOpenAPIDoc` injects an `apiKey`/`in: header` scheme named **`X-API-Key`**;
-  the framework derives the auth *header name* from that scheme, and the provider's
-  `GetAuthorizationHeader()` returns the **bare key** as the value (no `Bearer`/scheme prefix).
-  The `apiKey` config property itself is **hand-authored** in the provider's static `PackageSpec`
-  (`packagespec.go`, single-sourced with the other config keys) — it is not derived from the
-  injected scheme; the scheme only tells the framework the header name.
-- **Risk B — base URL (host swap only).** The spec ships a **relative** `/integration` server and
-  the framework can override only the **host**, not the full URL. `FixOpenAPIDoc` rewrites the
-  server to an absolute `https://localhost/proxy/network/integration`; at configure time the
-  framework swaps the host for `apiHost`, leaving scheme + path intact.
-
-> **`allowInsecure` (TLS verification).** Off by default, and on the off-path the framework's HTTP
-> client is byte-for-byte unchanged: the provider trusts the controller CA through the OS trust store.
-> That store is platform-specific — on Linux Go's default transport honors `SSL_CERT_FILE`; on macOS it
-> verifies against the Security.framework keychain and **ignores `SSL_CERT_FILE`** (it also rejects
-> certs valid >398 days). Setting `allowInsecure=true` accepts self-signed controller certs by replacing
-> the framework's transport with one that skips verification (`InjectInsecureTransport`, mirroring the
-> framework's transport shape). **Caveat:** the framework's rate-limit (HTTP 429) retry wrapper is
-> unexported, so the insecure path replaces it and loses automatic 429 retry — acceptable for
-> single-controller use on a trusted network; the clean fix is an upstream exported transport setter.
+> **`allowInsecure` (TLS verification).** Off by default: the provider trusts the controller CA
+> through the OS trust store. That store is platform-specific — on Linux Go's default transport
+> honors `SSL_CERT_FILE`; on macOS it verifies against the Security.framework keychain and
+> **ignores `SSL_CERT_FILE`** (it also rejects certs valid >398 days). Setting `allowInsecure=true`
+> accepts self-signed controller certs; it changes only verification (the 429 retry holds).
 >
 > The Tier-1 mock tier dogfoods `allowInsecure=true` (so it runs identically on Linux and macOS); the
 > CA-pinned secure path (OS trust with `allowInsecure=false`) is validated by the Tier-2 live test.
@@ -171,26 +158,14 @@ Two non-obvious constraints drive this (both handled in `FixOpenAPIDoc`):
 ## 8. Open questions / risks
 
 - **Write coverage is a schedule risk, not a tooling one.** The writable resource set grows as
-  Ubiquiti ships endpoints through 2026.
-- **Polymorphic schemas — resolved, but not as expected.** pulschema does **not** emit Pulumi
-  `oneOf` tagged unions for the spec's `oneOf` + `discriminator` bodies. It **splits each
-  discriminated union into one resource/type per variant**: WiFi broadcast → `Standard` /
-  `IotOptimized`; traffic-matching → `Mac` / `Ports` / `Ipv4`; managed network → `Gateway` /
-  `Switch` / `Unmanaged`; DNS records → `ARecord` / `AaaaRecord` / `CnameRecord` / … This is why 9
-  writable endpoints (§5) become 21 resources. Consumers pick the concrete variant resource rather
-  than setting a discriminator field. (One determinism hazard this exposed — variant getter names
-  collapsing — is handled by `ensureSchemaTitles`.)
-  - **CRUD fragmentation — repaired in the gen layer.** The same split scatters an entity's verbs
-    across per-variant tokens: pulschema binds only **create** to each variant token (read/update/
-    delete land on separate per-verb schema names), so 18 of the 21 resources generate as
-    create-only stubs that would die on the next `pulumi up` ("resource read endpoint is unknown").
-    `coalesceDiscriminatedCRUD` (`provider/pkg/gen/schema.go`) is a deterministic post-process,
-    analogous to the `FixOpenAPIDoc` fix layer: for each resource token it fills the missing
-    R/U/D/P from the entity's shared item path (`P_coll + "/{param}"`; the discriminator rides in
-    the request body, so the item path is correct for every variant) and prunes the orphan per-verb
-    keys. Result: all 21 resources round-trip full CRUD, `crudMap` keys = exactly the live
-    resource + function tokens. The long-term fix is upstream (per-verb discriminator schema names).
-- **`siteId`** — defaults to `default`; per-resource override is a Phase-4 item (the global path
-  param is set once at configure time today).
+  Ubiquiti ships endpoints through 2026, each taken by a contract edit.
+- **Polymorphic schemas.** A discriminated request body is one resource per variant (WiFi
+  broadcast → `StandardBroadcast` / `IotOptimizedBroadcast`; matching list → `Ipv4MatchingList` /
+  `Ipv6MatchingList` / `PortMatchingList`; network → `GatewayNetwork` / `SwitchNetwork` /
+  `UnmanagedNetwork`; DNS records → `ARecord` / `AaaaRecord` / ...). Every other use of a variant
+  family (a nested property, a list item, a read result) is a Pulumi union of its variant types,
+  declared in the contract (contract-first.md §5.2).
+- **The official PUT replaces the object.** An update reads the object and sends the inputs, each
+  unmanaged one at its live value (`engine.Kind.Replace`; contract-first.md §15).
 - **License/provenance** of the fetched spec — pinned commit SHA + checksum recorded in
   `openapi/SOURCE`; the spec is fetched at build, not committed.

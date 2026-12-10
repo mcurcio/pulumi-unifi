@@ -1,7 +1,7 @@
 # Authentication
 
-The provider authenticates to the UniFi Network Integration API with an
-**`X-API-Key`** header. This section covers minting the key and configuring the
+The provider authenticates to the UniFi console with an **`X-API-Key`**
+header: one key for every resource and function. This section covers minting the key and configuring the
 provider.
 
 ## Minting an API key
@@ -27,10 +27,10 @@ environment variable.
 
 | Config key | Environment variable | Secret | Description |
 | --- | --- | --- | --- |
-| `apiKey` | `UNIFI_APIKEY` | yes | The Integration API key, sent as the `X-API-Key` header. |
-| `apiHost` | `UNIFI_API_HOST` | no | Controller host and optional `:port`, e.g. `192.168.1.1` or `unifi.example.com:443`. Overrides the host in the generated server URL. |
-| `siteId` | `UNIFI_SITEID` | no | Site ID filling the `{siteId}` path parameter on site-scoped resources. Defaults to `default`. |
-| `allowInsecure` | `UNIFI_ALLOW_INSECURE` | no | Skip TLS verification for controllers presenting self-signed certificates. Defaults to `false`. |
+| `apiKey` | `UNIFI_APIKEY` | yes | API key for the UniFi console, sent as the `X-API-Key` header. Required for every resource and function. |
+| `apiHost` | `UNIFI_API_HOST` | no | Host and optional `:port` of the console, e.g. `192.168.1.1` or `unifi.example.com:443`. |
+| `siteId` | `UNIFI_SITEID` | no | Site name or id. Defaults to `default`. |
+| `allowInsecure` | `UNIFI_ALLOW_INSECURE` | no | Skip TLS verification for consoles presenting self-signed certificates. Defaults to `false`. |
 
 ### Via Pulumi config
 
@@ -56,9 +56,7 @@ export UNIFI_ALLOW_INSECURE=true
 Most UniFi consoles present a self-signed certificate. Set `allowInsecure=true`
 to skip TLS verification on a trusted network.
 
-!!! warning
-    `allowInsecure=true` also **disables the HTTP 429 rate-limit retry
-    wrapper** (the framework's retrying transport is replaced by a
-    verification-skipping one). This is acceptable for single-controller use on a
-    trusted network. Leave it off (the default) when the controller presents a
-    CA-trusted certificate.
+!!! note
+    `allowInsecure=true` changes only certificate verification: the HTTP 429
+    rate-limit retry applies either way. Leave it off (the default) when the
+    controller presents a CA-trusted certificate.

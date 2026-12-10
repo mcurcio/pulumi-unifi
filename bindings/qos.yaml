@@ -1,0 +1,93 @@
+# The wire facts of the qos module (docs/design/contract-first.md §4.2), keyed by the public names of contract/qos.yaml (C2).
+module: qos
+resources:
+  BandwidthProfile:
+    api: classic
+    kind: UserGroup
+    collection: rest/usergroup
+    listPath: rest/usergroup
+    itemPath: rest/usergroup/{id}
+    createPath: rest/usergroup
+    itemGet: true
+    listGet: true
+    idField: _id
+    envelope: meta-data
+    versionPolicy: exact
+    fields:
+      downloadLimitKbps:
+        wire: qos_rate_max_down
+        type: int
+        modelPattern: true
+        default: -1
+        legacy: [qosRateMaxDown]
+      name: {type: string, modelPattern: true}
+      uploadLimitKbps:
+        wire: qos_rate_max_up
+        type: int
+        modelPattern: true
+        default: -1
+        legacy: [qosRateMaxUp]
+  Rule:
+    api: v2
+    kind: qos-rules
+    collection: qos-rules
+    listPath: qos-rules
+    itemPath: qos-rules/{id}
+    createPath: qos-rules
+    itemGet: true
+    listGet: true
+    idField: _id
+    envelope: bare
+    versionPolicy: exact
+    fields:
+      destination:
+        type: object
+        fields:
+          applicationCategoryIds: {wire: app_category_ids, type: array, items: {type: int}, legacy: [appCategoryIds]}
+          applicationIds: {wire: app_ids, type: array, items: {type: int}, legacy: [appIds]}
+          iid: {type: string}
+          ipAddresses: {wire: ips, type: array, items: {type: string}, legacy: [ips]}
+          ipGroupId: {wire: ip_group_id, type: string, nullable: true}
+          matchingTarget:
+            wire: matching_target
+            type: enum
+            enum: [ANY, APP, APP_CATEGORY, IID, IP, WEB, REGION]
+            default: ANY
+          matchingTargetType: {wire: matching_target_type, type: enum, enum: [SPECIFIC, OBJECT], nullable: true}
+          port: {type: string, nullable: true}
+          portGroupId: {wire: port_group_id, type: string, nullable: true}
+          portMatchingType: {wire: port_matching_type, type: enum, enum: [ANY, SPECIFIC, OBJECT], default: ANY}
+          regions: {type: array, items: {type: string}}
+          webDomains: {wire: web_domains, type: array, items: {type: string}}
+          webGroupId: {wire: web_group_id, type: string, nullable: true}
+          webMatchingType: {wire: web_matching_type, type: enum, enum: [ADS, FAMILY, WORK, CUSTOM], default: CUSTOM}
+      downloadBurst: {wire: download_burst, type: enum, enum: ["OFF", SHORT, LONG]}
+      downloadLimitKbps: {wire: download_limit_kbps, type: int, constraints: {min: 0, max: 2147483647}}
+      enabled: {type: bool}
+      index: {type: int}
+      name: {type: string}
+      objective: {type: enum, enum: [LIMIT, PRIORITIZE, LIMIT_AND_PRIORITIZE]}
+      originId: {wire: origin_id, type: string, nullable: true}
+      originType: {wire: origin_type, type: enum, enum: [object_qos_rule], nullable: true}
+      predefined: {type: bool}
+      schedule:
+        type: object
+        fields:
+          allDay: {wire: time_all_day, type: bool, legacy: [timeAllDay]}
+          date: {type: date}
+          mode: {type: enum, enum: [ALWAYS, EVERY_DAY, EVERY_WEEK, ONE_TIME_ONLY, CUSTOM]}
+          repeatOnDays: {wire: repeat_on_days, type: array, items: {type: enum, enum: [SUN, MON, TUE, WED, THU, FRI, SAT]}}
+          startDate: {wire: date_start, type: date, legacy: [dateStart]}
+          startTime: {wire: time_range_start, type: string, legacy: [timeRangeStart]}
+          stopDate: {wire: date_end, type: date, legacy: [dateEnd]}
+          stopTime: {wire: time_range_end, type: string, legacy: [timeRangeEnd]}
+      source:
+        type: object
+        fields:
+          clientMacAddresses: {wire: client_macs, type: array, items: {type: string}, legacy: [clientMacs]}
+          matchingTarget: {wire: matching_target, type: enum, enum: [ANY, CLIENT, NETWORK], default: ANY}
+          networkIds: {wire: network_ids, type: array, items: {type: string}}
+      uploadBurst: {wire: upload_burst, type: enum, enum: ["OFF", SHORT, LONG]}
+      uploadLimitKbps: {wire: upload_limit_kbps, type: int, constraints: {min: 0, max: 2147483647}}
+      wanOrVpnNetwork: {wire: wan_or_vpn_network, type: string, nullable: true}
+functions: {getBandwidthProfile: {}, getRule: {}}

@@ -1,0 +1,252 @@
+# The public API of the device module (docs/design/contract-first.md §4.1): public meaning only (C2).
+# A field with no description borrows the pinned spec's (bindings/device.yaml docs:).
+module: device
+functions:
+  getDevice:
+    description: Reads one device.
+    siteScoped: true
+    inputs: {id: {type: string, description: The id of the device to read., required: true}}
+    returns: Device
+  getLocalLag:
+    description: Reads one device local LAG.
+    siteScoped: true
+    inputs: {id: {type: string, description: The id of the local LAG to read., required: true}}
+    returns: LocalLag
+  getMcLag:
+    description: Reads one device MC LAG.
+    siteScoped: true
+    inputs: {id: {type: string, description: The id of the MC LAG to read., required: true}}
+    returns: McLag
+  getMcLagDomain:
+    description: Reads one device MC LAG domain.
+    siteScoped: true
+    inputs: {id: {type: string, description: The id of the MC LAG domain to read., required: true}}
+    returns: McLagDomain
+  getSwitchStack:
+    description: Reads one device switch stack.
+    siteScoped: true
+    inputs: {id: {type: string, description: The id of the switch stack to read., required: true}}
+    returns: SwitchStack
+  getSwitchStackLag:
+    description: Reads one device switch stack LAG.
+    siteScoped: true
+    inputs: {id: {type: string, description: The id of the switch stack LAG to read., required: true}}
+    returns: SwitchStackLag
+  listDevices: {description: Lists the devices., siteScoped: true, returns: DevicePage}
+  listLags: {description: Lists the device LAGs., siteScoped: true, returns: LagPage}
+  listMcLagDomains: {description: Lists the device MC LAG domains., siteScoped: true, returns: McLagDomainPage}
+  listPendingDevices: {description: Lists the pending devices., returns: PendingDevicePage}
+  listSwitchStacks: {description: Lists the device switch stacks., siteScoped: true, returns: SwitchStackPage}
+  listTags: {description: Lists the device tags., siteScoped: true, returns: TagPage}
+types:
+  AccessPointFeature: {}
+  Device:
+    fields:
+      adoptedAt: {type: string}
+      configurationId: {type: string, required: true}
+      features: {type: Features, required: true}
+      firmwareUpdatable: {type: boolean, required: true}
+      firmwareVersion: {type: string}
+      id: {type: string, required: true}
+      interfaces: {type: PhysicalInterfaces, required: true}
+      ipAddress: {type: string, required: true}
+      macAddress: {type: string, required: true}
+      model: {type: string, required: true}
+      name: {type: string, required: true}
+      provisionedAt: {type: string}
+      state: {type: State, required: true}
+      supported: {type: boolean, required: true}
+      uplink: {type: UplinkInterface}
+  DevicePage:
+    fields:
+      items: {type: list, items: {type: DeviceSummary}, required: true}
+  DeviceSummary:
+    fields:
+      features: {type: list, items: {type: Feature}, required: true}
+      firmwareUpdatable: {type: boolean, required: true}
+      firmwareVersion: {type: string}
+      id: {type: string, required: true}
+      interfaces: {type: list, items: {type: InterfaceKind}, required: true}
+      ipAddress: {type: string, required: true}
+      macAddress: {type: string, required: true}
+      model: {type: string, required: true}
+      name: {type: string, required: true}
+      state: {type: State, required: true}
+      supported: {type: boolean, required: true}
+  Feature:
+    enum: string
+    values:
+      - {name: Switching, value: switching}
+      - {name: AccessPoint, value: accessPoint}
+      - {name: Gateway, value: gateway}
+  Features: {fields: {accessPoint: {type: AccessPointFeature}, switching: {type: SwitchingFeature}}}
+  InterfaceKind: {enum: string, values: [{name: Ports, value: ports}, {name: Radios, value: radios}]}
+  LagMember:
+    fields:
+      deviceId: {type: string, required: true}
+      portIndexes: {type: list, items: {type: integer}, required: true}
+  LagPage:
+    fields:
+      items:
+        type: list
+        items: {oneOf: [LocalLag, McLag, SwitchStackLag], discriminator: type}
+        required: true
+  LocalLag:
+    fields:
+      id: {type: string, required: true}
+      members: {type: list, items: {type: LagMember}, required: true}
+      metadata: {type: 'index:UserDefinedEntityMetadata', required: true}
+      type: {type: string, required: true, const: LOCAL, default: LOCAL}
+  LocalLagSummary:
+    fields:
+      id: {type: string, required: true}
+      metadata: {type: 'index:UserDefinedEntityMetadata', required: true}
+      portIndexes: {type: list, items: {type: integer}, required: true}
+  McLag:
+    fields:
+      id: {type: string, required: true}
+      mcLagDomainId: {type: string, required: true}
+      members: {type: list, items: {type: LagMember}, required: true}
+      metadata: {type: 'index:UserDefinedEntityMetadata', required: true}
+      type: {type: string, required: true, const: MULTI_CHASSIS, default: MULTI_CHASSIS}
+  McLagDomain:
+    fields:
+      id: {type: string, required: true}
+      lags: {type: list, items: {type: McLagSummary}, required: true}
+      metadata: {type: 'index:UserDefinedEntityMetadata', required: true}
+      name: {type: string, required: true}
+      peers: {type: list, items: {type: McLagPeer}, required: true}
+  McLagDomainPage:
+    fields:
+      items: {type: list, items: {type: McLagDomain}, required: true}
+  McLagPeer:
+    fields:
+      deviceId: {type: string, required: true}
+      linkPortIndexes: {type: list, items: {type: integer}, required: true}
+      role: {type: McLagPeerRole, required: true}
+  McLagPeerRole: {enum: string, values: [{name: Top, value: TOP}, {name: Bottom, value: BOTTOM}]}
+  McLagSummary:
+    fields:
+      id: {type: string, required: true}
+      members: {type: list, items: {type: LagMember}, required: true}
+      metadata: {type: 'index:UserDefinedEntityMetadata', required: true}
+  PendingDevice:
+    fields:
+      adoptionTargetSiteIds: {type: list, items: {type: string}, required: true}
+      features: {type: list, items: {type: Feature}, required: true}
+      firmwareUpdatable: {type: boolean, required: true}
+      firmwareVersion: {type: string}
+      ipAddress: {type: string, required: true}
+      macAddress: {type: string, required: true}
+      model: {type: string, required: true}
+      state: {type: State, required: true}
+      supported: {type: boolean, required: true}
+  PendingDevicePage:
+    fields:
+      items: {type: list, items: {type: PendingDevice}, required: true}
+  PhysicalInterfaces:
+    fields: {ports: {type: list, items: {type: Port}}, radios: {type: list, items: {type: WirelessRadio}}}
+  PoeStandard:
+    enum: string
+    values:
+      - {name: Ieee8023af, value: 802.3af}
+      - {name: Ieee8023at, value: 802.3at}
+      - {name: Ieee8023bt, value: 802.3bt}
+  PoeState:
+    enum: string
+    values:
+      - {name: Up, value: UP}
+      - {name: Down, value: DOWN}
+      - {name: Limited, value: LIMITED}
+      - {name: Unknown, value: UNKNOWN}
+  Port:
+    fields:
+      connector: {type: PortConnector, required: true}
+      idx: {type: integer, required: true}
+      maxSpeedMbps: {type: integer, required: true}
+      poe: {type: PortPoe}
+      speedMbps: {type: integer}
+      state: {type: PortState, required: true}
+  PortConnector:
+    enum: string
+    values:
+      - {name: Rj45, value: RJ45}
+      - {name: Sfp, value: SFP}
+      - {name: Sfpplus, value: SFPPLUS}
+      - {name: Sfp28, value: SFP28}
+      - {name: Qsfp28, value: QSFP28}
+  PortPoe:
+    fields:
+      enabled: {type: boolean, required: true}
+      standard: {type: PoeStandard, required: true}
+      state: {type: PoeState, required: true}
+      type: {type: integer, required: true}
+  PortState:
+    enum: string
+    values: [{name: Up, value: UP}, {name: Down, value: DOWN}, {name: Unknown, value: UNKNOWN}]
+  State:
+    enum: string
+    values:
+      - {name: Online, value: ONLINE}
+      - {name: Offline, value: OFFLINE}
+      - {name: PendingAdoption, value: PENDING_ADOPTION}
+      - {name: Updating, value: UPDATING}
+      - {name: GettingReady, value: GETTING_READY}
+      - {name: Adopting, value: ADOPTING}
+      - {name: Deleting, value: DELETING}
+      - {name: ConnectionInterrupted, value: CONNECTION_INTERRUPTED}
+      - {name: Isolated, value: ISOLATED}
+      - {name: U5gIncorrectTopology, value: U5G_INCORRECT_TOPOLOGY}
+  SwitchStack:
+    fields:
+      id: {type: string, required: true}
+      lags: {type: list, items: {type: SwitchStackLagSummary}, required: true}
+      members: {type: list, items: {type: SwitchStackMember}, required: true}
+      metadata: {type: 'index:UserDefinedEntityMetadata', required: true}
+      name: {type: string, required: true}
+  SwitchStackLag:
+    fields:
+      id: {type: string, required: true}
+      members: {type: list, items: {type: LagMember}, required: true}
+      metadata: {type: 'index:UserDefinedEntityMetadata', required: true}
+      switchStackId: {type: string, required: true}
+      type: {type: string, required: true, const: SWITCH_STACK, default: SWITCH_STACK}
+  SwitchStackLagSummary:
+    fields:
+      id: {type: string, required: true}
+      members: {type: list, items: {type: LagMember}, required: true}
+      metadata: {type: 'index:UserDefinedEntityMetadata', required: true}
+  SwitchStackMember: {fields: {deviceId: {type: string, required: true}}}
+  SwitchStackPage:
+    fields:
+      items: {type: list, items: {type: SwitchStack}, required: true}
+  SwitchingFeature: {fields: {lags: {type: list, items: {type: LocalLagSummary}, required: true}}}
+  Tag:
+    fields:
+      deviceIds: {type: list, items: {type: string}, required: true}
+      id: {type: string, required: true}
+      metadata:
+        oneOf: ['index:OrchestratedEntityMetadata', 'index:UserDefinedEntityMetadata']
+        discriminator: origin
+        required: true
+      name: {type: string, required: true}
+  TagPage:
+    fields:
+      items: {type: list, items: {type: Tag}, required: true}
+  UplinkInterface: {fields: {deviceId: {type: string, required: true}}}
+  WirelessRadio:
+    fields:
+      channel: {type: integer}
+      channelWidthMhz: {type: integer, required: true}
+      frequencyGhz: {type: number, required: true}
+      wlanStandard: {type: WlanStandard, required: true}
+  WlanStandard:
+    enum: string
+    values:
+      - {name: Ieee80211a, value: 802.11a}
+      - {name: Ieee80211b, value: 802.11b}
+      - {name: Ieee80211g, value: 802.11g}
+      - {name: Ieee80211n, value: 802.11n}
+      - {name: Ieee80211ac, value: 802.11ac}
+      - {name: Ieee80211ax, value: 802.11ax}
+      - {name: Ieee80211be, value: 802.11be}

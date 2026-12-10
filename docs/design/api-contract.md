@@ -1,5 +1,15 @@
 # Design: The Owned Stable API Contract
 
+> **Superseded by [contract-first.md](contract-first.md)** (steps 1-2 built, §12-§13): the
+> committed `contract/` + `bindings/` are the only author of `schema.json`. The byte golden this
+> document freezes (later the spec-stage golden), `tokens.txt` and `TestNoUnacknowledgedBreakingDelta`
+> (`make schema-delta`) are retired; `make contract-delta` classifies and gates every contract change,
+> and the contract is the token census. The taxonomy and the version policy below carry over.
+> **Since 2026-11-30** the `CHANGELOG.md` `### Breaking` acknowledgement described below is gone:
+> semantic-release writes the release notes onto the GitHub Release on merge to `main`, and a breaking change is acknowledged by
+> its Conventional Commits (a `!` or a `BREAKING CHANGE:` footer), which `make contract-delta` checks
+> (docs/RELEASING.md, docs/api-standards.md §4).
+
 Status: IMPLEMENTED on `contract/api-stability` (beads P1/P2/T/A/B/C/K/E/F/G/H).
 The design below is the frozen source of truth; §3.4 and §7 carry errata
 reconciled with the shipped code (TokenGrammar split; property-level descriptions
@@ -7,6 +17,11 @@ deferred).
 Author: code-architect (delivery/maintenance lens)
 Scope: the public-surface stability contract for the `unifi` native codegen provider.
 Revision: 2 (post adversarial review — see §8 Review response for the finding→resolution map).
+
+> **Part 3: Public surface** (decided, not built) lives in [public-surface.md](public-surface.md).
+> It replaces the `<module>/<version>` token grammar and module list of §3.6 with backend-free domain
+> modules, makes the contract cover every kind (the pinned model becomes a required codegen input), and
+> adds the generated-surface leak lint (`TestPublicSurfaceNoLeak`).
 
 ---
 
@@ -247,14 +262,23 @@ make schema-compare                  [ADVISORY — primarily a CI entrypoint]
 ```
 
 Rationale for the `make schema` / `make schema-check` split: the committed
-`schema.json` is *also* the `//go:embed` input for the provider binary
-(`cmd/pulumi-resource-unifi/main.go:15`), so `make generate_schema` (which `make
+`schema.json` is *also* a `//go:embed` input for the provider binary
+(`cmd/pulumi-resource-unifi/main.go`; the framework runs on it), so `make generate_schema` (which `make
 build` already runs) must remain its canonical writer. `schema-check` is
 therefore a **pure read-only** verifier — CI must fail on drift, never silently
 rebase. The asymmetry (schema/metadata owned by the entrypoint; tokens.txt owned
 by the test's `UPDATE_GOLDEN`) is forced by `go:embed` and is documented, not
 hidden. Critically, `schema-check` runs against `./pkg/gen/` alone so it is
 immune to the cmd-package embed compile problem (§3.5).
+
+*Update (one public surface, [public-surface.md](public-surface.md), built):*
+there is one build. The served `schema.json` is generated with the model kinds and
+gitignored; the committed contract golden is the model-free spec stage
+(`provider/pkg/gen/testdata/spec-stage.golden.json`) plus `tokens.txt` (every
+resource, function and type of the one schema) and the schema/surface digests.
+The plugin embeds four files (`schema.json`, `metadata.json`,
+`openapi_generated.yml`, `surface.json`). The two-variant text of this section
+(PRIVATE=0/1, `schema.merged.json`) describes removed mechanics.
 
 ### 3.2 Shared serializer + byte-exact golden tests
 
@@ -396,8 +420,10 @@ an in-process pipeline guard; the golden linter does not re-implement it.
 1. **The `test` job is already RED on `main`.** It runs `go vet ./...` then
    `make test` (`cd provider && go test ./...`). Both compile
    `cmd/pulumi-resource-unifi`, which `//go:embed`s `schema.json`,
-   `metadata.json`, **and** `openapi_generated.yml` (`main.go:15,18,21`) — all
-   three gitignored. In a fresh checkout none exist, so `./...` fails to compile
+   `metadata.json`, **and** `openapi_generated.yml` — all
+   three gitignored (since the private-API binding it also embeds
+   `schema.merged.json` and `surface.json`, which `make generate_schema` writes
+   too; see §3.1). In a fresh checkout none exist, so `./...` fails to compile
    before any test runs. **Prep fix:** run `make generate_schema` (which builds
    the gen binary and writes all three embeds) **before** `go vet`/`make test`.
    This design fixes the pre-existing breakage as a side effect; it is carved out
@@ -523,6 +549,8 @@ enforces because `tokens.txt` is blind to them):
 - ★ Adding a **new required input** to an existing resource/function (growth of
   `requiredInputs`), or making an existing optional input required.
 - ★ **Removing an output property** from an existing resource/function.
+- ★ **Removing an input property** from an existing resource/function (for example
+  making it output only): every program that sets it breaks.
 - ★ **Type narrowing** of an existing property (`string` → enum; enum **value
   removal**; array → scalar).
 - ★ **`replaceOnChanges` add** on an existing property (silently converts an

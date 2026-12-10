@@ -287,6 +287,10 @@ pruning unreferenced empty types in the gen layer to reduce SDK noise (low prior
 guest-access credential. WiFi `securityConfiguration` does *not* expose a passphrase in this spec, so
 there is nothing to mark there (good).
 
+> *Correction (docs/design/public-surface.md §8 step 6):* the spec does carry the passphrase; it is
+> lost by the nested `oneOf` collapse of `securityConfiguration` to `{type}` in codegen (a follow-up,
+> public-surface.md §11), not absent from the spec.
+
 **Recommended fix.** Consider marking voucher `code` (and any future passphrase fields) `secret` in
 the gen layer so they're redacted in state/CLI output.
 

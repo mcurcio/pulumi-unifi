@@ -1,0 +1,4518 @@
+{
+  "unifi:acl:Ipv4Rule": {
+    "compared": [
+      {
+        "result": null,
+        "step": "check",
+        "wire": null
+      },
+      {
+        "result": "00000000-0000-4000-8000-000000000001",
+        "step": "create",
+        "wire": [
+          "POST /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/acl-rules {\"action\":\"ALLOW\",\"enabled\":true,\"name\":\"v-name\",\"type\":\"IPV4\"}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "action": "ALLOW",
+            "enabled": true,
+            "name": "v-name",
+            "type": "IPV4"
+          }
+        ],
+        "step": "refresh",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/acl-rules/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "ui change",
+        "wire": null
+      },
+      {
+        "result": {
+          "action": "BLOCK",
+          "description": "v-ui",
+          "destinationFilter": {
+            "ipAddressesOrSubnets": [
+              "v-ui.ipAddressesOrSubnets.0",
+              "v-ui.ipAddressesOrSubnets.1"
+            ],
+            "type": "IP_ADDRESSES_OR_SUBNETS"
+          },
+          "enabled": true,
+          "enforcingDeviceFilter": {
+            "deviceIds": [
+              "v-ui.deviceIds.0",
+              "v-ui.deviceIds.1"
+            ],
+            "type": "v-ui.type"
+          },
+          "metadata": {
+            "origin": "USER_DEFINED"
+          },
+          "name": "v-name",
+          "protocolFilter": [
+            "UDP",
+            "TCP"
+          ],
+          "sourceFilter": {
+            "ipAddressesOrSubnets": [
+              "v-ui.ipAddressesOrSubnets.0",
+              "v-ui.ipAddressesOrSubnets.1"
+            ],
+            "type": "IP_ADDRESSES_OR_SUBNETS"
+          },
+          "type": "IPV4"
+        },
+        "step": "update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/acl-rules/00000000-0000-4000-8000-000000000001",
+          "PUT /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/acl-rules/00000000-0000-4000-8000-000000000001 {\"action\":\"BLOCK\",\"description\":\"v-ui\",\"destinationFilter\":{\"ipAddressesOrSubnets\":[\"v-ui.ipAddressesOrSubnets.0\",\"v-ui.ipAddressesOrSubnets.1\"],\"type\":\"IP_ADDRESSES_OR_SUBNETS\"},\"enabled\":true,\"enforcingDeviceFilter\":{\"deviceIds\":[\"v-ui.deviceIds.0\",\"v-ui.deviceIds.1\"],\"type\":\"v-ui.type\"},\"name\":\"v-name\",\"protocolFilter\":[\"UDP\",\"TCP\"],\"sourceFilter\":{\"ipAddressesOrSubnets\":[\"v-ui.ipAddressesOrSubnets.0\",\"v-ui.ipAddressesOrSubnets.1\"],\"type\":\"IP_ADDRESSES_OR_SUBNETS\"},\"type\":\"IPV4\"}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "action": "BLOCK",
+            "enabled": true,
+            "name": "v-name",
+            "type": "IPV4"
+          }
+        ],
+        "step": "refresh after update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/acl-rules/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "action": "BLOCK",
+            "enabled": true,
+            "name": "v-name",
+            "type": "IPV4"
+          }
+        ],
+        "step": "import by id",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/acl-rules limit=200\u0026offset=0",
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/acl-rules/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "action": "BLOCK",
+            "enabled": true,
+            "name": "v-name",
+            "type": "IPV4"
+          }
+        ],
+        "step": "import by key",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/acl-rules limit=200\u0026offset=0",
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/acl-rules/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff none",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_SOME",
+          [
+            "action"
+          ],
+          null
+        ],
+        "step": "diff change",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff add at live value",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_SOME",
+          [
+            "description",
+            "destinationFilter",
+            "enforcingDeviceFilter",
+            "protocolFilter",
+            "sourceFilter"
+          ],
+          null
+        ],
+        "step": "diff dropped",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff reordered",
+        "wire": null
+      },
+      {
+        "result": null,
+        "step": "delete",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/acl-rules/00000000-0000-4000-8000-000000000001",
+          "DELETE /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/acl-rules/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": "",
+        "step": "refresh gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/acl-rules/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "delete gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/acl-rules/00000000-0000-4000-8000-000000000001"
+        ]
+      }
+    ]
+  },
+  "unifi:acl:MacRule": {
+    "compared": [
+      {
+        "result": null,
+        "step": "check",
+        "wire": null
+      },
+      {
+        "result": "00000000-0000-4000-8000-000000000001",
+        "step": "create",
+        "wire": [
+          "POST /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/acl-rules {\"action\":\"ALLOW\",\"enabled\":true,\"name\":\"v-name\",\"networkIdFilter\":\"v-networkIdFilter\",\"type\":\"MAC\"}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "action": "ALLOW",
+            "enabled": true,
+            "name": "v-name",
+            "networkIdFilter": "v-networkIdFilter",
+            "type": "MAC"
+          }
+        ],
+        "step": "refresh",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/acl-rules/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "ui change",
+        "wire": null
+      },
+      {
+        "result": {
+          "action": "BLOCK",
+          "description": "v-ui",
+          "destinationFilter": {
+            "macAddresses": [
+              "v-ui.macAddresses.0",
+              "v-ui.macAddresses.1"
+            ],
+            "type": "v-ui.type"
+          },
+          "enabled": true,
+          "enforcingDeviceFilter": {
+            "deviceIds": [
+              "v-ui.deviceIds.0",
+              "v-ui.deviceIds.1"
+            ],
+            "type": "v-ui.type"
+          },
+          "metadata": {
+            "origin": "USER_DEFINED"
+          },
+          "name": "v-name",
+          "networkIdFilter": "v-networkIdFilter",
+          "sourceFilter": {
+            "macAddresses": [
+              "v-ui.macAddresses.0",
+              "v-ui.macAddresses.1"
+            ],
+            "type": "v-ui.type"
+          },
+          "type": "MAC"
+        },
+        "step": "update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/acl-rules/00000000-0000-4000-8000-000000000001",
+          "PUT /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/acl-rules/00000000-0000-4000-8000-000000000001 {\"action\":\"BLOCK\",\"description\":\"v-ui\",\"destinationFilter\":{\"macAddresses\":[\"v-ui.macAddresses.0\",\"v-ui.macAddresses.1\"],\"type\":\"v-ui.type\"},\"enabled\":true,\"enforcingDeviceFilter\":{\"deviceIds\":[\"v-ui.deviceIds.0\",\"v-ui.deviceIds.1\"],\"type\":\"v-ui.type\"},\"name\":\"v-name\",\"networkIdFilter\":\"v-networkIdFilter\",\"sourceFilter\":{\"macAddresses\":[\"v-ui.macAddresses.0\",\"v-ui.macAddresses.1\"],\"type\":\"v-ui.type\"},\"type\":\"MAC\"}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "action": "BLOCK",
+            "enabled": true,
+            "name": "v-name",
+            "networkIdFilter": "v-networkIdFilter",
+            "type": "MAC"
+          }
+        ],
+        "step": "refresh after update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/acl-rules/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "action": "BLOCK",
+            "enabled": true,
+            "name": "v-name",
+            "networkIdFilter": "v-networkIdFilter",
+            "type": "MAC"
+          }
+        ],
+        "step": "import by id",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/acl-rules limit=200\u0026offset=0",
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/acl-rules/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "action": "BLOCK",
+            "enabled": true,
+            "name": "v-name",
+            "networkIdFilter": "v-networkIdFilter",
+            "type": "MAC"
+          }
+        ],
+        "step": "import by key",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/acl-rules limit=200\u0026offset=0",
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/acl-rules/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff none",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_SOME",
+          [
+            "action"
+          ],
+          null
+        ],
+        "step": "diff change",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff add at live value",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_SOME",
+          [
+            "description",
+            "destinationFilter",
+            "enforcingDeviceFilter",
+            "sourceFilter"
+          ],
+          null
+        ],
+        "step": "diff dropped",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff reordered",
+        "wire": null
+      },
+      {
+        "result": null,
+        "step": "delete",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/acl-rules/00000000-0000-4000-8000-000000000001",
+          "DELETE /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/acl-rules/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": "",
+        "step": "refresh gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/acl-rules/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "delete gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/acl-rules/00000000-0000-4000-8000-000000000001"
+        ]
+      }
+    ]
+  },
+  "unifi:dns:ARecord": {
+    "compared": [
+      {
+        "result": null,
+        "step": "check",
+        "wire": null
+      },
+      {
+        "result": "00000000-0000-4000-8000-000000000001",
+        "step": "create",
+        "wire": [
+          "POST /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies {\"domain\":\"v-domain\",\"enabled\":true,\"ipv4Address\":\"v-ipv4Address\",\"ttlSeconds\":1,\"type\":\"A_RECORD\"}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "domain": "v-domain",
+            "enabled": true,
+            "ipv4Address": "v-ipv4Address",
+            "ttlSeconds": 1,
+            "type": "A_RECORD"
+          }
+        ],
+        "step": "refresh",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "ui change",
+        "wire": null
+      },
+      {
+        "result": {
+          "domain": "v-domain-changed",
+          "enabled": true,
+          "ipv4Address": "v-ipv4Address",
+          "metadata": {
+            "origin": "USER_DEFINED"
+          },
+          "ttlSeconds": 1,
+          "type": "A_RECORD"
+        },
+        "step": "update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001",
+          "PUT /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001 {\"domain\":\"v-domain-changed\",\"enabled\":true,\"ipv4Address\":\"v-ipv4Address\",\"ttlSeconds\":1,\"type\":\"A_RECORD\"}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "domain": "v-domain-changed",
+            "enabled": true,
+            "ipv4Address": "v-ipv4Address",
+            "ttlSeconds": 1,
+            "type": "A_RECORD"
+          }
+        ],
+        "step": "refresh after update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "domain": "v-domain-changed",
+            "enabled": true,
+            "ipv4Address": "v-ipv4Address",
+            "ttlSeconds": 1,
+            "type": "A_RECORD"
+          }
+        ],
+        "step": "import by id",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff none",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_SOME",
+          [
+            "domain"
+          ],
+          null
+        ],
+        "step": "diff change",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff add at live value",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff dropped",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff reordered",
+        "wire": null
+      },
+      {
+        "result": null,
+        "step": "delete",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001",
+          "DELETE /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": "",
+        "step": "refresh gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "delete gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      }
+    ]
+  },
+  "unifi:dns:AaaaRecord": {
+    "compared": [
+      {
+        "result": null,
+        "step": "check",
+        "wire": null
+      },
+      {
+        "result": "00000000-0000-4000-8000-000000000001",
+        "step": "create",
+        "wire": [
+          "POST /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies {\"domain\":\"v-domain\",\"enabled\":true,\"ipv6Address\":\"v-ipv6Address\",\"ttlSeconds\":1,\"type\":\"AAAA_RECORD\"}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "domain": "v-domain",
+            "enabled": true,
+            "ipv6Address": "v-ipv6Address",
+            "ttlSeconds": 1,
+            "type": "AAAA_RECORD"
+          }
+        ],
+        "step": "refresh",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "ui change",
+        "wire": null
+      },
+      {
+        "result": {
+          "domain": "v-domain-changed",
+          "enabled": true,
+          "ipv6Address": "v-ipv6Address",
+          "metadata": {
+            "origin": "USER_DEFINED"
+          },
+          "ttlSeconds": 1,
+          "type": "AAAA_RECORD"
+        },
+        "step": "update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001",
+          "PUT /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001 {\"domain\":\"v-domain-changed\",\"enabled\":true,\"ipv6Address\":\"v-ipv6Address\",\"ttlSeconds\":1,\"type\":\"AAAA_RECORD\"}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "domain": "v-domain-changed",
+            "enabled": true,
+            "ipv6Address": "v-ipv6Address",
+            "ttlSeconds": 1,
+            "type": "AAAA_RECORD"
+          }
+        ],
+        "step": "refresh after update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "domain": "v-domain-changed",
+            "enabled": true,
+            "ipv6Address": "v-ipv6Address",
+            "ttlSeconds": 1,
+            "type": "AAAA_RECORD"
+          }
+        ],
+        "step": "import by id",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff none",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_SOME",
+          [
+            "domain"
+          ],
+          null
+        ],
+        "step": "diff change",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff add at live value",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff dropped",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff reordered",
+        "wire": null
+      },
+      {
+        "result": null,
+        "step": "delete",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001",
+          "DELETE /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": "",
+        "step": "refresh gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "delete gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      }
+    ]
+  },
+  "unifi:dns:CnameRecord": {
+    "compared": [
+      {
+        "result": null,
+        "step": "check",
+        "wire": null
+      },
+      {
+        "result": "00000000-0000-4000-8000-000000000001",
+        "step": "create",
+        "wire": [
+          "POST /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies {\"domain\":\"v-domain\",\"enabled\":true,\"targetDomain\":\"v-targetDomain\",\"ttlSeconds\":1,\"type\":\"CNAME_RECORD\"}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "domain": "v-domain",
+            "enabled": true,
+            "targetDomain": "v-targetDomain",
+            "ttlSeconds": 1,
+            "type": "CNAME_RECORD"
+          }
+        ],
+        "step": "refresh",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "ui change",
+        "wire": null
+      },
+      {
+        "result": {
+          "domain": "v-domain-changed",
+          "enabled": true,
+          "metadata": {
+            "origin": "USER_DEFINED"
+          },
+          "targetDomain": "v-targetDomain",
+          "ttlSeconds": 1,
+          "type": "CNAME_RECORD"
+        },
+        "step": "update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001",
+          "PUT /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001 {\"domain\":\"v-domain-changed\",\"enabled\":true,\"targetDomain\":\"v-targetDomain\",\"ttlSeconds\":1,\"type\":\"CNAME_RECORD\"}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "domain": "v-domain-changed",
+            "enabled": true,
+            "targetDomain": "v-targetDomain",
+            "ttlSeconds": 1,
+            "type": "CNAME_RECORD"
+          }
+        ],
+        "step": "refresh after update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "domain": "v-domain-changed",
+            "enabled": true,
+            "targetDomain": "v-targetDomain",
+            "ttlSeconds": 1,
+            "type": "CNAME_RECORD"
+          }
+        ],
+        "step": "import by id",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff none",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_SOME",
+          [
+            "domain"
+          ],
+          null
+        ],
+        "step": "diff change",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff add at live value",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff dropped",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff reordered",
+        "wire": null
+      },
+      {
+        "result": null,
+        "step": "delete",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001",
+          "DELETE /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": "",
+        "step": "refresh gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "delete gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      }
+    ]
+  },
+  "unifi:dns:ForwardDomain": {
+    "compared": [
+      {
+        "result": null,
+        "step": "check",
+        "wire": null
+      },
+      {
+        "result": "00000000-0000-4000-8000-000000000001",
+        "step": "create",
+        "wire": [
+          "POST /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies {\"domain\":\"v-domain\",\"enabled\":true,\"ipAddress\":\"v-ipAddress\",\"type\":\"FORWARD_DOMAIN\"}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "domain": "v-domain",
+            "enabled": true,
+            "ipAddress": "v-ipAddress",
+            "type": "FORWARD_DOMAIN"
+          }
+        ],
+        "step": "refresh",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "ui change",
+        "wire": null
+      },
+      {
+        "result": {
+          "domain": "v-domain-changed",
+          "enabled": true,
+          "ipAddress": "v-ipAddress",
+          "metadata": {
+            "origin": "USER_DEFINED"
+          },
+          "type": "FORWARD_DOMAIN"
+        },
+        "step": "update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001",
+          "PUT /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001 {\"domain\":\"v-domain-changed\",\"enabled\":true,\"ipAddress\":\"v-ipAddress\",\"type\":\"FORWARD_DOMAIN\"}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "domain": "v-domain-changed",
+            "enabled": true,
+            "ipAddress": "v-ipAddress",
+            "type": "FORWARD_DOMAIN"
+          }
+        ],
+        "step": "refresh after update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "domain": "v-domain-changed",
+            "enabled": true,
+            "ipAddress": "v-ipAddress",
+            "type": "FORWARD_DOMAIN"
+          }
+        ],
+        "step": "import by id",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff none",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_SOME",
+          [
+            "domain"
+          ],
+          null
+        ],
+        "step": "diff change",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff add at live value",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff dropped",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff reordered",
+        "wire": null
+      },
+      {
+        "result": null,
+        "step": "delete",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001",
+          "DELETE /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": "",
+        "step": "refresh gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "delete gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      }
+    ]
+  },
+  "unifi:dns:MxRecord": {
+    "compared": [
+      {
+        "result": null,
+        "step": "check",
+        "wire": null
+      },
+      {
+        "result": "00000000-0000-4000-8000-000000000001",
+        "step": "create",
+        "wire": [
+          "POST /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies {\"domain\":\"v-domain\",\"enabled\":true,\"mailServerDomain\":\"v-mailServerDomain\",\"priority\":1,\"type\":\"MX_RECORD\"}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "domain": "v-domain",
+            "enabled": true,
+            "mailServerDomain": "v-mailServerDomain",
+            "priority": 1,
+            "type": "MX_RECORD"
+          }
+        ],
+        "step": "refresh",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "ui change",
+        "wire": null
+      },
+      {
+        "result": {
+          "domain": "v-domain-changed",
+          "enabled": true,
+          "mailServerDomain": "v-mailServerDomain",
+          "metadata": {
+            "origin": "USER_DEFINED"
+          },
+          "priority": 1,
+          "type": "MX_RECORD"
+        },
+        "step": "update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001",
+          "PUT /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001 {\"domain\":\"v-domain-changed\",\"enabled\":true,\"mailServerDomain\":\"v-mailServerDomain\",\"priority\":1,\"type\":\"MX_RECORD\"}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "domain": "v-domain-changed",
+            "enabled": true,
+            "mailServerDomain": "v-mailServerDomain",
+            "priority": 1,
+            "type": "MX_RECORD"
+          }
+        ],
+        "step": "refresh after update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "domain": "v-domain-changed",
+            "enabled": true,
+            "mailServerDomain": "v-mailServerDomain",
+            "priority": 1,
+            "type": "MX_RECORD"
+          }
+        ],
+        "step": "import by id",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff none",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_SOME",
+          [
+            "domain"
+          ],
+          null
+        ],
+        "step": "diff change",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff add at live value",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff dropped",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff reordered",
+        "wire": null
+      },
+      {
+        "result": null,
+        "step": "delete",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001",
+          "DELETE /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": "",
+        "step": "refresh gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "delete gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      }
+    ]
+  },
+  "unifi:dns:SrvRecord": {
+    "compared": [
+      {
+        "result": null,
+        "step": "check",
+        "wire": null
+      },
+      {
+        "result": "00000000-0000-4000-8000-000000000001",
+        "step": "create",
+        "wire": [
+          "POST /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies {\"domain\":\"v-domain\",\"enabled\":true,\"port\":1,\"priority\":1,\"protocol\":\"v-protocol\",\"serverDomain\":\"v-serverDomain\",\"service\":\"v-service\",\"type\":\"SRV_RECORD\",\"weight\":1}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "domain": "v-domain",
+            "enabled": true,
+            "port": 1,
+            "priority": 1,
+            "protocol": "v-protocol",
+            "serverDomain": "v-serverDomain",
+            "service": "v-service",
+            "type": "SRV_RECORD",
+            "weight": 1
+          }
+        ],
+        "step": "refresh",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "ui change",
+        "wire": null
+      },
+      {
+        "result": {
+          "domain": "v-domain-changed",
+          "enabled": true,
+          "metadata": {
+            "origin": "USER_DEFINED"
+          },
+          "port": 1,
+          "priority": 1,
+          "protocol": "v-protocol",
+          "serverDomain": "v-serverDomain",
+          "service": "v-service",
+          "type": "SRV_RECORD",
+          "weight": 1
+        },
+        "step": "update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001",
+          "PUT /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001 {\"domain\":\"v-domain-changed\",\"enabled\":true,\"port\":1,\"priority\":1,\"protocol\":\"v-protocol\",\"serverDomain\":\"v-serverDomain\",\"service\":\"v-service\",\"type\":\"SRV_RECORD\",\"weight\":1}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "domain": "v-domain-changed",
+            "enabled": true,
+            "port": 1,
+            "priority": 1,
+            "protocol": "v-protocol",
+            "serverDomain": "v-serverDomain",
+            "service": "v-service",
+            "type": "SRV_RECORD",
+            "weight": 1
+          }
+        ],
+        "step": "refresh after update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "domain": "v-domain-changed",
+            "enabled": true,
+            "port": 1,
+            "priority": 1,
+            "protocol": "v-protocol",
+            "serverDomain": "v-serverDomain",
+            "service": "v-service",
+            "type": "SRV_RECORD",
+            "weight": 1
+          }
+        ],
+        "step": "import by id",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff none",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_SOME",
+          [
+            "domain"
+          ],
+          null
+        ],
+        "step": "diff change",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff add at live value",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff dropped",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff reordered",
+        "wire": null
+      },
+      {
+        "result": null,
+        "step": "delete",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001",
+          "DELETE /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": "",
+        "step": "refresh gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "delete gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      }
+    ]
+  },
+  "unifi:dns:TxtRecord": {
+    "compared": [
+      {
+        "result": null,
+        "step": "check",
+        "wire": null
+      },
+      {
+        "result": "00000000-0000-4000-8000-000000000001",
+        "step": "create",
+        "wire": [
+          "POST /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies {\"domain\":\"v-domain\",\"enabled\":true,\"text\":\"v-text\",\"type\":\"TXT_RECORD\"}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "domain": "v-domain",
+            "enabled": true,
+            "text": "v-text",
+            "type": "TXT_RECORD"
+          }
+        ],
+        "step": "refresh",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "ui change",
+        "wire": null
+      },
+      {
+        "result": {
+          "domain": "v-domain-changed",
+          "enabled": true,
+          "metadata": {
+            "origin": "USER_DEFINED"
+          },
+          "text": "v-text",
+          "type": "TXT_RECORD"
+        },
+        "step": "update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001",
+          "PUT /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001 {\"domain\":\"v-domain-changed\",\"enabled\":true,\"text\":\"v-text\",\"type\":\"TXT_RECORD\"}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "domain": "v-domain-changed",
+            "enabled": true,
+            "text": "v-text",
+            "type": "TXT_RECORD"
+          }
+        ],
+        "step": "refresh after update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "domain": "v-domain-changed",
+            "enabled": true,
+            "text": "v-text",
+            "type": "TXT_RECORD"
+          }
+        ],
+        "step": "import by id",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff none",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_SOME",
+          [
+            "domain"
+          ],
+          null
+        ],
+        "step": "diff change",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff add at live value",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff dropped",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff reordered",
+        "wire": null
+      },
+      {
+        "result": null,
+        "step": "delete",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001",
+          "DELETE /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": "",
+        "step": "refresh gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "delete gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/dns/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      }
+    ]
+  },
+  "unifi:firewall:Ipv4MatchingList": {
+    "compared": [
+      {
+        "result": null,
+        "step": "check",
+        "wire": null
+      },
+      {
+        "result": "00000000-0000-4000-8000-000000000001",
+        "step": "create",
+        "wire": [
+          "POST /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists {\"items\":[{\"type\":\"IP_ADDRESS\",\"value\":\"v-items.0.value\"},{\"type\":\"IP_ADDRESS\",\"value\":\"v-items.1.value\"}],\"name\":\"v-name\",\"type\":\"IPV4_ADDRESSES\"}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "items": [
+              {
+                "type": "IP_ADDRESS",
+                "value": "v-items.0.value"
+              },
+              {
+                "type": "IP_ADDRESS",
+                "value": "v-items.1.value"
+              }
+            ],
+            "name": "v-name",
+            "type": "IPV4_ADDRESSES"
+          }
+        ],
+        "step": "refresh",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "ui change",
+        "wire": null
+      },
+      {
+        "result": {
+          "items": [
+            {
+              "type": "IP_ADDRESS",
+              "value": "v-items.0.value"
+            },
+            {
+              "type": "IP_ADDRESS",
+              "value": "v-items.1.value"
+            }
+          ],
+          "name": "v-name-changed",
+          "type": "IPV4_ADDRESSES"
+        },
+        "step": "update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists/00000000-0000-4000-8000-000000000001",
+          "PUT /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists/00000000-0000-4000-8000-000000000001 {\"items\":[{\"type\":\"IP_ADDRESS\",\"value\":\"v-items.0.value\"},{\"type\":\"IP_ADDRESS\",\"value\":\"v-items.1.value\"}],\"name\":\"v-name-changed\",\"type\":\"IPV4_ADDRESSES\"}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "items": [
+              {
+                "type": "IP_ADDRESS",
+                "value": "v-items.0.value"
+              },
+              {
+                "type": "IP_ADDRESS",
+                "value": "v-items.1.value"
+              }
+            ],
+            "name": "v-name-changed",
+            "type": "IPV4_ADDRESSES"
+          }
+        ],
+        "step": "refresh after update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "items": [
+              {
+                "type": "IP_ADDRESS",
+                "value": "v-items.0.value"
+              },
+              {
+                "type": "IP_ADDRESS",
+                "value": "v-items.1.value"
+              }
+            ],
+            "name": "v-name-changed",
+            "type": "IPV4_ADDRESSES"
+          }
+        ],
+        "step": "import by id",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists limit=200\u0026offset=0",
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "items": [
+              {
+                "type": "IP_ADDRESS",
+                "value": "v-items.0.value"
+              },
+              {
+                "type": "IP_ADDRESS",
+                "value": "v-items.1.value"
+              }
+            ],
+            "name": "v-name-changed",
+            "type": "IPV4_ADDRESSES"
+          }
+        ],
+        "step": "import by key",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists limit=200\u0026offset=0",
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff none",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_SOME",
+          [
+            "name"
+          ],
+          null
+        ],
+        "step": "diff change",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff add at live value",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff dropped",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_SOME",
+          [
+            "items"
+          ],
+          null
+        ],
+        "step": "diff reordered",
+        "wire": null
+      },
+      {
+        "result": null,
+        "step": "delete",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists/00000000-0000-4000-8000-000000000001",
+          "DELETE /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": "",
+        "step": "refresh gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "delete gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists/00000000-0000-4000-8000-000000000001"
+        ]
+      }
+    ]
+  },
+  "unifi:firewall:Ipv6MatchingList": {
+    "compared": [
+      {
+        "result": null,
+        "step": "check",
+        "wire": null
+      },
+      {
+        "result": "00000000-0000-4000-8000-000000000001",
+        "step": "create",
+        "wire": [
+          "POST /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists {\"items\":[{\"type\":\"IP_ADDRESS\",\"value\":\"v-items.0.value\"},{\"type\":\"IP_ADDRESS\",\"value\":\"v-items.1.value\"}],\"name\":\"v-name\",\"type\":\"IPV6_ADDRESSES\"}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "items": [
+              {
+                "type": "IP_ADDRESS",
+                "value": "v-items.0.value"
+              },
+              {
+                "type": "IP_ADDRESS",
+                "value": "v-items.1.value"
+              }
+            ],
+            "name": "v-name",
+            "type": "IPV6_ADDRESSES"
+          }
+        ],
+        "step": "refresh",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "ui change",
+        "wire": null
+      },
+      {
+        "result": {
+          "items": [
+            {
+              "type": "IP_ADDRESS",
+              "value": "v-items.0.value"
+            },
+            {
+              "type": "IP_ADDRESS",
+              "value": "v-items.1.value"
+            }
+          ],
+          "name": "v-name-changed",
+          "type": "IPV6_ADDRESSES"
+        },
+        "step": "update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists/00000000-0000-4000-8000-000000000001",
+          "PUT /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists/00000000-0000-4000-8000-000000000001 {\"items\":[{\"type\":\"IP_ADDRESS\",\"value\":\"v-items.0.value\"},{\"type\":\"IP_ADDRESS\",\"value\":\"v-items.1.value\"}],\"name\":\"v-name-changed\",\"type\":\"IPV6_ADDRESSES\"}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "items": [
+              {
+                "type": "IP_ADDRESS",
+                "value": "v-items.0.value"
+              },
+              {
+                "type": "IP_ADDRESS",
+                "value": "v-items.1.value"
+              }
+            ],
+            "name": "v-name-changed",
+            "type": "IPV6_ADDRESSES"
+          }
+        ],
+        "step": "refresh after update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "items": [
+              {
+                "type": "IP_ADDRESS",
+                "value": "v-items.0.value"
+              },
+              {
+                "type": "IP_ADDRESS",
+                "value": "v-items.1.value"
+              }
+            ],
+            "name": "v-name-changed",
+            "type": "IPV6_ADDRESSES"
+          }
+        ],
+        "step": "import by id",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists limit=200\u0026offset=0",
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "items": [
+              {
+                "type": "IP_ADDRESS",
+                "value": "v-items.0.value"
+              },
+              {
+                "type": "IP_ADDRESS",
+                "value": "v-items.1.value"
+              }
+            ],
+            "name": "v-name-changed",
+            "type": "IPV6_ADDRESSES"
+          }
+        ],
+        "step": "import by key",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists limit=200\u0026offset=0",
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff none",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_SOME",
+          [
+            "name"
+          ],
+          null
+        ],
+        "step": "diff change",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff add at live value",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff dropped",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_SOME",
+          [
+            "items"
+          ],
+          null
+        ],
+        "step": "diff reordered",
+        "wire": null
+      },
+      {
+        "result": null,
+        "step": "delete",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists/00000000-0000-4000-8000-000000000001",
+          "DELETE /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": "",
+        "step": "refresh gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "delete gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists/00000000-0000-4000-8000-000000000001"
+        ]
+      }
+    ]
+  },
+  "unifi:firewall:Policy": {
+    "alone": [
+      "connectionStateFilter",
+      "description",
+      "ipsecFilter",
+      "schedule"
+    ],
+    "compared": [
+      {
+        "result": null,
+        "step": "check",
+        "wire": null
+      },
+      {
+        "result": "00000000-0000-4000-8000-000000000001",
+        "step": "create",
+        "wire": [
+          "POST /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/policies {\"action\":{\"allowReturnTraffic\":true,\"type\":\"ALLOW\"},\"destination\":{\"zoneId\":\"v-destination.zoneId\"},\"enabled\":true,\"ipProtocolScope\":{\"ipVersion\":\"IPV4\"},\"loggingEnabled\":true,\"name\":\"v-name\",\"source\":{\"zoneId\":\"v-source.zoneId\"}}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "action": {
+              "allowReturnTraffic": true,
+              "type": "ALLOW"
+            },
+            "destination": {
+              "zoneId": "v-destination.zoneId"
+            },
+            "enabled": true,
+            "ipProtocolScope": {
+              "ipVersion": "IPV4"
+            },
+            "loggingEnabled": true,
+            "name": "v-name",
+            "source": {
+              "zoneId": "v-source.zoneId"
+            }
+          }
+        ],
+        "step": "refresh",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "ui change",
+        "wire": null
+      },
+      {
+        "result": {
+          "action": {
+            "allowReturnTraffic": true,
+            "type": "ALLOW"
+          },
+          "destination": {
+            "zoneId": "v-destination.zoneId"
+          },
+          "enabled": false,
+          "ipProtocolScope": {
+            "ipVersion": "IPV4"
+          },
+          "loggingEnabled": true,
+          "metadata": {
+            "origin": "USER_DEFINED"
+          },
+          "name": "v-name",
+          "source": {
+            "zoneId": "v-source.zoneId"
+          }
+        },
+        "step": "update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/policies/00000000-0000-4000-8000-000000000001",
+          "PUT /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/policies/00000000-0000-4000-8000-000000000001 {\"action\":{\"allowReturnTraffic\":true,\"type\":\"ALLOW\"},\"destination\":{\"zoneId\":\"v-destination.zoneId\"},\"enabled\":false,\"ipProtocolScope\":{\"ipVersion\":\"IPV4\"},\"loggingEnabled\":true,\"name\":\"v-name\",\"source\":{\"zoneId\":\"v-source.zoneId\"}}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "action": {
+              "allowReturnTraffic": true,
+              "type": "ALLOW"
+            },
+            "destination": {
+              "zoneId": "v-destination.zoneId"
+            },
+            "enabled": false,
+            "ipProtocolScope": {
+              "ipVersion": "IPV4"
+            },
+            "loggingEnabled": true,
+            "name": "v-name",
+            "source": {
+              "zoneId": "v-source.zoneId"
+            }
+          }
+        ],
+        "step": "refresh after update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "action": {
+              "allowReturnTraffic": true,
+              "type": "ALLOW"
+            },
+            "destination": {
+              "zoneId": "v-destination.zoneId"
+            },
+            "enabled": false,
+            "ipProtocolScope": {
+              "ipVersion": "IPV4"
+            },
+            "loggingEnabled": true,
+            "name": "v-name",
+            "source": {
+              "zoneId": "v-source.zoneId"
+            }
+          }
+        ],
+        "step": "import by id",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/policies limit=200\u0026offset=0",
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "action": {
+              "allowReturnTraffic": true,
+              "type": "ALLOW"
+            },
+            "destination": {
+              "zoneId": "v-destination.zoneId"
+            },
+            "enabled": false,
+            "ipProtocolScope": {
+              "ipVersion": "IPV4"
+            },
+            "loggingEnabled": true,
+            "name": "v-name",
+            "source": {
+              "zoneId": "v-source.zoneId"
+            }
+          }
+        ],
+        "step": "import by key",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/policies limit=200\u0026offset=0",
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff none",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_SOME",
+          [
+            "enabled"
+          ],
+          null
+        ],
+        "step": "diff change",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff add at live value",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff dropped",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff reordered",
+        "wire": null
+      },
+      {
+        "result": null,
+        "step": "delete",
+        "wire": [
+          "DELETE /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": "",
+        "step": "refresh gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "delete gone",
+        "wire": [
+          "DELETE /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      }
+    ],
+    "engineAlone": [
+      {
+        "result": null,
+        "step": "check",
+        "wire": null
+      },
+      {
+        "result": "00000000-0000-4000-8000-000000000001",
+        "step": "create",
+        "wire": [
+          "POST /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/policies {\"action\":{\"allowReturnTraffic\":true,\"type\":\"ALLOW\"},\"destination\":{\"zoneId\":\"v-destination.zoneId\"},\"enabled\":true,\"ipProtocolScope\":{\"ipVersion\":\"IPV4\"},\"loggingEnabled\":true,\"name\":\"v-name\",\"source\":{\"zoneId\":\"v-source.zoneId\"}}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "action": {
+              "allowReturnTraffic": true,
+              "type": "ALLOW"
+            },
+            "destination": {
+              "zoneId": "v-destination.zoneId"
+            },
+            "enabled": true,
+            "ipProtocolScope": {
+              "ipVersion": "IPV4"
+            },
+            "loggingEnabled": true,
+            "name": "v-name",
+            "source": {
+              "zoneId": "v-source.zoneId"
+            }
+          }
+        ],
+        "step": "refresh",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "ui change",
+        "wire": null
+      },
+      {
+        "result": {
+          "action": {
+            "allowReturnTraffic": true,
+            "type": "ALLOW"
+          },
+          "connectionStateFilter": [
+            "RELATED",
+            "NEW"
+          ],
+          "description": "v-ui",
+          "destination": {
+            "zoneId": "v-destination.zoneId"
+          },
+          "enabled": false,
+          "ipProtocolScope": {
+            "ipVersion": "IPV4"
+          },
+          "ipsecFilter": "MATCH_NOT_ENCRYPTED",
+          "loggingEnabled": true,
+          "metadata": {
+            "origin": "USER_DEFINED"
+          },
+          "name": "v-name",
+          "schedule": {
+            "mode": "CUSTOM",
+            "repeatOnDays": [
+              "MONDAY",
+              "TUESDAY"
+            ],
+            "startDate": "v-ui.startDate",
+            "stopDate": "v-ui.stopDate"
+          },
+          "source": {
+            "zoneId": "v-source.zoneId"
+          }
+        },
+        "step": "update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/policies/00000000-0000-4000-8000-000000000001",
+          "PUT /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/policies/00000000-0000-4000-8000-000000000001 {\"action\":{\"allowReturnTraffic\":true,\"type\":\"ALLOW\"},\"connectionStateFilter\":[\"RELATED\",\"NEW\"],\"description\":\"v-ui\",\"destination\":{\"zoneId\":\"v-destination.zoneId\"},\"enabled\":false,\"ipProtocolScope\":{\"ipVersion\":\"IPV4\"},\"ipsecFilter\":\"MATCH_NOT_ENCRYPTED\",\"loggingEnabled\":true,\"name\":\"v-name\",\"schedule\":{\"mode\":\"CUSTOM\",\"repeatOnDays\":[\"MONDAY\",\"TUESDAY\"],\"startDate\":\"v-ui.startDate\",\"stopDate\":\"v-ui.stopDate\"},\"source\":{\"zoneId\":\"v-source.zoneId\"}}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "action": {
+              "allowReturnTraffic": true,
+              "type": "ALLOW"
+            },
+            "destination": {
+              "zoneId": "v-destination.zoneId"
+            },
+            "enabled": false,
+            "ipProtocolScope": {
+              "ipVersion": "IPV4"
+            },
+            "loggingEnabled": true,
+            "name": "v-name",
+            "source": {
+              "zoneId": "v-source.zoneId"
+            }
+          }
+        ],
+        "step": "refresh after update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "action": {
+              "allowReturnTraffic": true,
+              "type": "ALLOW"
+            },
+            "destination": {
+              "zoneId": "v-destination.zoneId"
+            },
+            "enabled": false,
+            "ipProtocolScope": {
+              "ipVersion": "IPV4"
+            },
+            "loggingEnabled": true,
+            "name": "v-name",
+            "source": {
+              "zoneId": "v-source.zoneId"
+            }
+          }
+        ],
+        "step": "import by id",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/policies limit=200\u0026offset=0",
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "action": {
+              "allowReturnTraffic": true,
+              "type": "ALLOW"
+            },
+            "destination": {
+              "zoneId": "v-destination.zoneId"
+            },
+            "enabled": false,
+            "ipProtocolScope": {
+              "ipVersion": "IPV4"
+            },
+            "loggingEnabled": true,
+            "name": "v-name",
+            "source": {
+              "zoneId": "v-source.zoneId"
+            }
+          }
+        ],
+        "step": "import by key",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/policies limit=200\u0026offset=0",
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff none",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_SOME",
+          [
+            "enabled"
+          ],
+          null
+        ],
+        "step": "diff change",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff add at live value",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_SOME",
+          [
+            "connectionStateFilter",
+            "description",
+            "ipsecFilter",
+            "schedule"
+          ],
+          null
+        ],
+        "step": "diff dropped",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff reordered",
+        "wire": null
+      },
+      {
+        "result": null,
+        "step": "delete",
+        "wire": [
+          "DELETE /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": "",
+        "step": "refresh gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "delete gone",
+        "wire": [
+          "DELETE /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/policies/00000000-0000-4000-8000-000000000001"
+        ]
+      }
+    ]
+  },
+  "unifi:firewall:PortMatchingList": {
+    "compared": [
+      {
+        "result": null,
+        "step": "check",
+        "wire": null
+      },
+      {
+        "result": "00000000-0000-4000-8000-000000000001",
+        "step": "create",
+        "wire": [
+          "POST /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists {\"items\":[{\"type\":\"PORT_NUMBER\",\"value\":1},{\"type\":\"PORT_NUMBER\",\"value\":2}],\"name\":\"v-name\",\"type\":\"PORTS\"}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "items": [
+              {
+                "type": "PORT_NUMBER",
+                "value": 1
+              },
+              {
+                "type": "PORT_NUMBER",
+                "value": 2
+              }
+            ],
+            "name": "v-name",
+            "type": "PORTS"
+          }
+        ],
+        "step": "refresh",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "ui change",
+        "wire": null
+      },
+      {
+        "result": {
+          "items": [
+            {
+              "type": "PORT_NUMBER",
+              "value": 1
+            },
+            {
+              "type": "PORT_NUMBER",
+              "value": 2
+            }
+          ],
+          "name": "v-name-changed",
+          "type": "PORTS"
+        },
+        "step": "update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists/00000000-0000-4000-8000-000000000001",
+          "PUT /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists/00000000-0000-4000-8000-000000000001 {\"items\":[{\"type\":\"PORT_NUMBER\",\"value\":1},{\"type\":\"PORT_NUMBER\",\"value\":2}],\"name\":\"v-name-changed\",\"type\":\"PORTS\"}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "items": [
+              {
+                "type": "PORT_NUMBER",
+                "value": 1
+              },
+              {
+                "type": "PORT_NUMBER",
+                "value": 2
+              }
+            ],
+            "name": "v-name-changed",
+            "type": "PORTS"
+          }
+        ],
+        "step": "refresh after update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "items": [
+              {
+                "type": "PORT_NUMBER",
+                "value": 1
+              },
+              {
+                "type": "PORT_NUMBER",
+                "value": 2
+              }
+            ],
+            "name": "v-name-changed",
+            "type": "PORTS"
+          }
+        ],
+        "step": "import by id",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists limit=200\u0026offset=0",
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "items": [
+              {
+                "type": "PORT_NUMBER",
+                "value": 1
+              },
+              {
+                "type": "PORT_NUMBER",
+                "value": 2
+              }
+            ],
+            "name": "v-name-changed",
+            "type": "PORTS"
+          }
+        ],
+        "step": "import by key",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists limit=200\u0026offset=0",
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff none",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_SOME",
+          [
+            "name"
+          ],
+          null
+        ],
+        "step": "diff change",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff add at live value",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff dropped",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_SOME",
+          [
+            "items"
+          ],
+          null
+        ],
+        "step": "diff reordered",
+        "wire": null
+      },
+      {
+        "result": null,
+        "step": "delete",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists/00000000-0000-4000-8000-000000000001",
+          "DELETE /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": "",
+        "step": "refresh gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "delete gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/traffic-matching-lists/00000000-0000-4000-8000-000000000001"
+        ]
+      }
+    ]
+  },
+  "unifi:firewall:Zone": {
+    "compared": [
+      {
+        "result": null,
+        "step": "check",
+        "wire": null
+      },
+      {
+        "result": "00000000-0000-4000-8000-000000000001",
+        "step": "create",
+        "wire": [
+          "POST /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/zones {\"name\":\"v-name\",\"networkIds\":[\"v-networkIds.0\",\"v-networkIds.1\"]}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "name": "v-name",
+            "networkIds": [
+              "v-networkIds.0",
+              "v-networkIds.1"
+            ]
+          }
+        ],
+        "step": "refresh",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/zones/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "ui change",
+        "wire": null
+      },
+      {
+        "result": {
+          "metadata": {
+            "origin": "USER_DEFINED"
+          },
+          "name": "v-name-changed",
+          "networkIds": [
+            "v-networkIds.0",
+            "v-networkIds.1"
+          ]
+        },
+        "step": "update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/zones/00000000-0000-4000-8000-000000000001",
+          "PUT /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/zones/00000000-0000-4000-8000-000000000001 {\"name\":\"v-name-changed\",\"networkIds\":[\"v-networkIds.0\",\"v-networkIds.1\"]}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "name": "v-name-changed",
+            "networkIds": [
+              "v-networkIds.0",
+              "v-networkIds.1"
+            ]
+          }
+        ],
+        "step": "refresh after update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/zones/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "name": "v-name-changed",
+            "networkIds": [
+              "v-networkIds.0",
+              "v-networkIds.1"
+            ]
+          }
+        ],
+        "step": "import by id",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/zones limit=200\u0026offset=0",
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/zones/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "name": "v-name-changed",
+            "networkIds": [
+              "v-networkIds.0",
+              "v-networkIds.1"
+            ]
+          }
+        ],
+        "step": "import by key",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/zones limit=200\u0026offset=0",
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/zones/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff none",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_SOME",
+          [
+            "name"
+          ],
+          null
+        ],
+        "step": "diff change",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff add at live value",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff dropped",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_SOME",
+          [
+            "networkIds"
+          ],
+          null
+        ],
+        "step": "diff reordered",
+        "wire": null
+      },
+      {
+        "result": null,
+        "step": "delete",
+        "wire": [
+          "DELETE /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/zones/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": "",
+        "step": "refresh gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/zones/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "delete gone",
+        "wire": [
+          "DELETE /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/firewall/zones/00000000-0000-4000-8000-000000000001"
+        ]
+      }
+    ]
+  },
+  "unifi:network:GatewayNetwork": {
+    "compared": [
+      {
+        "result": null,
+        "step": "check",
+        "wire": null
+      },
+      {
+        "result": "00000000-0000-4000-8000-000000000001",
+        "step": "create",
+        "wire": [
+          "POST /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks {\"cellularBackupEnabled\":true,\"enabled\":true,\"internetAccessEnabled\":true,\"ipv4Configuration\":{\"autoScaleEnabled\":true,\"hostIpAddress\":\"v-ipv4Configuration.hostIpAddress\",\"prefixLength\":1},\"isolationEnabled\":true,\"management\":\"GATEWAY\",\"name\":\"v-name\",\"vlanId\":1}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "cellularBackupEnabled": true,
+            "enabled": true,
+            "internetAccessEnabled": true,
+            "ipv4Configuration": {
+              "autoScaleEnabled": true,
+              "hostIpAddress": "v-ipv4Configuration.hostIpAddress",
+              "prefixLength": 1
+            },
+            "isolationEnabled": true,
+            "management": "GATEWAY",
+            "name": "v-name",
+            "vlanId": 1
+          }
+        ],
+        "step": "refresh",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "ui change",
+        "wire": null
+      },
+      {
+        "result": {
+          "cellularBackupEnabled": false,
+          "dhcpGuarding": {
+            "trustedDhcpServerIpAddresses": [
+              "v-ui.trustedDhcpServerIpAddresses.0",
+              "v-ui.trustedDhcpServerIpAddresses.1"
+            ]
+          },
+          "enabled": true,
+          "internetAccessEnabled": true,
+          "ipv4Configuration": {
+            "autoScaleEnabled": true,
+            "hostIpAddress": "v-ipv4Configuration.hostIpAddress",
+            "prefixLength": 1
+          },
+          "ipv6Configuration": {
+            "clientAddressAssignment": {
+              "slaacEnabled": false
+            },
+            "interfaceType": "PREFIX_DELEGATION",
+            "prefixDelegationWanInterfaceId": "v-ui.prefixDelegationWanInterfaceId"
+          },
+          "isolationEnabled": true,
+          "management": "GATEWAY",
+          "mdnsForwardingEnabled": false,
+          "metadata": {
+            "origin": "USER_DEFINED"
+          },
+          "name": "v-name",
+          "vlanId": 1,
+          "zoneId": "v-ui"
+        },
+        "step": "update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks/00000000-0000-4000-8000-000000000001",
+          "PUT /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks/00000000-0000-4000-8000-000000000001 {\"cellularBackupEnabled\":false,\"dhcpGuarding\":{\"trustedDhcpServerIpAddresses\":[\"v-ui.trustedDhcpServerIpAddresses.0\",\"v-ui.trustedDhcpServerIpAddresses.1\"]},\"enabled\":true,\"internetAccessEnabled\":true,\"ipv4Configuration\":{\"autoScaleEnabled\":true,\"hostIpAddress\":\"v-ipv4Configuration.hostIpAddress\",\"prefixLength\":1},\"ipv6Configuration\":{\"clientAddressAssignment\":{\"slaacEnabled\":false},\"interfaceType\":\"PREFIX_DELEGATION\",\"prefixDelegationWanInterfaceId\":\"v-ui.prefixDelegationWanInterfaceId\"},\"isolationEnabled\":true,\"management\":\"GATEWAY\",\"mdnsForwardingEnabled\":false,\"name\":\"v-name\",\"vlanId\":1,\"zoneId\":\"v-ui\"}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "cellularBackupEnabled": false,
+            "enabled": true,
+            "internetAccessEnabled": true,
+            "ipv4Configuration": {
+              "autoScaleEnabled": true,
+              "hostIpAddress": "v-ipv4Configuration.hostIpAddress",
+              "prefixLength": 1
+            },
+            "isolationEnabled": true,
+            "management": "GATEWAY",
+            "name": "v-name",
+            "vlanId": 1
+          }
+        ],
+        "step": "refresh after update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "cellularBackupEnabled": false,
+            "enabled": true,
+            "internetAccessEnabled": true,
+            "ipv4Configuration": {
+              "autoScaleEnabled": true,
+              "hostIpAddress": "v-ipv4Configuration.hostIpAddress",
+              "prefixLength": 1
+            },
+            "isolationEnabled": true,
+            "management": "GATEWAY",
+            "name": "v-name",
+            "vlanId": 1
+          }
+        ],
+        "step": "import by id",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks limit=200\u0026offset=0",
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "cellularBackupEnabled": false,
+            "enabled": true,
+            "internetAccessEnabled": true,
+            "ipv4Configuration": {
+              "autoScaleEnabled": true,
+              "hostIpAddress": "v-ipv4Configuration.hostIpAddress",
+              "prefixLength": 1
+            },
+            "isolationEnabled": true,
+            "management": "GATEWAY",
+            "name": "v-name",
+            "vlanId": 1
+          }
+        ],
+        "step": "import by key",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks limit=200\u0026offset=0",
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff none",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_SOME",
+          [
+            "cellularBackupEnabled"
+          ],
+          null
+        ],
+        "step": "diff change",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff add at live value",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_SOME",
+          [
+            "dhcpGuarding",
+            "ipv6Configuration",
+            "mdnsForwardingEnabled",
+            "zoneId"
+          ],
+          null
+        ],
+        "step": "diff dropped",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff reordered",
+        "wire": null
+      },
+      {
+        "result": null,
+        "step": "delete",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks/00000000-0000-4000-8000-000000000001",
+          "DELETE /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks/00000000-0000-4000-8000-000000000001 force=false"
+        ]
+      },
+      {
+        "result": "",
+        "step": "refresh gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "delete gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks/00000000-0000-4000-8000-000000000001"
+        ]
+      }
+    ]
+  },
+  "unifi:network:SwitchNetwork": {
+    "compared": [
+      {
+        "result": null,
+        "step": "check",
+        "wire": null
+      },
+      {
+        "result": "00000000-0000-4000-8000-000000000001",
+        "step": "create",
+        "wire": [
+          "POST /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks {\"cellularBackupEnabled\":true,\"deviceId\":\"v-deviceId\",\"enabled\":true,\"ipv4Configuration\":{\"autoScaleEnabled\":true,\"hostIpAddress\":\"v-ipv4Configuration.hostIpAddress\",\"prefixLength\":1},\"isolationEnabled\":true,\"management\":\"SWITCH\",\"name\":\"v-name\",\"vlanId\":1}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "cellularBackupEnabled": true,
+            "deviceId": "v-deviceId",
+            "enabled": true,
+            "ipv4Configuration": {
+              "autoScaleEnabled": true,
+              "hostIpAddress": "v-ipv4Configuration.hostIpAddress",
+              "prefixLength": 1
+            },
+            "isolationEnabled": true,
+            "management": "SWITCH",
+            "name": "v-name",
+            "vlanId": 1
+          }
+        ],
+        "step": "refresh",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "ui change",
+        "wire": null
+      },
+      {
+        "result": {
+          "cellularBackupEnabled": false,
+          "deviceId": "v-deviceId",
+          "dhcpGuarding": {
+            "trustedDhcpServerIpAddresses": [
+              "v-ui.trustedDhcpServerIpAddresses.0",
+              "v-ui.trustedDhcpServerIpAddresses.1"
+            ]
+          },
+          "enabled": true,
+          "ipv4Configuration": {
+            "autoScaleEnabled": true,
+            "hostIpAddress": "v-ipv4Configuration.hostIpAddress",
+            "prefixLength": 1
+          },
+          "isolationEnabled": true,
+          "management": "SWITCH",
+          "metadata": {
+            "origin": "USER_DEFINED"
+          },
+          "name": "v-name",
+          "vlanId": 1
+        },
+        "step": "update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks/00000000-0000-4000-8000-000000000001",
+          "PUT /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks/00000000-0000-4000-8000-000000000001 {\"cellularBackupEnabled\":false,\"deviceId\":\"v-deviceId\",\"dhcpGuarding\":{\"trustedDhcpServerIpAddresses\":[\"v-ui.trustedDhcpServerIpAddresses.0\",\"v-ui.trustedDhcpServerIpAddresses.1\"]},\"enabled\":true,\"ipv4Configuration\":{\"autoScaleEnabled\":true,\"hostIpAddress\":\"v-ipv4Configuration.hostIpAddress\",\"prefixLength\":1},\"isolationEnabled\":true,\"management\":\"SWITCH\",\"name\":\"v-name\",\"vlanId\":1}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "cellularBackupEnabled": false,
+            "deviceId": "v-deviceId",
+            "enabled": true,
+            "ipv4Configuration": {
+              "autoScaleEnabled": true,
+              "hostIpAddress": "v-ipv4Configuration.hostIpAddress",
+              "prefixLength": 1
+            },
+            "isolationEnabled": true,
+            "management": "SWITCH",
+            "name": "v-name",
+            "vlanId": 1
+          }
+        ],
+        "step": "refresh after update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "cellularBackupEnabled": false,
+            "deviceId": "v-deviceId",
+            "enabled": true,
+            "ipv4Configuration": {
+              "autoScaleEnabled": true,
+              "hostIpAddress": "v-ipv4Configuration.hostIpAddress",
+              "prefixLength": 1
+            },
+            "isolationEnabled": true,
+            "management": "SWITCH",
+            "name": "v-name",
+            "vlanId": 1
+          }
+        ],
+        "step": "import by id",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks limit=200\u0026offset=0",
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "cellularBackupEnabled": false,
+            "deviceId": "v-deviceId",
+            "enabled": true,
+            "ipv4Configuration": {
+              "autoScaleEnabled": true,
+              "hostIpAddress": "v-ipv4Configuration.hostIpAddress",
+              "prefixLength": 1
+            },
+            "isolationEnabled": true,
+            "management": "SWITCH",
+            "name": "v-name",
+            "vlanId": 1
+          }
+        ],
+        "step": "import by key",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks limit=200\u0026offset=0",
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff none",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_SOME",
+          [
+            "cellularBackupEnabled"
+          ],
+          null
+        ],
+        "step": "diff change",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff add at live value",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_SOME",
+          [
+            "dhcpGuarding"
+          ],
+          null
+        ],
+        "step": "diff dropped",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff reordered",
+        "wire": null
+      },
+      {
+        "result": null,
+        "step": "delete",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks/00000000-0000-4000-8000-000000000001",
+          "DELETE /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks/00000000-0000-4000-8000-000000000001 force=false"
+        ]
+      },
+      {
+        "result": "",
+        "step": "refresh gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "delete gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks/00000000-0000-4000-8000-000000000001"
+        ]
+      }
+    ]
+  },
+  "unifi:network:UnmanagedNetwork": {
+    "compared": [
+      {
+        "result": null,
+        "step": "check",
+        "wire": null
+      },
+      {
+        "result": "00000000-0000-4000-8000-000000000001",
+        "step": "create",
+        "wire": [
+          "POST /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks {\"enabled\":true,\"management\":\"UNMANAGED\",\"name\":\"v-name\",\"vlanId\":1}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "enabled": true,
+            "management": "UNMANAGED",
+            "name": "v-name",
+            "vlanId": 1
+          }
+        ],
+        "step": "refresh",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "ui change",
+        "wire": null
+      },
+      {
+        "result": {
+          "dhcpGuarding": {
+            "trustedDhcpServerIpAddresses": [
+              "v-ui.trustedDhcpServerIpAddresses.0",
+              "v-ui.trustedDhcpServerIpAddresses.1"
+            ]
+          },
+          "enabled": false,
+          "management": "UNMANAGED",
+          "metadata": {
+            "origin": "USER_DEFINED"
+          },
+          "name": "v-name",
+          "vlanId": 1
+        },
+        "step": "update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks/00000000-0000-4000-8000-000000000001",
+          "PUT /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks/00000000-0000-4000-8000-000000000001 {\"dhcpGuarding\":{\"trustedDhcpServerIpAddresses\":[\"v-ui.trustedDhcpServerIpAddresses.0\",\"v-ui.trustedDhcpServerIpAddresses.1\"]},\"enabled\":false,\"management\":\"UNMANAGED\",\"name\":\"v-name\",\"vlanId\":1}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "enabled": false,
+            "management": "UNMANAGED",
+            "name": "v-name",
+            "vlanId": 1
+          }
+        ],
+        "step": "refresh after update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "enabled": false,
+            "management": "UNMANAGED",
+            "name": "v-name",
+            "vlanId": 1
+          }
+        ],
+        "step": "import by id",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks limit=200\u0026offset=0",
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "enabled": false,
+            "management": "UNMANAGED",
+            "name": "v-name",
+            "vlanId": 1
+          }
+        ],
+        "step": "import by key",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks limit=200\u0026offset=0",
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff none",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_SOME",
+          [
+            "enabled"
+          ],
+          null
+        ],
+        "step": "diff change",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff add at live value",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_SOME",
+          [
+            "dhcpGuarding"
+          ],
+          null
+        ],
+        "step": "diff dropped",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff reordered",
+        "wire": null
+      },
+      {
+        "result": null,
+        "step": "delete",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks/00000000-0000-4000-8000-000000000001",
+          "DELETE /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks/00000000-0000-4000-8000-000000000001 force=false"
+        ]
+      },
+      {
+        "result": "",
+        "step": "refresh gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "delete gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/networks/00000000-0000-4000-8000-000000000001"
+        ]
+      }
+    ]
+  },
+  "unifi:wifi:IotOptimizedBroadcast": {
+    "alone": [
+      "mdnsProxyConfiguration",
+      "multicastFilteringPolicy"
+    ],
+    "compared": [
+      {
+        "result": null,
+        "step": "check",
+        "wire": null
+      },
+      {
+        "result": "00000000-0000-4000-8000-000000000001",
+        "step": "create",
+        "wire": [
+          "POST /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts {\"channel2gLockedTo6\":true,\"clientIsolationEnabled\":true,\"dtimPeriod2gLockedTo3\":true,\"enabled\":true,\"hideName\":true,\"multicastToUnicastConversionEnabled\":true,\"name\":\"v-name\",\"securityConfiguration\":{\"type\":\"OPEN\"},\"type\":\"IOT_OPTIMIZED\",\"uapsdEnabled\":true}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "channel2gLockedTo6": true,
+            "clientIsolationEnabled": true,
+            "dtimPeriod2gLockedTo3": true,
+            "enabled": true,
+            "hideName": true,
+            "multicastToUnicastConversionEnabled": true,
+            "name": "v-name",
+            "securityConfiguration": {
+              "type": "OPEN"
+            },
+            "type": "IOT_OPTIMIZED",
+            "uapsdEnabled": true
+          }
+        ],
+        "step": "refresh",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "ui change",
+        "wire": null
+      },
+      {
+        "result": {
+          "basicDataRateKbpsByFrequencyGhz": {
+            "band2Point4Ghz": 8,
+            "band5Ghz": 8
+          },
+          "blackoutScheduleConfiguration": {
+            "days": [
+              {
+                "day": "SUN",
+                "type": "ALL_DAY"
+              },
+              {
+                "day": "MON",
+                "type": "ALL_DAY"
+              }
+            ]
+          },
+          "broadcastingDeviceFilter": {
+            "deviceIds": [
+              "v-ui.deviceIds.0",
+              "v-ui.deviceIds.1"
+            ],
+            "type": "DEVICES"
+          },
+          "channel2gLockedTo6": false,
+          "clientFilteringPolicy": {
+            "action": "BLOCK",
+            "macAddressFilter": [
+              "v-ui.macAddressFilter.0",
+              "v-ui.macAddressFilter.1"
+            ]
+          },
+          "clientIsolationEnabled": true,
+          "dtimPeriod2gLockedTo3": true,
+          "enabled": true,
+          "hideName": true,
+          "metadata": {
+            "origin": "USER_DEFINED"
+          },
+          "multicastToUnicastConversionEnabled": true,
+          "name": "v-name",
+          "network": {
+            "type": "NATIVE"
+          },
+          "securityConfiguration": {
+            "type": "OPEN"
+          },
+          "type": "IOT_OPTIMIZED",
+          "uapsdEnabled": true
+        },
+        "step": "update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001",
+          "PUT /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001 {\"basicDataRateKbpsByFrequencyGHz\":{\"2.4\":8,\"5\":8},\"blackoutScheduleConfiguration\":{\"days\":[{\"day\":\"SUN\",\"type\":\"ALL_DAY\"},{\"day\":\"MON\",\"type\":\"ALL_DAY\"}]},\"broadcastingDeviceFilter\":{\"deviceIds\":[\"v-ui.deviceIds.0\",\"v-ui.deviceIds.1\"],\"type\":\"DEVICES\"},\"channel2gLockedTo6\":false,\"clientFilteringPolicy\":{\"action\":\"BLOCK\",\"macAddressFilter\":[\"v-ui.macAddressFilter.0\",\"v-ui.macAddressFilter.1\"]},\"clientIsolationEnabled\":true,\"dtimPeriod2gLockedTo3\":true,\"enabled\":true,\"hideName\":true,\"multicastToUnicastConversionEnabled\":true,\"name\":\"v-name\",\"network\":{\"type\":\"NATIVE\"},\"securityConfiguration\":{\"type\":\"OPEN\"},\"type\":\"IOT_OPTIMIZED\",\"uapsdEnabled\":true}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "channel2gLockedTo6": false,
+            "clientIsolationEnabled": true,
+            "dtimPeriod2gLockedTo3": true,
+            "enabled": true,
+            "hideName": true,
+            "multicastToUnicastConversionEnabled": true,
+            "name": "v-name",
+            "securityConfiguration": {
+              "type": "OPEN"
+            },
+            "type": "IOT_OPTIMIZED",
+            "uapsdEnabled": true
+          }
+        ],
+        "step": "refresh after update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "channel2gLockedTo6": false,
+            "clientIsolationEnabled": true,
+            "dtimPeriod2gLockedTo3": true,
+            "enabled": true,
+            "hideName": true,
+            "multicastToUnicastConversionEnabled": true,
+            "name": "v-name",
+            "securityConfiguration": {
+              "type": "OPEN"
+            },
+            "type": "IOT_OPTIMIZED",
+            "uapsdEnabled": true
+          }
+        ],
+        "step": "import by id",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts limit=200\u0026offset=0",
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "channel2gLockedTo6": false,
+            "clientIsolationEnabled": true,
+            "dtimPeriod2gLockedTo3": true,
+            "enabled": true,
+            "hideName": true,
+            "multicastToUnicastConversionEnabled": true,
+            "name": "v-name",
+            "securityConfiguration": {
+              "type": "OPEN"
+            },
+            "type": "IOT_OPTIMIZED",
+            "uapsdEnabled": true
+          }
+        ],
+        "step": "import by key",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts limit=200\u0026offset=0",
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff none",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_SOME",
+          [
+            "channel2gLockedTo6"
+          ],
+          null
+        ],
+        "step": "diff change",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff add at live value",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_SOME",
+          [
+            "basicDataRateKbpsByFrequencyGhz",
+            "blackoutScheduleConfiguration",
+            "broadcastingDeviceFilter",
+            "clientFilteringPolicy",
+            "network"
+          ],
+          null
+        ],
+        "step": "diff dropped",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff reordered",
+        "wire": null
+      },
+      {
+        "result": null,
+        "step": "delete",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001",
+          "DELETE /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001 force=false"
+        ]
+      },
+      {
+        "result": "",
+        "step": "refresh gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "delete gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001"
+        ]
+      }
+    ],
+    "engineAlone": [
+      {
+        "result": null,
+        "step": "check",
+        "wire": null
+      },
+      {
+        "result": "00000000-0000-4000-8000-000000000001",
+        "step": "create",
+        "wire": [
+          "POST /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts {\"channel2gLockedTo6\":true,\"clientIsolationEnabled\":true,\"dtimPeriod2gLockedTo3\":true,\"enabled\":true,\"hideName\":true,\"multicastToUnicastConversionEnabled\":true,\"name\":\"v-name\",\"securityConfiguration\":{\"type\":\"OPEN\"},\"type\":\"IOT_OPTIMIZED\",\"uapsdEnabled\":true}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "channel2gLockedTo6": true,
+            "clientIsolationEnabled": true,
+            "dtimPeriod2gLockedTo3": true,
+            "enabled": true,
+            "hideName": true,
+            "multicastToUnicastConversionEnabled": true,
+            "name": "v-name",
+            "securityConfiguration": {
+              "type": "OPEN"
+            },
+            "type": "IOT_OPTIMIZED",
+            "uapsdEnabled": true
+          }
+        ],
+        "step": "refresh",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "ui change",
+        "wire": null
+      },
+      {
+        "result": {
+          "basicDataRateKbpsByFrequencyGhz": {
+            "band2Point4Ghz": 8,
+            "band5Ghz": 8
+          },
+          "blackoutScheduleConfiguration": {
+            "days": [
+              {
+                "day": "SUN",
+                "type": "ALL_DAY"
+              },
+              {
+                "day": "MON",
+                "type": "ALL_DAY"
+              }
+            ]
+          },
+          "broadcastingDeviceFilter": {
+            "deviceIds": [
+              "v-ui.deviceIds.0",
+              "v-ui.deviceIds.1"
+            ],
+            "type": "DEVICES"
+          },
+          "channel2gLockedTo6": false,
+          "clientFilteringPolicy": {
+            "action": "BLOCK",
+            "macAddressFilter": [
+              "v-ui.macAddressFilter.0",
+              "v-ui.macAddressFilter.1"
+            ]
+          },
+          "clientIsolationEnabled": true,
+          "dtimPeriod2gLockedTo3": true,
+          "enabled": true,
+          "hideName": true,
+          "mdnsProxyConfiguration": {
+            "mode": "AUTO"
+          },
+          "metadata": {
+            "origin": "USER_DEFINED"
+          },
+          "multicastFilteringPolicy": {
+            "action": "ALLOW",
+            "sourceMacAddressFilter": [
+              "v-ui.sourceMacAddressFilter.0",
+              "v-ui.sourceMacAddressFilter.1"
+            ]
+          },
+          "multicastToUnicastConversionEnabled": true,
+          "name": "v-name",
+          "network": {
+            "type": "NATIVE"
+          },
+          "securityConfiguration": {
+            "type": "OPEN"
+          },
+          "type": "IOT_OPTIMIZED",
+          "uapsdEnabled": true
+        },
+        "step": "update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001",
+          "PUT /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001 {\"basicDataRateKbpsByFrequencyGHz\":{\"2.4\":8,\"5\":8},\"blackoutScheduleConfiguration\":{\"days\":[{\"day\":\"SUN\",\"type\":\"ALL_DAY\"},{\"day\":\"MON\",\"type\":\"ALL_DAY\"}]},\"broadcastingDeviceFilter\":{\"deviceIds\":[\"v-ui.deviceIds.0\",\"v-ui.deviceIds.1\"],\"type\":\"DEVICES\"},\"channel2gLockedTo6\":false,\"clientFilteringPolicy\":{\"action\":\"BLOCK\",\"macAddressFilter\":[\"v-ui.macAddressFilter.0\",\"v-ui.macAddressFilter.1\"]},\"clientIsolationEnabled\":true,\"dtimPeriod2gLockedTo3\":true,\"enabled\":true,\"hideName\":true,\"mdnsProxyConfiguration\":{\"mode\":\"AUTO\"},\"multicastFilteringPolicy\":{\"action\":\"ALLOW\",\"sourceMacAddressFilter\":[\"v-ui.sourceMacAddressFilter.0\",\"v-ui.sourceMacAddressFilter.1\"]},\"multicastToUnicastConversionEnabled\":true,\"name\":\"v-name\",\"network\":{\"type\":\"NATIVE\"},\"securityConfiguration\":{\"type\":\"OPEN\"},\"type\":\"IOT_OPTIMIZED\",\"uapsdEnabled\":true}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "channel2gLockedTo6": false,
+            "clientIsolationEnabled": true,
+            "dtimPeriod2gLockedTo3": true,
+            "enabled": true,
+            "hideName": true,
+            "multicastToUnicastConversionEnabled": true,
+            "name": "v-name",
+            "securityConfiguration": {
+              "type": "OPEN"
+            },
+            "type": "IOT_OPTIMIZED",
+            "uapsdEnabled": true
+          }
+        ],
+        "step": "refresh after update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "channel2gLockedTo6": false,
+            "clientIsolationEnabled": true,
+            "dtimPeriod2gLockedTo3": true,
+            "enabled": true,
+            "hideName": true,
+            "multicastToUnicastConversionEnabled": true,
+            "name": "v-name",
+            "securityConfiguration": {
+              "type": "OPEN"
+            },
+            "type": "IOT_OPTIMIZED",
+            "uapsdEnabled": true
+          }
+        ],
+        "step": "import by id",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts limit=200\u0026offset=0",
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "channel2gLockedTo6": false,
+            "clientIsolationEnabled": true,
+            "dtimPeriod2gLockedTo3": true,
+            "enabled": true,
+            "hideName": true,
+            "multicastToUnicastConversionEnabled": true,
+            "name": "v-name",
+            "securityConfiguration": {
+              "type": "OPEN"
+            },
+            "type": "IOT_OPTIMIZED",
+            "uapsdEnabled": true
+          }
+        ],
+        "step": "import by key",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts limit=200\u0026offset=0",
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff none",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_SOME",
+          [
+            "channel2gLockedTo6"
+          ],
+          null
+        ],
+        "step": "diff change",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff add at live value",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_SOME",
+          [
+            "basicDataRateKbpsByFrequencyGhz",
+            "blackoutScheduleConfiguration",
+            "broadcastingDeviceFilter",
+            "clientFilteringPolicy",
+            "mdnsProxyConfiguration",
+            "multicastFilteringPolicy",
+            "network"
+          ],
+          null
+        ],
+        "step": "diff dropped",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff reordered",
+        "wire": null
+      },
+      {
+        "result": null,
+        "step": "delete",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001",
+          "DELETE /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001 force=false"
+        ]
+      },
+      {
+        "result": "",
+        "step": "refresh gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "delete gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001"
+        ]
+      }
+    ]
+  },
+  "unifi:wifi:StandardBroadcast": {
+    "alone": [
+      "mdnsProxyConfiguration",
+      "multicastFilteringPolicy"
+    ],
+    "compared": [
+      {
+        "result": null,
+        "step": "check",
+        "wire": null
+      },
+      {
+        "result": "00000000-0000-4000-8000-000000000001",
+        "step": "create",
+        "wire": [
+          "POST /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts {\"advertiseDeviceName\":true,\"arpProxyEnabled\":true,\"broadcastingFrequenciesGHz\":[0.5,1.5],\"bssTransitionEnabled\":true,\"channel2gLockedTo6\":true,\"clientIsolationEnabled\":true,\"dtimPeriod2gLockedTo3\":true,\"enabled\":true,\"hideName\":true,\"multicastToUnicastConversionEnabled\":true,\"name\":\"v-name\",\"securityConfiguration\":{\"type\":\"OPEN\"},\"type\":\"STANDARD\",\"uapsdEnabled\":true}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "advertiseDeviceName": true,
+            "arpProxyEnabled": true,
+            "broadcastingFrequenciesGhz": [
+              0.5,
+              1.5
+            ],
+            "bssTransitionEnabled": true,
+            "channel2gLockedTo6": true,
+            "clientIsolationEnabled": true,
+            "dtimPeriod2gLockedTo3": true,
+            "enabled": true,
+            "hideName": true,
+            "multicastToUnicastConversionEnabled": true,
+            "name": "v-name",
+            "securityConfiguration": {
+              "type": "OPEN"
+            },
+            "type": "STANDARD",
+            "uapsdEnabled": true
+          }
+        ],
+        "step": "refresh",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "ui change",
+        "wire": null
+      },
+      {
+        "result": {
+          "advertiseDeviceName": false,
+          "arpProxyEnabled": true,
+          "bandSteeringEnabled": false,
+          "basicDataRateKbpsByFrequencyGhz": {
+            "band2Point4Ghz": 8,
+            "band5Ghz": 8
+          },
+          "blackoutScheduleConfiguration": {
+            "days": [
+              {
+                "day": "SUN",
+                "type": "ALL_DAY"
+              },
+              {
+                "day": "MON",
+                "type": "ALL_DAY"
+              }
+            ]
+          },
+          "broadcastingDeviceFilter": {
+            "deviceIds": [
+              "v-ui.deviceIds.0",
+              "v-ui.deviceIds.1"
+            ],
+            "type": "DEVICES"
+          },
+          "broadcastingFrequenciesGhz": [
+            0.5,
+            1.5
+          ],
+          "bssTransitionEnabled": true,
+          "channel2gLockedTo6": true,
+          "clientFilteringPolicy": {
+            "action": "BLOCK",
+            "macAddressFilter": [
+              "v-ui.macAddressFilter.0",
+              "v-ui.macAddressFilter.1"
+            ]
+          },
+          "clientIsolationEnabled": true,
+          "dnsAssistanceConfiguration": {
+            "mode": "AUTO"
+          },
+          "dtimPeriod2gLockedTo3": true,
+          "dtimPeriodByFrequencyGhzOverride": {
+            "band2Point4Ghz": 8,
+            "band5Ghz": 8,
+            "band6Ghz": 8
+          },
+          "enabled": true,
+          "handoffSuggestionsConfiguration": {
+            "band5GhzRssiThreshold": 8
+          },
+          "hideName": true,
+          "hotspotConfiguration": {
+            "type": "CAPTIVE_PORTAL"
+          },
+          "metadata": {
+            "origin": "USER_DEFINED"
+          },
+          "mloEnabled": false,
+          "multicastToUnicastConversionEnabled": true,
+          "name": "v-name",
+          "network": {
+            "type": "NATIVE"
+          },
+          "securityConfiguration": {
+            "type": "OPEN"
+          },
+          "type": "STANDARD",
+          "uapsdEnabled": true
+        },
+        "step": "update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001",
+          "PUT /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001 {\"advertiseDeviceName\":false,\"arpProxyEnabled\":true,\"bandSteeringEnabled\":false,\"basicDataRateKbpsByFrequencyGHz\":{\"2.4\":8,\"5\":8},\"blackoutScheduleConfiguration\":{\"days\":[{\"day\":\"SUN\",\"type\":\"ALL_DAY\"},{\"day\":\"MON\",\"type\":\"ALL_DAY\"}]},\"broadcastingDeviceFilter\":{\"deviceIds\":[\"v-ui.deviceIds.0\",\"v-ui.deviceIds.1\"],\"type\":\"DEVICES\"},\"broadcastingFrequenciesGHz\":[0.5,1.5],\"bssTransitionEnabled\":true,\"channel2gLockedTo6\":true,\"clientFilteringPolicy\":{\"action\":\"BLOCK\",\"macAddressFilter\":[\"v-ui.macAddressFilter.0\",\"v-ui.macAddressFilter.1\"]},\"clientIsolationEnabled\":true,\"dnsAssistanceConfiguration\":{\"mode\":\"AUTO\"},\"dtimPeriod2gLockedTo3\":true,\"dtimPeriodByFrequencyGHzOverride\":{\"2.4\":8,\"5\":8,\"6\":8},\"enabled\":true,\"handoffSuggestionsConfiguration\":{\"band5GHzRssiThreshold\":8},\"hideName\":true,\"hotspotConfiguration\":{\"type\":\"CAPTIVE_PORTAL\"},\"mloEnabled\":false,\"multicastToUnicastConversionEnabled\":true,\"name\":\"v-name\",\"network\":{\"type\":\"NATIVE\"},\"securityConfiguration\":{\"type\":\"OPEN\"},\"type\":\"STANDARD\",\"uapsdEnabled\":true}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "advertiseDeviceName": false,
+            "arpProxyEnabled": true,
+            "broadcastingFrequenciesGhz": [
+              0.5,
+              1.5
+            ],
+            "bssTransitionEnabled": true,
+            "channel2gLockedTo6": true,
+            "clientIsolationEnabled": true,
+            "dtimPeriod2gLockedTo3": true,
+            "enabled": true,
+            "hideName": true,
+            "multicastToUnicastConversionEnabled": true,
+            "name": "v-name",
+            "securityConfiguration": {
+              "type": "OPEN"
+            },
+            "type": "STANDARD",
+            "uapsdEnabled": true
+          }
+        ],
+        "step": "refresh after update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "advertiseDeviceName": false,
+            "arpProxyEnabled": true,
+            "broadcastingFrequenciesGhz": [
+              0.5,
+              1.5
+            ],
+            "bssTransitionEnabled": true,
+            "channel2gLockedTo6": true,
+            "clientIsolationEnabled": true,
+            "dtimPeriod2gLockedTo3": true,
+            "enabled": true,
+            "hideName": true,
+            "multicastToUnicastConversionEnabled": true,
+            "name": "v-name",
+            "securityConfiguration": {
+              "type": "OPEN"
+            },
+            "type": "STANDARD",
+            "uapsdEnabled": true
+          }
+        ],
+        "step": "import by id",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts limit=200\u0026offset=0",
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "advertiseDeviceName": false,
+            "arpProxyEnabled": true,
+            "broadcastingFrequenciesGhz": [
+              0.5,
+              1.5
+            ],
+            "bssTransitionEnabled": true,
+            "channel2gLockedTo6": true,
+            "clientIsolationEnabled": true,
+            "dtimPeriod2gLockedTo3": true,
+            "enabled": true,
+            "hideName": true,
+            "multicastToUnicastConversionEnabled": true,
+            "name": "v-name",
+            "securityConfiguration": {
+              "type": "OPEN"
+            },
+            "type": "STANDARD",
+            "uapsdEnabled": true
+          }
+        ],
+        "step": "import by key",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts limit=200\u0026offset=0",
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff none",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_SOME",
+          [
+            "advertiseDeviceName"
+          ],
+          null
+        ],
+        "step": "diff change",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff add at live value",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_SOME",
+          [
+            "bandSteeringEnabled",
+            "basicDataRateKbpsByFrequencyGhz",
+            "blackoutScheduleConfiguration",
+            "broadcastingDeviceFilter",
+            "clientFilteringPolicy",
+            "dnsAssistanceConfiguration",
+            "dtimPeriodByFrequencyGhzOverride",
+            "handoffSuggestionsConfiguration",
+            "hotspotConfiguration",
+            "mloEnabled",
+            "network"
+          ],
+          null
+        ],
+        "step": "diff dropped",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff reordered",
+        "wire": null
+      },
+      {
+        "result": null,
+        "step": "delete",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001",
+          "DELETE /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001 force=false"
+        ]
+      },
+      {
+        "result": "",
+        "step": "refresh gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "delete gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001"
+        ]
+      }
+    ],
+    "engineAlone": [
+      {
+        "result": null,
+        "step": "check",
+        "wire": null
+      },
+      {
+        "result": "00000000-0000-4000-8000-000000000001",
+        "step": "create",
+        "wire": [
+          "POST /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts {\"advertiseDeviceName\":true,\"arpProxyEnabled\":true,\"broadcastingFrequenciesGHz\":[0.5,1.5],\"bssTransitionEnabled\":true,\"channel2gLockedTo6\":true,\"clientIsolationEnabled\":true,\"dtimPeriod2gLockedTo3\":true,\"enabled\":true,\"hideName\":true,\"multicastToUnicastConversionEnabled\":true,\"name\":\"v-name\",\"securityConfiguration\":{\"type\":\"OPEN\"},\"type\":\"STANDARD\",\"uapsdEnabled\":true}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "advertiseDeviceName": true,
+            "arpProxyEnabled": true,
+            "broadcastingFrequenciesGhz": [
+              0.5,
+              1.5
+            ],
+            "bssTransitionEnabled": true,
+            "channel2gLockedTo6": true,
+            "clientIsolationEnabled": true,
+            "dtimPeriod2gLockedTo3": true,
+            "enabled": true,
+            "hideName": true,
+            "multicastToUnicastConversionEnabled": true,
+            "name": "v-name",
+            "securityConfiguration": {
+              "type": "OPEN"
+            },
+            "type": "STANDARD",
+            "uapsdEnabled": true
+          }
+        ],
+        "step": "refresh",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "ui change",
+        "wire": null
+      },
+      {
+        "result": {
+          "advertiseDeviceName": false,
+          "arpProxyEnabled": true,
+          "bandSteeringEnabled": false,
+          "basicDataRateKbpsByFrequencyGhz": {
+            "band2Point4Ghz": 8,
+            "band5Ghz": 8
+          },
+          "blackoutScheduleConfiguration": {
+            "days": [
+              {
+                "day": "SUN",
+                "type": "ALL_DAY"
+              },
+              {
+                "day": "MON",
+                "type": "ALL_DAY"
+              }
+            ]
+          },
+          "broadcastingDeviceFilter": {
+            "deviceIds": [
+              "v-ui.deviceIds.0",
+              "v-ui.deviceIds.1"
+            ],
+            "type": "DEVICES"
+          },
+          "broadcastingFrequenciesGhz": [
+            0.5,
+            1.5
+          ],
+          "bssTransitionEnabled": true,
+          "channel2gLockedTo6": true,
+          "clientFilteringPolicy": {
+            "action": "BLOCK",
+            "macAddressFilter": [
+              "v-ui.macAddressFilter.0",
+              "v-ui.macAddressFilter.1"
+            ]
+          },
+          "clientIsolationEnabled": true,
+          "dnsAssistanceConfiguration": {
+            "mode": "AUTO"
+          },
+          "dtimPeriod2gLockedTo3": true,
+          "dtimPeriodByFrequencyGhzOverride": {
+            "band2Point4Ghz": 8,
+            "band5Ghz": 8,
+            "band6Ghz": 8
+          },
+          "enabled": true,
+          "handoffSuggestionsConfiguration": {
+            "band5GhzRssiThreshold": 8
+          },
+          "hideName": true,
+          "hotspotConfiguration": {
+            "type": "CAPTIVE_PORTAL"
+          },
+          "mdnsProxyConfiguration": {
+            "mode": "AUTO"
+          },
+          "metadata": {
+            "origin": "USER_DEFINED"
+          },
+          "mloEnabled": false,
+          "multicastFilteringPolicy": {
+            "action": "ALLOW",
+            "sourceMacAddressFilter": [
+              "v-ui.sourceMacAddressFilter.0",
+              "v-ui.sourceMacAddressFilter.1"
+            ]
+          },
+          "multicastToUnicastConversionEnabled": true,
+          "name": "v-name",
+          "network": {
+            "type": "NATIVE"
+          },
+          "securityConfiguration": {
+            "type": "OPEN"
+          },
+          "type": "STANDARD",
+          "uapsdEnabled": true
+        },
+        "step": "update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001",
+          "PUT /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001 {\"advertiseDeviceName\":false,\"arpProxyEnabled\":true,\"bandSteeringEnabled\":false,\"basicDataRateKbpsByFrequencyGHz\":{\"2.4\":8,\"5\":8},\"blackoutScheduleConfiguration\":{\"days\":[{\"day\":\"SUN\",\"type\":\"ALL_DAY\"},{\"day\":\"MON\",\"type\":\"ALL_DAY\"}]},\"broadcastingDeviceFilter\":{\"deviceIds\":[\"v-ui.deviceIds.0\",\"v-ui.deviceIds.1\"],\"type\":\"DEVICES\"},\"broadcastingFrequenciesGHz\":[0.5,1.5],\"bssTransitionEnabled\":true,\"channel2gLockedTo6\":true,\"clientFilteringPolicy\":{\"action\":\"BLOCK\",\"macAddressFilter\":[\"v-ui.macAddressFilter.0\",\"v-ui.macAddressFilter.1\"]},\"clientIsolationEnabled\":true,\"dnsAssistanceConfiguration\":{\"mode\":\"AUTO\"},\"dtimPeriod2gLockedTo3\":true,\"dtimPeriodByFrequencyGHzOverride\":{\"2.4\":8,\"5\":8,\"6\":8},\"enabled\":true,\"handoffSuggestionsConfiguration\":{\"band5GHzRssiThreshold\":8},\"hideName\":true,\"hotspotConfiguration\":{\"type\":\"CAPTIVE_PORTAL\"},\"mdnsProxyConfiguration\":{\"mode\":\"AUTO\"},\"mloEnabled\":false,\"multicastFilteringPolicy\":{\"action\":\"ALLOW\",\"sourceMacAddressFilter\":[\"v-ui.sourceMacAddressFilter.0\",\"v-ui.sourceMacAddressFilter.1\"]},\"multicastToUnicastConversionEnabled\":true,\"name\":\"v-name\",\"network\":{\"type\":\"NATIVE\"},\"securityConfiguration\":{\"type\":\"OPEN\"},\"type\":\"STANDARD\",\"uapsdEnabled\":true}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "advertiseDeviceName": false,
+            "arpProxyEnabled": true,
+            "broadcastingFrequenciesGhz": [
+              0.5,
+              1.5
+            ],
+            "bssTransitionEnabled": true,
+            "channel2gLockedTo6": true,
+            "clientIsolationEnabled": true,
+            "dtimPeriod2gLockedTo3": true,
+            "enabled": true,
+            "hideName": true,
+            "multicastToUnicastConversionEnabled": true,
+            "name": "v-name",
+            "securityConfiguration": {
+              "type": "OPEN"
+            },
+            "type": "STANDARD",
+            "uapsdEnabled": true
+          }
+        ],
+        "step": "refresh after update",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "advertiseDeviceName": false,
+            "arpProxyEnabled": true,
+            "broadcastingFrequenciesGhz": [
+              0.5,
+              1.5
+            ],
+            "bssTransitionEnabled": true,
+            "channel2gLockedTo6": true,
+            "clientIsolationEnabled": true,
+            "dtimPeriod2gLockedTo3": true,
+            "enabled": true,
+            "hideName": true,
+            "multicastToUnicastConversionEnabled": true,
+            "name": "v-name",
+            "securityConfiguration": {
+              "type": "OPEN"
+            },
+            "type": "STANDARD",
+            "uapsdEnabled": true
+          }
+        ],
+        "step": "import by id",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts limit=200\u0026offset=0",
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "advertiseDeviceName": false,
+            "arpProxyEnabled": true,
+            "broadcastingFrequenciesGhz": [
+              0.5,
+              1.5
+            ],
+            "bssTransitionEnabled": true,
+            "channel2gLockedTo6": true,
+            "clientIsolationEnabled": true,
+            "dtimPeriod2gLockedTo3": true,
+            "enabled": true,
+            "hideName": true,
+            "multicastToUnicastConversionEnabled": true,
+            "name": "v-name",
+            "securityConfiguration": {
+              "type": "OPEN"
+            },
+            "type": "STANDARD",
+            "uapsdEnabled": true
+          }
+        ],
+        "step": "import by key",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts limit=200\u0026offset=0",
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff none",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_SOME",
+          [
+            "advertiseDeviceName"
+          ],
+          null
+        ],
+        "step": "diff change",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff add at live value",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_SOME",
+          [
+            "bandSteeringEnabled",
+            "basicDataRateKbpsByFrequencyGhz",
+            "blackoutScheduleConfiguration",
+            "broadcastingDeviceFilter",
+            "clientFilteringPolicy",
+            "dnsAssistanceConfiguration",
+            "dtimPeriodByFrequencyGhzOverride",
+            "handoffSuggestionsConfiguration",
+            "hotspotConfiguration",
+            "mdnsProxyConfiguration",
+            "mloEnabled",
+            "multicastFilteringPolicy",
+            "network"
+          ],
+          null
+        ],
+        "step": "diff dropped",
+        "wire": null
+      },
+      {
+        "result": [
+          "DIFF_NONE",
+          null,
+          null
+        ],
+        "step": "diff reordered",
+        "wire": null
+      },
+      {
+        "result": null,
+        "step": "delete",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001",
+          "DELETE /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001 force=false"
+        ]
+      },
+      {
+        "result": "",
+        "step": "refresh gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "delete gone",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/wifi/broadcasts/00000000-0000-4000-8000-000000000001"
+        ]
+      }
+    ]
+  }
+}

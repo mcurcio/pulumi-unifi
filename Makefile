@@ -3,8 +3,17 @@ PACK         := unifi
 PROVIDER     := pulumi-resource-$(PACK)
 CODEGEN      := pulumi-gen-$(PACK)
 
-# Static version (no pulumictl dependency). Override on the CLI: make VERSION=1.2.3
-VERSION      ?= 0.0.1
+# The version (docs/RELEASING.md): semantic-release computes it from the
+# Conventional Commits on a merge to main and hands it to the release build
+# (.github/release-build.sh runs make VERSION=X.Y.Z); it lives in the git tag,
+# never in a file. Otherwise tools/release/version.sh: X.Y.Z when HEAD carries
+# the tag vX.Y.Z, else the unreleased 0.0.0-dev. The plugin (linker -X) and,
+# for a release, the Python SDK (gen-sdk --version) carry it.
+VERSION      ?= $(shell ./tools/release/version.sh)
+# A dev build's SDK names no version (its plugin comes from PATH or `make
+# install`, never a download); a release's names its own, so `pulumi up`
+# downloads exactly that plugin from the release (pluginDownloadURL).
+SDK_VERSION_FLAG := $(if $(filter %-dev,$(VERSION)),,--version $(VERSION))
 
 PROVIDER_PKG := github.com/mcurcio/pulumi-unifi/provider
 VERSION_PATH := $(PROVIDER_PKG)/pkg/version.Version
@@ -16,93 +25,142 @@ WORKING_DIR  := $(shell pwd)
 # bump touches only pin.env.
 include openapi/pin.env
 SPEC         := openapi/unifi-network-$(SPEC_VERSION).json
+# The pinned UniFi OS Server installer (uos/pin.env): the source of the model,
+# the second codegen input next to the spec (docs/design/public-surface.md
+# §7.3). It is fetched into a cache OUTSIDE the repo, never committed; the
+# model extracted from it is the gitignored build/uos/model.json (digest-
+# verified against provider/pkg/uosmodel/testdata/digests.txt by the generator).
+# UOS_MODEL=<path> uses an already extracted model instead.
+include uos/pin.env
+UOS_CACHE    ?= $(if $(UNIFI_UOS_CACHE),$(UNIFI_UOS_CACHE),$(HOME)/.cache/pulumi-unifi/uos)
+UOS_INSTALLER_FILE := $(UOS_CACHE)/$(UOS_SHA256)/installer
+UOS_MODEL    ?= build/uos/model.json
+UOS_SRC      := $(wildcard provider/pkg/uos/*.go provider/pkg/kind/*.go provider/cmd/pulumi-gen-unifi/*.go)
 GEN_DIR      := provider/cmd/pulumi-resource-$(PACK)
+# The one schema (docs/design/public-surface.md I1): generated, embedded and
+# served; gitignored, since it carries model-derived names.
 SCHEMA_FILE  := $(GEN_DIR)/schema.json
 BIN          := $(WORKING_DIR)/bin
 
-# Single source of truth for the Pulumi CLI version: the pulumi/pkg/v3 codegen
-# library pinned in provider/go.mod. `pulumi package gen-sdk` output (and whether
-# it accepts our schema at all) depends on the CLI version, so python_sdk refuses
-# any other CLI, and CI installs exactly this version via `make pulumi-version`.
-PULUMI_VERSION := $(shell awk '$$1 == "github.com/pulumi/pulumi/pkg/v3" { sub(/^v/, "", $$2); print $$2 }' provider/go.mod)
-
 LDFLAGS      := -ldflags "-X $(VERSION_PATH)=$(VERSION)"
 
-.PHONY: ensure pulumi-version check-pulumi fetch gen generate_schema python_sdk generate schema schema-check schema-delta schema-compare lint-schema build install test test-mock test-sdk e2e-bootstrap test-e2e docs-gen docs docs-serve clean
+.PHONY: dist sdk-dist release-verify release-dryrun conform propose uos-fetch uos-model uos-prune model-check private-check uos-parity test-e2e-private test-e2e-edge test-live test-regression ensure fetch gen generate_schema python_sdk generate schema schema-check contract-delta schema-delta schema-compare lint-schema build install test test-mock test-sdk test-e2e docs-gen docs docs-serve clean
 
 DOCSVENV     := $(WORKING_DIR)/.docsvenv
 
 MOCK_COMPOSE := test/mock/docker-compose.yml
-# The Tier-2 live-e2e pipeline — project name, compose file, seed, volume, ports,
-# readiness gate, teardown — is owned end-to-end by its single executable
+# The Tier-2 live-e2e pipeline — image, compose file, headless setup + key mint,
+# ports, readiness gate, teardown — is owned end-to-end by its single executable
 # entrypoint, test/e2e/run.sh (called by the test-e2e target below).
 
 # Resolve and tidy Go module dependencies.
 ensure::
 	cd provider && go mod tidy
 
-# Print the pinned Pulumi CLI version (consumed by CI's pulumi/actions step).
-pulumi-version::
-	@echo $(PULUMI_VERSION)
-
-# Fail unless the Pulumi CLI on PATH is the pinned version.
-check-pulumi::
-	@test -n "$(PULUMI_VERSION)" || { echo "cannot read pulumi/pkg/v3 version from provider/go.mod" >&2; exit 1; }
-	@actual="$$(pulumi version)"; [ "$$actual" = "v$(PULUMI_VERSION)" ] || { \
-	  echo "Pulumi CLI $$actual on PATH; this repo pins v$(PULUMI_VERSION) (provider/go.mod pulumi/pkg/v3)." >&2; \
-	  echo "Install: https://get.pulumi.com/releases/sdk/pulumi-v$(PULUMI_VERSION)-<os>-<arch>.tar.gz" >&2; exit 1; }
-
-# Fetch the pinned OpenAPI spec (build artifact — never committed). The file rule
-# fetches only when the spec is absent; `make fetch` forces a re-verified refetch.
+# Fetch the two pinned codegen inputs (build artifacts — never committed): the
+# OpenAPI spec and the model (from the pinned installer, downloaded once into
+# the cache unless UOS_INSTALLER=<path> or UOS_MODEL=<path> is given). The
+# spec's file rule fetches only when it is absent; `make fetch` forces a
+# re-verified refetch of the spec.
 $(SPEC):
 	./openapi/fetch.sh
 
-fetch::
+fetch:: $(UOS_MODEL)
 	./openapi/fetch.sh
 
 # Build the code generator binary.
 gen::
 	cd provider && go build $(LDFLAGS) -o $(BIN)/$(CODEGEN) ./cmd/pulumi-gen-$(PACK)
 
-# Run the code generator: spec -> schema.json + metadata.json + openapi_generated.yml.
-generate_schema:: gen $(SPEC)
-	$(BIN)/$(CODEGEN) -spec=$(SPEC) -out=$(GEN_DIR) -version=$(VERSION) schema
+# Run the one generate path (docs/design/contract-first.md §8 step 2): the
+# contract (contract/ + bindings/) is the only author of schema.json and
+# surface.json, the two files the plugin embeds; the pinned spec and model
+# feed conformance, which runs first and stops the build on a binding that
+# does not resolve, and the borrowed descriptions.
+generate_schema:: gen $(SPEC) $(UOS_MODEL)
+	$(BIN)/$(CODEGEN) -spec=$(SPEC) -model=$(UOS_MODEL) -out=$(GEN_DIR) schema
 
-# Generate the Python SDK from the freshly generated schema. gen-sdk appends a
+# HARD conformance gate (docs/design/contract-first.md §6): every binding
+# resolves against the pinned spec and model (endpoint and verb, fields and
+# their types, required coverage, enums, variants, the version pins). Writes
+# nothing; `make generate` runs the same check.
+conform:: gen $(SPEC) $(UOS_MODEL)
+	$(BIN)/$(CODEGEN) -spec=$(SPEC) -model=$(UOS_MODEL) conform
+
+# ADVISORY proposals report (§6): what the pinned inputs offer that the
+# contract does not take (new endpoints, verbs, fields, enum values, variants,
+# deprecations), as build/conform/proposals.md + proposals.json. Accept one
+# by editing contract/ and bindings/; the report never edits them.
+propose:: gen $(SPEC) $(UOS_MODEL)
+	$(BIN)/$(CODEGEN) -spec=$(SPEC) -model=$(UOS_MODEL) -out=build/conform propose
+
+# The pinned Pulumi CLI: equal to provider/go.mod's pulumi/pkg and pulumi/sdk
+# and to CI's pulumi-version (TestPulumiPinsAgree). The SDK is generated by
+# exactly this CLI (its codegen types the variant unions on both sides).
+# PULUMI=<path> names it; `pulumi` on PATH otherwise.
+PULUMI_VERSION := 3.278.0
+PULUMI       ?= pulumi
+
+# Generate the Python SDK from the one schema. gen-sdk appends a
 # language-named subdirectory, so --out=sdk yields sdk/python.
-python_sdk:: check-pulumi generate_schema
+python_sdk:: generate_schema
+	@v=$$($(PULUMI) version 2>/dev/null); [ "$$v" = "v$(PULUMI_VERSION)" ] || \
+	  { echo "python_sdk: the SDK is generated by the pinned Pulumi CLI $(PULUMI_VERSION); PULUMI=$(PULUMI) is '$$v'" >&2; exit 1; }
 	rm -rf sdk/python
-	pulumi package gen-sdk --language python --out sdk $(SCHEMA_FILE)
+	$(PULUMI) package gen-sdk --language python --out sdk $(SDK_VERSION_FLAG) $(SCHEMA_FILE)
 
 # Deterministic umbrella: fetch + regenerate every build artifact from the pinned spec.
 generate:: python_sdk
 
-# Deliberate REBASE of the owned contract goldens. Regenerates schema.json +
-# metadata.json from the pinned spec (via generate_schema, the entrypoint writer)
-# and rebases the tokens.txt projection. This is the ONLY sanctioned way to move
-# the public surface; review the resulting git diff before committing. (Does NOT
-# touch reference.md — that artifact is not part of the contract.)
+# Deliberate REBASE of the schema.json/surface.json digests (from the one
+# build with the model) after a reviewed contract change. The public API is
+# moved by editing contract/ and bindings/ (make contract-delta classifies
+# the edit); this only records the bytes it now emits. Review the git diff
+# before committing. (Does NOT touch reference.md.)
 schema:: generate_schema
-	cd provider && UPDATE_GOLDEN=1 go test -count=1 -run TestTokenSetMatchesGolden ./pkg/gen/
-	@echo "schema goldens rebased — review the git diff before committing"
+	cd provider && UPDATE_GOLDEN=1 UNIFI_REQUIRE_UOS_MODEL=1 UNIFI_UOS_MODEL=$(abspath $(UOS_MODEL)) go test -count=1 -run TestUnifiedSurface ./pkg/unified/
+	@echo "digests rebased — review the git diff before committing"
 
-# HARD read-only contract gate: byte-goldens (schema + metadata) + token set +
-# convention linter + docs-truth bijection (docs/api-standards.yaml <-> golden).
-# Regenerates the surface IN-PROCESS and asserts it equals the committed goldens;
-# never mutates committed files. Runs over ./pkg/gen/ ONLY (it embeds just
-# mappings.yaml, so it compiles without the cmd package's gitignored embeds).
-# Fails on any drift.
+# HARD read-only contract gate, model-free (docs/design/contract-first.md
+# §7.1): contract/ + bindings/ load, validate and pass their checks; the leak
+# and naming lints (and their mutation tests) over the schema the contract
+# emits; the convention linter and the docs-truth bijection (docs/api-standards.yaml <->
+# the contract's schema); the property names and variant unions on it; the
+# delta classifier's own tests. Never mutates committed files.
 schema-check:: $(SPEC)
-	cd provider && go test -count=1 -run 'TestSchemaMatchesGolden|TestMetadataMatchesGolden|TestTokenSetMatchesGolden|TestContractLint|TestStandardsInventoryMatchesGolden' ./pkg/gen/
+	cd provider && go test -count=1 -run 'TestContract|TestLeakLintCatchesMutations|TestStandardsInventoryMatchesGolden|TestPropertyNamesOnThePinnedSpec|TestCheckPropertyNames|TestVariantUnionsOnThePinnedSpec' ./pkg/contract/
 
-# HARD breaking-change delta gate (CI supplies the base golden via `git show`).
-# Detects the token-invariant breaking classes (design §4.1 ★) between the
-# base-branch golden ($(OLD_SCHEMA)) and the committed golden, and FAILS unless
-# CHANGELOG.md's `## [Unreleased]` / `### Breaking` section acknowledges them
-# (§4.3). Skips cleanly when CONTRACT_BASE_SCHEMA is unset (local dev) or the base
-# lacks the file (first introduction). Runs over ./pkg/gen/ only — no cmd embeds.
-schema-delta::
-	cd provider && CONTRACT_BASE_SCHEMA=$(OLD_SCHEMA) go test -count=1 -run TestNoUnacknowledgedBreakingDelta ./pkg/gen/
+# HARD contract delta gate (docs/design/contract-first.md §7.2): the
+# contract at CONTRACT_BASE_REF (CI: the PR's base, the push's before, or in
+# the release job the previous release tag) against the working tree, every
+# change classified additive / compatible / breaking (the release step they
+# need, §7.3), AND the schema the base's own emitter emits against the schema
+# this tree emits (contract.SchemaDelta, tools/contract/base.sh): a change to
+# the emitter, or to a borrowed description's source, moves the schema with
+# no contract edit. The Conventional Commits of CONTRACT_BASE_REF..HEAD must
+# declare at least that step (package release; semantic-release releases by
+# them): a breaking change needs a breaking marker (`type!:` or a
+# `BREAKING CHANGE:` footer), an additive one a feat, a compatible one a fix.
+# With CONTRACT_PR_TITLE set (CI, on a pull request) the title must too: a
+# squash-merge releases by its title alone. A rename without an alias always
+# fails. Skips without CONTRACT_BASE_REF (local dev) or when the base has no
+# contract (first introduction). Model-free.
+CONTRACT_BASE_REF ?=
+CONTRACT_BASE_DIR := build/contract-base
+contract-delta:: $(SPEC)
+	@if [ -z "$(CONTRACT_BASE_REF)" ]; then \
+	  echo "contract-delta: CONTRACT_BASE_REF unset (CI sets the PR's base): nothing to compare"; exit 0; fi; \
+	./tools/contract/base.sh "$(CONTRACT_BASE_REF)" $(CONTRACT_BASE_DIR) || exit 1; \
+	git log --format='%B%x00' "$(CONTRACT_BASE_REF)..HEAD" > $(CONTRACT_BASE_DIR)/commits || exit 1; \
+	schema=$$([ -f $(CONTRACT_BASE_DIR)/schema.json ] && echo $(abspath $(CONTRACT_BASE_DIR))/schema.json); \
+	cd provider && CONTRACT_BASE=$(abspath $(CONTRACT_BASE_DIR)) CONTRACT_BASE_SCHEMA=$$schema \
+	  CONTRACT_SPEC=$(abspath $(SPEC)) CONTRACT_COMMITS=$(abspath $(CONTRACT_BASE_DIR))/commits \
+	  CONTRACT_RANGE="$(CONTRACT_BASE_REF)..HEAD" \
+	  go test -count=1 -v -run 'TestContractDelta$$' ./pkg/release/
+
+# The former name of contract-delta (one release). OLD_SCHEMA is ignored:
+# the contract, not a schema, is compared.
+schema-delta:: contract-delta
 
 # ADVISORY semantic classification (never fails the build). Categorizes the
 # committed golden against a base schema via pulumi's schema-tools, emitting the
@@ -112,28 +170,94 @@ schema-delta::
 schema-compare::
 	schema-tools compare -p unifi --old-path $(OLD_SCHEMA) --new-path $(SCHEMA_FILE) --summary
 
-# HARD convention-linter gate (subset of schema-check). Loads the COMMITTED
-# schema.json golden and asserts the naming/shape/secret/immutable invariants
-# (design §3.4). Kept as a named target for local use; reads only ./pkg/gen/.
-lint-schema::
-	cd provider && go test -count=1 -run 'TestContractLint' ./pkg/gen/
+# HARD convention-linter gate (subset of schema-check): the schema the
+# contract emits against the naming/shape/secret/immutable invariants
+# (design §3.4). Kept as a named target for local use.
+lint-schema:: $(SPEC)
+	cd provider && go test -count=1 -run 'TestContractLint' ./pkg/contract/
 
-# Build the provider plugin binary. Depends on generate_schema so the //go:embed
-# inputs (schema.json/metadata.json/openapi_generated.yml) exist at compile time.
+# Build the provider plugin binary. Depends on generate_schema so the two
+# //go:embed inputs (schema.json, surface.json) exist at compile time.
 build:: generate_schema
 	cd provider && go build $(LDFLAGS) -o $(BIN)/$(PROVIDER) ./cmd/pulumi-resource-$(PACK)
+
+# --- Release (docs/RELEASING.md; .github/workflows/ci.yml, job release) ---
+# Nothing here publishes: semantic-release (on a merge to main) runs
+# .github/release-build.sh, which runs these with the version it computed.
+RELEASE_DIR  := build/release
+# The plugin targets: every pair has a release asset named the way Pulumi's
+# github:// plugin source looks it up (pulumi-resource-<name>-v<version>-
+# <os>-<arch>.tar.gz, the plugin binary at the archive's root).
+RELEASE_TARGETS := linux-amd64 linux-arm64 darwin-amd64 darwin-arm64 windows-amd64 windows-arm64
+# Reproducible archives: fixed order, owner and mtime (the commit's time).
+SOURCE_DATE_EPOCH ?= $(shell git log -1 --format=%ct 2>/dev/null || echo 0)
+REL_LDFLAGS  := -ldflags "-s -w -X $(VERSION_PATH)=$(VERSION)"
+
+# Build the plugin for every target and archive each as its release asset,
+# plus a SHA-256 checksums file: build/release/plugin/.
+dist:: generate_schema
+	@case "$(VERSION)" in *-dev) echo "dist: VERSION is $(VERSION) (untagged); a dry run passes VERSION=X.Y.Z" >&2; exit 2;; esac
+	rm -rf $(RELEASE_DIR)/plugin $(RELEASE_DIR)/stage
+	mkdir -p $(RELEASE_DIR)/plugin
+	set -e; for t in $(RELEASE_TARGETS); do \
+	  os=$${t%-*}; arch=$${t#*-}; ext=; [ "$$os" = windows ] && ext=.exe; \
+	  dir=$(abspath $(RELEASE_DIR))/stage/$$t; mkdir -p $$dir; \
+	  (cd provider && CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch go build -trimpath $(REL_LDFLAGS) \
+	    -o $$dir/$(PROVIDER)$$ext ./cmd/pulumi-resource-$(PACK)); \
+	  cp README.md CHANGELOG.md $$dir/; \
+	  tar --sort=name --mtime=@$(SOURCE_DATE_EPOCH) --owner=0 --group=0 --numeric-owner \
+	    -C $$dir -cf - . | gzip -9n > $(RELEASE_DIR)/plugin/$(PROVIDER)-v$(VERSION)-$$t.tar.gz; \
+	done
+	cd $(RELEASE_DIR)/plugin && sha256sum $(PROVIDER)-v$(VERSION)-*.tar.gz > $(PROVIDER)-v$(VERSION)-checksums.txt
+	rm -rf $(RELEASE_DIR)/stage
+	@cat $(RELEASE_DIR)/plugin/$(PROVIDER)-v$(VERSION)-checksums.txt
+
+# Build the Python SDK's sdist and wheel for VERSION: build/release/python/.
+# The package README (the contract's language.python.readme, which gen-sdk
+# writes into the package) is its pyproject readme, PyPI's description.
+sdk-dist:: python_sdk
+	@case "$(VERSION)" in *-dev) echo "sdk-dist: VERSION is $(VERSION) (untagged); a dry run passes VERSION=X.Y.Z" >&2; exit 2;; esac
+	python3 -m venv $(WORKING_DIR)/.relvenv
+	$(WORKING_DIR)/.relvenv/bin/pip install -q --upgrade pip build
+	rm -rf $(RELEASE_DIR)/python
+	cp sdk/python/pulumi_unifi/README.md sdk/python/README.md
+	$(WORKING_DIR)/.relvenv/bin/python -m build --sdist --wheel --outdir $(RELEASE_DIR)/python sdk/python
+	@ls -l $(RELEASE_DIR)/python
+
+# Prove the assets install the way a user's `pulumi up` would (Docker): a
+# clean container with only the Pulumi CLI (PULUMI=<path>, its directory
+# mounted), on an internal network with no route out, installs the plugin
+# through the SDK's pluginDownloadURL (github://api.github.com/...) from a
+# stand-in GitHub API serving build/release/plugin/ (test/release/).
+release-verify::
+	./test/release/verify.sh "$(VERSION)" "$(PULUMI)" "$(abspath $(RELEASE_DIR))"
+
+# The whole release, dry: every plugin target, the SDK sdist + wheel and the
+# install proof, for VERSION (an untagged tree uses 0.0.0: nothing is tagged
+# or sent anywhere).
+release-dryrun::
+	$(MAKE) dist sdk-dist release-verify VERSION=$(if $(filter %-dev,$(VERSION)),0.0.0,$(VERSION))
 
 # Install the plugin into the local Pulumi plugin cache for end-to-end testing.
 install:: build
 	pulumi plugin install resource $(PACK) $(VERSION) --file $(BIN)/$(PROVIDER)
 
 # Unit gate: no Docker. Fetches the pinned spec first (codegen determinism tests
-# read it), then runs the Go tests.
+# read it), then runs the Go tests, the live harness's headless bootstrap
+# client (test/live/uosboot, its own module) against a fake edge, the shared
+# live harness (test/live/harness) and the regression suite's coverage
+# manifest gate (test/regression: every schema token has an entry, every
+# entry names a token), and vets the release dry run's GitHub stand-in.
 test:: $(SPEC)
 	cd provider && go test -v -count=1 ./...
+	cd test/live/uosboot && go test -count=1 ./...
+	cd test/live/harness && go test -count=1 ./...
+	cd test/regression && go test -count=1 ./...
+	cd test/release/fakegh && go vet ./...
 
 # Tier-1 read + write path integration tests against the Prism TLS mock (needs
-# Docker). Regenerates certs, brings the mock up, runs the integration-tagged
+# Docker). Writes the mock's doc (the pinned spec with the controller's server
+# path, build/mock/openapi.yml), regenerates certs, brings the mock up, runs the integration-tagged
 # read- and write-dispatch tests, tears down regardless of outcome. The tests
 # trust the mock's self-signed cert via allowInsecure=true (Caddy still serves
 # real TLS); the CA-pinned secure path is a Tier-2 (test/e2e/) concern.
@@ -141,20 +265,23 @@ test:: $(SPEC)
 # Bring-up + run + teardown are one shell block with `trap … EXIT`, so the stack
 # is torn down even when `up --wait` itself fails (F-M5.4) — previously the down
 # was welded to the test command's exit and a bring-up failure left it up.
+# `down -v` also drops the anonymous volumes the caddy image declares.
+MOCK_SPEC    := build/mock/openapi.yml
 test-mock:: build
+	$(BIN)/$(CODEGEN) -spec=$(SPEC) -out=$(dir $(MOCK_SPEC)) mock-spec
 	./test/mock/gen-certs.sh
 	set -e; \
-	trap 'docker compose -f $(MOCK_COMPOSE) down' EXIT; \
+	trap 'docker compose -f $(MOCK_COMPOSE) down -v' EXIT; \
 	docker compose -f $(MOCK_COMPOSE) up -d --wait; \
 	echo "waiting for the mock to serve through TLS (Prism boot lags container state)..."; \
 	ready=; \
 	for i in $$(seq 1 60); do \
-		code=$$(curl -sk -o /dev/null -w '%{http_code}' --max-time 2 https://127.0.0.1:8443/proxy/network/integration/v1/sites/default/wifi/broadcasts || echo 000); \
+		code=$$(curl -sk -o /dev/null -w '%{http_code}' --max-time 2 https://127.0.0.1:8443/proxy/network/integration/v1/sites/default/wifi/broadcasts || true); \
 		case "$$code" in 000|502|503|504) sleep 0.5 ;; *) echo "mock ready (HTTP $$code, attempt $$i)"; ready=1; break ;; esac; \
 	done; \
 	[ -n "$$ready" ] || { echo "ERROR: mock not ready on https://127.0.0.1:8443 (last HTTP $$code)"; exit 1; }; \
 	UNIFI_MOCK_ADDR=127.0.0.1:8443 \
-		go -C provider test -tags integration -count=1 -run 'TestReadPathAgainstMock|TestWritePathAgainstMock' ./pkg/provider/
+		go -C provider test -tags integration -count=1 -run 'TestReadPathAgainstMock|TestWritePathAgainstMock|TestACLRuleWritesAgainstMock|TestOrderingAgainstMock' ./pkg/provider/ ./pkg/dispatch/
 
 # Python SDK smoke test: regenerate the SDK, install it (+ pulumi + pytest) into
 # a throwaway venv, and assert pulumi_unifi imports with its stable class set
@@ -165,25 +292,111 @@ test-sdk:: python_sdk
 	$(WORKING_DIR)/.sdkvenv/bin/pip install -q --upgrade pip
 	$(WORKING_DIR)/.sdkvenv/bin/pip install -q pytest pulumi ./sdk/python
 	$(WORKING_DIR)/.sdkvenv/bin/python -m pytest test/sdk/test_smoke.py -q
-
-# Tier-2 ONE-TIME seed bake. Boots a blank heavy UniFi OS Server stack (the only
-# image that authenticates the Integration API), pauses for the maintainer to
-# complete the first-run wizard + mint an X-API-Key by hand, then graceful-stops
-# and snapshots the whole uos_data volume (Mongo + Postgres-with-the-key-secret +
-# configs) to test/e2e/unifi-seed.tgz (git-lfs) and the key/version to
-# test/e2e/seed.env. Run ONCE (and again on a controller version bump). See
-# test/e2e/README.md and test/e2e/mint/README.md.
-e2e-bootstrap::
-	./test/e2e/bootstrap.sh
+	$(WORKING_DIR)/.sdkvenv/bin/python -m pytest test/sdk/test_docs_examples.py -q
 
 # Tier-2 REPEATABLE live e2e (OFFLINE / local — needs systemd+caps, NOT stock CI).
-# The whole pipeline lives in ONE executable entrypoint, test/e2e/run.sh (restore
-# seed → boot heavy UniFi OS → wait for authenticated JSON → run the e2e tests →
-# always tear down). This target just ensures the provider is built, then runs it;
+# The whole pipeline lives in ONE executable entrypoint, test/e2e/run.sh (boot a
+# fresh UniFi OS Server from the pinned installer's image → headless first-run
+# setup + key mint → wait for authenticated JSON → run the e2e tests → always
+# tear down). This target just ensures the provider is built, then runs it;
 # `test/e2e/run.sh` can also be invoked directly (it self-builds if needed). Needs
-# Docker + git-lfs (the seed is an LFS object); see test/e2e/README.md.
+# Docker and the pinned installer (UOS_INSTALLER=<path>, else downloaded once);
+# see test/e2e/README.md.
 test-e2e:: build
 	./test/e2e/run.sh
+
+# The engine-served kinds (the model kinds and the ACL rule order) through the
+# authenticated edge on a freshly, headlessly set up controller
+# (docs/design/private-binding.md §S2.10): the one plugin + SDK, the
+# test/e2e-private driver, the key minted at boot (in the environment only).
+# Needs the pinned installer (UOS_INSTALLER=<path>) and PULUMI=<the pinned CLI>.
+test-e2e-edge:: build
+	E2E_DRIVERS=edge ./test/e2e/run.sh
+
+# One boot of a fresh, headlessly set up controller for every live driver: the
+# gRPC tests, the CLI driver (incl. the migration proof from a pre-change
+# stack), then the edge driver. All three use the one plugin and SDK.
+# The migration proof builds the provider of E2E_MIGRATE_FROM (default: the
+# last commit before the one public surface) and requires the step to run.
+# That ref's SDK is generated by E2E_OLD_PULUMI (a CLI of its time, which
+# accepts its digit-only property names; default PULUMI).
+E2E_MIGRATE_FROM ?= 9993876
+test-live:: build
+	E2E_DRIVERS="grpc cli edge" E2E_MIGRATE_FROM=$(E2E_MIGRATE_FROM) E2E_REQUIRE_MIGRATION=1 E2E_OLD_PULUMI=$(E2E_OLD_PULUMI) ./test/e2e/run.sh
+
+# The live regression suite (test/regression/README.md): one boot of a fresh,
+# headlessly set up controller, then every suite registered for an entry of
+# test/regression/coverage.yaml, then a coverage summary per token (passed /
+# failed / blocked with the measured reason / pending), also written to
+# build/regression/coverage.json. Needs UOS_INSTALLER=<path> and PULUMI=<the
+# pinned CLI>. REGRESSION_SUITES=a,b runs only those suites;
+# REGRESSION_STRICT=1 fails while any entry is pending.
+test-regression:: build
+	E2E_DRIVERS=regression ./test/e2e/run.sh
+
+# --- Private API: the model extractor (docs/design/private-binding.md) -------
+# None of these run in stock CI (an 875 MB download). They never write
+# Ubiquiti files into the repo: the installer lives in $(UOS_CACHE), the model
+# in the gitignored build/uos/.
+
+# Get the pinned installer into the cache (verifies size + pinned SHA-256).
+# UOS_INSTALLER=<path> reuses a local copy instead of downloading.
+uos-fetch::
+	./uos/fetch.sh
+
+$(UOS_INSTALLER_FILE):
+	./uos/fetch.sh
+
+# Extract the canonical Kind model from the installer (streamed in memory,
+# nothing executed). Rebuilt only when the pins or the extractor change.
+# (A UOS_MODEL=<path> given on the command line is used as it is; the
+# generator still verifies its digest.)
+ifeq ($(origin UOS_MODEL),file)
+$(UOS_MODEL): uos/pin.env openapi/pin.env $(UOS_SRC) | $(UOS_INSTALLER_FILE)
+	$(MAKE) gen
+	$(BIN)/$(CODEGEN) uos-extract -installer $(UOS_INSTALLER_FILE) -pin uos/pin.env -spec-pin openapi/pin.env -out $@
+endif
+
+uos-model:: $(UOS_MODEL)
+
+# HARD model gate (needs the model): the one build's surface (the
+# schema.json and surface.json digests, the leak lint over the unified
+# schema, aliases, a getter for every resource), the model digest, canonical
+# form, the pin ties (Network version == SPEC_VERSION; the installer's
+# integration.json SHA-256 == SPEC_SHA256), kinds.yaml resolving against the
+# model, the slice kinds' facts, and determinism (extract twice -> identical bytes; only when the
+# installer is present, since a cached model has nothing to re-extract from);
+# conformance of every binding against the pinned spec and model, and that a
+# binding that does not resolve stops the build.
+# A skipped model test is a failure here (UNIFI_REQUIRE_UOS_MODEL=1). After a reviewed change:
+# UPDATE_GOLDEN=1 make model-check. (`make test` runs the same model-backed
+# tests when build/uos/model.json is present, and skips them otherwise.)
+model-check:: $(UOS_MODEL)
+	cd provider && UNIFI_REQUIRE_UOS_MODEL=1 UNIFI_UOS_MODEL=$(abspath $(UOS_MODEL)) \
+		UNIFI_UOS_INSTALLER=$(wildcard $(UOS_INSTALLER_FILE)) go test -count=1 -v -run 'TestPrivate|TestUnified|TestPublicSurfaceNoLeak|TestAliasesNeverShadow|TestGenerateRequiresModel|TestConformsToThePinnedInputs|TestGenerateStopsOnConformance|TestOneBuildOutput|TestEveryResourceHasGetter' ./pkg/uosmodel/ ./pkg/uosmodel/gen/ ./pkg/unified/
+	cd provider && UNIFI_REQUIRE_UOS_MODEL=1 UNIFI_UOS_MODEL=$(abspath $(UOS_MODEL)) go test -count=1 -v -run 'TestContract' ./pkg/contract/
+
+# The former name of model-check (one release).
+private-check:: model-check
+
+# Free the installer cache once the model exists (uos/prune.sh says what it
+# removes and keeps). The next download is a reload of the controller image or
+# a pin bump.
+uos-prune::
+	./uos/prune.sh $(UOS_MODEL)
+
+# Differential oracle: the Go extractor vs the research prototype
+# (tools/uos-extract) and vs the official spec shipped in the same image (the
+# prototype's bar: 73/73 routes, 157/161 request fields, 154/157 required).
+# Pass the prototype's outputs to compare against them too:
+#   UOS_ORACLE_ROUTES=<routes.tsv> UOS_ORACLE_CRUD=<crud.json> make uos-parity
+uos-parity:: $(UOS_INSTALLER_FILE)
+	cd provider && UOS_INSTALLER=$(UOS_INSTALLER_FILE) go test -tags uosoracle -count=1 -v -run 'TestParity' ./pkg/uos/
+
+# The former name of test-e2e-edge (one release): the keyless pre-wizard mode
+# is gone (docs/design/public-surface.md §4); every live tier boots a fresh,
+# headlessly set up controller and goes through the authenticated edge.
+test-e2e-private:: test-e2e-edge
 
 # --- Documentation (MkDocs Material + mike) ---------------------------------
 # The docs are fully isolated from the Go build and the SDK venv: an auto-

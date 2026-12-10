@@ -1,0 +1,192 @@
+# The public API of the client module (docs/design/contract-first.md §4.1): public meaning only (C2).
+# A field with no description borrows the pinned spec's (bindings/client.yaml docs:).
+module: client
+resources:
+  MemberGroup:
+    description: |-
+      A named group of clients (by MAC address) that firewall and traffic rules can target.
+
+      Import it by its id or by its natural key (`name`). A managed property removed from the program is reset to its default on the next update.
+    aliases: ['unifi:network:NetworkMembersGroup']
+    siteScoped: true
+    naturalKey: [name]
+    getter: getMemberGroup
+    fields:
+      members:
+        type: list
+        items: {type: string}
+        description: The group's members.
+        required: true
+        outputRequired: false
+      name:
+        type: string
+        description: The group's name (its natural key).
+        required: true
+        outputRequired: false
+      type: {type: MemberGroupType, description: What the members are., required: true, outputRequired: false}
+functions:
+  getMemberGroup:
+    description: Reads one client member group.
+    siteScoped: true
+    typedInputs: true
+    inputs: {id: {type: string, description: The id or name of the member group to read., required: true}}
+    returns: MemberGroupResult
+  getTeleportClient:
+    description: Reads one teleport client.
+    siteScoped: true
+    inputs: {id: {type: string, description: The id of the teleport client to read., required: true}}
+    returns: TeleportClient
+  getVoucher:
+    description: Reads one client voucher.
+    siteScoped: true
+    inputs: {id: {type: string, description: The id of the voucher to read., required: true}}
+    returns: Voucher
+  getVpnClient:
+    description: Reads one VPN client.
+    siteScoped: true
+    inputs: {id: {type: string, description: The id of the VPN client to read., required: true}}
+    returns: VpnClient
+  getWiredClient:
+    description: Reads one wired client.
+    siteScoped: true
+    inputs: {id: {type: string, description: The id of the wired client to read., required: true}}
+    returns: WiredClient
+  getWirelessClient:
+    description: Reads one wireless client.
+    siteScoped: true
+    inputs: {id: {type: string, description: The id of the wireless client to read., required: true}}
+    returns: WirelessClient
+  listClients: {description: Lists the clients., siteScoped: true, returns: ClientPage}
+  listVouchers: {description: Lists the client vouchers., siteScoped: true, returns: VoucherPage}
+types:
+  ClientPage:
+    fields:
+      items:
+        type: list
+        items:
+          oneOf: [TeleportClientSummary, VpnClientSummary, WiredClientSummary, WirelessClientSummary]
+          discriminator: type
+        required: true
+  DefaultClientAccess: {fields: {type: {type: string, required: true, const: DEFAULT, default: DEFAULT}}}
+  DefaultClientAccessSummary: {fields: {type: {type: string, required: true, const: DEFAULT, default: DEFAULT}}}
+  GuestAccess:
+    fields:
+      authorization: {type: GuestAuthorization}
+      authorized: {type: boolean, required: true}
+      type: {type: string, required: true, const: GUEST, default: GUEST}
+  GuestAccessSummary:
+    fields:
+      authorized: {type: boolean, required: true}
+      type: {type: string, required: true, const: GUEST, default: GUEST}
+  GuestAuthorization:
+    fields:
+      authorizationMethod: {type: GuestAuthorizationMethod, required: true}
+      authorizedAt: {type: string, required: true}
+      dataUsageLimitMegabytes: {type: integer}
+      expiresAt: {type: string, required: true}
+      rxRateLimitKbps: {type: integer}
+      txRateLimitKbps: {type: integer}
+      usage: {type: GuestAuthorizationUsage}
+  GuestAuthorizationMethod:
+    enum: string
+    values: [{name: Voucher, value: VOUCHER}, {name: Api, value: API}, {name: Other, value: OTHER}]
+  GuestAuthorizationUsage:
+    fields:
+      bytes: {type: integer, required: true}
+      durationSeconds: {type: integer, required: true}
+      rxBytes: {type: integer, required: true}
+      txBytes: {type: integer, required: true}
+  MemberGroupResult:
+    fields:
+      id: {type: string, description: The id of the member group., required: true}
+      members: {type: list, items: {type: string}, description: The group's members.}
+      name: {type: string, description: The group's name (its natural key).}
+      type: {type: MemberGroupType, description: What the members are.}
+  MemberGroupType: {enum: string, values: [{value: CLIENTS}, {value: USERS}]}
+  TeleportClient:
+    fields:
+      access: {type: DefaultClientAccess, required: true}
+      connectedAt: {type: string}
+      id: {type: string, required: true}
+      ipAddress: {type: string}
+      name: {type: string, required: true}
+  TeleportClientSummary:
+    fields:
+      access: {type: DefaultClientAccessSummary, required: true}
+      connectedAt: {type: string}
+      id: {type: string, required: true}
+      ipAddress: {type: string}
+      name: {type: string, required: true}
+      type: {type: string, required: true, const: TELEPORT, default: TELEPORT}
+  Voucher:
+    fields:
+      activatedAt: {type: string}
+      authorizedGuestCount: {type: integer, required: true}
+      authorizedGuestLimit: {type: integer}
+      code: {type: string, required: true, secret: true}
+      createdAt: {type: string, required: true}
+      dataUsageLimitMegabytes: {type: integer}
+      expired: {type: boolean, required: true}
+      expiresAt: {type: string}
+      id: {type: string, required: true}
+      name: {type: string, required: true}
+      rxRateLimitKbps: {type: integer}
+      timeLimitMinutes: {type: integer, required: true}
+      txRateLimitKbps: {type: integer}
+  VoucherPage: {fields: {items: {type: list, items: {type: Voucher}, required: true}}}
+  VpnClient:
+    fields:
+      access: {type: DefaultClientAccess, required: true}
+      connectedAt: {type: string}
+      id: {type: string, required: true}
+      ipAddress: {type: string}
+      name: {type: string, required: true}
+      type: {type: string, required: true}
+  VpnClientSummary:
+    fields:
+      access: {type: DefaultClientAccessSummary, required: true}
+      connectedAt: {type: string}
+      id: {type: string, required: true}
+      ipAddress: {type: string}
+      name: {type: string, required: true}
+      type: {type: string, required: true, const: VPN, default: VPN}
+  WiredClient:
+    fields:
+      access: {oneOf: [DefaultClientAccess, GuestAccess], discriminator: type, required: true}
+      connectedAt: {type: string}
+      id: {type: string, required: true}
+      ipAddress: {type: string}
+      macAddress: {type: string}
+      name: {type: string, required: true}
+      type: {type: string, required: true}
+      uplinkDeviceId: {type: string}
+  WiredClientSummary:
+    fields:
+      access: {oneOf: [DefaultClientAccessSummary, GuestAccessSummary], discriminator: type, required: true}
+      connectedAt: {type: string}
+      id: {type: string, required: true}
+      ipAddress: {type: string}
+      macAddress: {type: string, required: true}
+      name: {type: string, required: true}
+      type: {type: string, required: true, const: WIRED, default: WIRED}
+      uplinkDeviceId: {type: string, required: true}
+  WirelessClient:
+    fields:
+      access: {oneOf: [DefaultClientAccess, GuestAccess], discriminator: type, required: true}
+      connectedAt: {type: string}
+      id: {type: string, required: true}
+      ipAddress: {type: string}
+      macAddress: {type: string}
+      name: {type: string, required: true}
+      type: {type: string, required: true}
+      uplinkDeviceId: {type: string}
+  WirelessClientSummary:
+    fields:
+      access: {oneOf: [DefaultClientAccessSummary, GuestAccessSummary], discriminator: type, required: true}
+      connectedAt: {type: string}
+      id: {type: string, required: true}
+      ipAddress: {type: string}
+      macAddress: {type: string, required: true}
+      name: {type: string, required: true}
+      type: {type: string, required: true, const: WIRELESS, default: WIRELESS}
+      uplinkDeviceId: {type: string, required: true}

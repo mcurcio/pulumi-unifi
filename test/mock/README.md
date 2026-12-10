@@ -2,17 +2,18 @@
 
 Fast, offline, deterministic verification of the read **and write** paths with **no
 real controller**. A [Prism](https://stoplight.io/open-source/prism) mock serves the
-**generated** OpenAPI doc; the provider reads a data source and dispatches
-create/update/delete against it through the real framework code.
+pinned spec; the provider reads its functions and dispatches create/update/delete
+against it through the plugin's own stack (dispatch → engine → the official binding).
 
 ## What runs
 
 ```
-provider (https) ──▶ Caddy :8443 (TLS terminate) ──▶ Prism :4010 (mock) ──▶ openapi_generated.yml
+provider (https) ──▶ Caddy :8443 (TLS terminate) ──▶ Prism :4010 (mock) ──▶ build/mock/openapi.yml
 ```
 
-- **Prism** mocks `provider/cmd/pulumi-resource-unifi/openapi_generated.yml` — the
-  doc the provider actually speaks (sanitized component keys, absolute server path).
+- **Prism** mocks `build/mock/openapi.yml`, which `make test-mock` writes
+  (`pulumi-gen-unifi mock-spec`): the pinned spec, sanitized so it loads (component
+  keys), with its server at the controller's absolute base path.
   It serves the spec's path keys verbatim under `/v1/...` (so Caddy strips the
   `/proxy/network/integration` prefix) and runs single-process (`--no-multiprocess`;
   the image's default multiprocess mode crashes on boot). Serving the raw vendored
@@ -29,35 +30,35 @@ provider (https) ──▶ Caddy :8443 (TLS terminate) ──▶ Prism :4010 (mo
 make test-mock
 ```
 
-That target (see the repo `Makefile`) regenerates certs, brings the stack up, runs
+That target (see the repo `Makefile`) writes the mock's doc, regenerates certs, brings the stack up, runs
 the integration read- and write-dispatch tests with the env gates set, then tears down.
 
 Manual equivalent:
 
 ```sh
+bin/pulumi-gen-unifi -spec=openapi/unifi-network-10.4.57.json -out=build/mock mock-spec
 ./test/mock/gen-certs.sh
 docker compose -f test/mock/docker-compose.yml up -d --wait
 UNIFI_MOCK_ADDR=127.0.0.1:8443 \
   go -C provider test -tags integration \
-    -run 'TestReadPathAgainstMock|TestWritePathAgainstMock' ./pkg/provider/
+    -run 'TestReadPathAgainstMock|TestWritePathAgainstMock|TestACLRuleWritesAgainstMock|TestOrderingAgainstMock' ./pkg/provider/ ./pkg/dispatch/
 docker compose -f test/mock/docker-compose.yml down
 ```
 
 ## Coverage split
 
 End-to-end through the provider, this tier proves **URL composition + live TLS +
-JSON decode** for both a no-`siteId` data source (`getCountry`) and a `sites/v1` one
+JSON decode** for both a no-`siteId` data source (`listCountries`) and a site-scoped one
 (`getWifiBroadcastPage`, so a configured `{siteId}` is substituted over the wire — a
 uuid, because the spec types `siteId` as `format:uuid` and Prism enforces it, so the
 controller's `default` alias would 422 here), plus **write dispatch** —
-`TestWritePathAgainstMock` runs create → update → delete for `FirewallZone`, proving
-the framework builds spec-valid POST/PUT/DELETE and extracts the create-response `id`.
+`TestWritePathAgainstMock` runs create → update → delete for `firewall:Zone`, proving
+the engine builds spec-valid POST/PUT/DELETE and extracts the create-response `id`.
 
 Wire facts Prism structurally cannot prove are covered by no-Docker tests in the
 default `make test` gate: `TestWirePath` (`httptest` TLS) asserts the bare
-`X-API-Key` and `{siteId}` substitution on the actual wire; the auth header
-name/value also have unit coverage (`TestFixOpenAPIDocInjectsAuth`,
-`TestGetAuthorizationHeaderReturnsBareKey`).
+`X-API-Key` and `{siteId}` substitution on the actual wire; the controller client's
+own tests cover the header (`provider/pkg/controller`).
 
 **Prism's limits (by design):**
 - **Stateless** — it answers from static spec examples, so the write test is a

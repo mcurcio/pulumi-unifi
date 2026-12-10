@@ -103,7 +103,7 @@ func TestEmptyLicenseDropped(t *testing.T) {
 
 // TestTypelessTopLevelNormalized verifies a referenced component with no
 // type-determining keyword becomes a free-form object (preserving description),
-// which keeps pulschema from panicking on an empty type slice.
+// so every schema has a type.
 func TestTypelessTopLevelNormalized(t *testing.T) {
 	doc := map[string]any{
 		"components": map[string]any{
@@ -154,7 +154,7 @@ func TestTypelessInlinePropertyNormalized(t *testing.T) {
 }
 
 // TestNullItemsBecomeFreeForm verifies a null items schema (which would cause a
-// nil dereference in pulschema) becomes a free-form object.
+// a schema with no type) becomes a free-form object.
 func TestNullItemsBecomeFreeForm(t *testing.T) {
 	doc := map[string]any{
 		"components": map[string]any{
@@ -179,7 +179,7 @@ func TestNullItemsBecomeFreeForm(t *testing.T) {
 }
 
 // TestNonStringEnumDropped verifies enum constraints on non-string schemas are
-// removed (pulschema only supports string enums) while the type is kept.
+// removed (only string enums are kept) while the type is kept.
 func TestNonStringEnumDropped(t *testing.T) {
 	doc := map[string]any{
 		"components": map[string]any{
