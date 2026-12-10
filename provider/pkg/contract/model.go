@@ -91,6 +91,14 @@ type Resource struct {
 	Shape string `yaml:"shape,omitempty"`
 	// KeyedBySite: a singleton whose id is its site's.
 	KeyedBySite bool `yaml:"keyedBySite,omitempty"`
+	// Create is empty (a create makes a new object) or "takeOverOnly": a
+	// create takes over the object the controller already holds with the
+	// natural key and never makes one (docs/design/device-take-over.md §2;
+	// compiled to engine.Kind.Create). It needs a naturalKey.
+	Create string `yaml:"create,omitempty"`
+	// Delete is empty (a delete deletes the object) or "release": a delete
+	// drops it from the stack and the controller keeps it (engine.Kind.Delete).
+	Delete string `yaml:"delete,omitempty"`
 	// NaturalKey names the fields an import by name matches.
 	NaturalKey []string `yaml:"naturalKey,omitempty"`
 	// Getter is the name of the function that reads one of these.
@@ -297,6 +305,24 @@ type KindBinding struct {
 	OfficialTokens []string              `yaml:"officialTokens,omitempty"`
 	VersionPolicy  string                `yaml:"versionPolicy,omitempty"`
 	Fields         map[string]*BindField `yaml:"fields,omitempty"`
+	// Write binds the kind's writes to another API, for an official
+	// collection whose verbs are only read (docs/design/device-take-over.md
+	// §2): compiled to engine.Kind.Writer. Nil: the kind writes through api.
+	Write *WriteBinding `yaml:"write,omitempty"`
+}
+
+// WriteBinding is the wire of a kind's writes on the API that takes them: a
+// model kind's binding (api, kind, paths, idField, envelope, verbs, fields,
+// versionPolicy), plus the wire path of each natural-key property there.
+// Its fields are the writable ones only, each checked against the pinned
+// model by conform. A key is an identity the controller sets (a MAC at
+// adoption), which the model's field files do not list, so it is a Key
+// entry, never a field.
+type WriteBinding struct {
+	KindBinding `yaml:",inline"`
+	// Key maps each of the resource's naturalKey properties to its wire path
+	// on this API ({macAddress: mac}).
+	Key map[string]string `yaml:"key"`
 }
 
 // ContractTyped says whether the binding is a collection of the official
