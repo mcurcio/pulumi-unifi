@@ -42,9 +42,8 @@ const (
 	macB        = "00:00:5e:00:53:02"
 )
 
-func gadgetKind(t *testing.T) *engine.Kind {
-	t.Helper()
-	raw := `{"kinds":[{"token":"` + gadgetToken + `","api":"official","collection":"/v1/sites/{siteId}/gadgets",
+// gadgetSurface is the surface.json of the Gadget kind.
+const gadgetSurface = `{"kinds":[{"token":"` + gadgetToken + `","api":"official","collection":"/v1/sites/{siteId}/gadgets",
 	  "listPath":"/v1/sites/{siteId}/gadgets","itemPath":"/v1/sites/{siteId}/gadgets/{gadgetId}","itemGet":true,"listGet":true,
 	  "idField":"id","naturalKey":["macAddress"],"create":"takeOverOnly","delete":"release",
 	  "writer":{"kind":"Gadget","api":"classic","collection":"rest/gadget","listPath":"stat/gadget","itemPath":"rest/gadget/{id}",
@@ -55,7 +54,10 @@ func gadgetKind(t *testing.T) *engine.Kind {
 	    "name":{"property":"name","type":"string","required":true},
 	    "model":{"property":"model","type":"string","outputOnly":true,"readOnly":true},
 	    "state":{"property":"state","type":"string","outputOnly":true,"readOnly":true}}}]}`
-	s, err := engine.ParseSurface([]byte(raw))
+
+func gadgetKind(t *testing.T) *engine.Kind {
+	t.Helper()
+	s, err := engine.ParseSurface([]byte(gadgetSurface))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -374,5 +376,87 @@ func TestTakeOverGoneObject(t *testing.T) {
 	noneBut(t, "the gone update", writes, "GET ")
 	if g.wr.Count(gadgetItems) != 0 {
 		t.Error("the gone update made a writer object")
+	}
+}
+
+// A page boundary that moves between two page reads lists one object twice:
+// it is still one object, so a take-over and an import by key find it.
+// Probe: drop byKey's
+// duplicate-row skip -> the ambiguous-key error, and this test fails.
+func TestTakeOverAnObjectListedTwiceIsOne(t *testing.T) {
+	g := gadgetSetup(t)
+	uuid, _ := g.seed(macA, "lobby", "ONLINE")
+	g.rd.Add(gadgetColl, map[string]any{"id": uuid, "macAddress": macA, "name": "lobby", "model": "G1", "state": "ONLINE"})
+	id, _, err := g.e.Create(context.Background(), g.k, pm(gadgetIn(macA, "desk")))
+	if err != nil || id != uuid {
+		t.Fatalf("take-over of a gadget listed twice: %q %v; want %s", id, err, uuid)
+	}
+	if r, err := g.e.Read(context.Background(), g.k, macA, nil, true); err != nil || r.ID != uuid {
+		t.Errorf("import by key of a gadget listed twice: %v %v; want %s", r, err, uuid)
+	}
+}
+
+// Several writer objects with the key: the write names the count and the
+// key, and sends no PUT (it never guesses which one to write).
+func TestTakeOverWriteRefusesAnAmbiguousWriterKey(t *testing.T) {
+	g := gadgetSetup(t)
+	uuid, _ := g.seed(macA, "lobby", "ONLINE")
+	g.wr.Put(gadgetItems, map[string]any{"mac": macA, "name": "twin"})
+	g.wire()
+	_, err := g.e.Update(context.Background(), g.k, uuid, pm(gadgetIn(macA, "lobby")), pm(gadgetIn(macA, "desk")))
+	want := fmt.Sprintf(`%s %s: 2 objects on the controller have macAddress="%s"; it writes none of them`, gadgetToken, uuid, macA)
+	if err == nil || err.Error() != want {
+		t.Errorf("update with two writer objects: %v; want %q", err, want)
+	}
+	_, writes, _ := g.wire()
+	noneBut(t, "the ambiguous write", writes, "GET ")
+}
+
+// The surface check refuses every lifecycle a take-over-only kind or its
+// writer cannot run (checkLifecycle), each with its own message.
+func TestSurfaceRefusesABrokenLifecycle(t *testing.T) {
+	for _, c := range []struct {
+		name, want string
+		mutate     func(k, w map[string]any)
+	}{
+		{"unknown create", `has create "adopt"`, func(k, _ map[string]any) { k["create"] = "adopt" }},
+		{"unknown delete", `has delete "keep"`, func(k, _ map[string]any) { k["delete"] = "keep" }},
+		{"release of a kind the provider makes", "only a kind the provider never makes is released", func(k, _ map[string]any) {
+			delete(k, "create")
+			delete(k, "writer")
+		}},
+		{"take-over with no natural key", "a take-over-only kind is a listed collection", func(k, _ map[string]any) { delete(k, "naturalKey") }},
+		{"take-over with no list", "a take-over-only kind is a listed collection", func(k, _ map[string]any) { k["listGet"] = false }},
+		{"take-over that replaces", "a take-over-only kind is a listed collection", func(k, _ map[string]any) { k["replace"] = true }},
+		{"take-over with no writer", "a take-over-only kind is a listed collection", func(k, _ map[string]any) { delete(k, "writer") }},
+		{"writer on a kind it makes", "only a take-over-only kind has a writer", func(k, _ map[string]any) {
+			delete(k, "create")
+			delete(k, "delete")
+		}},
+		{"writer with a token", "its writer has a writer, a token or a getter", func(_, w map[string]any) { w["token"] = "unifi:fake:Other" }},
+		{"writer api", `its writer has api "rpc"`, func(_, w map[string]any) { w["api"] = "rpc" }},
+		{"writer with no id field", "its writer is a listed collection with an id field", func(_, w map[string]any) { delete(w, "idField") }},
+		{"writer key length", "its writer's natural key has 2 paths, the kind's 1", func(_, w map[string]any) {
+			w["naturalKey"] = []any{"mac", "serial"}
+		}},
+		{"writer writes an output", "its writer writes model, which is not an input", func(_, w map[string]any) {
+			w["fields"] = map[string]any{"model": map[string]any{"property": "model", "type": "string"}}
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var s map[string]any
+			if err := json.Unmarshal([]byte(gadgetSurface), &s); err != nil {
+				t.Fatal(err)
+			}
+			k := s["kinds"].([]any)[0].(map[string]any)
+			c.mutate(k, k["writer"].(map[string]any))
+			raw, err := json.Marshal(s)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := engine.ParseSurface(raw); err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Errorf("parse: %v; want %q", err, c.want)
+			}
+		})
 	}
 }

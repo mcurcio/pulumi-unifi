@@ -1055,10 +1055,7 @@ func (e *Engine) importItem(ctx context.Context, k *Kind, id string) (map[string
 		want := strings.Join(keyValues(k, key), "\x00")
 		var hits, cands []string
 		resolved := ""
-		for _, o := range all {
-			if !inVariant(k, o) {
-				continue
-			}
+		for _, o := range listed(k, all) {
 			if idOf(k, o) == id {
 				resolved = id
 				break
@@ -1135,19 +1132,7 @@ func (e *Engine) byKey(ctx context.Context, k *Kind, src map[string]any) (hits [
 		return nil, nil, err
 	}
 	want := strings.Join(keyValues(k, src), "\x00")
-	seen := map[string]bool{}
-	for _, o := range all {
-		if !inVariant(k, o) {
-			continue
-		}
-		// One object listed twice (a page boundary that moved between two
-		// page reads) is still one object.
-		if id := idOf(k, o); id != "" {
-			if seen[id] {
-				continue
-			}
-			seen[id] = true
-		}
+	for _, o := range listed(k, all) {
 		got := keyValues(k, o)
 		cands = append(cands, strings.Join(got, ";"))
 		if strings.Join(got, "\x00") == want {
@@ -1155,6 +1140,27 @@ func (e *Engine) byKey(ctx context.Context, k *Kind, src map[string]any) (hits [
 		}
 	}
 	return hits, cands, nil
+}
+
+// listed is a list's objects of the kind's variant, each once: one object
+// listed twice (a page boundary that moved between two page reads) is still
+// one object.
+func listed(k *Kind, all []map[string]any) []map[string]any {
+	var out []map[string]any
+	seen := map[string]bool{}
+	for _, o := range all {
+		if !inVariant(k, o) {
+			continue
+		}
+		if id := idOf(k, o); id != "" {
+			if seen[id] {
+				continue
+			}
+			seen[id] = true
+		}
+		out = append(out, o)
+	}
+	return out
 }
 
 func keyValues(k *Kind, obj map[string]any) []string {

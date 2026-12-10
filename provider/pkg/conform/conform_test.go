@@ -220,6 +220,11 @@ func TestConformCatches(t *testing.T) {
 			kb := p.Bindings["dns"].Resources["ARecord"]
 			kb.DeleteQuery = map[string]string{"force": "false", "cascade": "true"}
 		}},
+		{"written elsewhere, listed in no page", "GET /new answers no page of rows to find the object in", func(p *contract.Package) {
+			kb := p.Bindings["dns"].Resources["ARecord"]
+			kb.Collection, kb.Verbs = "/new", []string{contract.VerbRead}
+			kb.Write = &contract.WriteBinding{KindBinding: *p.Bindings["dns"].Resources["Thing"], Key: map[string]string{"domain": "name"}}
+		}},
 		{"delete query value", "the delete query force=maybe is not a value the wire's parameter admits", func(p *contract.Package) {
 			kb := p.Bindings["dns"].Resources["ARecord"]
 			kb.DeleteQuery = map[string]string{"force": "maybe"}

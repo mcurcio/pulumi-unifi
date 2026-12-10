@@ -142,12 +142,10 @@ func writes(k *Kind, live, declared map[string]any) bool {
 }
 
 // writable maps the wire name of each of k's fields its Writer writes to the
-// Writer's wire name for it (both by the field's property name).
+// Writer's wire name for it (both by the field's property name). k takes
+// over only, so it has a Writer (checkLifecycle).
 func writable(k *Kind) map[string]string {
 	out := map[string]string{}
-	if k.Writer == nil {
-		return out
-	}
 	props := byProperty(k.Fields)
 	for _, ww := range sortedKeys(k.Writer.Fields) {
 		if f := props[k.Writer.Fields[ww].Property]; f != nil {

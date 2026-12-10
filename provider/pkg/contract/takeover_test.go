@@ -140,6 +140,17 @@ func TestCompileTakeOverOnlyRefusals(t *testing.T) {
 			kb.Verbs = []string{VerbCreate, VerbRead, VerbUpdate, VerbDelete}
 		}},
 		{"unknown create", `create "adopt"`, func(r *Resource, _ *KindBinding) { r.Create = "adopt" }},
+		{"unknown delete", `delete "keep"`, func(r *Resource, _ *KindBinding) { r.Delete = "keep" }},
+		{"write without takeOverOnly", "a write: needs create: takeOverOnly", func(r *Resource, _ *KindBinding) {
+			r.Create, r.Delete = "", ""
+		}},
+		{"takeOverOnly without write", "create: takeOverOnly on a kind with no write:", func(_ *Resource, kb *KindBinding) {
+			kb.Write = nil
+			kb.Verbs = []string{VerbCreate, VerbRead, VerbUpdate, VerbDelete}
+		}},
+		{"key names no natural key", "write: key names serial, which is not a naturalKey property", func(_ *Resource, kb *KindBinding) {
+			kb.Write.Key["serial"] = "serial"
+		}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			p := gadgetPackage(t)
