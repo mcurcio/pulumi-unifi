@@ -793,7 +793,9 @@ plugin.</p>
 <h2 id="from-source">From source<a class="headerlink" href="#from-source" title="Permanent link">&para;</a></h2>
 <h3 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h3>
 <ul>
-<li><a href="https://www.pulumi.com/docs/install/">Pulumi CLI</a></li>
+<li><a href="https://www.pulumi.com/docs/install/">Pulumi CLI</a> at the version the repository
+  pins (<code>PULUMI_VERSION</code> in the <code>Makefile</code>, equal to <code>provider/go.mod</code>'s
+  <code>pulumi/pkg</code>); SDK generation refuses any other</li>
 <li>Go (matching the version in the repository's CI, currently <code>1.26</code>) to build
   the plugin</li>
 <li>Python 3.9+ for the Python SDK</li>

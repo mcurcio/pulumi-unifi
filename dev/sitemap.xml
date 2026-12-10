@@ -2,34 +2,34 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
     <url>
          <loc>https://mcurcio.github.io/pulumi-unifi/dev/</loc>
-         <lastmod>2026-12-01</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://mcurcio.github.io/pulumi-unifi/dev/authentication/</loc>
-         <lastmod>2026-12-01</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://mcurcio.github.io/pulumi-unifi/dev/compatibility/</loc>
-         <lastmod>2026-12-01</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://mcurcio.github.io/pulumi-unifi/dev/examples/</loc>
-         <lastmod>2026-12-01</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://mcurcio.github.io/pulumi-unifi/dev/getting-started/</loc>
-         <lastmod>2026-12-01</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://mcurcio.github.io/pulumi-unifi/dev/installation/</loc>
-         <lastmod>2026-12-01</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://mcurcio.github.io/pulumi-unifi/dev/migration/</loc>
-         <lastmod>2026-12-01</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://mcurcio.github.io/pulumi-unifi/dev/reference/</loc>
-         <lastmod>2026-12-01</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
 </urlset>
