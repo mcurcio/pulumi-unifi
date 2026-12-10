@@ -270,6 +270,9 @@ func ParseSurface(b []byte) (*Surface, error) {
 			return nil, fmt.Errorf("surface.json: %w", err)
 		}
 		fillWire(k.Fields)
+		if k.Writer != nil {
+			fillWire(k.Writer.Fields)
+		}
 	}
 	for _, f := range s.Functions {
 		if err := checkFunction(f); err != nil {
@@ -347,7 +350,7 @@ func checkKind(k *Kind) error {
 			return fmt.Errorf("%s.%s: a constant field is the kind's variant", k.Token, f.Property)
 		}
 	}
-	return nil
+	return checkLifecycle(k)
 }
 
 // reIDParam matches the id parameter an item path ends in.

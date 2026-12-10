@@ -1,12 +1,44 @@
 # The public API of the device module (docs/design/contract-first.md §4.1): public meaning only (C2).
 # A field with no description borrows the pinned spec's (bindings/device.yaml docs:).
 module: device
+resources:
+  Device:
+    description: |-
+      The settings of a device the site has adopted. The controller adopts devices; this resource never creates one. Creating it takes over the adopted device with the given MAC address and sets the declared settings; it fails, changing nothing, when the site has no adopted device with that address. Destroying it releases the device: it leaves the stack and stays adopted, with its current settings.
+
+      A change is done when the controller stores it: the provider never waits for the device, and an offline device takes the change when it reconnects.
+
+      Its id is the device's id; import it by the id or the MAC address.
+    siteScoped: true
+    create: takeOverOnly
+    delete: release
+    naturalKey: [macAddress]
+    getter: getDevice
+    fields:
+      macAddress:
+        type: string
+        required: true
+        replaceOnChange: true
+        description: The device's MAC address, as the controller reports it (lowercase, colon-separated). Changing it takes over another device.
+      name: {type: string, required: true, description: The device's name.}
+      adoptedAt: {type: string, outputOnly: true}
+      configurationId: {type: string, required: true, outputOnly: true}
+      features: {type: Features, required: true, outputOnly: true}
+      firmwareUpdatable: {type: boolean, required: true, outputOnly: true}
+      firmwareVersion: {type: string, outputOnly: true}
+      interfaces: {type: PhysicalInterfaces, required: true, outputOnly: true}
+      ipAddress: {type: string, required: true, outputOnly: true}
+      model: {type: string, required: true, outputOnly: true}
+      provisionedAt: {type: string, outputOnly: true}
+      state: {type: State, required: true, outputOnly: true}
+      supported: {type: boolean, required: true, outputOnly: true}
+      uplink: {type: UplinkInterface, outputOnly: true, description: "The device's connection to its parent device in the network."}
 functions:
   getDevice:
     description: Reads one device.
     siteScoped: true
     inputs: {id: {type: string, description: The id of the device to read., required: true}}
-    returns: Device
+    returns: DeviceResult
   getLocalLag:
     description: Reads one device local LAG.
     siteScoped: true
@@ -40,7 +72,7 @@ functions:
   listTags: {description: Lists the device tags., siteScoped: true, returns: TagPage}
 types:
   AccessPointFeature: {}
-  Device:
+  DeviceResult:
     fields:
       adoptedAt: {type: string}
       configurationId: {type: string, required: true}

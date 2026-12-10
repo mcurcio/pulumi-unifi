@@ -64,8 +64,17 @@ classic APIs) is an internal routing fact of the plugin; nothing public names it
   the pinned spec exposes: entities with create/update/delete become managed **resources**, GET-only
   entities become **data sources**. The pinned 10.4.57 spec yields **19 resources + 54 data
   sources** (functions); with the engine-served kinds (the ACL rule
-  order and six model kinds) that makes **26 resources and 61 functions**: every resource has a
-  getter, `get<Resource>`. A spec bump moves nothing public by itself: `make propose` (and the
+  order, six model kinds and `device:Device`) that makes **27 resources and 61 functions**: every
+  resource has a getter, `get<Resource>`.
+- **Devices are taken over, never created.** `device:Device` manages the settings of a device the
+  site has already adopted (today its name), found by its MAC address. Creating it takes over that
+  device and fails, changing nothing, when the site holds no adopted device with that address; it
+  never adopts, forgets or restarts one. Destroying it releases the device: it leaves the stack and
+  stays adopted, with its current settings. A change is done when the controller stores it: the
+  provider never waits for the device to come online, so an offline device takes the change when it
+  reconnects. Import it by its id or its MAC address. It is read through the official device API
+  and written through the Network application's, so it is pinned to the provider's Network
+  version. A spec bump moves nothing public by itself: `make propose` (and the
   scheduled spec-bump report in CI) lists what a newer spec offers, and taking a write that lands
   is a contract and binding edit.
 

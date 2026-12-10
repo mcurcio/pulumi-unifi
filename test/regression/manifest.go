@@ -27,6 +27,11 @@ const (
 	// Singleton: a resource over an object that always exists (adopted on
 	// create, released on destroy).
 	Singleton Class = "singleton"
+	// TakeOver: a resource over objects the controller makes on its own (an
+	// adopted device): taken over by its key on create, never made, and
+	// released on destroy (docs/design/device-take-over.md). A fresh
+	// controller holds none, so its steps are the ones it allows.
+	TakeOver Class = "takeOver"
 	// Read: a function (invoke).
 	Read Class = "read"
 	// Config: one provider configuration behaviour.
@@ -41,7 +46,10 @@ const (
 var (
 	CRUDSteps      = []string{"typed-inputs", "create", "read", "no-op", "update", "drift", "import", "destroy", "gone"}
 	SingletonSteps = []string{"adopt", "update", "drift", "release"}
-	ReadChecks     = []string{"get", "list", "empty", "not-found"}
+	// TakeOverSteps: a create on a key the controller does not hold fails,
+	// naming the keys it does, and makes nothing.
+	TakeOverSteps = []string{"refuse-unheld"}
+	ReadChecks    = []string{"get", "list", "empty", "not-found"}
 )
 
 // Entry is one token's classification.
@@ -125,6 +133,8 @@ func (m *Manifest) Items() []Item {
 				it.Steps = CRUDSteps
 			case Singleton:
 				it.Steps = SingletonSteps
+			case TakeOver:
+				it.Steps = TakeOverSteps
 			case Read:
 				it.Steps = e.Checks
 			}
@@ -193,7 +203,7 @@ func (m *Manifest) Validate(inv Inventory, suites map[string]*Suite) []error {
 		}
 	}
 
-	allowed := map[string][]Class{"resource": {CRUD, Singleton, Blocked}, "function": {Read, Blocked}, "config": {Config, Blocked}}
+	allowed := map[string][]Class{"resource": {CRUD, Singleton, TakeOver, Blocked}, "function": {Read, Blocked}, "config": {Config, Blocked}}
 	seenID := map[string]bool{}
 	for _, it := range m.Items() {
 		if !contains(allowed[it.Kind], it.Class) {

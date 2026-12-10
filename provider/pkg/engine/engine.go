@@ -562,6 +562,9 @@ func (e *Engine) Create(ctx context.Context, k *Kind, inputs resource.PropertyMa
 	if k.IsSingleton() {
 		return e.adopt(ctx, k, inputs, body)
 	}
+	if k.TakesOverOnly() {
+		return e.takeOver(ctx, k, inputs, body)
+	}
 	declared := DeepCopy(body).(map[string]any)
 	// Rule 3: a natural key names one object. The controller does not
 	// enforce it everywhere (classic accepts duplicate names, probe f1), so a
@@ -859,7 +862,9 @@ func (e *Engine) Read(ctx context.Context, k *Kind, id string, oldInputs resourc
 		// One import convention (docs/design/public-surface.md §3.4): the
 		// id, or the natural key.
 		var err error
-		if k.Replace {
+		if k.Replace || k.TakesOverOnly() {
+			// An official collection: resolve the id, then read the item
+			// (its list answers summaries).
 			live, err = e.importItem(ctx, k, raw)
 		} else {
 			live, err = e.importLookup(ctx, k, raw)
@@ -1102,13 +1107,19 @@ func (e *Engine) lookupByKey(ctx context.Context, k *Kind, src map[string]any) (
 		sort.Strings(cands)
 		return nil, missingf("no %s has %s (candidates: %s)", k.Token, desc, listOrNone(cands))
 	default:
-		var ids []string
-		for _, h := range hits {
-			ids = append(ids, e.StoredID(k, idOf(k, h)))
-		}
-		sort.Strings(ids)
-		return nil, fmt.Errorf("%d %s objects have %s: %s; name one by its id", len(hits), k.Token, desc, strings.Join(ids, ", "))
+		return nil, e.ambiguousKey(k, desc, hits)
 	}
+}
+
+// ambiguousKey is the error of a natural key several objects have (rule 3:
+// the controller does not keep every key unique), naming each one's id.
+func (e *Engine) ambiguousKey(k *Kind, desc string, hits []map[string]any) error {
+	var ids []string
+	for _, h := range hits {
+		ids = append(ids, e.StoredID(k, idOf(k, h)))
+	}
+	sort.Strings(ids)
+	return fmt.Errorf("%d %s objects have %s: %s; name one by its id", len(hits), k.Token, desc, strings.Join(ids, ", "))
 }
 
 // matchKey returns the listed objects (of the kind's variant) whose natural
@@ -1124,9 +1135,18 @@ func (e *Engine) byKey(ctx context.Context, k *Kind, src map[string]any) (hits [
 		return nil, nil, err
 	}
 	want := strings.Join(keyValues(k, src), "\x00")
+	seen := map[string]bool{}
 	for _, o := range all {
 		if !inVariant(k, o) {
 			continue
+		}
+		// One object listed twice (a page boundary that moved between two
+		// page reads) is still one object.
+		if id := idOf(k, o); id != "" {
+			if seen[id] {
+				continue
+			}
+			seen[id] = true
 		}
 		got := keyValues(k, o)
 		cands = append(cands, strings.Join(got, ";"))
@@ -1182,6 +1202,9 @@ func (e *Engine) Update(ctx context.Context, k *Kind, id string, oldInputs, newI
 	ctx = e.scoped(ctx, newInputs)
 	if k.IsOrdering() {
 		return e.updateSite(ctx, k, id, newInputs)
+	}
+	if k.Writer != nil {
+		return e.updateThroughWriter(ctx, k, id, newInputs)
 	}
 	defer e.lockWrites(k)()
 	raw, err := e.ParseID(k, id)
@@ -1313,8 +1336,9 @@ func stripReadOnly(fs map[string]*Field, obj map[string]any) {
 // ---------------------------------------------------------------- Delete
 
 // Delete deletes the object; one already gone counts as deleted.
-// A singleton is released: no call, the live document stays as it is, and a
-// warning says so (§S2.8). A variant kind is checked first, so a rule whose
+// A singleton or a release kind (Kind.Releases) is released: no call, the
+// live object stays as it is, and a warning says so (§S2.8;
+// docs/design/device-take-over.md §1). A variant kind is checked first, so a rule whose
 // discriminator changed outside Pulumi is never deleted through this token.
 func (e *Engine) Delete(ctx context.Context, k *Kind, id string, inputs resource.PropertyMap) error {
 	ctx = e.scoped(ctx, inputs)
@@ -1327,7 +1351,7 @@ func (e *Engine) Delete(ctx context.Context, k *Kind, id string, inputs resource
 	if err != nil {
 		return err
 	}
-	if k.IsSingleton() {
+	if k.Releases() {
 		e.warn("%s %s released: removed from the stack, the controller keeps its current values", k.Token, id)
 		return nil
 	}

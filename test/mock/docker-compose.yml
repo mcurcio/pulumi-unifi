@@ -39,3 +39,6 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./certs:/certs:ro
+    environment:
+      # The pinned Network version the edge's stat/sysinfo answers (Caddyfile).
+      NETWORK_VERSION: ${NETWORK_VERSION:?set NETWORK_VERSION (make test-mock sets it)}

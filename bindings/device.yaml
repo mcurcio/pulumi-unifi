@@ -1,5 +1,24 @@
 # The wire facts of the device module (docs/design/contract-first.md §4.2), keyed by the public names of contract/device.yaml (C2).
 module: device
+resources:
+  Device:
+    api: official
+    collection: /v1/sites/{siteId}/devices
+    itemPath: /v1/sites/{siteId}/devices/{deviceId}
+    verbs: [read]
+    write:
+      api: classic
+      kind: Device
+      collection: rest/device
+      listPath: stat/device
+      itemPath: rest/device/{id}
+      listGet: true
+      idField: _id
+      envelope: meta-data
+      versionPolicy: exact
+      key: {macAddress: mac}
+      fields:
+        name: {type: string, modelPattern: true}
 functions:
   getDevice: {api: official, path: '/v1/sites/{siteId}/devices/{deviceId}'}
   getLocalLag: {api: official, path: '/v1/sites/{siteId}/switching/lags/{lagId}'}
@@ -24,7 +43,7 @@ propertyNames:
   linkPortIndexes: {wire: linkPortIdxs, legacy: [linkPortIdxs]}
   portIndexes: {wire: portIdxs, legacy: [portIdxs]}
 docs:
-  types.Device.uplink: /components/schemas/Device uplink interface overview/description
+  types.DeviceResult.uplink: /components/schemas/Device uplink interface overview/description
   types.PoeState: /components/schemas/Port PoE overview/properties/state/description
   types.PortPoe.enabled: /components/schemas/Port PoE overview/properties/enabled/description
   types.PortPoe.state: /components/schemas/Port PoE overview/properties/state/description

@@ -133,8 +133,8 @@ conform`), and `make propose` reports what the spec offers that the contract doe
 endpoint, or a new verb on a bound path). The official API is **partially writable** today (Ubiquiti
 ships writes through 2026); the contract binds **19 official resources + 54 functions** on the
 pinned 10.4.57 spec; with the other kinds
-(the official singleton `acl:RuleOrdering`, and six model kinds) the one schema holds
-**26 resources and 61 functions** (`acl:Ipv6Rule` is built but not served): every resource has a
+(the official singleton `acl:RuleOrdering`, six model kinds, and `device:Device`) the one schema holds
+**27 resources and 61 functions** (`acl:Ipv6Rule` is built but not served): every resource has a
 getter `get<Resource>` keyed by `id` (a model kind's or a singleton's is read as its resource is,
 `engine.Get`; an official collection's is a read on its item path; `TestEveryResourceHasGetter`). Bumping the
 pinned spec no longer moves the API by itself: a write that lands shows up in `make propose` as a
@@ -324,6 +324,17 @@ Server** with a minted `X-API-Key` (Network app → Settings → Integrations).
   Conformance fails a list bound to a read that answers no page of rows, and
   `TestEveryPagedReadHasList` (`provider/pkg/unified`) every collection read the pinned spec pages
   (not excluded) that no list reads.
+- **Take-over-only kinds (`device:Device`, docs/design/device-take-over.md):** a resource over
+  objects the controller makes on its own (`create: takeOverOnly`, `delete: release` in the
+  contract; `engine.Kind.Create`/`Delete`). Create finds the one object with the natural key
+  (the MAC) and never posts (no match: `engine.NoTakeOverTarget`, E1); delete sends nothing and
+  warns. The official API reads devices but writes none, so the binding's `verbs: [read]` plus a
+  `write:` (a model kind's binding and a `key:`) compile to `engine.Kind.Writer`: a write finds
+  the writer's object by the key's value (never by the official id) and PUTs the managed paths
+  only (`{"name"}`), done when the PUT answers, with no wait for the device (an offline device
+  takes it on reconnect). The kind takes `versionPolicy: exact` from its writer, so a refresh
+  also refuses on another Network version. A fresh controller holds no device, so the live tier
+  proves only the refusal (coverage class `takeOver`); the wire is frozen in `resources.json`.
 - **Collection-replacing create:** `Kind.CreateList` (only `firewall:AppBlock`) means the POST body is
   the whole collection (measured: a post of one app block deleted the others); the engine posts the
   live list plus the new object and serializes the kind's writes. The controller answers some enum

@@ -133,6 +133,10 @@ listPath:
     api: classic
     path: rest/setting/ntp
     source: "live 10.4.57 (seeded edge, key): GET rest/setting/ntp 200 {meta,data:[the one ntp document]} (get/setting/ntp answers the same)"
+  - kind: Device
+    api: classic
+    path: stat/device
+    source: "device:Device's writer (docs/design/device-take-over.md §4): the classic device list is stat/device in prior art (every open UniFi client lists devices there, each row with its mac and _id); the model leaves classic list GETs unknown; NOT measured on 10.4.57 (a fresh controller holds no device, §7)"
 
 # Required in practice but not annotated: a create without them fails with a
 # 500 NullPointerException naming nothing else.
@@ -226,6 +230,10 @@ notSecret:
     api: classic
     fields: [name]
     source: "the support-dump redaction list marks usergroup.name; it is the group's display name and natural key (live 10.4.57: GET returns it in plain text)"
+  - kind: Device
+    api: classic
+    fields: [name]
+    source: "the support-dump redaction list marks device.name; it is the device's display name, which the official device read returns in plain text (the pinned spec's Device overview name); device:Device writes it (docs/design/device-take-over.md §4)"
 rename:
   - kind: UserGroup
     api: classic
