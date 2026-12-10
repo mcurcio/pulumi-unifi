@@ -118,7 +118,27 @@ type Kind struct {
 	// own parameters, at the values the framework sent: a broadcast's and a
 	// network's force=false).
 	DeleteQuery map[string]string `json:"deleteQuery,omitempty"`
-	Fields      map[string]*Field `json:"fields"` // by wire name; the id field is not here
+	// Create is how Create meets the controller's object
+	// (docs/design/device-take-over.md §2): empty (CreateMake) posts a new
+	// object; CreateTakeOverOnly takes over the one object the controller
+	// already holds with the natural key and never posts. A singleton's
+	// create adopts its document whatever this says.
+	Create string `json:"create,omitempty"`
+	// Delete is how Delete meets it: empty (DeleteDelete) deletes the
+	// object; DeleteRelease drops it from the stack and sends nothing (the
+	// controller keeps it as it is). A singleton is always released.
+	Delete string `json:"delete,omitempty"`
+	// Writer is the kind as the API that writes it knows it, when the API
+	// that reads it (API) has no write for it. It is a full Kind of its own
+	// API (paths, id field, envelope, wire field names, version policy),
+	// with no token and no getter. Its NaturalKey lists, in this kind's
+	// NaturalKey order, the wire path of each key on its API: Update finds
+	// the writer's object by the key's value, never by this kind's id (no
+	// binding receives another API's id). Its Fields are the writable fields
+	// only, by their wire names on its API, with this kind's Property names.
+	// Nil: the kind writes through its own API.
+	Writer *Kind             `json:"writer,omitempty"`
+	Fields map[string]*Field `json:"fields"` // by wire name; the id field is not here
 }
 
 // Shapes of a kind.
@@ -129,6 +149,22 @@ const (
 
 // IsSingleton says whether the kind is one document per site.
 func (k *Kind) IsSingleton() bool { return k.Shape == ShapeSingleton }
+
+// The create and delete behaviours of a kind (Kind.Create, Kind.Delete).
+const (
+	CreateMake         = ""             // post a new object
+	CreateTakeOverOnly = "takeOverOnly" // take over the object with the natural key; never post one
+	DeleteDelete       = ""             // delete the object on the controller
+	DeleteRelease      = "release"      // forget it; the controller keeps it
+)
+
+// TakesOverOnly says whether Create takes over an existing object and never
+// makes one.
+func (k *Kind) TakesOverOnly() bool { return k.Create == CreateTakeOverOnly }
+
+// Releases says whether Delete only drops the object from the stack (a
+// singleton, or a kind whose Delete is DeleteRelease).
+func (k *Kind) Releases() bool { return k.IsSingleton() || k.Delete == DeleteRelease }
 
 // Variant is a pinned discriminator value.
 type Variant struct {
@@ -234,6 +270,9 @@ func ParseSurface(b []byte) (*Surface, error) {
 			return nil, fmt.Errorf("surface.json: %w", err)
 		}
 		fillWire(k.Fields)
+		if k.Writer != nil {
+			fillWire(k.Writer.Fields)
+		}
 	}
 	for _, f := range s.Functions {
 		if err := checkFunction(f); err != nil {
@@ -311,7 +350,7 @@ func checkKind(k *Kind) error {
 			return fmt.Errorf("%s.%s: a constant field is the kind's variant", k.Token, f.Property)
 		}
 	}
-	return nil
+	return checkLifecycle(k)
 }
 
 // reIDParam matches the id parameter an item path ends in.

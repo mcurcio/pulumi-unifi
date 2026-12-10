@@ -37,33 +37,22 @@ func (p *Package) Surface(m *kind.Model) (*engine.Surface, error) {
 			kb := b.Resources[rn]
 			r := mod.Resources[rn]
 			if kb.ContractTyped() {
-				k, err := p.collectionKind(mn, rn, r, kb)
+				k, err := p.collectionKind(mn, rn, r, kb, m)
 				if err != nil {
 					return nil, fmt.Errorf("%s.%s: %w", mn, rn, err)
 				}
 				s.Kinds = append(s.Kinds, k)
 				continue
 			}
-			k := &engine.Kind{
-				Token: p.Token(mn, rn), Getter: p.Token(mn, r.Getter), Kind: kb.Kind, API: kb.API,
-				Collection: kb.Collection, ListPath: kb.ListPath, ItemPath: kb.ItemPath, CreatePath: kb.CreatePath,
-				ItemGet: kb.ItemGet, ListGet: kb.ListGet, CreateList: kb.CreateList, IDField: kb.IDField,
-				Envelope: kb.Envelope, Shape: r.Shape, KeyedBySite: r.KeyedBySite, SingletonKey: kb.SingletonKey,
-				OfficialTokens: kb.OfficialTokens, VersionPolicy: kb.VersionPolicy, Fields: map[string]*engine.Field{},
+			if r.Create != "" || r.Delete != "" || kb.Write != nil {
+				return nil, fmt.Errorf("%s.%s: create:, delete: and write: are for an official collection whose verbs are only read "+
+					"(docs/design/device-take-over.md §2)", mn, rn)
 			}
-			if kb.Variant != nil {
-				k.Variant = &engine.Variant{Field: kb.Variant.Field, Value: kb.Variant.Value}
+			k, err := p.modelKind(mn, rn, r, kb, m)
+			if err != nil {
+				return nil, err
 			}
-			for _, w := range sortedKeys(kb.CreateDefaults) {
-				raw, err := json.Marshal(kb.CreateDefaults[w])
-				if err != nil {
-					return nil, err
-				}
-				if k.CreateDefaults == nil {
-					k.CreateDefaults = map[string]json.RawMessage{}
-				}
-				k.CreateDefaults[w] = raw
-			}
+			k.Token, k.Getter, k.Shape, k.KeyedBySite = p.Token(mn, rn), p.Token(mn, r.Getter), r.Shape, r.KeyedBySite
 			for _, nk := range r.NaturalKey {
 				bf := kb.Fields[nk]
 				if bf == nil {
@@ -71,26 +60,6 @@ func (p *Package) Surface(m *kind.Model) (*engine.Surface, error) {
 					continue
 				}
 				k.NaturalKey = append(k.NaturalKey, wireOf(bf, nk))
-			}
-			for _, prop := range sortedKeys(kb.Fields) {
-				bf := kb.Fields[prop]
-				var cf *Field
-				if !bf.Hidden {
-					cf = r.Fields.Get(prop)
-				}
-				f, err := p.field(mn, prop, bf, cf, true)
-				if err != nil {
-					return nil, fmt.Errorf("%s.%s: %w", mn, rn, err)
-				}
-				if _, dup := k.Fields[f.Wire]; dup {
-					return nil, fmt.Errorf("%s.%s: wire field %q is bound twice", mn, rn, f.Wire)
-				}
-				if bf.ModelPattern && m != nil {
-					if f.Pattern, err = modelPattern(m, kb, f.Wire); err != nil {
-						return nil, fmt.Errorf("%s.%s.%s: %w", mn, rn, prop, err)
-					}
-				}
-				k.Fields[f.Wire] = f
 			}
 			s.Kinds = append(s.Kinds, k)
 		}
@@ -105,6 +74,55 @@ func (p *Package) Surface(m *kind.Model) (*engine.Surface, error) {
 	}
 	s.Functions = fns
 	return s, nil
+}
+
+// modelKind compiles the wire of a kind of a model-sourced API (a model
+// kind, or an official collection's writer): its paths, id field, envelope,
+// variant, create defaults and version policy, and each bound field with the
+// public facts of the contract resource r's field of that name and (a
+// modelPattern field) the pinned model m's value check. The token, getter,
+// shape and natural key are the caller's.
+func (p *Package) modelKind(mn, rn string, r *Resource, kb *KindBinding, m *kind.Model) (*engine.Kind, error) {
+	k := &engine.Kind{
+		Kind: kb.Kind, API: kb.API, Collection: kb.Collection, ListPath: kb.ListPath, ItemPath: kb.ItemPath, CreatePath: kb.CreatePath,
+		ItemGet: kb.ItemGet, ListGet: kb.ListGet, CreateList: kb.CreateList, IDField: kb.IDField,
+		Envelope: kb.Envelope, SingletonKey: kb.SingletonKey,
+		OfficialTokens: kb.OfficialTokens, VersionPolicy: kb.VersionPolicy, Fields: map[string]*engine.Field{},
+	}
+	if kb.Variant != nil {
+		k.Variant = &engine.Variant{Field: kb.Variant.Field, Value: kb.Variant.Value}
+	}
+	for _, w := range sortedKeys(kb.CreateDefaults) {
+		raw, err := json.Marshal(kb.CreateDefaults[w])
+		if err != nil {
+			return nil, err
+		}
+		if k.CreateDefaults == nil {
+			k.CreateDefaults = map[string]json.RawMessage{}
+		}
+		k.CreateDefaults[w] = raw
+	}
+	for _, prop := range sortedKeys(kb.Fields) {
+		bf := kb.Fields[prop]
+		var cf *Field
+		if !bf.Hidden {
+			cf = r.Fields.Get(prop)
+		}
+		f, err := p.field(mn, prop, bf, cf, true)
+		if err != nil {
+			return nil, fmt.Errorf("%s.%s: %w", mn, rn, err)
+		}
+		if _, dup := k.Fields[f.Wire]; dup {
+			return nil, fmt.Errorf("%s.%s: wire field %q is bound twice", mn, rn, f.Wire)
+		}
+		if bf.ModelPattern && m != nil {
+			if f.Pattern, err = modelPattern(m, kb, f.Wire); err != nil {
+				return nil, fmt.Errorf("%s.%s.%s: %w", mn, rn, prop, err)
+			}
+		}
+		k.Fields[f.Wire] = f
+	}
+	return k, nil
 }
 
 // modelPattern is the value check the pinned model states for a kind's
@@ -132,14 +150,25 @@ func modelPattern(m *kind.Model, kb *KindBinding, wire string) (string, error) {
 // its import resolve (the resource's naturalKey, else a required name). Its
 // getter stays a read on its path (a surface function), so the kind names
 // none.
-func (p *Package) collectionKind(mn, rn string, r *Resource, kb *KindBinding) (*engine.Kind, error) {
+//
+// A collection whose verbs are only read and that names a write: is read
+// here and written there (docs/design/device-take-over.md §2): a take-over-
+// only kind (Replace false) whose Writer is the write: binding compiled as a
+// model kind is, keyed by the write's key in the resource's naturalKey
+// order, and whose version policy is the writer's.
+func (p *Package) collectionKind(mn, rn string, r *Resource, kb *KindBinding, m *kind.Model) (*engine.Kind, error) {
 	names := p.wireNames()
 	k := &engine.Kind{Token: p.Token(mn, rn), API: kb.API, Collection: kb.Collection, ListPath: kb.Collection,
 		ItemPath: kb.ItemPath, ItemGet: true, ListGet: true, IDField: "id", VersionPolicy: kb.VersionPolicy,
-		Replace: true, DeleteQuery: kb.DeleteQuery, Fields: map[string]*engine.Field{}}
-	for _, v := range []string{VerbCreate, VerbRead, VerbUpdate, VerbDelete} {
-		if !contains(kb.Verbs, v) {
-			return nil, fmt.Errorf("an official collection needs the verbs create, read, update and delete (has %v)", kb.Verbs)
+		Replace: true, DeleteQuery: kb.DeleteQuery, Create: r.Create, Delete: r.Delete, Fields: map[string]*engine.Field{}}
+	if err := lifecycle(r, kb); err != nil {
+		return nil, err
+	}
+	if kb.Write == nil {
+		for _, v := range []string{VerbCreate, VerbRead, VerbUpdate, VerbDelete} {
+			if !contains(kb.Verbs, v) {
+				return nil, fmt.Errorf("an official collection needs the verbs create, read, update and delete (has %v)", kb.Verbs)
+			}
 		}
 	}
 	if kb.Variant != nil {
@@ -174,7 +203,76 @@ func (p *Package) collectionKind(mn, rn string, r *Resource, kb *KindBinding) (*
 		withLegacy(f, legacy)
 		k.Fields[f.Wire] = f
 	}
+	if kb.Write != nil {
+		w, err := p.modelKind(mn, rn, r, &kb.Write.KindBinding, m)
+		if err != nil {
+			return nil, fmt.Errorf("write: %w", err)
+		}
+		for _, nk := range r.NaturalKey {
+			w.NaturalKey = append(w.NaturalKey, kb.Write.Key[nk])
+		}
+		k.Replace, k.Writer, k.VersionPolicy = false, w, w.VersionPolicy
+	}
 	return k, nil
+}
+
+// lifecycle checks a resource's create and delete behaviours against its
+// binding (docs/design/device-take-over.md §2): a take-over-only resource
+// has a natural key; a release resource is take-over-only (a kind the
+// provider makes is deleted); an official collection whose verbs are only
+// read names a write: and takes over only; a write: is on such a
+// collection alone, holds no write:, has a key for each naturalKey property
+// and writes only the resource's inputs.
+func lifecycle(r *Resource, kb *KindBinding) error {
+	switch r.Create {
+	case "", engine.CreateTakeOverOnly:
+	default:
+		return fmt.Errorf("create %q: want %s", r.Create, engine.CreateTakeOverOnly)
+	}
+	switch r.Delete {
+	case "", engine.DeleteRelease:
+	default:
+		return fmt.Errorf("delete %q: want %s", r.Delete, engine.DeleteRelease)
+	}
+	takesOver := r.Create == engine.CreateTakeOverOnly
+	readOnly := len(kb.Verbs) == 1 && kb.Verbs[0] == VerbRead
+	w := kb.Write
+	switch {
+	case takesOver && len(r.NaturalKey) == 0:
+		return fmt.Errorf("create: takeOverOnly needs a naturalKey to find the object by")
+	case r.Delete == engine.DeleteRelease && !takesOver:
+		return fmt.Errorf("delete: release without create: takeOverOnly: a kind the provider makes is deleted")
+	case w != nil && !readOnly:
+		return fmt.Errorf("a write: on a binding whose verbs write (%v): the kind writes through its own api", kb.Verbs)
+	case readOnly && w == nil:
+		return fmt.Errorf("verbs [read] with no write: the kind has nothing to write through")
+	case w != nil && !takesOver:
+		return fmt.Errorf("a write: needs create: takeOverOnly (the api that reads it cannot make one)")
+	case takesOver && w == nil:
+		return fmt.Errorf("create: takeOverOnly on a kind with no write: (takeOverOrMake and own-api take-overs are not built)")
+	}
+	if w == nil {
+		return nil
+	}
+	if w.Write != nil {
+		return fmt.Errorf("write: holds a write:")
+	}
+	for _, nk := range r.NaturalKey {
+		if w.Key[nk] == "" {
+			return fmt.Errorf("write: key has no wire path for the naturalKey property %s", nk)
+		}
+	}
+	for _, k := range sortedKeys(w.Key) {
+		if !contains(r.NaturalKey, k) {
+			return fmt.Errorf("write: key names %s, which is not a naturalKey property", k)
+		}
+	}
+	for _, fn := range sortedKeys(w.Fields) {
+		if f := r.Fields.Get(fn); f == nil || f.OutputOnly {
+			return fmt.Errorf("write: field %s is not an input of the resource", fn)
+		}
+	}
+	return nil
 }
 
 // legacyNames are the former public names of each renamed official property

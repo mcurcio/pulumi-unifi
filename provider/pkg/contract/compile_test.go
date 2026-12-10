@@ -94,6 +94,25 @@ func TestModelPatterns(t *testing.T) {
 		fields[w] = &kind.Field{Type: "string", Pattern: pat}
 	}
 	m := &kind.Model{Kinds: []*kind.Kind{{API: kb.API, Name: kb.Kind, Fields: fields}}}
+	// Every other modelPattern field (a writer's, device:Device's) has one.
+	for _, mn := range sortedKeys(p.Bindings) {
+		for _, rn := range sortedKeys(p.Bindings[mn].Resources) {
+			ob := p.Bindings[mn].Resources[rn]
+			if ob.Write != nil {
+				ob = &ob.Write.KindBinding
+			}
+			if ob == kb {
+				continue
+			}
+			mk := &kind.Kind{API: ob.API, Name: ob.Kind, Fields: map[string]*kind.Field{}}
+			for prop, bf := range ob.Fields {
+				if bf.ModelPattern {
+					mk.Fields[wireOf(bf, prop)] = &kind.Field{Type: "string", Pattern: "other"}
+				}
+			}
+			m.Kinds = append(m.Kinds, mk)
+		}
+	}
 	s, err := p.Surface(m)
 	if err != nil {
 		t.Fatal(err)

@@ -95,6 +95,8 @@
         "siteScoped": {"type": "boolean", "description": "Takes the common optional siteId input (a replacement on change)."},
         "shape": {"enum": ["singleton"], "description": "One object per site, adopted on create and released on delete."},
         "keyedBySite": {"type": "boolean", "description": "A singleton whose id is its site's."},
+        "create": {"enum": ["takeOverOnly"], "description": "A create takes over the object the controller already holds with the natural key and never makes one (needs a naturalKey)."},
+        "delete": {"enum": ["release"], "description": "A delete drops the object from the stack; the controller keeps it (only with create: takeOverOnly)."},
         "naturalKey": {"type": "array", "items": {"type": "string"}, "description": "The fields an import by name matches."},
         "getter": {"type": "string", "pattern": "^get[A-Z][A-Za-z0-9]*$"},
         "fields": {"$ref": "#/$defs/fields", "description": "In declaration order: the required inputs are listed in it."}

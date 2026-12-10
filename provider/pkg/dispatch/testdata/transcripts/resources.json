@@ -399,6 +399,173 @@
       }
     ]
   },
+  "unifi:device:Device": {
+    "compared": [
+      {
+        "result": null,
+        "step": "check",
+        "wire": null
+      },
+      {
+        "result": "00000000-0000-4000-8000-000000000001",
+        "step": "take over",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites limit=200",
+          "GET /proxy/network/api/s/default/stat/sysinfo",
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/devices limit=200\u0026offset=0",
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/devices/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": null,
+        "step": "release",
+        "wire": null
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "adoptedAt": "v-adoptedAt",
+            "configurationId": "v-configurationId",
+            "features": {
+              "accessPoint": {}
+            },
+            "firmwareUpdatable": true,
+            "firmwareVersion": "v-firmwareVersion",
+            "interfaces": {
+              "ports": [
+                {
+                  "connector": "RJ45",
+                  "idx": 1,
+                  "maxSpeedMbps": 1,
+                  "state": "UP"
+                },
+                {
+                  "connector": "SFP",
+                  "idx": 2,
+                  "maxSpeedMbps": 2,
+                  "state": "DOWN"
+                }
+              ]
+            },
+            "ipAddress": "v-ipAddress",
+            "macAddress": "00:00:5e:00:53:01",
+            "model": "v-model",
+            "name": "v-name-taken",
+            "provisionedAt": "v-provisionedAt",
+            "state": "ONLINE",
+            "supported": true,
+            "uplink": {
+              "deviceId": "v-uplink.deviceId"
+            }
+          }
+        ],
+        "step": "take over with a rename",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/devices limit=200\u0026offset=0",
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/devices/00000000-0000-4000-8000-000000000001",
+          "GET /proxy/network/api/s/default/stat/device",
+          "PUT /proxy/network/api/s/default/rest/device/0000000000000000000000a1 {\"name\":\"v-name-taken\"}"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "macAddress": "00:00:5e:00:53:01",
+            "name": "v-name-taken"
+          }
+        ],
+        "step": "refresh",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/devices/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": {
+          "adoptedAt": "v-adoptedAt",
+          "configurationId": "v-configurationId",
+          "features": {
+            "accessPoint": {}
+          },
+          "firmwareUpdatable": true,
+          "firmwareVersion": "v-firmwareVersion",
+          "interfaces": {
+            "ports": [
+              {
+                "connector": "RJ45",
+                "idx": 1,
+                "maxSpeedMbps": 1,
+                "state": "UP"
+              },
+              {
+                "connector": "SFP",
+                "idx": 2,
+                "maxSpeedMbps": 2,
+                "state": "DOWN"
+              }
+            ]
+          },
+          "ipAddress": "v-ipAddress",
+          "macAddress": "00:00:5e:00:53:01",
+          "model": "v-model",
+          "name": "v-name-taken-again",
+          "provisionedAt": "v-provisionedAt",
+          "state": "ONLINE",
+          "supported": true,
+          "uplink": {
+            "deviceId": "v-uplink.deviceId"
+          }
+        },
+        "step": "rename",
+        "wire": [
+          "GET /proxy/network/api/s/default/stat/device",
+          "PUT /proxy/network/api/s/default/rest/device/0000000000000000000000a1 {\"name\":\"v-name-taken-again\"}",
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/devices/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "macAddress": "00:00:5e:00:53:01",
+            "name": "v-name-taken-again"
+          }
+        ],
+        "step": "import by id",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/devices limit=200\u0026offset=0",
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/devices/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": [
+          "00000000-0000-4000-8000-000000000001",
+          {
+            "macAddress": "00:00:5e:00:53:01",
+            "name": "v-name-taken-again"
+          }
+        ],
+        "step": "import by key",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/devices limit=200\u0026offset=0",
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/devices/00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "result": "create device:Device: no unifi:device:Device on site \"5f8a0c3e-0000-4000-8000-00000000a001\" has macAddress=\"00:00:5e:00:53:99\" (the site has: 00:00:5e:00:53:01); unifi:device:Device never creates one, it takes over one the controller already holds: add it on the controller first, or correct the key",
+        "step": "take over an unheld key",
+        "wire": [
+          "GET /proxy/network/integration/v1/sites/5f8a0c3e-0000-4000-8000-00000000a001/devices limit=200\u0026offset=0"
+        ]
+      },
+      {
+        "result": null,
+        "step": "release after the rename",
+        "wire": null
+      }
+    ]
+  },
   "unifi:dns:ARecord": {
     "compared": [
       {

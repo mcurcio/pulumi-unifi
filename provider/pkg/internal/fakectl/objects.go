@@ -1,6 +1,7 @@
 package fakectl
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -25,6 +26,11 @@ import (
 type Objects struct {
 	*httptest.Server
 	Key string
+	// Classic, when set, serves the Network application's classic API
+	// behind the same edge: a request under /proxy/network/api/s/ goes to
+	// it (recorded here too, in order with the rest), as Start's site and
+	// collections serve it (its own site name, its stat/sysinfo version).
+	Classic *Server
 
 	mu    sync.Mutex
 	colls map[string][]map[string]any // collection path (under ReadsRoot) -> rows, in order
@@ -49,6 +55,30 @@ func (o *Objects) AddCollection(path string) {
 	if _, ok := o.colls[path]; !ok {
 		o.colls[path] = []map[string]any{}
 	}
+}
+
+// Add stores an object as the console holds it (one the console made on its
+// own, an adopted device), bypassing the API, and returns its id (the
+// object's own, or a new one).
+func (o *Objects) Add(coll string, obj map[string]any) string {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	row := clone(obj)
+	id, _ := row["id"].(string)
+	if id == "" {
+		o.next++
+		id = fmt.Sprintf("00000000-0000-4000-8000-%012d", o.next)
+		row["id"] = id
+	}
+	o.colls[coll] = append(o.colls[coll], row)
+	return id
+}
+
+// Count is the number of objects a collection holds.
+func (o *Objects) Count(coll string) int {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return len(o.colls[coll])
 }
 
 // Set changes fields of a live object out of band (as the UI would).
@@ -77,7 +107,8 @@ func (o *Objects) serve(w http.ResponseWriter, req *http.Request) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	var body any
-	if raw, _ := io.ReadAll(req.Body); len(raw) > 0 {
+	raw, _ := io.ReadAll(req.Body)
+	if len(raw) > 0 {
 		_ = json.Unmarshal(raw, &body)
 	}
 	o.reqs = append(o.reqs, Request{Method: req.Method, Path: req.URL.Path, APIKey: req.Header.Get("X-API-Key"), UserAgent: req.UserAgent(),
@@ -89,6 +120,12 @@ func (o *Objects) serve(w http.ResponseWriter, req *http.Request) {
 	}
 	if req.Header.Get("X-API-Key") != o.Key {
 		fail(http.StatusUnauthorized, "api.authentication.missing-credentials")
+		return
+	}
+	if rest, ok := strings.CutPrefix(req.URL.Path, "/proxy/network"); ok && o.Classic != nil && strings.HasPrefix(rest, "/api/s/") {
+		r2 := req.Clone(req.Context())
+		r2.URL.Path, r2.Body = rest, io.NopCloser(bytes.NewReader(raw))
+		o.Classic.serve(w, r2)
 		return
 	}
 	path, _ := strings.CutPrefix(req.URL.Path, ReadsRoot)

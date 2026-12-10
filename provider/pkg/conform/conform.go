@@ -176,8 +176,20 @@ var verbMethods = map[string]string{contract.VerbCreate: "POST", contract.VerbRe
 // mapping, every input resolves to a wire field of a compatible type, the
 // body's required fields are covered, and the contract's enums are subsets
 // of the wire's.
+//
+// A collection read here and written through its write: binding
+// (docs/design/device-take-over.md §2) is read on its collection and its
+// item: every input resolves to a field of the item's answer, and the
+// write: binding resolves against the model as a model kind does.
 func (c *checker) collectionKind(mod, tok string, r *contract.Resource, kb *contract.KindBinding) {
 	var body *openapi3.SchemaRef
+	if kb.Write != nil {
+		if op := c.operation(tok, "GET", kb.Collection); op != nil && !IsPage(op) {
+			c.fail("%s: GET %s answers no page of rows to find the object in", tok, kb.Collection)
+		}
+		body = responseBody(c.operation(tok, "GET", kb.ItemPath))
+		c.modelKind(tok+" (write)", r, &kb.Write.KindBinding)
+	}
 	for _, v := range kb.Verbs {
 		path := kb.ItemPath
 		if v == contract.VerbCreate {
@@ -235,6 +247,9 @@ func (c *checker) collectionKind(mod, tok string, r *contract.Resource, kb *cont
 			// engine; the engine compares order-free what the contract says is.
 			c.fail("%s.%s: the wire list %q is uniqueItems, which the contract does not declare a set", tok, fn, w)
 		}
+	}
+	if kb.Write != nil {
+		return // a read's answer: what it requires or offers is output, not a body to write
 	}
 	for _, w := range sortedKeys(required) {
 		fn := c.publicOf(r, w)
@@ -651,6 +666,19 @@ func requestBody(op *openapi3.Operation) *openapi3.SchemaRef {
 	}
 	for _, ct := range sortedKeys(op.RequestBody.Value.Content) {
 		if mt := op.RequestBody.Value.Content[ct]; mt.Schema != nil {
+			return mt.Schema
+		}
+	}
+	return nil
+}
+
+// responseBody is the schema of a read's 200 answer, or nil.
+func responseBody(op *openapi3.Operation) *openapi3.SchemaRef {
+	if op == nil || op.Responses == nil {
+		return nil
+	}
+	if r := op.Responses.Status(200); r != nil && r.Value != nil {
+		if mt := r.Value.Content.Get("application/json"); mt != nil {
 			return mt.Schema
 		}
 	}

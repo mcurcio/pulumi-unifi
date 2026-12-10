@@ -8,6 +8,9 @@
 # class:
 #   crud       create, read, no-op, update, drift, import, destroy, gone
 #   singleton  adopt, update, drift, release (the object always exists)
+#   takeOver   refuse-unheld (objects the controller makes, taken over by key:
+#              a fresh controller holds none, so a create on a key it does not
+#              hold must fail and make nothing)
 #   read       a function; checks: any of get, list, empty, not-found
 #   config     one provider configuration behaviour
 #   blocked    cannot be exercised against the live server; reason: why,
@@ -28,6 +31,10 @@ resources:
   unifi:acl:RuleOrdering: {class: singleton, suite: acl-rule-ordering}
   # client
   unifi:client:MemberGroup: {class: crud, suite: client-member-group}
+  # device: a fresh controller holds no adopted device and cannot adopt one,
+  # so only the refusal is live; the take-over, a rename and the release are
+  # frozen in Tier 1 (docs/design/device-take-over.md §7)
+  unifi:device:Device: {class: takeOver, suite: device-take-over}
   # dns
   unifi:dns:ARecord: {class: crud, suite: dns-a-record}
   unifi:dns:AaaaRecord: {class: crud, suite: dns-aaaa-record}

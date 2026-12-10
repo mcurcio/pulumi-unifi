@@ -47,6 +47,7 @@ promised step passed):
 |---|---|
 | `crud` | typed-inputs, create, read, no-op, update, drift, import, destroy, gone |
 | `singleton` | adopt, update, drift, release |
+| `takeOver` | refuse-unheld: a create on a key the controller does not hold fails with the take-over refusal, makes nothing, and leaks no wire detail (a fresh controller holds no adopted device, so this is the one step it allows) |
 | `read` | its own `checks`: get, list, empty, not-found |
 | `config` | the behaviour itself |
 | `blocked` | none; `reason` says why, as measured against the server |

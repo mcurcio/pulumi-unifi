@@ -256,8 +256,11 @@ func TestAliasesNeverShadow(t *testing.T) {
 	}
 	// Every resource keeps its former token as an alias: state moves in
 	// place (removing one is a breaking contract delta, make contract-delta).
+	// A resource added after the stage tokens were retired (contract-first.md
+	// §8 step 5) never had one.
+	bornPublic := map[string]bool{"unifi:device:Device": true}
 	for _, tok := range sortedTokens(pkg.Resources) {
-		if len(pkg.Resources[tok].Aliases) == 0 {
+		if len(pkg.Resources[tok].Aliases) == 0 && !bornPublic[tok] {
 			t.Errorf("%s has no alias: its former token is gone", tok)
 		}
 	}
@@ -458,6 +461,9 @@ func TestEveryResourceHasGetter(t *testing.T) {
 			}
 		}
 		k := s.Find(tok)
+		// An official collection (a replace kind, or one read here and
+		// written through its writer): its getter is a read on its path.
+		pathRead := k != nil && k.API == engine.APIOfficial && !k.IsSingleton()
 		for _, p := range sortedTokens(r.Properties) {
 			got, ok := res.Properties[p]
 			out := r.Properties[p]
@@ -466,13 +472,13 @@ func TestEveryResourceHasGetter(t *testing.T) {
 				t.Errorf("%s lacks the output %s.%s", want, tok, p)
 			case got.Secret != out.Secret:
 				t.Errorf("%s.%s: secret %v, the output's %v", want, p, got.Secret, out.Secret)
-			case k != nil && !k.Replace && !jsonEqual(t, got, out):
+			case k != nil && !pathRead && !jsonEqual(t, got, out):
 				t.Errorf("%s.%s differs from the output %s.%s", want, p, tok, p)
 			case !sameShape(&got.TypeSpec, &out.TypeSpec):
 				t.Errorf("%s.%s has another type than the output %s.%s", want, p, tok, p)
 			}
 		}
-		if k != nil && k.Replace {
+		if pathRead {
 			// An official collection: its getter is a read on its path,
 			// as it was under the framework.
 			if s.FindFunction(fn) == nil {
@@ -492,7 +498,7 @@ func TestEveryResourceHasGetter(t *testing.T) {
 		}
 	}
 	for _, k := range s.Kinds {
-		if _, ok := pkg.Functions[k.Getter]; !ok && !k.Replace {
+		if _, ok := pkg.Functions[k.Getter]; !ok && !(k.API == engine.APIOfficial && !k.IsSingleton()) {
 			t.Errorf("surface kind %s routes getter %q, which is not a function", k.Token, k.Getter)
 		}
 	}

@@ -15,9 +15,29 @@
 	admin off
 }
 
+#
+# Two reads are the edge's own, not the spec's: a kind pinned to one Network
+# version (versionPolicy exact: device:Device, whose writer is the Network
+# app's) is served only after the version guard reads the Network version
+# (classic stat/sysinfo, under the site's name), and the site's name comes
+# from the site list. Prism answers neither with the mock's site, so the edge
+# does: the site list holds the mock's site (mockSiteID, named "default"),
+# and stat/sysinfo answers the pinned Network version (NETWORK_VERSION, from
+# the Makefile's SPEC_VERSION). Nothing else of the classic API is served: a
+# write the mock tier sends there finds nothing.
 :443 {
 	tls /certs/server.crt /certs/server.key
-	handle_path /proxy/network/integration/* {
-		reverse_proxy prism:4010
+	route {
+		handle /proxy/network/integration/v1/sites {
+			header Content-Type application/json
+			respond `{"offset":0,"limit":200,"count":1,"totalCount":1,"data":[{"id":"00000000-0000-0000-0000-000000000000","internalReference":"default","name":"Default"}]}` 200
+		}
+		handle /proxy/network/api/s/default/stat/sysinfo {
+			header Content-Type application/json
+			respond `{"meta":{"rc":"ok"},"data":[{"version":"{$NETWORK_VERSION}"}]}` 200
+		}
+		handle_path /proxy/network/integration/* {
+			reverse_proxy prism:4010
+		}
 	}
 }

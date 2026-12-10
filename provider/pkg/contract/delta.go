@@ -215,6 +215,10 @@ func (d *delta) resource(tok string, b, h *Resource) {
 	if strings.Join(b.NaturalKey, ",") != strings.Join(h.NaturalKey, ",") {
 		d.add(Breaking, tok, "natural key %v became %v (import by name changes)", b.NaturalKey, h.NaturalKey)
 	}
+	if b.Create != h.Create || b.Delete != h.Delete {
+		// What a create or a destroy does to the controller's object.
+		d.add(Breaking, tok, "lifecycle changed (create %q became %q, delete %q became %q)", b.Create, h.Create, b.Delete, h.Delete)
+	}
 	if b.Getter != h.Getter {
 		d.add(Breaking, tok, "getter %s became %s", b.Getter, h.Getter)
 	}

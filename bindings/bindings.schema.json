@@ -43,8 +43,29 @@
     "api": {"enum": ["official", "v2", "classic"], "description": "Which backend serves the kind: routing only, never public (I3)."},
     "kind": {
       "type": "object",
-      "additionalProperties": false,
       "required": ["api"],
+      "$ref": "#/$defs/kindWire",
+      "properties": {
+        "write": {"$ref": "#/$defs/write"}
+      },
+      "unevaluatedProperties": false
+    },
+    "write": {
+      "type": "object",
+      "description": "The wire of the kind's writes on another API, for an official collection whose verbs are only read (docs/design/device-take-over.md §2): a model kind's binding, plus the wire path of each natural-key property there.",
+      "required": ["api", "key"],
+      "$ref": "#/$defs/kindWire",
+      "properties": {
+        "key": {
+          "type": "object",
+          "description": "Each of the resource's naturalKey properties, by its public name, to its wire path on this API.",
+          "minProperties": 1,
+          "additionalProperties": {"type": "string"}
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "kindWire": {
       "properties": {
         "api": {"$ref": "#/$defs/api"},
         "kind": {"type": "string"},

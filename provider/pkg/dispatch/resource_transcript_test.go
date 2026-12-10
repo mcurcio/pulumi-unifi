@@ -47,6 +47,10 @@ import (
 // alone, and still are: the engine runs the lifecycle with the UI setting
 // every optional input, its update keeps each of them at the UI's value, and
 // no refresh adopts one (unmanaged).
+//
+// A take-over-only kind (engine.Kind.TakesOverOnly; docs/design/
+// device-take-over.md, AC15) goes through its own lifecycle (runTakeOver),
+// frozen the same way.
 func TestResourceWireTranscripts(t *testing.T) {
 	schema, surf := artifact(t, "schema.json"), artifact(t, "surface.json")
 	s, err := engine.ParseSurface(surf)
@@ -55,7 +59,7 @@ func TestResourceWireTranscripts(t *testing.T) {
 	}
 	var kinds []*engine.Kind
 	for _, k := range s.Kinds {
-		if k.Replace {
+		if k.Replace || k.TakesOverOnly() {
 			kinds = append(kinds, k)
 		}
 	}
@@ -82,6 +86,10 @@ func TestResourceWireTranscripts(t *testing.T) {
 	frozen := map[string]any{}
 	for _, k := range kinds {
 		t.Run(k.Token, func(t *testing.T) {
+			if k.TakesOverOnly() {
+				frozen[k.Token] = map[string]any{"compared": goldenSteps(runTakeOver(t, k, s.Source.NetworkVersion, plugin))}
+				return
+			}
 			prior := before[k.Token]
 			alone := map[string]bool{}
 			for _, w := range prior.Alone {
@@ -183,27 +191,7 @@ func runLifecycle(t *testing.T, k *engine.Kind, mk func(*pulumirpc.ConfigureRequ
 	srv.Requests()
 	urn := "urn:pulumi:t::p::" + k.Token + "::res"
 	record := func(name string, result any) {
-		var lines []string
-		for _, r := range srv.Requests() {
-			// Not frozen: the version moves with every release.
-			if r.UserAgent != controller.UserAgent() {
-				t.Errorf("%s %s: User-Agent %q, want %q", r.Method, r.Path, r.UserAgent, controller.UserAgent())
-			}
-			q, _ := url.ParseQuery(r.Query)
-			b := ""
-			if r.Body != nil {
-				raw, _ := json.Marshal(r.Body)
-				b = string(raw)
-			}
-			line := r.Method + " " + r.Path
-			for _, part := range []string{q.Encode(), b} {
-				if part != "" {
-					line += " " + part
-				}
-			}
-			lines = append(lines, line)
-		}
-		steps = append(steps, step{name: name, wire: lines, result: result})
+		steps = append(steps, step{name: name, wire: wireLines(t, srv), result: result})
 	}
 	must := func(err error) {
 		t.Helper()
@@ -303,6 +291,33 @@ func runLifecycle(t *testing.T, k *engine.Kind, mk func(*pulumirpc.ConfigureRequ
 	must(err)
 	record("delete gone", nil)
 	return steps
+}
+
+// wireLines is the requests the fake received since the last call, in
+// order, as the frozen transcript holds them: method, path, query and body.
+func wireLines(t *testing.T, srv *fakectl.Objects) []string {
+	t.Helper()
+	var lines []string
+	for _, r := range srv.Requests() {
+		// Not frozen: the version moves with every release.
+		if r.UserAgent != controller.UserAgent() {
+			t.Errorf("%s %s: User-Agent %q, want %q", r.Method, r.Path, r.UserAgent, controller.UserAgent())
+		}
+		q, _ := url.ParseQuery(r.Query)
+		b := ""
+		if r.Body != nil {
+			raw, _ := json.Marshal(r.Body)
+			b = string(raw)
+		}
+		line := r.Method + " " + r.Path
+		for _, part := range []string{q.Encode(), b} {
+			if part != "" {
+				line += " " + part
+			}
+		}
+		lines = append(lines, line)
+	}
+	return lines
 }
 
 // sampleInputs are the program's inputs: every required input and the

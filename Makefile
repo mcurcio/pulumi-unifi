@@ -271,6 +271,7 @@ test-mock:: build
 	$(BIN)/$(CODEGEN) -spec=$(SPEC) -out=$(dir $(MOCK_SPEC)) mock-spec
 	./test/mock/gen-certs.sh
 	set -e; \
+	export NETWORK_VERSION=$(SPEC_VERSION); \
 	trap 'docker compose -f $(MOCK_COMPOSE) down -v' EXIT; \
 	docker compose -f $(MOCK_COMPOSE) up -d --wait; \
 	echo "waiting for the mock to serve through TLS (Prism boot lags container state)..."; \
@@ -281,7 +282,7 @@ test-mock:: build
 	done; \
 	[ -n "$$ready" ] || { echo "ERROR: mock not ready on https://127.0.0.1:8443 (last HTTP $$code)"; exit 1; }; \
 	UNIFI_MOCK_ADDR=127.0.0.1:8443 \
-		go -C provider test -tags integration -count=1 -run 'TestReadPathAgainstMock|TestWritePathAgainstMock|TestACLRuleWritesAgainstMock|TestOrderingAgainstMock' ./pkg/provider/ ./pkg/dispatch/
+		go -C provider test -tags integration -count=1 -run 'TestReadPathAgainstMock|TestWritePathAgainstMock|TestACLRuleWritesAgainstMock|TestOrderingAgainstMock|TestDeviceTakeOverAgainstMock' ./pkg/provider/ ./pkg/dispatch/
 
 # Python SDK smoke test: regenerate the SDK, install it (+ pulumi + pytest) into
 # a throwaway venv, and assert pulumi_unifi imports with its stable class set
